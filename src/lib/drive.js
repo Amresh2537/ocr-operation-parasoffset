@@ -1,0 +1,94 @@
+import "server-only";
+import { google } from "googleapis";
+import { MAX_PDF_BYTES } from "./config";
+import { getGoogleOAuthClient, isGoogleOAuthConfigured } from "./google-oauth";
+
+const PDF_MIME = "application/pdf";
+
+function parseServiceAccount() {
+  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
+  if (!raw) return null;
+  try {
+    const credentials = JSON.parse(raw);
+    if (credentials.private_key) credentials.private_key = credentials.private_key.replace(/\\n/g, "\n");
+    return credentials;
+  } catch {
+    throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON.");
+  }
+}
+
+async function driveClient() {
+  const credentials = parseServiceAccount();
+  if (credentials) {
+    const auth = new google.auth.GoogleAuth({ credentials, scopes: ["https://www.googleapis.com/auth/drive.readonly"] });
+    return google.drive({ version: "v3", auth });
+  }
+  const oauth = await getGoogleOAuthClient();
+  if (oauth) return google.drive({ version: "v3", auth: oauth });
+  if (process.env.GOOGLE_DRIVE_API_KEY) {
+    return google.drive({ version: "v3", auth: process.env.GOOGLE_DRIVE_API_KEY });
+  }
+  return null;
+}
+
+export function parseDriveLink(value) {
+  let url;
+  try { url = new URL(String(value || "").trim()); } catch { throw new Error("Enter a valid Google Drive file or folder link."); }
+  if (!["drive.google.com", "docs.google.com"].includes(url.hostname)) throw new Error("Only Google Drive links are accepted.");
+  const folder = url.pathname.match(/\/folders\/([\w-]+)/);
+  if (folder) return { type: "folder", id: folder[1] };
+  const file = url.pathname.match(/\/file\/d\/([\w-]+)/) || url.pathname.match(/\/d\/([\w-]+)/);
+  const id = file?.[1] || url.searchParams.get("id");
+  if (id && /^[\w-]{10,}$/.test(id)) return { type: "file", id };
+  throw new Error("Drive link does not contain a valid file or folder ID.");
+}
+
+export async function listDrivePdfs(link) {
+  const source = parseDriveLink(link);
+  const drive = await driveClient();
+  if (source.type === "file") {
+    if (!drive) return [{ id: source.id, name: `${source.id}.pdf`, mimeType: PDF_MIME, size: null, modifiedTime: "public-link" }];
+    const { data } = await drive.files.get({ fileId: source.id, fields: "id,name,mimeType,size,modifiedTime", supportsAllDrives: true });
+    if (data.mimeType !== PDF_MIME) throw new Error("The Drive file is not a PDF.");
+    return [data];
+  }
+  if (!drive) {
+    if (isGoogleOAuthConfigured()) throw new Error("Connect Google Drive before scanning a folder.");
+    throw new Error("Folder links require Google OAuth, GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_DRIVE_API_KEY.");
+  }
+  const files = [];
+  let pageToken;
+  do {
+    const { data } = await drive.files.list({
+      q: `'${source.id}' in parents and mimeType='${PDF_MIME}' and trashed=false`,
+      fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime)",
+      pageSize: 100,
+      pageToken,
+      orderBy: "modifiedTime desc",
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+    });
+    files.push(...(data.files || []));
+    pageToken = data.nextPageToken;
+  } while (pageToken && files.length < 500);
+  return files.slice(0, 500);
+}
+
+export async function downloadDrivePdf(fileId) {
+  const drive = await driveClient();
+  let buffer;
+  if (drive) {
+    const response = await drive.files.get({ fileId, alt: "media", supportsAllDrives: true }, { responseType: "arraybuffer" });
+    buffer = Buffer.from(response.data);
+  } else {
+    const response = await fetch(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`, { redirect: "follow" });
+    if (!response.ok) throw new Error(`Public Drive download failed (HTTP ${response.status}).`);
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("pdf") && contentType.includes("text/html")) throw new Error("Drive file is private. Connect Google Drive, or share it as ‘Anyone with the link’.");
+    buffer = Buffer.from(await response.arrayBuffer());
+  }
+  if (!buffer.length) throw new Error("Downloaded PDF is empty.");
+  if (buffer.length > MAX_PDF_BYTES) throw new Error("PDF exceeds the 15 MB extraction limit.");
+  if (buffer.subarray(0, 4).toString() !== "%PDF") throw new Error("Drive download did not return a valid PDF.");
+  return buffer;
+}

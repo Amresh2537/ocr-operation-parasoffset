@@ -1,0 +1,31 @@
+import { database } from "@/lib/mongodb";
+import { publicConfig } from "@/lib/config";
+import { errorResponse } from "@/lib/http";
+import { hasGoogleOAuthSession } from "@/lib/google-oauth";
+import { hasErpSession } from "@/lib/erp";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const configured = publicConfig();
+  configured.googleConnected = await hasGoogleOAuthSession();
+  configured.erpLoggedIn = await hasErpSession();
+  configured.driveAuth ||= configured.googleConnected;
+  if (!configured.mongodb) return Response.json({ configured, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, failed: 0 } });
+  try {
+    const db = await database();
+    const [files, entries, grouped] = await Promise.all([
+      db.collection("files").find({}).sort({ updatedAt: -1 }).limit(60).toArray(),
+      db.collection("entries").find({}).sort({ createdAt: -1 }).limit(50).toArray(),
+      db.collection("files").aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]).toArray(),
+    ]);
+    const counts = Object.fromEntries(grouped.map((row) => [row._id, row.count]));
+    return Response.json({
+      configured,
+      files: files.map(({ _id, ...file }) => ({ id: _id.toString(), ...file })),
+      entries: entries.map(({ _id, fileId, ...entry }) => ({ id: _id.toString(), fileId: fileId.toString(), ...entry })),
+      stats: { queued: counts.QUEUED || 0, extracting: counts.EXTRACTING || 0, extracted: counts.EXTRACTED || 0, duplicate: counts.DUPLICATE || 0, failed: counts.FAILED || 0 },
+    });
+  } catch (error) { return errorResponse(error); }
+}
