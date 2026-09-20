@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Paras PDF Extraction Desk
 
-## Getting Started
+Next.js application that scans Google Drive PDFs, extracts structured production-register rows, maps reviewed rows to live Paras Offset ERP Job Cards/operations, and saves verified production completions with a MongoDB audit trail.
 
-First, run the development server:
+## Setup
+
+1. Copy `.env.example` to `.env.local`.
+2. Add `MONGODB_URI` and `OPENAI_API_KEY`.
+3. Add the Paras Offset ERP keys as `ERP_AUTH_SERVICE_KEY` and `ERP_SCHEDULE_API_KEY`. Paste values only, without a `Bearer` prefix. `ERP_BASE_URL` defaults to `https://parasfms.replit.app`.
+4. For a private Drive folder, either configure Google OAuth (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI`) or use a service account. Enable the Google Drive API in both cases.
+5. For OAuth, add `http://localhost:3000/api/auth/google/callback` to the OAuth client's Authorized redirect URIs, then use **Connect Google Drive** in the app.
+6. Start the app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Production workflow
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Connect Google Drive and sign in to Paras Offset with WhatsApp OTP.
+2. Scan a Drive PDF/folder and process one queued PDF.
+3. Review every extracted source row. Search/select the exact ERP Job Card, operation, and actual machine.
+4. Confirm the match. The server re-reads ERP data and blocks Job/JC, process, reference, unit, machine, duplicate, or pending-quantity conflicts.
+5. Use **Save to ERP**. The write intent and unique attempt ID are stored before the POST. Unknown outcomes cannot be resent; use **Verify ERP** instead.
 
-## Learn More
+## Supported Drive links
 
-To learn more about Next.js, take a look at the following resources:
+- Public single PDF: works without Google credentials when sharing is “Anyone with the link”.
+- Private single PDF: requires connected Google OAuth or service-account access.
+- Folder link: requires connected Google OAuth, `GOOGLE_SERVICE_ACCOUNT_JSON`, or `GOOGLE_DRIVE_API_KEY` for public content.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The scanner reads up to 500 PDFs directly inside the selected folder. It does not recursively scan subfolders. PDFs are limited to 15 MB and extraction is intentionally one file per action.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## MongoDB collections
 
-## Deploy on Vercel
+- `files`: Drive identity, queue state, attempts, warnings and extraction status.
+- `entries`: one document per physical production row, including immutable source evidence, reviewed ERP mapping, write intent, response, completion ID, and audit events.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Google Sheet/Google Doc is not required. The original PDF remains in Drive; extracted and mapped data is stored in MongoDB. OpenAI, ERP, Google, and database secrets remain server-only and are never sent to the browser.
+# ocr-operation-parasoffset
