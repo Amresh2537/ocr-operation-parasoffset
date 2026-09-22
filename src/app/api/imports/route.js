@@ -17,7 +17,9 @@ export async function GET() {
     const db = await database();
     const [files, entries, grouped] = await Promise.all([
       db.collection("files").find({}).sort({ updatedAt: -1 }).limit(60).toArray(),
-      db.collection("entries").find({}).sort({ createdAt: -1 }).limit(50).toArray(),
+      // A supplied multi-process register set can contain 150+ physical rows.
+      // Return the complete review batch so readiness progress and filters are accurate.
+      db.collection("entries").find({}).sort({ createdAt: -1 }).limit(250).toArray(),
       db.collection("files").aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]).toArray(),
     ]);
     const counts = Object.fromEntries(grouped.map((row) => [row._id, row.count]));

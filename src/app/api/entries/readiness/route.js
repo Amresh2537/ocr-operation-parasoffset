@@ -1,0 +1,159 @@
+import { database } from "@/lib/mongodb";
+import { erpError, erpRequest } from "@/lib/erp";
+import { cardField, mapCandidates, matchWarnings, validateMatch } from "@/lib/erp-mapping";
+import { chooseMachine, chooseOperation, jobNumberFromText, processFamily, rankJobCardsByName } from "@/lib/production-auto-match";
+import { searchErpJobCardsByName } from "@/lib/erp-job-search";
+import { errorResponse } from "@/lib/http";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+
+function findCard(cards, jobNumber) {
+  const exactCard = cards.filter((card) => String(cardField(card, ["jobCardNumber", "jobCardNo", "id"])) === String(jobNumber));
+  if (exactCard.length === 1) return exactCard[0];
+  const exactJob = cards.filter((card) => String(cardField(card, ["jobNumber", "jobNo", "productionJobNumber"])) === String(jobNumber));
+  return exactJob.length === 1 ? exactJob[0] : null;
+}
+
+const comparisonKey = (entry) => [entry.jobCardNumber, entry.selectedOperationId, entry.actualMachineId].map(String).join("|");
+const submissionKey = (entry) => `${comparisonKey(entry)}|${entry.workDate}`;
+
+export async function POST() {
+  try {
+    const db = await database();
+    const pendingFilter = {
+      status: "PENDING_REVIEW",
+      attemptId: { $exists: false },
+      "autoReadiness.checkedAt": { $exists: false },
+    };
+    const entries = await db.collection("entries").find(pendingFilter).sort({ createdAt: -1 }).limit(40).toArray();
+    if (!entries.length) return Response.json({ message: "Sabhi pending rows ka readiness check complete hai.", checked: 0, remaining: 0 });
+
+    const machinesResult = await erpRequest("GET", "/api/schedule/machines");
+    if (machinesResult.code !== 200 || !Array.isArray(machinesResult.body)) throw erpError(machinesResult, "ERP machines read");
+    const machines = mapCandidates([], machinesResult.body).machines;
+    const submitted = await db.collection("entries").find({
+      status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"] },
+      selectedOperationId: { $exists: true },
+      actualMachineId: { $exists: true },
+    }).toArray();
+    const submittedDates = new Map();
+    for (const row of submitted) {
+      const key = comparisonKey(row);
+      if (!submittedDates.has(key)) submittedDates.set(key, []);
+      submittedDates.get(key).push(row);
+    }
+
+    const cardsCache = new Map();
+    const operationsCache = new Map();
+    let ready = 0;
+    let warning = 0;
+    let review = 0;
+
+    for (const entry of entries) {
+      const remarks = [];
+      let state = "REVIEW_REQUIRED";
+      let jobCardNumber = null;
+      let jobNameMatchScore = null;
+      let matchedBy = null;
+      let operation = null;
+      let machine = null;
+      const inferredJobNumber = entry.jobNumber || jobNumberFromText(`${entry.rawText || ""} ${entry.sourceRow || ""}`);
+      try {
+        const jobNameLookup = String(entry.jobNameSearch || entry.jobName || "").trim();
+        const lookup = inferredJobNumber || jobNameLookup;
+        if (!lookup) throw new Error("PDF Job No. aur readable Job Name dono missing hain. Job Card manually select karein.");
+        const jobKey = `${inferredJobNumber ? "number" : "name"}:${lookup}`;
+        if (!cardsCache.has(jobKey)) {
+          if (inferredJobNumber) {
+            const result = await erpRequest("GET", `/api/job-cards?search=${encodeURIComponent(String(lookup))}`);
+            if (result.code !== 200 || !Array.isArray(result.body)) throw erpError(result, "ERP Job Card search");
+            cardsCache.set(jobKey, { cards: result.body, terms: [String(lookup)] });
+          } else {
+            cardsCache.set(jobKey, await searchErpJobCardsByName({ jobName: entry.jobName, jobNameSearch: entry.jobNameSearch, workDate: entry.workDate }));
+          }
+        }
+        const searchResult = cardsCache.get(jobKey);
+        let card = inferredJobNumber ? findCard(searchResult.cards, inferredJobNumber) : null;
+        if (!inferredJobNumber) {
+          const closest = rankJobCardsByName(searchResult.cards, {
+            jobName: entry.jobName,
+            jobNameSearch: entry.jobNameSearch,
+            clientName: entry.clientName,
+          })[0];
+          card = closest?.nameScore >= 0.35 ? closest.card : null;
+          jobNameMatchScore = closest ? Math.round(closest.score * 100) : null;
+          if (card) remarks.push(`PDF Job No. missing hai. Backend ne ${searchResult.terms.join(", ")} se ERP candidates compare karke closest Job Card suggest kiya (${jobNameMatchScore}% text match); human confirmation required.`);
+        }
+        if (!card) throw new Error(inferredJobNumber ? "Unique ERP Job Card automatically identify nahi hua." : "Job Name se unique, strong ERP Job Card match nahi mila. Manually select karein.");
+        matchedBy = inferredJobNumber ? "job-number" : "job-name";
+        jobCardNumber = Number(cardField(card, ["jobCardNumber", "jobCardNo", "id"]));
+        if (!operationsCache.has(jobCardNumber)) {
+          const result = await erpRequest("GET", `/api/schedule/operations?status=all&jobCardNumber=${jobCardNumber}`);
+          if (result.code !== 200 || !Array.isArray(result.body)) throw erpError(result, "ERP operations read");
+          operationsCache.set(jobCardNumber, mapCandidates(result.body, []).operations);
+        }
+        const operations = operationsCache.get(jobCardNumber);
+        operation = chooseOperation(operations, { ...entry, filename: entry.fileName });
+        machine = chooseMachine(machines, entry.sourceMachineName);
+        const sameProcess = operations.filter((item) => processFamily(item.operationName) === processFamily(entry.processType));
+        if (!entry.reference && sameProcess.length > 1) remarks.push("Reference missing hai aur multiple ERP operations available hain.");
+        const candidate = {
+          ...entry,
+          jobNumber: inferredJobNumber,
+          jobCardNumber,
+          selectedOperationId: operation?.operationId || null,
+          actualMachineId: machine?.id || null,
+        };
+        remarks.push(...validateMatch(candidate, operation, machine));
+        const cautions = matchWarnings(candidate, operation);
+        if (operation && machine) {
+          const prior = submittedDates.get(comparisonKey(candidate)) || [];
+          const sameDocument = prior.find((row) => String(row.fileId) !== String(entry.fileId) && submissionKey(row) === submissionKey(candidate));
+          if (sameDocument) remarks.push("This same document has already been submitted for this date, machine, operation and job.");
+          const otherDate = prior.find((row) => row.workDate && row.workDate !== candidate.workDate);
+          if (otherDate) cautions.push(`Same job, machine and operation ${otherDate.workDate} ko bhi entered hai.`);
+        }
+        if (remarks.length) {
+          state = "REVIEW_REQUIRED";
+          review += 1;
+        } else if (cautions.length) {
+          state = "WARNING";
+          remarks.push(...cautions);
+          warning += 1;
+        } else {
+          state = "READY";
+          remarks.push("Job Card, operation, machine, date and quantity auto-check passed. Final human review required.");
+          ready += 1;
+        }
+      } catch (error) {
+        remarks.push(String(error.message || error));
+        review += 1;
+      }
+      await db.collection("entries").updateOne({ _id: entry._id, status: "PENDING_REVIEW" }, { $set: {
+        ...(inferredJobNumber && !entry.jobNumber ? { jobNumber: inferredJobNumber, jobNumberSource: "deterministic-raw-text" } : {}),
+        autoReadiness: {
+          state,
+          remarks: [...new Set(remarks)],
+          checkedAt: new Date(),
+          suggestedJobCardNumber: jobCardNumber,
+          suggestedOperationId: operation?.operationId || null,
+          suggestedMachineId: machine?.id || null,
+          jobNameMatchScore,
+          matchedBy,
+        },
+        updatedAt: new Date(),
+      } });
+    }
+
+    const remaining = await db.collection("entries").countDocuments(pendingFilter);
+    return Response.json({
+      checked: entries.length,
+      ready,
+      warning,
+      review,
+      remaining,
+      message: `ERP readiness batch: ${entries.length} checked, ${remaining} remaining.`,
+    });
+  } catch (error) { return errorResponse(error, 400); }
+}

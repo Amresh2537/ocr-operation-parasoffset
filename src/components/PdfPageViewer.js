@@ -1,0 +1,70 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+export default function PdfPageViewer({ url, pageNumber, title }) {
+  const containerRef = useRef(null);
+  const canvasRef = useRef(null);
+  const [width, setWidth] = useState(0);
+  const [state, setState] = useState({ loading: true, error: "" });
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return undefined;
+    const updateWidth = () => setWidth(Math.floor(element.clientWidth));
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!width) return undefined;
+    let active = true;
+    let loadingTask;
+    let renderTask;
+    let document;
+    queueMicrotask(() => { if (active) setState({ loading: true, error: "" }); });
+    (async () => {
+      const pdfjs = await import("pdfjs-dist");
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+      loadingTask = pdfjs.getDocument({ url });
+      document = await loadingTask.promise;
+      const page = await document.getPage(Math.min(Math.max(Number(pageNumber) || 1, 1), document.numPages));
+      const initial = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.max((width - 4) / initial.width, 0.5) });
+      const canvas = canvasRef.current;
+      if (!active || !canvas) return;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewport.width * ratio);
+      canvas.height = Math.floor(viewport.height * ratio);
+      canvas.style.width = `${Math.floor(viewport.width)}px`;
+      canvas.style.height = `${Math.floor(viewport.height)}px`;
+      renderTask = page.render({
+        canvasContext: canvas.getContext("2d"),
+        viewport,
+        transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0],
+      });
+      await renderTask.promise;
+      if (active) setState({ loading: false, error: "" });
+    })().catch((error) => {
+      if (active && error?.name !== "RenderingCancelledException") {
+        setState({ loading: false, error: "PDF preview load nahi hua. Open PDF button use karein." });
+      }
+    });
+    return () => {
+      active = false;
+      renderTask?.cancel();
+      loadingTask?.destroy();
+      document?.destroy();
+    };
+  }, [pageNumber, url, width]);
+
+  return (
+    <div className="pdf-page-viewer" ref={containerRef} aria-label={title}>
+      {state.loading ? <div className="pdf-viewer-message">PDF page loading…</div> : null}
+      {state.error ? <div className="pdf-viewer-message error">{state.error}<a className="btn secondary" target="_blank" rel="noreferrer" href={`${url}#page=${pageNumber}`}>Open PDF</a></div> : null}
+      <canvas ref={canvasRef} hidden={Boolean(state.error)} />
+    </div>
+  );
+}

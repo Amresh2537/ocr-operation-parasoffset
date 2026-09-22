@@ -66,9 +66,18 @@ export function validateMatch(source, operation, machine) {
   const tokens = referenceTokens(source.reference);
   const target = compact(`${operation?.jobName || ""} ${operation?.component || ""}`);
   if (tokens.length && !tokens.some((token) => target.includes(token.toLowerCase()))) errors.push("PDF reference was not found in the ERP job/component");
-  if (operation && !Number.isFinite(operation.pendingQty)) errors.push("ERP pending quantity is unavailable");
-  else if (operation && operation.pendingQty < source.quantity) errors.push(`Completed quantity ${source.quantity} exceeds ERP pending quantity ${operation.pendingQty}`);
   return errors;
+}
+
+export function matchWarnings(source, operation) {
+  if (!operation) return [];
+  const warnings = [];
+  if (!validId(source.jobNumber)) warnings.push("PDF Job No. missing hai. Selected ERP Job Card ko Job Name aur source page se manually confirm karein.");
+  if (!Number.isFinite(operation.pendingQty)) return [...warnings, "ERP pending quantity is unavailable. Verify the quantity before continuing."];
+  if (operation.pendingQty < source.quantity) {
+    warnings.push(`Completed quantity ${source.quantity} exceeds ERP pending quantity ${operation.pendingQty}.`);
+  }
+  return warnings;
 }
 
 export function semanticKey(source) {

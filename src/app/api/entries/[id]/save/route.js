@@ -20,6 +20,16 @@ export async function POST(_request, { params }) {
     const entry = await db.collection("entries").findOne({ _id: objectId, status: "MATCHED", reviewed: true, attemptId: { $exists: false } });
     if (!entry) throw new Error("Entry must be reviewed and freshly matched before saving.");
     const canonical = await validatedCanonicalEntry(entry);
+    const sameSubmission = await db.collection("entries").findOne({
+      _id: { $ne: objectId },
+      fileId: { $ne: entry.fileId },
+      jobCardNumber: canonical.jobCardNumber,
+      selectedOperationId: canonical.selectedOperationId,
+      actualMachineId: canonical.actualMachineId,
+      workDate: canonical.workDate,
+      status: { $in: ["SENDING", "VERIFICATION_REQUIRED", "SAVED"] },
+    });
+    if (sameSubmission) throw new Error("Duplicate blocked: this same document has already been submitted for this date, machine, operation and job.");
     const duplicate = await db.collection("entries").findOne({ _id: { $ne: objectId }, status: { $in: ["SENDING", "VERIFICATION_REQUIRED", "SAVED"] }, semanticKey: semanticKey(canonical) });
     if (duplicate) throw new Error("Duplicate blocked: this production row already has an ERP write attempt.");
     attemptId = randomUUID();

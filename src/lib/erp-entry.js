@@ -1,6 +1,6 @@
 import "server-only";
 import { erpError, erpRequest } from "./erp";
-import { cardField, mapCandidates, validateMatch, validId } from "./erp-mapping";
+import { cardField, mapCandidates, matchWarnings, validateMatch, validId } from "./erp-mapping";
 
 export async function liveSelection(source) {
   if (!validId(source.jobCardNumber)) throw new Error("Select a valid ERP Job Card.");
@@ -33,7 +33,7 @@ export async function verifySelectedCard(source) {
   }
 }
 
-export async function validatedCanonicalEntry(source) {
+export async function assessCanonicalEntry(source) {
   await verifySelectedCard(source);
   const { operation, machine } = await liveSelection(source);
   const canonical = {
@@ -46,7 +46,11 @@ export async function validatedCanonicalEntry(source) {
   };
   const errors = validateMatch(canonical, operation, machine);
   if (errors.length) throw new Error(errors.join("; "));
-  return canonical;
+  return { canonical, warnings: matchWarnings(canonical, operation) };
+}
+
+export async function validatedCanonicalEntry(source) {
+  return (await assessCanonicalEntry(source)).canonical;
 }
 
 export async function findSavedCompletion(entry) {

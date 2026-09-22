@@ -13,6 +13,7 @@ export const extractionResultSchema = z.object({
     jobCardNumber: z.number().int().positive().nullable(),
     clientName: nullableString,
     jobName: nullableString,
+    jobNameSearch: nullableString,
     reference: nullableString,
     sourceMachineName: nullableString,
     shift: nullableString,
@@ -32,7 +33,7 @@ export const extractionResultSchema = z.object({
 const fields = {
   page: { type: "integer", minimum: 1 }, sourceRow: { type: "string" }, rawText: { type: "string" },
   jobNumber: { type: ["integer", "null"] }, jobCardNumber: { type: ["integer", "null"] },
-  clientName: { type: ["string", "null"] }, jobName: { type: ["string", "null"] }, reference: { type: ["string", "null"] },
+  clientName: { type: ["string", "null"] }, jobName: { type: ["string", "null"] }, jobNameSearch: { type: ["string", "null"] }, reference: { type: ["string", "null"] },
   sourceMachineName: { type: ["string", "null"] }, shift: { type: ["string", "null"] }, processType: { type: ["string", "null"] },
   colour: { type: ["string", "null"] }, printSpec: { type: ["string", "null"] }, workDate: { type: ["string", "null"] },
   quantity: { type: ["number", "null"] }, unit: { type: ["string", "null"] }, side: { type: ["string", "null"] }, operator: { type: ["string", "null"] },
