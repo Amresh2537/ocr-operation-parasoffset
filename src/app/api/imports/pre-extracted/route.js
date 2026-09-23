@@ -4,6 +4,7 @@ import { errorResponse } from "@/lib/http";
 import { extractionResultSchema } from "@/lib/extraction-schema";
 import { sourceFingerprint, sourceSignature } from "@/lib/duplicate-detection";
 import { repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
+import { hasErpSession } from "@/lib/erp";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -43,6 +44,7 @@ function parsedDocument(document) {
 
 export async function POST() {
   try {
+    if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
     const db = await database();
     const results = [];
     let importedRows = 0;

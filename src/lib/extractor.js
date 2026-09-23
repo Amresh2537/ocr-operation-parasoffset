@@ -3,14 +3,15 @@ import OpenAI from "openai";
 import { requireEnv } from "./config";
 import { extractionJsonSchema, extractionResultSchema } from "./extraction-schema";
 import { EXTRACTION_PROMPT } from "./prompt";
+import { extractionInstructions } from "./workspace-skills";
 
-export async function extractProductionPdf(buffer, filename) {
+export async function extractProductionPdf(buffer, filename, skills) {
   const client = new OpenAI({ apiKey: requireEnv("OPENAI_API_KEY") });
   const response = await client.responses.create({
-    model: process.env.OPENAI_MODEL || "gpt-6-astra",
+    model: process.env.OPENAI_MODEL || "gpt-5.6-luna",
     store: false,
     max_output_tokens: 16000,
-    instructions: EXTRACTION_PROMPT,
+    instructions: extractionInstructions(EXTRACTION_PROMPT, skills),
     input: [{ role: "user", content: [{
       type: "input_file",
       filename: filename || "production-register.pdf",

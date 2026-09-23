@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { chooseMachine, chooseOperation, processFromFilename, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
 import PdfPageViewer from "@/components/PdfPageViewer";
 
-const initial = { configured: {}, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, duplicate: 0, failed: 0 } };
+const emptySkills = { readingInstructions: "", matchingInstructions: "", machineAliases: "", operationAliases: "" };
+const initial = { configured: {}, skills: emptySkills, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, duplicate: 0, failed: 0 } };
 const editableFields = [
-  ["jobNumber", "PDF Job No.", "number"], ["clientName", "Client", "text"], ["jobName", "Job name / जॉब नाम", "text"],
+  ["jobNumber", "PDF Job No.", "number"], ["clientName", "Client", "text"], ["jobName", "Job name", "text"],
   ["jobNameSearch", "ERP search name (Roman)", "text"],
   ["reference", "Reference / component", "text"], ["sourceMachineName", "PDF machine", "text"], ["shift", "Shift", "text"],
   ["processType", "Process", "text"], ["colour", "Colour", "text"], ["printSpec", "Print specification", "text"],
@@ -64,6 +66,7 @@ const effectiveJobCard = (entry) => entry.jobCardNumber || entry.autoReadiness?.
 const effectiveMachine = (entry) => entry.sourceMachineName || entry.machineName || "";
 const displayMachine = (entry) => effectiveMachine(entry) || "Machine not captured";
 const normalizedText = (value) => String(value || "").trim().toLocaleLowerCase();
+const displayModel = (value) => value === "gpt-5.6-luna" ? "GPT-5.6 Luna" : String(value || "Not configured");
 
 function matchesConfidence(entry, filter) {
   const confidence = Number(entry.extractionConfidence) || 0;
@@ -85,11 +88,15 @@ async function jsonCall(url, options) {
 }
 
 export default function Dashboard() {
+  const router = useRouter();
   const [data, setData] = useState(initial);
+  const [activeView, setActiveView] = useState("overview");
+  const [selectedFileId, setSelectedFileId] = useState("");
   const [driveLink, setDriveLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [loginOpen, setLoginOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [selected, setSelected] = useState(null);
@@ -109,6 +116,7 @@ export default function Dashboard() {
   const readinessRunning = useRef(false);
   const [cards, setCards] = useState([]);
   const [options, setOptions] = useState({ card: null, operations: [], machines: [] });
+  const [skillsDraft, setSkillsDraft] = useState(null);
 
   const refresh = useCallback(async () => {
     const body = await jsonCall("/api/imports", { cache: "no-store" });
@@ -147,8 +155,10 @@ export default function Dashboard() {
     let active = true;
     const googleResult = new URLSearchParams(window.location.search).get("google");
     const googleMessages = {
-      connected: "Google Drive connected successfully.", denied: "Google Drive permission was not granted.",
-      "config-error": "Google OAuth configuration incomplete hai.", "callback-error": "Google sign-in complete nahi hua.",
+      connected: "Google Drive is now connected for every device.", denied: "Google Drive permission was not granted.",
+      "config-error": "Google OAuth configuration is incomplete.", "callback-error": "Google sign-in could not be completed.",
+      "erp-required": "Sign in to Paras ERP before configuring Google Drive.",
+      "admin-required": "Only a configured ERP administrator can manage the shared Google Drive connection.",
     };
     if (googleMessages[googleResult]) {
       queueMicrotask(() => { if (active) setMessage(googleMessages[googleResult]); });
@@ -191,13 +201,13 @@ export default function Dashboard() {
   }
 
   function processNext() {
-    const next = data.files.find((file) => file.status === "QUEUED" || file.status === "FAILED");
-    if (!next) return setMessage("Extraction ke liye queued PDF nahi hai.");
+    const next = data.files.find((file) => file.status === "QUEUED");
+    if (!next) return setMessage("No queued PDF is available for extraction.");
     run(`/api/imports/${next.id}/extract`, { method: "POST" }).catch(() => {});
   }
 
   function reextractFile(file) {
-    const confirmed = window.confirm(`Re-extract ${file.name}?\n\nOpenAI tokens use honge. Pending/rejected rows replace hongi; matched, sending, verification-required aur saved ERP rows preserve rahengi.`);
+    const confirmed = window.confirm(`Re-extract ${file.name}?\n\nThis will use OpenAI tokens. Pending and rejected rows will be replaced; matched, sending, verification-required, and saved ERP rows will be preserved.`);
     if (!confirmed) return;
     run(`/api/imports/${file.id}/extract`, {
       method: "POST",
@@ -206,14 +216,25 @@ export default function Dashboard() {
     }).catch(() => {});
   }
 
+  function saveSkills(event) {
+    event.preventDefault();
+    run("/api/workspace-skills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(skillsDraft || data.skills || emptySkills),
+    }).then(() => setSkillsDraft(null)).catch(() => {});
+  }
+
   async function sendOtp() {
     await run("/api/erp/auth/send-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone }) });
   }
 
   async function verifyOtp() {
+    const needsGoogleSetup = configured.erpAdmin && configured.googleOAuth && !configured.googleConnected && !configured.driveAuth;
     await run("/api/erp/auth/verify-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ otp }) });
     setOtp("");
     setLoginOpen(false);
+    if (needsGoogleSetup) router.push("/api/auth/google");
   }
 
   function openReview(sourceEntry) {
@@ -238,9 +259,9 @@ export default function Dashboard() {
 
   async function findCards(source = draft, filename = selected?.fileName) {
     const lookup = String(source.jobNumber || source.jobNameSearch || source.jobName || "").trim();
-    if (!lookup) return setMessage("PDF Job No. ya Job Name enter karein.");
+    if (!lookup) return setMessage("Enter a PDF Job No. or Job Name.");
     setBusy(true);
-    setCardSearchMessage(`ERP mein “${lookup}” ke closest Job Cards search ho rahe hain…`);
+    setCardSearchMessage(`Searching ERP for Job Cards closest to “${lookup}”…`);
     try {
       const params = new URLSearchParams({ search: lookup });
       if (source.jobName) params.set("jobName", source.jobName);
@@ -252,10 +273,10 @@ export default function Dashboard() {
       const body = await jsonCall(`/api/erp/job-cards?${params.toString()}`, { cache: "no-store" });
       setCards(body.cards);
       const resultMessage = body.jobNameMatchScore
-        ? `${body.cards.length} ERP candidates ${body.matchMethod?.startsWith("ai") ? "OpenAI" : "backend text matching"} se compare hue. Closest Job Name match ${body.jobNameMatchScore}% hai${body.autoSelected ? " aur review ke liye select hua" : "—confidence kam hone ke kaaran auto-select nahi hua"}.${body.matchReason ? ` ${body.matchReason}` : ""}`
+        ? `${body.cards.length} ERP candidates were compared using ${body.matchMethod?.startsWith("ai") ? "OpenAI" : "backend text matching"}. The closest Job Name match is ${body.jobNameMatchScore}%${body.autoSelected ? " and was selected for review" : "—confidence was too low for automatic selection"}.${body.matchReason ? ` ${body.matchReason}` : ""}`
         : body.cards.length
-          ? `${body.cards.length} ERP Job Card candidates mile; closest strong match nahi mila, manually select karein.`
-          : `ERP Job Card candidate nahi mila${body.searchedTerms?.length ? ` (searched: ${body.searchedTerms.join(", ")})` : ""}.${body.aiNote ? ` ${body.aiNote}` : ""}`;
+          ? `${body.cards.length} ERP Job Card candidates were found, but no strong unique match was available. Select one manually.`
+          : `No ERP Job Card candidate was found${body.searchedTerms?.length ? ` (searched: ${body.searchedTerms.join(", ")})` : ""}.${body.aiNote ? ` ${body.aiNote}` : ""}`;
       setMessage(resultMessage);
       setCardSearchMessage(resultMessage);
       const exactJc = source.jobNumber ? body.cards.filter((card) => String(card.jobCardNumber) === String(source.jobNumber)) : [];
@@ -280,8 +301,8 @@ export default function Dashboard() {
       const body = await jsonCall(`/api/erp/job-cards/${jobCardNumber}/options`, { cache: "no-store" });
       setOptions(body);
       setDraft((value) => {
-        const operation = chooseOperation(body.operations, { ...source, filename });
-        const machine = chooseMachine(body.machines, source.sourceMachineName);
+        const operation = chooseOperation(body.operations, { ...source, filename, operationAliases: data.skills?.operationAliases, machineAliases: data.skills?.machineAliases });
+        const machine = chooseMachine(body.machines, source.sourceMachineName, data.skills?.machineAliases);
         return {
           ...value,
           jobCardNumber: String(jobCardNumber),
@@ -296,12 +317,12 @@ export default function Dashboard() {
   async function confirmMatch(warningAccepted = false) {
     const failReview = (text) => { setMessage(text); setReviewError(text); };
     setReviewError("");
-    if (!configured.erpLoggedIn) return failReview("Paras ERP login required hai. Review close karke ERP login karein.");
-    if (!draft.jobCardNumber) return failReview("ERP Job Card select karein.");
-    if (!draft.selectedOperationId) return failReview("ERP operation select karein.");
-    if (!draft.actualMachineId) return failReview("Actual machine select karein.");
-    if (!draft.quantity || Number(draft.quantity) <= 0) return failReview("Completed quantity zero se zyada honi chahiye.");
-    if ((draft.reviewNote || "").trim().length < 8) return failReview("Source verification note minimum 8 characters ka likhein.");
+    if (!configured.erpLoggedIn) return failReview("Paras ERP sign-in is required. Close this review and sign in to ERP.");
+    if (!draft.jobCardNumber) return failReview("Select an ERP Job Card.");
+    if (!draft.selectedOperationId) return failReview("Select an ERP operation.");
+    if (!draft.actualMachineId) return failReview("Select the actual machine.");
+    if (!draft.quantity || Number(draft.quantity) <= 0) return failReview("Completed quantity must be greater than zero.");
+    if ((draft.reviewNote || "").trim().length < 8) return failReview("Enter a source verification note of at least 8 characters.");
     const numberOrNull = (value) => value === "" || value == null ? null : Number(value);
     const payload = {
       ...Object.fromEntries(editableFields.map(([key, , type]) => [key, type === "number" ? numberOrNull(draft[key]) : (draft[key] || null)])),
@@ -324,6 +345,8 @@ export default function Dashboard() {
   }
 
   const configured = data.configured || {};
+  const displayedSkills = skillsDraft || data.skills || emptySkills;
+  const maxExtractionAttempts = Number(configured.maxExtractionAttempts) || 3;
   const entryStats = {
     review: data.entries.filter((entry) => !entry.status || entry.status === "PENDING_REVIEW").length,
     matched: data.entries.filter((entry) => entry.status === "MATCHED").length,
@@ -367,6 +390,10 @@ export default function Dashboard() {
     jobCards: new Set(filteredEntries.map(effectiveJobCard).filter(Boolean).map(String)).size,
     lowConfidence: filteredEntries.filter((entry) => (Number(entry.extractionConfidence) || 0) < 75).length,
   };
+  const selectedQueueFile = data.files.find((file) => file.id === selectedFileId) || data.files[0] || null;
+  const selectedQueueEntries = selectedQueueFile
+    ? data.entries.filter((entry) => entry.fileId === selectedQueueFile.id)
+    : [];
   const filtersActive = readinessFilter !== "all" || jobCardFilter || machineFilter || processFilter || fileFilter || confidenceFilter !== "all" || entrySearch;
   const clearFilters = () => {
     setReadinessFilter("all");
@@ -380,48 +407,81 @@ export default function Dashboard() {
 
   return (
     <div className="shell">
-      <header className="topbar"><div className="topbar-inner">
-        <div><p className="eyebrow">Paras / production desk</p><h1>Register se verified ERP record.</h1><p className="topbar-copy">Drive PDF extract karo, source row ko live ERP operation se match karo, phir audited production completion save karo.</p></div>
-        <div className="connection">
-          <div><span className={`dot ${configured.mongodb ? "on" : ""}`} />MongoDB {configured.mongodb ? "connected" : "key required"}</div>
-          <div><span className={`dot ${configured.openai ? "on" : ""}`} />OpenAI {configured.openai ? "configured" : "key required"}</div>
-          <div><span className={`dot ${configured.googleConnected || configured.driveAuth ? "on" : ""}`} />Drive {configured.googleConnected ? "connected" : configured.driveAuth ? "enabled" : "not connected"}</div>
-          <div><span className={`dot ${configured.erpLoggedIn ? "on" : ""}`} />Paras ERP {configured.erpLoggedIn ? "WhatsApp verified" : "login required"}</div>
-        </div>
-      </div></header>
+      <aside className="app-sidebar">
+        <div className="sidebar-brand"><span className="brand-mark">P</span><span><b>Paras Offset</b><small>Production desk</small></span></div>
+        <nav className="sidebar-nav" aria-label="Workspace navigation">
+          <p>Workspace</p>
+          <button className={activeView === "overview" ? "active" : ""} onClick={() => setActiveView("overview")}><span className="nav-icon">⌂</span><span>Overview</span></button>
+          <button className={activeView === "queue" ? "active" : ""} onClick={() => setActiveView("queue")}><span className="nav-icon">▤</span><span>Documents</span><b>{data.files.length}</b></button>
+          <button className={activeView === "mapping" ? "active" : ""} onClick={() => setActiveView("mapping")}><span className="nav-icon">✓</span><span>ERP mapping</span><b>{entryStats.review}</b></button>
+          <p>Workspace setup</p>
+          <button className={activeView === "connections" ? "active" : ""} onClick={() => setActiveView("connections")}><span className="nav-icon">⚙</span><span>Connections</span></button>
+          <button className={activeView === "skills" ? "active" : ""} onClick={() => setActiveView("skills")}><span className="nav-icon">✦</span><span>Skills</span></button>
+          {configured.erpAdmin ? <button onClick={() => setAdminOpen(true)}><span className="nav-icon">A</span><span>Admin panel</span></button> : null}
+        </nav>
+        <div className="sidebar-user"><span className="user-avatar">{configured.erpAdmin ? "A" : "P"}</span><span><b>{configured.erpAdmin ? "Workspace admin" : "Production user"}</b><small>{configured.erpLoggedIn ? "ERP verified" : "Not signed in"}</small></span>{configured.erpLoggedIn ? <button onClick={() => run("/api/erp/auth/logout", { method: "POST" }).catch(() => {})}>Sign out</button> : <button onClick={() => setLoginOpen(true)}>Sign in</button>}</div>
+      </aside>
 
+      <div className="workspace-shell">
       <main className="main">
-        <div className="notice" role="status">{message}</div>
-        <section className="workflow-stats">
-          <div><span>Needs review</span><b>{entryStats.review}</b></div><div><span>Matched</span><b>{entryStats.matched}</b></div>
-          <div><span>Verify</span><b>{entryStats.verify}</b></div><div><span>Saved in ERP</span><b>{entryStats.saved}</b></div>
-        </section>
+        {message ? <div className="notice" role="status" aria-live="polite"><span className="notice-icon">i</span><span>{message}</span></div> : null}
+        {activeView === "overview" ? <><section className="overview-hero"><div><p className="section-kicker">Production operations</p><h1>Your production workspace</h1><p>Convert Drive PDFs into structured production rows, validate them against live ERP data, and save audited completion records.</p><div className="hero-actions"><button className="btn" onClick={() => setActiveView("queue")}>Open documents</button><button className="btn secondary" onClick={() => setActiveView("mapping")}>Review ERP mapping</button></div></div></section><section className="workflow-stats">
+          <div><span>Needs review</span><b>{entryStats.review}</b><small>Awaiting confirmation</small></div><div><span>Matched</span><b>{entryStats.matched}</b><small>Ready for ERP</small></div>
+          <div><span>Verify</span><b>{entryStats.verify}</b><small>Check write status</small></div><div><span>Saved in ERP</span><b>{entryStats.saved}</b><small>Completed records</small></div>
+        </section><section className="overview-grid"><button onClick={() => setActiveView("queue")}><span className="overview-icon">▤</span><span><strong>Document queue</strong><small>{data.files.length} source PDFs · {data.stats.queued} waiting</small></span><b>→</b></button><button onClick={() => setActiveView("mapping")}><span className="overview-icon">✓</span><span><strong>ERP mapping</strong><small>{entryStats.review} rows need review</small></span><b>→</b></button><button onClick={() => setActiveView("connections")}><span className="overview-icon">⚙</span><span><strong>Connections</strong><small>{configured.googleConnected || configured.driveAuth ? "Drive ready" : "Drive setup required"} · {configured.openai ? "AI ready" : "AI unavailable"}</small></span><b>→</b></button></section></> : null}
 
-        <div className="grid">
-          <section className="card"><div className="card-head"><div><h2>Connections & source</h2><p>Drive PDF and Paras Offset ERP</p></div><span className="pill">STEP 01</span></div>
+        {activeView === "connections" ? <div className="view-panel connections-view">
+          <section className="card source-card"><div className="card-head"><div><p className="section-kicker">Step 01</p><h2>Source & connections</h2><p>Connect once, then scan a Drive PDF or folder.</p></div><span className="step-badge">01</span></div>
             <div className="body">
-              <div className="connection-actions">
-                {configured.googleOAuth ? configured.googleConnected
-                  ? <button type="button" className="btn secondary" disabled={busy} onClick={() => run("/api/auth/google/disconnect", { method: "POST" }).catch(() => {})}>Disconnect Drive</button>
-                  : <a className="btn" href="/api/auth/google">Connect Google Drive</a> : null}
-                {configured.erpLoggedIn
-                  ? <><button className="btn secondary" disabled={busy} onClick={() => run("/api/erp/test", { cache: "no-store" }).catch(() => {})}>Test ERP</button><button className="btn secondary" disabled={busy} onClick={() => run("/api/erp/auth/logout", { method: "POST" }).catch(() => {})}>ERP logout</button></>
-                  : <button className="btn" disabled={busy || !configured.erpAuth} onClick={() => setLoginOpen(true)}>Paras Offset login</button>}
+              <div className="access-panel">
+                <div className="service-row">
+                  <div className="service-identity"><span className="service-mark erp-mark">P</span><span><strong>Paras ERP</strong><small>{configured.erpLoggedIn ? "WhatsApp session verified" : "One login unlocks the complete production workspace"}</small></span></div>
+                  {configured.erpLoggedIn
+                    ? <div className="service-actions"><span className="connected-badge"><i className="dot on" />Verified</span>{configured.erpAdmin ? <button className="text-action admin-action" onClick={() => setAdminOpen(true)}>Admin panel</button> : null}<button className="text-action" disabled={busy} onClick={() => run("/api/erp/test", { cache: "no-store" }).catch(() => {})}>Test</button><button className="text-action" disabled={busy} onClick={() => run("/api/erp/auth/logout", { method: "POST" }).catch(() => {})}>Sign out</button></div>
+                    : <button className="btn compact-btn" disabled={busy || !configured.erpAuth} onClick={() => setLoginOpen(true)}>Sign in to ERP</button>}
+                </div>
+                <div className="linked-services" aria-label="Automatically connected services">
+                  <div><span className="service-mark google-mark">G</span><span><small>Google Drive</small><b>{configured.googleConnected || configured.driveAuth ? "Shared by admin" : configured.erpAdmin ? "Connect your Drive once" : configured.erpLoggedIn ? "Waiting for admin" : "Available after ERP login"}</b></span>{configured.erpAdmin && !configured.googleConnected && !configured.driveAuth ? <a className="mini-setup-btn" href="/api/auth/google">Connect</a> : <i className={`dot ${configured.googleConnected || configured.driveAuth ? "on" : ""}`} />}</div>
+                  <div><span className="service-mark openai-mark">AI</span><span><small>OpenAI</small><b>{configured.openai ? displayModel(configured.model) : "API key required"}</b></span><i className={`dot ${configured.openai ? "on" : ""}`} /></div>
+                </div>
               </div>
-              {!configured.erpAuth || !configured.erpSchedule ? <p className="warning">ERP keys missing: `.env.local` mein ERP_AUTH_SERVICE_KEY aur ERP_SCHEDULE_API_KEY add karein.</p> : null}
-              <form onSubmit={scan}><label className="label" htmlFor="driveLink">Google Drive PDF/folder link</label><input id="driveLink" className="input" value={driveLink} onChange={(event) => setDriveLink(event.target.value)} placeholder="https://drive.google.com/drive/folders/…" required /><button className="btn full" disabled={busy}>{busy ? "Working…" : "Scan Drive link"}</button></form>
-              <div className="steps"><div className="step"><span className="step-no">1</span><span><strong>Extract</strong>PDF rows MongoDB review queue mein aati hain.</span></div><div className="step"><span className="step-no">2</span><span><strong>Map</strong>Job Card, operation aur actual machine confirm hote hain.</span></div><div className="step"><span className="step-no">3</span><span><strong>Save</strong>ERP write attempt tag se verify hota hai.</span></div></div>
+              {!configured.erpAuth || !configured.erpSchedule ? <p className="warning">ERP keys are missing. Add ERP_AUTH_SERVICE_KEY and ERP_SCHEDULE_API_KEY to `.env.local`.</p> : null}
+              {!configured.erpAdminConfigured ? <p className="warning">Administrator setup is pending. Add the administrator WhatsApp number, including country code, to ERP_ADMIN_PHONES in `.env.local`.</p> : null}
+              <form className="source-form" onSubmit={scan}><label className="label" htmlFor="driveLink">Google Drive link</label><div className="input-action"><input id="driveLink" className="input" value={driveLink} onChange={(event) => setDriveLink(event.target.value)} placeholder="Paste a PDF or folder link" required disabled={!configured.erpLoggedIn} /><button className="btn" disabled={busy || !configured.erpLoggedIn || !(configured.googleConnected || configured.driveAuth)}>{busy ? "Scanning…" : "Scan PDFs"}</button></div><p className="help">{configured.erpLoggedIn ? "Supports a single PDF or up to 500 PDFs inside one folder." : "Sign in to Paras ERP to unlock Drive scanning."}</p></form>
+              <div className="steps"><div className="step"><span className="step-no">1</span><span><strong>Extract</strong>Read the PDF into a structured review queue.</span></div><div className="step"><span className="step-no">2</span><span><strong>Validate</strong>Confirm the Job Card, operation, quantity, and machine.</span></div><div className="step"><span className="step-no">3</span><span><strong>Save</strong>Write to ERP with verification and an audit trail.</span></div></div>
             </div>
           </section>
+        </div> : null}
 
-          <section className="card"><div className="card-head"><div><h2>PDF extraction queue</h2><p>Ek action mein ek bounded PDF</p></div><div className="toolbar"><button className="btn secondary" disabled={busy} onClick={() => refresh().catch((error) => setMessage(error.message))}>Refresh</button><button className="btn" disabled={busy || !configured.mongodb || !configured.openai} onClick={processNext}>Process next PDF</button></div></div>
-            <div className="body import-json-action"><button className="btn secondary full" disabled={busy || !configured.mongodb} onClick={() => run("/api/imports/pre-extracted", { method: "POST" }).catch(() => {})}>Import supplied JSON (no AI)</button><p className="sub">Renamed Drive PDFs scan karne ke baad 152 verified rows directly load karein. OpenAI tokens use nahi honge.</p></div>
+        {activeView === "skills" ? <section className="card view-panel skills-view">
+          <div className="card-head"><div><p className="section-kicker">Workspace setup</p><h2>PDF and ERP matching skills</h2><p>Teach the workspace how to read recurring document layouts and match ERP terminology.</p></div><span className="step-badge">AI</span></div>
+          <form className="skills-form" onSubmit={saveSkills}>
+            <div className="skill-card">
+              <div className="skill-heading"><span className="skill-number">01</span><div><h3>Document reading skill</h3><p>Applied to GPT-5.6 Luna during PDF extraction. Add stable rules about page headers, row boundaries, dates, machines, quantities, or handwriting.</p></div></div>
+              <label>Reading instructions<textarea className="input textarea skill-textarea" value={displayedSkills.readingInstructions} disabled={!configured.erpAdmin} onChange={(event) => setSkillsDraft((value) => ({ ...(value || data.skills || emptySkills), readingInstructions: event.target.value }))} placeholder="Example: Read the machine from the top header and apply it to every row until the next machine header." /></label>
+            </div>
+            <div className="skill-card">
+              <div className="skill-heading"><span className="skill-number">02</span><div><h3>ERP matching skill</h3><p>Applied to AI candidate comparison and human-review recommendations. Matching remains conservative and never bypasses final confirmation.</p></div></div>
+              <label>Matching instructions<textarea className="input textarea skill-textarea" value={displayedSkills.matchingInstructions} disabled={!configured.erpAdmin} onChange={(event) => setSkillsDraft((value) => ({ ...(value || data.skills || emptySkills), matchingInstructions: event.target.value }))} placeholder="Example: Match the exact machine model first, then process, component, and reference." /></label>
+            </div>
+            <div className="skill-alias-grid">
+              <div className="skill-card compact-skill"><div className="skill-heading"><span className="skill-number">M</span><div><h3>Machine aliases</h3><p>One equivalent PDF and ERP machine name per line.</p></div></div><label>PDF name = ERP name<textarea className="input textarea alias-textarea" value={displayedSkills.machineAliases} disabled={!configured.erpAdmin} onChange={(event) => setSkillsDraft((value) => ({ ...(value || data.skills || emptySkills), machineAliases: event.target.value }))} placeholder={"Komori GL-37 = GL 37\nSM-102-10 = SM10P"} /></label></div>
+              <div className="skill-card compact-skill"><div className="skill-heading"><span className="skill-number">O</span><div><h3>Operation aliases</h3><p>Map the process written in the PDF to its ERP operation name.</p></div></div><label>PDF process = ERP operation<textarea className="input textarea alias-textarea" value={displayedSkills.operationAliases} disabled={!configured.erpAdmin} onChange={(event) => setSkillsDraft((value) => ({ ...(value || data.skills || emptySkills), operationAliases: event.target.value }))} placeholder={"Perfect Binding = Binding\nSpot U.V. = Spot UV"} /></label></div>
+            </div>
+            <div className="skills-footer"><div><strong>{configured.erpAdmin ? "Administrator editing enabled" : "Read-only workspace skill"}</strong><span>{configured.erpAdmin ? "New rules apply to future extraction and the next ERP readiness or review check." : "Only the configured workspace administrator can change shared production rules."}</span>{data.skills?.updatedAt ? <small>Last updated {new Date(data.skills.updatedAt).toLocaleString("en-IN")} by {data.skills.updatedBy || "workspace admin"}</small> : null}</div><button className="btn" type="submit" disabled={busy || !configured.erpAdmin}>Save and activate skills</button></div>
+          </form>
+        </section> : null}
+
+        {activeView === "queue" ? <section className="card queue-card view-panel"><div className="card-head"><div><p className="section-kicker">Extraction</p><h2>PDF processing queue</h2><p>Select a document to inspect its data and available actions.</p></div><div className="toolbar"><button className="btn secondary" disabled={busy} onClick={() => refresh().catch((error) => setMessage(error.message))}>Refresh</button><button className="btn" disabled={busy || !configured.erpLoggedIn || !configured.mongodb || !configured.openai} onClick={processNext}>Process next</button></div></div>
             <div className="stats"><div className="stat"><span>Queued</span><b>{data.stats.queued}</b></div><div className="stat"><span>Running</span><b>{data.stats.extracting}</b></div><div className="stat"><span>Extracted</span><b>{data.stats.extracted}</b></div><div className="stat"><span>Duplicate</span><b>{data.stats.duplicate || 0}</b></div><div className="stat"><span>Failed</span><b>{data.stats.failed}</b></div></div>
-            {data.files.length ? <div className="table-wrap"><table><thead><tr><th>PDF</th><th>Status</th><th>Rows</th><th>Actions</th></tr></thead><tbody>{data.files.map((file) => <tr key={file.id}><td><div className="file-name">{file.name}</div><div className="sub">{file.driveFileId}</div></td><td><span className={`pill ${file.status}`}>{file.status}</span>{file.error ? <div className="sub">{file.error}</div> : null}</td><td>{file.entryCount ?? "—"}</td><td>{file.status === "EXTRACTED" ? <button type="button" className="btn secondary compact-btn" disabled={busy || !configured.mongodb || !configured.openai} onClick={() => reextractFile(file)}>Re-extract Hindi</button> : <span className="sub">—</span>}</td></tr>)}</tbody></table></div> : <div className="empty"><b>No PDFs</b>Drive PDF ya folder scan karein.</div>}
-          </section>
-        </div>
+            {data.files.length ? <div className="queue-workspace">
+              <aside className="queue-master" aria-label="PDF files"><div className="queue-master-head"><span>Source PDFs</span><b>{data.files.length}</b></div><div className="queue-file-list">{data.files.map((file) => <button type="button" key={file.id} className={`queue-file ${selectedQueueFile?.id === file.id ? "active" : ""}`} onClick={() => setSelectedFileId(file.id)}><span className="queue-file-icon">PDF</span><span className="queue-file-copy"><strong>{file.name}</strong><small>{file.entryCount ?? 0} rows · {file.status.toLowerCase().replaceAll("_", " ")}</small></span><span className={`queue-status-dot ${file.status}`} /></button>)}</div></aside>
+              <section className="queue-detail">{selectedQueueFile ? <><div className="queue-detail-head"><div><span className="detail-kicker">Selected document</span><h3>{selectedQueueFile.name}</h3><p>{selectedQueueFile.driveFileId}</p></div><span className={`pill ${selectedQueueFile.status}`}>{selectedQueueFile.status}</span></div><div className="document-facts"><div><span>Extracted rows</span><b>{selectedQueueFile.entryCount ?? 0}</b></div><div><span>File size</span><b>{selectedQueueFile.size ? `${(Number(selectedQueueFile.size) / 1024 / 1024).toFixed(1)} MB` : "—"}</b></div><div><span>Last updated</span><b>{selectedQueueFile.updatedAt ? new Date(selectedQueueFile.updatedAt).toLocaleDateString("en-IN") : "—"}</b></div></div>{selectedQueueFile.error ? <div className="document-alert">{selectedQueueFile.error}</div> : null}<div className="document-actions"><a className="btn secondary compact-btn" href={`/api/imports/${selectedQueueFile.id}/pdf`} target="_blank" rel="noreferrer">Open PDF ↗</a>{selectedQueueFile.status === "QUEUED" ? <button className="btn compact-btn" disabled={busy || !configured.erpLoggedIn || !configured.openai} onClick={() => run(`/api/imports/${selectedQueueFile.id}/extract`, { method: "POST" }).catch(() => {})}>Process this PDF</button> : null}{selectedQueueFile.status === "FAILED" && Number(selectedQueueFile.attempts || 0) < maxExtractionAttempts ? <button className="btn compact-btn" disabled={busy || !configured.erpLoggedIn || !configured.openai} onClick={() => run(`/api/imports/${selectedQueueFile.id}/extract`, { method: "POST" }).catch(() => {})}>Retry PDF ({Number(selectedQueueFile.attempts || 0)}/{maxExtractionAttempts})</button> : null}{selectedQueueFile.status === "FAILED" && Number(selectedQueueFile.attempts || 0) >= maxExtractionAttempts ? <span className="retry-limit-note">Retry limit reached · review the source PDF</span> : null}{selectedQueueFile.status === "EXTRACTED" ? <button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn || !configured.openai} onClick={() => reextractFile(selectedQueueFile)}>Re-extract</button> : null}</div><div className="document-rows-head"><span>Extracted data</span><b>{selectedQueueEntries.length} visible rows</b></div>{selectedQueueEntries.length ? <div className="document-row-list">{selectedQueueEntries.slice(0, 8).map((entry) => <button type="button" key={entry.id} onClick={() => openReview(entry)}><span><strong>{entry.jobName || `Job ${entry.jobNumber || "—"}`}</strong><small>{entry.clientName || "Client not captured"} · {entry.processType || "Process pending"}</small></span><span>{entry.quantity ?? "—"} {entry.unit || ""}</span></button>)}</div> : <div className="detail-empty">No extracted rows available for this document yet.</div>}</> : null}</section>
+            </div> : <div className="empty"><b>No PDFs in the queue</b>Paste a Drive link to add source documents.</div>}
+            <div className="import-json-action"><div><strong>Already have verified extraction data?</strong><p className="sub">Load the supplied JSON without using OpenAI tokens.</p></div><button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn || !configured.mongodb} onClick={() => run("/api/imports/pre-extracted", { method: "POST" }).catch(() => {})}>Import JSON</button></div>
+          </section> : null}
 
-        <section className="card entries"><div className="card-head"><div><h2>Extracted rows → ERP mapping</h2><p>ERP login ke baad automatic read-only readiness check; final human review required hai.</p></div><div className="readiness-controls"><span className="pill EXTRACTED">STEP 02–03</span><button className="btn secondary compact-btn" disabled={readinessBusy || !configured.erpLoggedIn} onClick={() => runReadiness()}>{readinessBusy ? "Checking…" : "Run ERP readiness"}</button></div></div>
+        {activeView === "mapping" ? <section className="card entries view-panel"><div className="card-head"><div><h2>Extracted rows → ERP mapping</h2><p>Automatic read-only readiness checks run after ERP sign-in; final human review is required.</p></div><div className="readiness-controls"><span className="pill EXTRACTED">STEP 02–03</span><button className="btn secondary compact-btn" disabled={readinessBusy || !configured.erpLoggedIn} onClick={() => runReadiness()}>{readinessBusy ? "Checking…" : "Run ERP readiness"}</button></div></div>
           <div className="readiness-summary">
             <button type="button" className={readinessFilter === "ready" ? "active" : ""} onClick={() => setReadinessFilter((value) => value === "ready" ? "all" : "ready")}><span>Ready to entry</span><b>{readinessStats.ready}</b></button>
             <button type="button" className={readinessFilter === "warning" ? "active" : ""} onClick={() => setReadinessFilter((value) => value === "warning" ? "all" : "warning")}><span>Warnings</span><b>{readinessStats.warning}</b></button>
@@ -453,29 +513,32 @@ export default function Dashboard() {
               <div className="row-remark">{readiness.detail}</div>
               <div className="row-actions">{entry.status !== "DUPLICATE" ? <button className="btn secondary" onClick={() => openReview(entry)}>Review</button> : null}{entry.status === "MATCHED" ? <button className="btn" disabled={busy || !configured.erpLoggedIn} onClick={() => run(`/api/entries/${entry.id}/save`, { method: "POST" }).catch(() => {})}>Save to ERP</button> : null}{["SENDING", "VERIFICATION_REQUIRED"].includes(entry.status) ? <button className="btn" disabled={busy} onClick={() => run(`/api/entries/${entry.id}/verify`, { method: "POST" }).catch(() => {})}>Verify ERP</button> : null}</div>
             </article>; })}
-          </div> : <div className="empty"><b>{data.entries.length ? "No matching rows" : "No extracted rows"}</b>{data.entries.length ? "Filters change ya clear karein." : "Queued PDF process karne ke baad rows yahan milengi."}</div>}
-        </section>
+          </div> : <div className="empty"><b>{data.entries.length ? "No matching rows" : "No extracted rows"}</b>{data.entries.length ? "Change or clear the filters." : "Process a queued PDF to see extracted rows here."}</div>}
+        </section> : null}
       </main>
+      </div>
 
-      {loginOpen ? <div className="modal-backdrop"><section className="modal small-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Paras Offset WhatsApp login</h2><p>ERP identity verify karein</p></div><button className="close" onClick={() => setLoginOpen(false)}>×</button></div><div className="modal-body"><label className="label">WhatsApp number with country code</label><input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="919876543210" /><button className="btn full" disabled={busy} onClick={() => sendOtp().catch(() => {})}>Send OTP</button><label className="label spaced">OTP</label><input className="input" value={otp} onChange={(event) => setOtp(event.target.value)} inputMode="numeric" maxLength={8} /><button className="btn full" disabled={busy} onClick={() => verifyOtp().catch(() => {})}>Verify login</button></div></section></div> : null}
+      {adminOpen && configured.erpAdmin ? <div className="modal-backdrop"><section className="modal small-modal admin-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Workspace admin</h2><p>Manage shared integrations</p></div><button className="close" onClick={() => setAdminOpen(false)}>×</button></div><div className="modal-body"><div className="admin-service"><div className="service-identity"><span className="service-mark google-mark">G</span><span><strong>Shared Google Drive</strong><small>Every ERP user can use the Drive connection approved by an administrator.</small></span></div><span className={`connected-badge ${configured.googleConnected || configured.driveAuth ? "" : "muted"}`}><i className={`dot ${configured.googleConnected || configured.driveAuth ? "on" : ""}`} />{configured.googleConnected || configured.driveAuth ? "Connected" : "Setup required"}</span></div><a className="btn full" href="/api/auth/google">{configured.googleConnected ? "Replace Drive account" : "Connect shared Drive"}</a><div className="admin-service"><div className="service-identity"><span className="service-mark openai-mark">AI</span><span><strong>OpenAI extraction</strong><small>Server API key · {displayModel(configured.model)}</small></span></div><span className={`connected-badge ${configured.openai ? "" : "muted"}`}><i className={`dot ${configured.openai ? "on" : ""}`} />{configured.openai ? "Ready" : "Key required"}</span></div><p className="admin-footnote">After Drive is authorized once, its token is stored in encrypted form in MongoDB. Regular users do not need to sign in to Google.</p></div></section></div> : null}
+
+      {loginOpen ? <div className="modal-backdrop"><section className="modal small-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Production workspace login</h2><p>Verify your Paras ERP identity</p></div><button className="close" onClick={() => setLoginOpen(false)}>×</button></div><div className="modal-body"><div className="login-note"><b>One secure login</b><span>After ERP verification, the administrator-approved Google Drive connection and {displayModel(configured.model)} will be ready for the workspace automatically.</span></div><label className="label">WhatsApp number with country code</label><input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="919876543210" /><button className="btn full" disabled={busy} onClick={() => sendOtp().catch(() => {})}>Send OTP</button><label className="label spaced">OTP</label><input className="input" value={otp} onChange={(event) => setOtp(event.target.value)} inputMode="numeric" maxLength={8} /><button className="btn full" disabled={busy} onClick={() => verifyOtp().catch(() => {})}>Verify & open workspace</button></div></section></div> : null}
 
       {selected ? <div className="modal-backdrop"><section className="modal review-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Compare PDF line with ERP</h2><p>{selected.fileName} · Page {selected.page} · {selected.sourceRow}</p></div><button className="close" onClick={() => setSelected(null)}>×</button></div>
         <div className="review-grid">
-          <section className="review-pane source-pane"><div className="pane-heading"><h3>1. Source PDF page</h3><a className="source-link" target="_blank" rel="noreferrer" href={`/api/imports/${selected.fileId}/pdf#page=${selected.page}`}>Open ↗</a></div><PdfPageViewer url={`/api/imports/${selected.fileId}/pdf`} pageNumber={selected.page} title={`${selected.fileName} page ${selected.page}`} /><p className="page-hint">Showing PDF page {selected.page}. Mobile par page app ke andar render hota hai; Open se original PDF khol sakte hain.</p></section>
+          <section className="review-pane source-pane"><div className="pane-heading"><h3>1. Source PDF page</h3><a className="source-link" target="_blank" rel="noreferrer" href={`/api/imports/${selected.fileId}/pdf#page=${selected.page}`}>Open ↗</a></div><PdfPageViewer url={`/api/imports/${selected.fileId}/pdf`} pageNumber={selected.page} title={`${selected.fileName} page ${selected.page}`} /><p className="page-hint">Showing PDF page {selected.page}. On mobile, the page is rendered inside the app; use Open to view the original PDF.</p></section>
           <section className="review-pane extraction-pane"><h3>2. PDF extracted data</h3><pre className="evidence">{selected.originalSource?.rawText || selected.rawText}</pre><div className="form-grid">{extractionFields.map(([key, label, type]) => <label key={key}>{label}<input className="input" type={type} step={type === "number" ? "any" : undefined} value={draft[key] ?? ""} onChange={(event) => setDraft((value) => ({ ...value, [key]: event.target.value }))} /></label>)}</div></section>
           <section className="review-pane erp-pane"><div className="pane-heading"><h3>3. ERP completion</h3><button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn} onClick={() => findCards()}>Find Job Card</button></div><label>ERP Job Card<select className="input" value={draft.jobCardNumber || ""} onChange={(event) => { const jobCardNumber = event.target.value; const source = { ...draft, jobCardNumber, selectedOperationId: "", actualMachineId: "" }; setDraft(source); loadOptions(jobCardNumber, source); }}><option value="">Select Job Card</option>{cards.map((card) => <option key={card.jobCardNumber} value={card.jobCardNumber}>JC {card.jobCardNumber} · Job {card.jobNumber || "—"} · {card.clientName} · {card.jobName}</option>)}</select>{cardSearchMessage ? <span className={`field-help search-feedback ${cards.length ? "found" : ""}`}>{cardSearchMessage}</span> : null}</label>
             {options.card ? <div className="erp-summary">JC {options.card.jobCardNumber} · Job {options.card.jobNumber || "—"}<br />{options.card.clientName} · {options.card.jobName}{selected.autoReadiness?.matchedBy === "job-name" ? <><br /><strong>Suggested from Job Name · {selected.autoReadiness.jobNameMatchScore}% text match — please confirm</strong></> : null}</div> : null}
-            <label>ERP operation {draft.processType ? <span className="auto-note">From PDF: {draft.processType}</span> : processFromFilename(selected.fileName) ? <span className="auto-note">Auto: {processFromFilename(selected.fileName)} from filename</span> : null}<select className="input" disabled={!draft.jobCardNumber || !options.operations.length} value={draft.selectedOperationId || ""} onChange={(event) => setDraft((value) => ({ ...value, selectedOperationId: event.target.value }))}><option value="">{draft.jobCardNumber ? "Select exact operation" : "Select Job Card first"}</option>{options.operations.map((operation) => <option key={operation.operationId} value={operation.operationId}>{operation.operationName} · {operation.component || "—"} · {operation.machineName || "—"} · pending {operation.pendingQty ?? "?"} {operation.unit}</option>)}</select>{!draft.jobCardNumber ? <span className="field-help">Job Card match/select hone ke baad PDF header process se operation auto-select hogi.</span> : null}</label>
+            <label>ERP operation {draft.processType ? <span className="auto-note">From PDF: {draft.processType}</span> : processFromFilename(selected.fileName) ? <span className="auto-note">Auto: {processFromFilename(selected.fileName)} from filename</span> : null}<select className="input" disabled={!draft.jobCardNumber || !options.operations.length} value={draft.selectedOperationId || ""} onChange={(event) => setDraft((value) => ({ ...value, selectedOperationId: event.target.value }))}><option value="">{draft.jobCardNumber ? "Select exact operation" : "Select Job Card first"}</option>{options.operations.map((operation) => <option key={operation.operationId} value={operation.operationId}>{operation.operationName} · {operation.component || "—"} · {operation.machineName || "—"} · pending {operation.pendingQty ?? "?"} {operation.unit}</option>)}</select>{!draft.jobCardNumber ? <span className="field-help">After a Job Card is matched or selected, the operation is selected automatically from the PDF header process.</span> : null}</label>
             <label>Actual machine <span className="auto-note">From PDF header: {draft.sourceMachineName || "not read"}</span><select className="input" value={draft.actualMachineId || ""} onChange={(event) => setDraft((value) => ({ ...value, actualMachineId: event.target.value }))}><option value="">Select machine used</option>{options.machines.map((machine) => <option key={machine.id} value={machine.id}>{machine.name} (#{machine.id})</option>)}</select></label>
             <div className="completion-grid"><label>Completed Qty ({options.operations.find((operation) => String(operation.operationId) === String(draft.selectedOperationId))?.unit || draft.unit || "sheets"})<input className="input" type="number" step="any" value={draft.quantity ?? ""} onChange={(event) => setDraft((value) => ({ ...value, quantity: event.target.value }))} /></label><label>Operator<input className="input" value={draft.operator ?? ""} onChange={(event) => setDraft((value) => ({ ...value, operator: event.target.value }))} /></label></div>
             <label>Remarks<textarea className="input textarea remarks" value={draft.remarks || ""} onChange={(event) => setDraft((value) => ({ ...value, remarks: event.target.value }))} /></label>
-            <label>Source verification note<textarea className="input textarea" value={draft.reviewNote || ""} onChange={(event) => setDraft((value) => ({ ...value, reviewNote: event.target.value }))} placeholder="PDF page aur ERP selection verify karke note likhein (minimum 8 characters)" /></label>
-            <div className="safety-note">Match action live ERP values dobara padhega. Duplicate document aur identity mismatch block honge; high/pending quantity caution confirmation ke baad continue kar sakte hain.</div>
+            <label>Source verification note<textarea className="input textarea" value={draft.reviewNote || ""} onChange={(event) => setDraft((value) => ({ ...value, reviewNote: event.target.value }))} placeholder="Verify the PDF page and ERP selection, then enter a note of at least 8 characters" /></label>
+            <div className="safety-note">The match action reads the latest ERP values again. Duplicate documents and identity mismatches are blocked; quantity warnings require confirmation before you can continue.</div>
           </section>
         </div>
         <div className="modal-footer"><button className="btn danger" disabled={busy || Boolean(selected.attemptId)} onClick={() => run(`/api/entries/${selected.id}/reject`, { method: "POST" }, true).catch(() => {})}>Reject row</button>{reviewError ? <div className="modal-notice" role="alert">{reviewError}</div> : null}<div className="toolbar"><button className="btn secondary" onClick={() => setSelected(null)}>Close</button><button className="btn" disabled={busy || Boolean(selected.attemptId)} onClick={() => confirmMatch().catch(() => {})}>Confirm & match ERP</button></div></div>
       </section></div> : null}
-      {warningConfirmation ? <div className="warning-dialog-backdrop"><section className="warning-dialog" role="alertdialog" aria-modal="true" aria-labelledby="warning-title"><div className="warning-symbol">⚠</div><h2 id="warning-title">ERP caution</h2><p>Entry automatically reject nahi hogi. Neeche ki warning verify karke hi continue karein:</p><ul>{warningConfirmation.map((warning) => <li key={warning}>{warning}</li>)}</ul><div className="toolbar"><button className="btn secondary" disabled={busy} onClick={() => setWarningConfirmation(null)}>Go back</button><button className="btn warning-action" disabled={busy} onClick={() => { setWarningConfirmation(null); confirmMatch(true).catch(() => {}); }}>I checked — continue</button></div></section></div> : null}
+      {warningConfirmation ? <div className="warning-dialog-backdrop"><section className="warning-dialog" role="alertdialog" aria-modal="true" aria-labelledby="warning-title"><div className="warning-symbol">⚠</div><h2 id="warning-title">ERP caution</h2><p>The entry will not be rejected automatically. Review the warnings below before continuing:</p><ul>{warningConfirmation.map((warning) => <li key={warning}>{warning}</li>)}</ul><div className="toolbar"><button className="btn secondary" disabled={busy} onClick={() => setWarningConfirmation(null)}>Go back</button><button className="btn warning-action" disabled={busy} onClick={() => { setWarningConfirmation(null); confirmMatch(true).catch(() => {}); }}>I checked — continue</button></div></section></div> : null}
     </div>
   );
 }

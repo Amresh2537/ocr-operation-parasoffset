@@ -24,8 +24,8 @@ function unitKey(value) {
   return key;
 }
 
-function processKey(value) {
-  return processFamily(value);
+function processKey(value, operationAliases = "") {
+  return processFamily(value, operationAliases);
 }
 
 function referenceTokens(value) {
@@ -50,7 +50,7 @@ export function mapCandidates(operations, machines) {
   };
 }
 
-export function validateMatch(source, operation, machine) {
+export function validateMatch(source, operation, machine, skills = {}) {
   const errors = [];
   if (!validId(source.jobNumber) && !validId(source.jobCardNumber)) errors.push("PDF Job No. or Job Card No. is missing");
   if (!validId(source.jobCardNumber)) errors.push("Select an ERP Job Card");
@@ -61,8 +61,8 @@ export function validateMatch(source, operation, machine) {
   if (!machine) errors.push("Select a current actual machine");
   if (operation && !operation.unit) errors.push("Selected ERP operation has no quantity unit");
   if (source.unit && operation?.unit && unitKey(source.unit) !== unitKey(operation.unit)) errors.push("PDF quantity unit does not match the ERP operation unit");
-  if (source.sourceMachineName && machine && !machineNamesMatch(source.sourceMachineName, machine.name)) errors.push("Actual machine does not match the PDF page header");
-  if (source.processType && operation && processKey(source.processType) !== processKey(operation.operationName)) errors.push("PDF process does not match the ERP operation");
+  if (source.sourceMachineName && machine && !machineNamesMatch(source.sourceMachineName, machine.name, skills.machineAliases)) errors.push("Actual machine does not match the PDF page header");
+  if (source.processType && operation && processKey(source.processType, skills.operationAliases) !== processKey(operation.operationName, skills.operationAliases)) errors.push("PDF process does not match the ERP operation");
   const tokens = referenceTokens(source.reference);
   const target = compact(`${operation?.jobName || ""} ${operation?.component || ""}`);
   if (tokens.length && !tokens.some((token) => target.includes(token.toLowerCase()))) errors.push("PDF reference was not found in the ERP job/component");
@@ -72,7 +72,7 @@ export function validateMatch(source, operation, machine) {
 export function matchWarnings(source, operation) {
   if (!operation) return [];
   const warnings = [];
-  if (!validId(source.jobNumber)) warnings.push("PDF Job No. missing hai. Selected ERP Job Card ko Job Name aur source page se manually confirm karein.");
+  if (!validId(source.jobNumber)) warnings.push("The PDF Job No. is missing. Confirm the selected ERP Job Card manually using the Job Name and source page.");
   if (!Number.isFinite(operation.pendingQty)) return [...warnings, "ERP pending quantity is unavailable. Verify the quantity before continuing."];
   if (operation.pendingQty < source.quantity) {
     warnings.push(`Completed quantity ${source.quantity} exceeds ERP pending quantity ${operation.pendingQty}.`);

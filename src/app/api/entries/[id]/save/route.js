@@ -46,7 +46,7 @@ export async function POST(_request, { params }) {
     const completion = await findSavedCompletion(current);
     if (!completion) return Response.json({ message: `ERP HTTP ${response.code}. Entry verification required; duplicate resend is blocked.` });
     await db.collection("entries").updateOne({ _id: objectId }, { $set: { completionId: completion.id, status: "SAVED", updatedAt: new Date() }, $push: { events: { at: new Date(), status: "SAVED", message: "ERP completion and attempt tag verified." } } });
-    return Response.json({ message: `ERP mein save aur verify ho gaya. Completion ID: ${completion.id}` });
+    return Response.json({ message: `Saved and verified in ERP. Completion ID: ${completion.id}` });
   } catch (error) {
     if (db && objectId && attemptId) await db.collection("entries").updateOne({ _id: objectId }, { $set: { status: "VERIFICATION_REQUIRED", error: String(error.message || error).slice(0, 500), updatedAt: new Date() } });
     return errorResponse(error, 400);

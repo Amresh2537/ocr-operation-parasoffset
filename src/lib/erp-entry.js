@@ -1,6 +1,7 @@
 import "server-only";
 import { erpError, erpRequest } from "./erp";
 import { cardField, mapCandidates, matchWarnings, validateMatch, validId } from "./erp-mapping";
+import { getWorkspaceSkills } from "./workspace-skills";
 
 export async function liveSelection(source) {
   if (!validId(source.jobCardNumber)) throw new Error("Select a valid ERP Job Card.");
@@ -34,6 +35,7 @@ export async function verifySelectedCard(source) {
 }
 
 export async function assessCanonicalEntry(source) {
+  const skills = await getWorkspaceSkills();
   await verifySelectedCard(source);
   const { operation, machine } = await liveSelection(source);
   const canonical = {
@@ -44,7 +46,7 @@ export async function assessCanonicalEntry(source) {
     machineName: operation?.machineName || "",
     erpUnit: operation?.unit || "",
   };
-  const errors = validateMatch(canonical, operation, machine);
+  const errors = validateMatch(canonical, operation, machine, skills);
   if (errors.length) throw new Error(errors.join("; "));
   return { canonical, warnings: matchWarnings(canonical, operation) };
 }

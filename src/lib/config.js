@@ -11,7 +11,7 @@ export function publicConfig() {
     googleOAuth,
     erpAuth: Boolean(process.env.ERP_AUTH_SERVICE_KEY?.trim()),
     erpSchedule: Boolean(process.env.ERP_SCHEDULE_API_KEY?.trim()),
-    model: process.env.OPENAI_MODEL || "gpt-6-astra",
+    model: process.env.OPENAI_MODEL || "gpt-5.6-luna",
   };
 }
 

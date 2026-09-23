@@ -15,6 +15,6 @@ export async function POST(_request, { params }) {
       { $set: { status: "REJECTED", rejectionReason: "Rejected by reviewer.", updatedAt: now }, $push: { events: { at: now, status: "REJECTED", message: "Excluded by reviewer." } } },
     );
     if (!result.modifiedCount) throw new Error("Entry cannot be rejected after an ERP write attempt.");
-    return Response.json({ message: "Entry review queue se reject kar di gayi." });
+    return Response.json({ message: "The entry was rejected from the review queue." });
   } catch (error) { return errorResponse(error, 400); }
 }

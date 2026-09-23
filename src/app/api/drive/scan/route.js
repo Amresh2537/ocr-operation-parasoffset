@@ -4,6 +4,7 @@ import { database } from "@/lib/mongodb";
 import { errorResponse } from "@/lib/http";
 import { MAX_PDF_BYTES } from "@/lib/config";
 import { EXTRACTION_VERSION } from "@/lib/prompt";
+import { hasErpSession } from "@/lib/erp";
 
 export const runtime = "nodejs";
 
@@ -11,6 +12,7 @@ const requestSchema = z.object({ driveLink: z.string().url().max(1000) });
 
 export async function POST(request) {
   try {
+    if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
     const { driveLink } = requestSchema.parse(await request.json());
     const [db, driveFiles] = await Promise.all([database(), listDrivePdfs(driveLink)]);
     let added = 0;

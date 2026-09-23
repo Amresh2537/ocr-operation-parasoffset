@@ -4,6 +4,7 @@ import { cardField, mapCandidates, matchWarnings, validateMatch } from "@/lib/er
 import { chooseMachine, chooseOperation, jobNumberFromText, processFamily, rankJobCardsByName } from "@/lib/production-auto-match";
 import { searchErpJobCardsByName } from "@/lib/erp-job-search";
 import { errorResponse } from "@/lib/http";
+import { getWorkspaceSkills } from "@/lib/workspace-skills";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -21,13 +22,14 @@ const submissionKey = (entry) => `${comparisonKey(entry)}|${entry.workDate}`;
 export async function POST() {
   try {
     const db = await database();
+    const skills = await getWorkspaceSkills();
     const pendingFilter = {
       status: "PENDING_REVIEW",
       attemptId: { $exists: false },
       "autoReadiness.checkedAt": { $exists: false },
     };
     const entries = await db.collection("entries").find(pendingFilter).sort({ createdAt: -1 }).limit(40).toArray();
-    if (!entries.length) return Response.json({ message: "Sabhi pending rows ka readiness check complete hai.", checked: 0, remaining: 0 });
+    if (!entries.length) return Response.json({ message: "Readiness checks are complete for all pending rows.", checked: 0, remaining: 0 });
 
     const machinesResult = await erpRequest("GET", "/api/schedule/machines");
     if (machinesResult.code !== 200 || !Array.isArray(machinesResult.body)) throw erpError(machinesResult, "ERP machines read");
@@ -62,7 +64,7 @@ export async function POST() {
       try {
         const jobNameLookup = String(entry.jobNameSearch || entry.jobName || "").trim();
         const lookup = inferredJobNumber || jobNameLookup;
-        if (!lookup) throw new Error("PDF Job No. aur readable Job Name dono missing hain. Job Card manually select karein.");
+        if (!lookup) throw new Error("Both the PDF Job No. and a readable Job Name are missing. Select a Job Card manually.");
         const jobKey = `${inferredJobNumber ? "number" : "name"}:${lookup}`;
         if (!cardsCache.has(jobKey)) {
           if (inferredJobNumber) {
@@ -83,9 +85,9 @@ export async function POST() {
           })[0];
           card = closest?.nameScore >= 0.35 ? closest.card : null;
           jobNameMatchScore = closest ? Math.round(closest.score * 100) : null;
-          if (card) remarks.push(`PDF Job No. missing hai. Backend ne ${searchResult.terms.join(", ")} se ERP candidates compare karke closest Job Card suggest kiya (${jobNameMatchScore}% text match); human confirmation required.`);
+          if (card) remarks.push(`The PDF Job No. is missing. The backend compared ERP candidates using ${searchResult.terms.join(", ")} and suggested the closest Job Card (${jobNameMatchScore}% text match); human confirmation is required.`);
         }
-        if (!card) throw new Error(inferredJobNumber ? "Unique ERP Job Card automatically identify nahi hua." : "Job Name se unique, strong ERP Job Card match nahi mila. Manually select karein.");
+        if (!card) throw new Error(inferredJobNumber ? "A unique ERP Job Card could not be identified automatically." : "No unique, strong ERP Job Card match was found from the Job Name. Select one manually.");
         matchedBy = inferredJobNumber ? "job-number" : "job-name";
         jobCardNumber = Number(cardField(card, ["jobCardNumber", "jobCardNo", "id"]));
         if (!operationsCache.has(jobCardNumber)) {
@@ -94,10 +96,10 @@ export async function POST() {
           operationsCache.set(jobCardNumber, mapCandidates(result.body, []).operations);
         }
         const operations = operationsCache.get(jobCardNumber);
-        operation = chooseOperation(operations, { ...entry, filename: entry.fileName });
-        machine = chooseMachine(machines, entry.sourceMachineName);
-        const sameProcess = operations.filter((item) => processFamily(item.operationName) === processFamily(entry.processType));
-        if (!entry.reference && sameProcess.length > 1) remarks.push("Reference missing hai aur multiple ERP operations available hain.");
+        operation = chooseOperation(operations, { ...entry, filename: entry.fileName, operationAliases: skills.operationAliases, machineAliases: skills.machineAliases });
+        machine = chooseMachine(machines, entry.sourceMachineName, skills.machineAliases);
+        const sameProcess = operations.filter((item) => processFamily(item.operationName, skills.operationAliases) === processFamily(entry.processType, skills.operationAliases));
+        if (!entry.reference && sameProcess.length > 1) remarks.push("The reference is missing and multiple ERP operations are available.");
         const candidate = {
           ...entry,
           jobNumber: inferredJobNumber,
@@ -105,14 +107,14 @@ export async function POST() {
           selectedOperationId: operation?.operationId || null,
           actualMachineId: machine?.id || null,
         };
-        remarks.push(...validateMatch(candidate, operation, machine));
+        remarks.push(...validateMatch(candidate, operation, machine, skills));
         const cautions = matchWarnings(candidate, operation);
         if (operation && machine) {
           const prior = submittedDates.get(comparisonKey(candidate)) || [];
           const sameDocument = prior.find((row) => String(row.fileId) !== String(entry.fileId) && submissionKey(row) === submissionKey(candidate));
           if (sameDocument) remarks.push("This same document has already been submitted for this date, machine, operation and job.");
           const otherDate = prior.find((row) => row.workDate && row.workDate !== candidate.workDate);
-          if (otherDate) cautions.push(`Same job, machine and operation ${otherDate.workDate} ko bhi entered hai.`);
+          if (otherDate) cautions.push(`The same job, machine, and operation were also entered on ${otherDate.workDate}.`);
         }
         if (remarks.length) {
           state = "REVIEW_REQUIRED";

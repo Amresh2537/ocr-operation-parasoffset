@@ -6,6 +6,9 @@ import { errorResponse } from "@/lib/http";
 import { EXTRACTION_VERSION } from "@/lib/prompt";
 import { jobNumberFromText, processFromFilename, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
 import { pdfContentHash, sourceFingerprint, sourceSignature } from "@/lib/duplicate-detection";
+import { hasErpSession } from "@/lib/erp";
+import { MAX_EXTRACTION_ATTEMPTS, recoverStaleExtractions } from "@/lib/extraction-policy";
+import { getWorkspaceSkills } from "@/lib/workspace-skills";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -18,6 +21,7 @@ export async function POST(request, { params }) {
   let previousStatus = null;
   let reextract = false;
   try {
+    if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
     const { id } = await params;
     if (!ObjectId.isValid(id)) return Response.json({ error: "Invalid queue item." }, { status: 400 });
     if (request.headers.get("content-type")?.includes("application/json")) {
@@ -26,12 +30,16 @@ export async function POST(request, { params }) {
     }
     objectId = new ObjectId(id);
     db = await database();
+    await recoverStaleExtractions(db);
     const existingFile = await db.collection("files").findOne({ _id: objectId });
     if (!existingFile) return Response.json({ error: "PDF queue item not found." }, { status: 404 });
     previousStatus = existingFile.status;
     const allowedStatuses = reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED"];
     if (!allowedStatuses.includes(previousStatus)) {
       return Response.json({ error: reextract ? "Only an extracted PDF can be re-extracted." : "This PDF is already running or extracted." }, { status: 409 });
+    }
+    if (!reextract && previousStatus === "FAILED" && Number(existingFile.attempts || 0) >= MAX_EXTRACTION_ATTEMPTS) {
+      return Response.json({ error: `Retry limit reached after ${MAX_EXTRACTION_ATTEMPTS} extraction attempts. Review the source PDF before trying again.` }, { status: 409 });
     }
     const claimed = await db.collection("files").updateOne(
       { _id: objectId, status: previousStatus },
@@ -57,7 +65,8 @@ export async function POST(request, { params }) {
       ]);
       return Response.json({ message: duplicateReason });
     }
-    const result = await extractProductionPdf(buffer, file.name);
+    const skills = await getWorkspaceSkills();
+    const result = await extractProductionPdf(buffer, file.name, skills);
     const filenameProcess = processFromFilename(file.name);
     const extracted = result.entries.map((sourceEntry) => {
       const entry = repairKnownRegisterTerms(repairExtractedProcess(repairExtractedJobName(sourceEntry)));

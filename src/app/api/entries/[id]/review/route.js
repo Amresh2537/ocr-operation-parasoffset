@@ -90,7 +90,7 @@ export async function POST(request, { params }) {
       { $set: { ...candidate, semanticKey: semanticKey(candidate), reviewed: true, reviewNote, acceptedWarnings: warnings, warningAcceptedAt: warnings.length ? now : null, status: "MATCHED", error: null, updatedAt: now }, $unset: { lastValidationError: "", lastValidationAt: "", pendingWarnings: "" }, $push: { events: { at: now, status: "MATCHED", message: warnings.length ? `Source matched after reviewer accepted ${warnings.length} caution(s).` : "Source reviewed and live ERP mapping validated." } } },
     );
     if (!updated.modifiedCount) throw new Error("Entry changed while it was being reviewed. Refresh and try again.");
-    return Response.json({ message: "PDF row ERP se match ho gayi. Ab Save to ERP kar sakte hain." });
+    return Response.json({ message: "The PDF row was matched with ERP and is ready to save." });
   } catch (error) {
     if (db && objectId && entry && !entry.attemptId && entry.status !== "DUPLICATE") {
       await db.collection("entries").updateOne(

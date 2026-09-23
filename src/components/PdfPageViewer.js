@@ -49,7 +49,7 @@ export default function PdfPageViewer({ url, pageNumber, title }) {
       if (active) setState({ loading: false, error: "" });
     })().catch((error) => {
       if (active && error?.name !== "RenderingCancelledException") {
-        setState({ loading: false, error: "PDF preview load nahi hua. Open PDF button use karein." });
+        setState({ loading: false, error: "The PDF preview could not be loaded. Use the Open PDF button." });
       }
     });
     return () => {

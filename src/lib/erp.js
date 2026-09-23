@@ -129,6 +129,25 @@ export async function hasErpSession() {
   return Boolean(await erpSession());
 }
 
+function configuredAdminValues(name) {
+  return new Set(String(process.env[name] || "").split(",").map((value) => value.trim()).filter(Boolean));
+}
+
+export function isErpAdminSession(session) {
+  if (!session?.user) return false;
+  const adminPhones = configuredAdminValues("ERP_ADMIN_PHONES");
+  const adminUserIds = configuredAdminValues("ERP_ADMIN_USER_IDS");
+  return adminPhones.has(canonicalPhone(session.user.phone)) || adminUserIds.has(String(session.user.userId));
+}
+
+export async function isErpAdmin() {
+  return isErpAdminSession(await erpSession());
+}
+
+export function isErpAdminConfigured() {
+  return configuredAdminValues("ERP_ADMIN_PHONES").size > 0 || configuredAdminValues("ERP_ADMIN_USER_IDS").size > 0;
+}
+
 export async function clearErpSession() {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE);

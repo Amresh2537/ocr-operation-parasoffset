@@ -8,6 +8,6 @@ export async function POST(request) {
   try {
     const { phone } = z.object({ phone: z.string().min(10).max(20) }).parse(await request.json());
     await sendErpOtp(phone);
-    return Response.json({ message: "OTP WhatsApp par bhej diya gaya hai." });
+    return Response.json({ message: "The OTP was sent through WhatsApp." });
   } catch (error) { return errorResponse(error, 400); }
 }

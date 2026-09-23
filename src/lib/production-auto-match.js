@@ -1,5 +1,16 @@
 const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+function configuredAliasKey(value, aliases) {
+  const key = compact(value);
+  if (!key || !aliases) return null;
+  const lines = String(aliases).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  for (let index = 0; index < lines.length; index += 1) {
+    const pair = lines[index].split(/\s*(?:=>|=)\s*/).map(compact).filter(Boolean);
+    if (pair.length === 2 && pair.includes(key)) return `workspace-alias-${index}`;
+  }
+  return null;
+}
+
 const JOB_NAME_NOISE = new Set(["job", "name", "title", "book", "the", "and", "many", "items", "part", "vol", "volume"]);
 
 function normalizedJobName(value) {
@@ -173,7 +184,9 @@ const PROCESS_PREFIXES = [
   ["patti", "PATTI"],
 ];
 
-export function processFamily(value) {
+export function processFamily(value, operationAliases = "") {
+  const configured = configuredAliasKey(value, operationAliases);
+  if (configured) return configured;
   const key = compact(value);
   if (key.includes("perfectbind") || key === "binding") return "binding";
   if (key.includes("threadsew")) return "threadsewing";
@@ -213,7 +226,9 @@ export function jobNumberFromText(value) {
   return Number.isSafeInteger(jobNumber) && jobNumber > 0 ? jobNumber : null;
 }
 
-function machineKey(value) {
+function machineKey(value, machineAliases = "") {
+  const configured = configuredAliasKey(value, machineAliases);
+  if (configured) return configured;
   const key = compact(value);
   return ({
     cd1024: "cd4c",
@@ -228,9 +243,9 @@ function machineKey(value) {
   })[key] || key;
 }
 
-export function machineNamesMatch(left, right) {
-  const a = machineKey(left);
-  const b = machineKey(right);
+export function machineNamesMatch(left, right, machineAliases = "") {
+  const a = machineKey(left, machineAliases);
+  const b = machineKey(right, machineAliases);
   if (!a || !b) return false;
   return a === b || (Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a)));
 }
@@ -239,21 +254,21 @@ function referenceTokens(value) {
   return String(value || "").toLowerCase().match(/[a-z0-9]{4,}/g) || [];
 }
 
-export function chooseOperation(operations, { filename, processType, reference, sourceMachineName } = {}) {
-  const wanted = processFamily(processType || processFromFilename(filename));
-  const matching = operations.filter((operation) => processFamily(operation.operationName) === wanted);
+export function chooseOperation(operations, { filename, processType, reference, sourceMachineName, operationAliases = "", machineAliases = "" } = {}) {
+  const wanted = processFamily(processType || processFromFilename(filename), operationAliases);
+  const matching = operations.filter((operation) => processFamily(operation.operationName, operationAliases) === wanted);
   if (!matching.length) return null;
   const tokens = referenceTokens(reference);
   return matching
     .map((operation, index) => {
       const target = `${operation.jobName || ""} ${operation.component || ""}`.toLowerCase();
       const referenceScore = tokens.reduce((score, token) => score + (target.includes(token) ? 2 : 0), 0);
-      const machineScore = machineNamesMatch(sourceMachineName, operation.machineName) ? 1 : 0;
+      const machineScore = machineNamesMatch(sourceMachineName, operation.machineName, machineAliases) ? 1 : 0;
       return { operation, score: referenceScore + machineScore, index };
     })
     .sort((a, b) => b.score - a.score || a.index - b.index)[0].operation;
 }
 
-export function chooseMachine(machines, sourceMachineName) {
-  return machines.find((machine) => machineNamesMatch(sourceMachineName, machine.name)) || null;
+export function chooseMachine(machines, sourceMachineName, machineAliases = "") {
+  return machines.find((machine) => machineNamesMatch(sourceMachineName, machine.name, machineAliases)) || null;
 }

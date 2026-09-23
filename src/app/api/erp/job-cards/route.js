@@ -4,12 +4,14 @@ import { rankJobCardsByName } from "@/lib/production-auto-match";
 import { searchErpJobCardsByName } from "@/lib/erp-job-search";
 import { aiJobNameSearchTerms, aiMatchJobCard } from "@/lib/ai-job-matcher";
 import { errorResponse } from "@/lib/http";
+import { getWorkspaceSkills } from "@/lib/workspace-skills";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
+    const skills = await getWorkspaceSkills();
     const search = new URL(request.url).searchParams.get("search")?.trim() || "";
     const sourceJobName = new URL(request.url).searchParams.get("jobName")?.trim() || "";
     const sourceJobNameSearch = new URL(request.url).searchParams.get("jobNameSearch")?.trim() || "";
@@ -31,7 +33,7 @@ export async function GET(request) {
       let result = await searchErpJobCardsByName({ jobName: sourceJobName || search, jobNameSearch: sourceJobNameSearch || search, workDate });
       if (!result.cards.length && process.env.OPENAI_API_KEY) {
         try {
-          const extraTerms = await aiJobNameSearchTerms({ jobName: sourceJobName || search, jobNameSearch: sourceJobNameSearch || search });
+          const extraTerms = await aiJobNameSearchTerms({ jobName: sourceJobName || search, jobNameSearch: sourceJobNameSearch || search, matchingInstructions: skills.matchingInstructions });
           result = await searchErpJobCardsByName({ jobName: sourceJobName || search, jobNameSearch: sourceJobNameSearch || search, workDate, extraTerms });
           aiSearchUsed = true;
         } catch (error) {
@@ -61,6 +63,7 @@ export async function GET(request) {
         aiMatch = await aiMatchJobCard({
           source: { jobName: sourceJobName || search, jobNameSearch: sourceJobNameSearch || search, clientName, reference, processType },
           cards,
+          matchingInstructions: skills.matchingInstructions,
         });
       } catch (error) {
         aiNote = `AI candidate comparison unavailable: ${String(error.message || error).slice(0, 160)}`;

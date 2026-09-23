@@ -2,10 +2,12 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { google } from "googleapis";
+import { database } from "./mongodb";
 
 const TOKEN_COOKIE = "paras_google_drive_tokens";
 const STATE_COOKIE = "paras_google_oauth_state";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+const SHARED_TOKEN_ID = "google-drive-oauth";
 
 function oauthConfig() {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -74,6 +76,24 @@ export async function beginGoogleOAuth(request) {
   });
 }
 
+async function sharedTokens() {
+  if (!process.env.MONGODB_URI?.trim()) return null;
+  try {
+    const record = await (await database()).collection("app_settings").findOne({ _id: SHARED_TOKEN_ID });
+    return record?.encryptedTokens ? unseal(record.encryptedTokens) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function saveSharedTokens(tokens) {
+  await (await database()).collection("app_settings").updateOne(
+    { _id: SHARED_TOKEN_ID },
+    { $set: { encryptedTokens: seal(tokens), updatedAt: new Date() } },
+    { upsert: true },
+  );
+}
+
 export async function finishGoogleOAuth(request, code, returnedState) {
   const cookieStore = await cookies();
   const expectedState = cookieStore.get(STATE_COOKIE)?.value || "";
@@ -84,19 +104,31 @@ export async function finishGoogleOAuth(request, code, returnedState) {
   if (!validState) throw new Error("Google sign-in state is invalid or expired. Please try again.");
 
   const { tokens } = await oauthClient(request).getToken(code);
-  if (!tokens.refresh_token && !tokens.access_token) throw new Error("Google did not return Drive access credentials.");
-  cookieStore.set(TOKEN_COOKIE, seal(tokens), { ...cookieOptions, maxAge: 90 * 24 * 60 * 60 });
+  const previous = await sharedTokens();
+  const durableTokens = { ...previous, ...tokens, refresh_token: tokens.refresh_token || previous?.refresh_token };
+  if (!durableTokens.refresh_token) throw new Error("Google did not return a durable Drive refresh token.");
+  await saveSharedTokens(durableTokens);
+  cookieStore.delete(TOKEN_COOKIE);
 }
 
 export async function getGoogleOAuthClient() {
   if (!isGoogleOAuthConfigured()) return null;
+  let tokens = await sharedTokens();
   const cookieStore = await cookies();
-  const tokenValue = cookieStore.get(TOKEN_COOKIE)?.value;
-  const tokens = tokenValue ? unseal(tokenValue) : null;
+  const legacyTokenValue = cookieStore.get(TOKEN_COOKIE)?.value;
+  const legacyTokens = legacyTokenValue ? unseal(legacyTokenValue) : null;
+  if (!tokens && legacyTokens?.refresh_token) {
+    await saveSharedTokens(legacyTokens);
+    cookieStore.delete(TOKEN_COOKIE);
+    tokens = legacyTokens;
+  }
   if (!tokens?.refresh_token && !tokens?.access_token) return null;
   const { clientId, clientSecret } = oauthConfig();
   const client = new google.auth.OAuth2(clientId, clientSecret);
   client.setCredentials(tokens);
+  client.on("tokens", (refreshed) => {
+    saveSharedTokens({ ...tokens, ...refreshed, refresh_token: refreshed.refresh_token || tokens.refresh_token }).catch(() => {});
+  });
   return client;
 }
 
@@ -105,5 +137,9 @@ export async function hasGoogleOAuthSession() {
 }
 
 export async function clearGoogleOAuthSession() {
-  (await cookies()).delete(TOKEN_COOKIE);
+  const cookieStore = await cookies();
+  cookieStore.delete(TOKEN_COOKIE);
+  if (process.env.MONGODB_URI?.trim()) {
+    await (await database()).collection("app_settings").deleteOne({ _id: SHARED_TOKEN_ID });
+  }
 }
