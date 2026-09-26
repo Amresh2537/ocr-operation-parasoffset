@@ -46,7 +46,10 @@ export async function POST(request, { params }) {
     if (!entry) throw new Error("Extracted entry not found.");
     if (entry.attemptId || ["SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after an ERP write attempt, rejection, or duplicate detection.");
     const { reviewNote, warningAccepted, ...editable } = input;
-    const { canonical: candidate, warnings: liveWarnings } = await assessCanonicalEntry({ ...entry, ...editable });
+    // Only schema-approved review fields belong in the canonical ERP payload.
+    // Spreading the stored entry here also copied workflow fields such as
+    // pendingWarnings into $set while the update below was unsetting them.
+    const { canonical: candidate, warnings: liveWarnings } = await assessCanonicalEntry(editable);
     const sameSubmission = await db.collection("entries").findOne({
       _id: { $ne: objectId },
       fileId: { $ne: entry.fileId },

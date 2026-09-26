@@ -247,7 +247,9 @@ export default function Dashboard() {
       ["actualMachineId", entry.actualMachineId ?? entry.autoReadiness?.suggestedMachineId ?? ""], ["remarks", entry.remarks || defaultRemarks(entry)],
       ["reviewNote", entry.reviewNote || "PDF page and ERP mapping confirmed."],
     ]));
-    nextDraft.processType = processFromFilename(entry.fileName) || nextDraft.processType;
+    // The visible page/header process is more specific than the document's
+    // broad filename category (for example, FOLDING inside binding-2-v2.pdf).
+    nextDraft.processType = nextDraft.processType || processFromFilename(entry.fileName);
     setSelected(entry);
     setDraft(nextDraft);
     setReviewError("");
