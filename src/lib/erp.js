@@ -6,6 +6,7 @@ import { requireEnv } from "./config";
 const SESSION_COOKIE = "paras_erp_session";
 const OTP_COOKIE = "paras_erp_otp";
 const APP_NAME = "Production Data Entry App";
+const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 
 const cookieOptions = {
   httpOnly: true,
@@ -115,14 +116,14 @@ export async function verifyErpOtp(otp) {
   const samePhone = returnedPhone.length === pending.phone.length
     && timingSafeEqual(Buffer.from(returnedPhone), Buffer.from(pending.phone));
   if (!result.user?.userId || !samePhone) throw new Error("ERP login identity did not match the requested phone.");
-  cookieStore.set(SESSION_COOKIE, seal({ token: result.token, user: { userId: result.user.userId, phone: returnedPhone }, verifiedAt: new Date().toISOString() }), { ...cookieOptions, maxAge: 12 * 60 * 60 });
+  cookieStore.set(SESSION_COOKIE, seal({ token: result.token, user: { userId: result.user.userId, phone: returnedPhone }, verifiedAt: new Date().toISOString(), expiresAt: Date.now() + SESSION_MAX_AGE * 1000 }), { ...cookieOptions, maxAge: SESSION_MAX_AGE });
   cookieStore.delete(OTP_COOKIE);
 }
 
 export async function erpSession() {
   const cookieStore = await cookies();
   const session = unseal(cookieStore.get(SESSION_COOKIE)?.value || "");
-  return session?.token ? session : null;
+  return session?.token && (!session.expiresAt || session.expiresAt > Date.now()) ? session : null;
 }
 
 export async function hasErpSession() {

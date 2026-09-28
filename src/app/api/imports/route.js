@@ -13,6 +13,7 @@ export async function GET() {
   const configured = publicConfig();
   configured.googleConnected = await hasGoogleOAuthSession();
   const session = await erpSession();
+  if (!session) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
   configured.erpLoggedIn = Boolean(session);
   configured.erpAdmin = isErpAdminSession(session);
   configured.erpAdminConfigured = isErpAdminConfigured();

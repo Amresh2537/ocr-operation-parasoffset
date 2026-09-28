@@ -54,7 +54,8 @@ function readinessFor(entry) {
 }
 
 function readinessBucket(entry) {
-  if (["MATCHED", "SAVED"].includes(entry.status) && !entry.acceptedWarnings?.length) return "ready";
+  if (entry.status === "SAVED") return "saved";
+  if (entry.status === "MATCHED" && !entry.acceptedWarnings?.length) return "ready";
   if (entry.autoReadiness?.state === "READY") return "ready";
   if (entry.autoReadiness?.state === "WARNING" || entry.pendingWarnings?.length || entry.acceptedWarnings?.length) return "warning";
   if (entry.lastValidationError?.includes("pending quantity")) return "warning";
@@ -67,6 +68,9 @@ const effectiveMachine = (entry) => entry.sourceMachineName || entry.machineName
 const displayMachine = (entry) => effectiveMachine(entry) || "Machine not captured";
 const normalizedText = (value) => String(value || "").trim().toLocaleLowerCase();
 const displayModel = (value) => value === "gpt-5.6-luna" ? "GPT-5.6 Luna" : String(value || "Not configured");
+const entryFileName = (entry) => String(entry.fileName || "Unknown PDF");
+const entryPageNumber = (entry) => Number(entry.page) || 0;
+const entryRowNumber = (entry) => Number(String(entry.sourceRow || "").match(/\d+/)?.[0]) || 0;
 
 function matchesConfidence(entry, filter) {
   const confidence = Number(entry.extractionConfidence) || 0;
@@ -112,7 +116,7 @@ export default function Dashboard() {
   const [fileFilter, setFileFilter] = useState("");
   const [confidenceFilter, setConfidenceFilter] = useState("all");
   const [entrySearch, setEntrySearch] = useState("");
-  const [entrySort, setEntrySort] = useState("priority");
+  const [entrySort, setEntrySort] = useState("file-page");
   const readinessRunning = useRef(false);
   const [cards, setCards] = useState([]);
   const [options, setOptions] = useState({ card: null, operations: [], machines: [] });
@@ -359,7 +363,7 @@ export default function Dashboard() {
     const bucket = readinessBucket(entry);
     if (bucket !== "other") stats[bucket] += 1;
     return stats;
-  }, { ready: 0, warning: 0, review: 0 });
+  }, { ready: 0, warning: 0, review: 0, saved: 0 });
   const jobCardOptions = [...new Set(data.entries.map(effectiveJobCard).filter(Boolean).map(String))]
     .sort((left, right) => Number(left) - Number(right));
   const machineOptions = [...new Set(data.entries.map(effectiveMachine).filter(Boolean).map(String))]
@@ -384,8 +388,14 @@ export default function Dashboard() {
     if (entrySort === "confidence-desc") return (Number(right.extractionConfidence) || 0) - (Number(left.extractionConfidence) || 0);
     if (entrySort === "job") return String(left.jobNumber || "").localeCompare(String(right.jobNumber || ""), undefined, { numeric: true });
     if (entrySort === "machine") return displayMachine(left).localeCompare(displayMachine(right), undefined, { numeric: true });
-    const priority = { review: 0, warning: 1, ready: 2, other: 3 };
-    return priority[readinessBucket(left)] - priority[readinessBucket(right)];
+    if (entrySort === "priority") {
+      const priority = { review: 0, warning: 1, ready: 2, saved: 3, other: 4 };
+      const priorityDifference = priority[readinessBucket(left)] - priority[readinessBucket(right)];
+      if (priorityDifference) return priorityDifference;
+    }
+    return entryFileName(left).localeCompare(entryFileName(right), undefined, { numeric: true })
+      || entryPageNumber(left) - entryPageNumber(right)
+      || entryRowNumber(left) - entryRowNumber(right);
   });
   const filteredInsights = {
     machines: new Set(filteredEntries.map(effectiveMachine).filter(Boolean)).size,
@@ -488,33 +498,37 @@ export default function Dashboard() {
             <button type="button" className={readinessFilter === "ready" ? "active" : ""} onClick={() => setReadinessFilter((value) => value === "ready" ? "all" : "ready")}><span>Ready to entry</span><b>{readinessStats.ready}</b></button>
             <button type="button" className={readinessFilter === "warning" ? "active" : ""} onClick={() => setReadinessFilter((value) => value === "warning" ? "all" : "warning")}><span>Warnings</span><b>{readinessStats.warning}</b></button>
             <button type="button" className={readinessFilter === "review" ? "active" : ""} onClick={() => setReadinessFilter((value) => value === "review" ? "all" : "review")}><span>Review required</span><b>{readinessStats.review}</b></button>
+            <button type="button" className={readinessFilter === "saved" ? "active saved" : "saved"} onClick={() => setReadinessFilter((value) => value === "saved" ? "all" : "saved")}><span>Saved in ERP</span><b>{readinessStats.saved}</b></button>
           </div>
           <div className="mapping-filter-panel">
             <div className="mapping-filters">
               <label className="search-filter">Search rows<input className="input" type="search" value={entrySearch} onChange={(event) => setEntrySearch(event.target.value)} placeholder="Job no., client, reference…" /></label>
-              <label>Readiness<select className="input" value={readinessFilter} onChange={(event) => setReadinessFilter(event.target.value)}><option value="all">All readiness</option><option value="ready">Ready to entry ({readinessStats.ready})</option><option value="warning">Warnings ({readinessStats.warning})</option><option value="review">Review required ({readinessStats.review})</option></select></label>
+              <label>Readiness<select className="input" value={readinessFilter} onChange={(event) => setReadinessFilter(event.target.value)}><option value="all">All readiness</option><option value="ready">Ready to entry ({readinessStats.ready})</option><option value="warning">Warnings ({readinessStats.warning})</option><option value="review">Review required ({readinessStats.review})</option><option value="saved">Saved in ERP ({readinessStats.saved})</option></select></label>
               <label>Machine<select className="input" value={machineFilter} onChange={(event) => setMachineFilter(event.target.value)}><option value="">All machines</option>{machineOptions.map((machine) => <option key={machine} value={machine}>{machine}</option>)}<option value="__missing__">Machine not captured</option></select></label>
               <label>Process<select className="input" value={processFilter} onChange={(event) => setProcessFilter(event.target.value)}><option value="">All processes</option>{processOptions.map((process) => <option key={process} value={process}>{process}</option>)}</select></label>
               <label>Source PDF<select className="input" value={fileFilter} onChange={(event) => setFileFilter(event.target.value)}><option value="">All PDFs</option>{fileOptions.map((fileName) => <option key={fileName} value={fileName}>{fileName}</option>)}</select></label>
               <label>ERP Job Card<select className="input" value={jobCardFilter} onChange={(event) => setJobCardFilter(event.target.value)}><option value="">All Job Cards</option>{jobCardOptions.map((jobCard) => <option key={jobCard} value={jobCard}>JC {jobCard}</option>)}</select></label>
               <label>Confidence<select className="input" value={confidenceFilter} onChange={(event) => setConfidenceFilter(event.target.value)}><option value="all">All confidence</option><option value="low">Needs check · below 75%</option><option value="medium">Medium · 75–89%</option><option value="high">High · 90%+</option></select></label>
-              <label>Sort by<select className="input" value={entrySort} onChange={(event) => setEntrySort(event.target.value)}><option value="priority">Action priority</option><option value="confidence-asc">Lowest confidence first</option><option value="confidence-desc">Highest confidence first</option><option value="job">Job number</option><option value="machine">Machine</option></select></label>
+              <label>Sort by<select className="input" value={entrySort} onChange={(event) => setEntrySort(event.target.value)}><option value="file-page">PDF → page order</option><option value="priority">Action priority</option><option value="confidence-asc">Lowest confidence first</option><option value="confidence-desc">Highest confidence first</option><option value="job">Job number</option><option value="machine">Machine</option></select></label>
             </div>
             <div className="filter-footer">
               <div className="filter-result">Showing <b>{filteredEntries.length}</b> of {data.entries.length} rows</div>
-              <div className="filtered-insights" aria-label="Filtered row insights"><span><b>{filteredInsights.machines}</b> machines</span><span><b>{filteredInsights.jobCards}</b> Job Cards</span><span className={filteredInsights.lowConfidence ? "needs-attention" : ""}><b>{filteredInsights.lowConfidence}</b> low confidence</span></div>
+              <div className="filtered-insights" aria-label="Filtered row insights"><span><b>{entryStats.saved}</b> done in ERP</span><span><b>{Math.round((entryStats.saved / Math.max(data.entries.length, 1)) * 100)}%</b> complete</span><span><b>{filteredInsights.machines}</b> machines</span><span><b>{filteredInsights.jobCards}</b> Job Cards</span><span className={filteredInsights.lowConfidence ? "needs-attention" : ""}><b>{filteredInsights.lowConfidence}</b> low confidence</span></div>
               {filtersActive ? <button type="button" className="btn secondary compact-btn" onClick={clearFilters}>Clear all filters</button> : null}
             </div>
           </div>
           {filteredEntries.length ? <div className="mapping-list">
             <div className="mapping-columns" aria-hidden="true"><span /><span>Extracted row</span><span>ERP readiness</span><span>Remarks</span><span>Actions</span></div>
-            {filteredEntries.map((entry) => { const readiness = readinessFor(entry); return <article className={`mapping-row ${entry.status === "DUPLICATE" ? "duplicate-row" : ""}`} key={entry.id}>
+            {filteredEntries.map((entry, index) => { const readiness = readinessFor(entry); const previous = filteredEntries[index - 1]; const newPdf = !previous || entryFileName(previous) !== entryFileName(entry); return <div className="mapping-file-group" key={entry.id}>
+              {newPdf ? <div className="mapping-file-heading"><span className="queue-file-icon">PDF</span><div><b>{entryFileName(entry)}</b><small>{filteredEntries.filter((item) => entryFileName(item) === entryFileName(entry)).length} rows · pages arranged in order</small></div></div> : null}
+              <article className={`mapping-row ${entry.status === "DUPLICATE" ? "duplicate-row" : ""}`}>
               <div className="score" style={{ "--score": entry.extractionConfidence || 0 }}><span>{entry.extractionConfidence || 0}%</span></div>
               <div><div className="entry-title">PDF Job {entry.jobNumber || "?"} · {entry.clientName || "Client unclear"}</div><div className="entry-context"><span className="context-chip machine-chip">{displayMachine(entry)}</span>{entry.processType ? <span className="context-chip">{entry.processType}</span> : null}{effectiveJobCard(entry) ? <span className="context-chip">JC {effectiveJobCard(entry)}</span> : null}</div><div className="entry-fields">{entry.quantity ?? "?"} {entry.unit || "unit not written"} · {entry.reference || "reference missing"} · Page {entry.page}</div><div className="sub">{entry.operationName ? `ERP: ${entry.operationName} / ${entry.component || "—"}` : entry.rawText}</div></div>
               <div className={`readiness ${readiness.tone}`}><b>{readiness.label}</b></div>
               <div className="row-remark">{readiness.detail}</div>
               <div className="row-actions">{entry.status !== "DUPLICATE" ? <button className="btn secondary" onClick={() => openReview(entry)}>Review</button> : null}{entry.status === "MATCHED" ? <button className="btn" disabled={busy || !configured.erpLoggedIn} onClick={() => run(`/api/entries/${entry.id}/save`, { method: "POST" }).catch(() => {})}>Save to ERP</button> : null}{["SENDING", "VERIFICATION_REQUIRED"].includes(entry.status) ? <button className="btn" disabled={busy} onClick={() => run(`/api/entries/${entry.id}/verify`, { method: "POST" }).catch(() => {})}>Verify ERP</button> : null}</div>
-            </article>; })}
+              </article>
+            </div>; })}
           </div> : <div className="empty"><b>{data.entries.length ? "No matching rows" : "No extracted rows"}</b>{data.entries.length ? "Change or clear the filters." : "Process a queued PDF to see extracted rows here."}</div>}
         </section> : null}
       </main>
