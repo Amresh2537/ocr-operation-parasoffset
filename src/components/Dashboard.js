@@ -81,7 +81,18 @@ function matchesConfidence(entry, filter) {
 }
 
 async function jsonCall(url, options) {
-  const response = await fetch(url, options);
+  const { timeoutMs, ...fetchOptions } = options || {};
+  const controller = new AbortController();
+  const timeout = timeoutMs ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+  let response;
+  try {
+    response = await fetch(url, { ...fetchOptions, signal: fetchOptions.signal || controller.signal });
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("Request timed out. Check the Google Drive connection and try again.");
+    throw error;
+  } finally {
+    if (timeout) window.clearTimeout(timeout);
+  }
   const body = await response.json();
   if (!response.ok) {
     const error = new Error(body.error || "Request failed.");
@@ -201,7 +212,7 @@ export default function Dashboard() {
 
   function scan(event) {
     event.preventDefault();
-    run("/api/drive/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ driveLink }) }).catch(() => {});
+    run("/api/drive/scan", { timeoutMs: 30_000, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ driveLink }) }).catch(() => {});
   }
 
   function processNext() {

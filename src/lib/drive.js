@@ -4,6 +4,7 @@ import { MAX_PDF_BYTES } from "./config";
 import { getGoogleOAuthClient, isGoogleOAuthConfigured } from "./google-oauth";
 
 const PDF_MIME = "application/pdf";
+const GOOGLE_REQUEST_OPTIONS = { timeout: 20_000 };
 
 function parseServiceAccount() {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
@@ -48,7 +49,7 @@ export async function listDrivePdfs(link) {
   const drive = await driveClient();
   if (source.type === "file") {
     if (!drive) return [{ id: source.id, name: `${source.id}.pdf`, mimeType: PDF_MIME, size: null, modifiedTime: "public-link" }];
-    const { data } = await drive.files.get({ fileId: source.id, fields: "id,name,mimeType,size,modifiedTime", supportsAllDrives: true });
+    const { data } = await drive.files.get({ fileId: source.id, fields: "id,name,mimeType,size,modifiedTime", supportsAllDrives: true }, GOOGLE_REQUEST_OPTIONS);
     if (data.mimeType !== PDF_MIME) throw new Error("The Drive file is not a PDF.");
     return [data];
   }
@@ -67,7 +68,7 @@ export async function listDrivePdfs(link) {
       orderBy: "modifiedTime desc",
       supportsAllDrives: true,
       includeItemsFromAllDrives: true,
-    });
+    }, GOOGLE_REQUEST_OPTIONS);
     files.push(...(data.files || []));
     pageToken = data.nextPageToken;
   } while (pageToken && files.length < 500);
