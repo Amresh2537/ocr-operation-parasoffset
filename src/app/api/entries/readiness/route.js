@@ -1,5 +1,5 @@
 import { database } from "@/lib/mongodb";
-import { erpError, erpRequest } from "@/lib/erp";
+import { erpError, erpRequest, requireErpSession } from "@/lib/erp";
 import { cardField, mapCandidates, matchWarnings, validateMatch } from "@/lib/erp-mapping";
 import { chooseMachine, chooseOperation, jobNumberFromText, processFamily, rankJobCardsByName } from "@/lib/production-auto-match";
 import { searchErpJobCardsByName } from "@/lib/erp-job-search";
@@ -21,6 +21,7 @@ const submissionKey = (entry) => `${comparisonKey(entry)}|${entry.workDate}`;
 
 export async function POST() {
   try {
+    await requireErpSession();
     const db = await database();
     const skills = await getWorkspaceSkills();
     const pendingFilter = {

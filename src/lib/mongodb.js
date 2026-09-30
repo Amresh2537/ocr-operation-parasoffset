@@ -21,6 +21,16 @@ export async function database() {
     db.collection("entries").createIndex({ sourceFingerprint: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ semanticKey: 1, status: 1 }),
     db.collection("entries").createIndex({ attemptId: 1 }, { sparse: true }),
+    db.collection("auth_challenges").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection("auth_challenges").createIndex({ phone: 1, sentAt: -1 }),
+    db.collection("dispatch_documents").createIndex({ companyKey: 1, voucherGuid: 1 }, { unique: true }),
+    db.collection("dispatch_documents").createIndex({ voucherDate: -1, voucherTypeName: 1 }),
+    db.collection("dispatch_lines").createIndex({ companyKey: 1, voucherGuid: 1, lineIdentity: 1 }, { unique: true }),
+    db.collection("dispatch_lines").createIndex({ processingState: 1, updatedAt: -1 }),
+    db.collection("dispatch_sync_runs").createIndex({ syncId: 1 }, { unique: true }),
+    db.collection("dispatch_sync_runs").createIndex({ bridgeId: 1, startedAt: -1 }),
+    db.collection("dispatch_audit").createIndex({ timestamp: -1 }),
+    db.collection("dispatch_sync_commands").createIndex({ bridgeId: 1, status: 1, requestedAt: 1 }),
   ]);
   return db;
 }

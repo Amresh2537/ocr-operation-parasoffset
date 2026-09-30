@@ -1,0 +1,47 @@
+PARAS TALLY BRIDGE — ONE-TIME WINDOWS SETUP
+============================================
+
+This folder is standalone. The Next.js application source code is not required
+on the Tally computer.
+
+REQUIREMENTS
+------------
+1. Windows 10 or newer.
+2. Node.js LTS installed from https://nodejs.org/
+3. Tally Prime running with the correct company open.
+4. Tally HTTP/XML service enabled on http://127.0.0.1:9000
+5. Internet access to the hosted Paras application.
+
+FIRST SETUP
+-----------
+1. Copy this complete paras-tally-bridge folder to a permanent location, for
+   example C:\Paras-Tally-Bridge. Do not move it after installing auto-start.
+2. Double-click start-bridge.cmd.
+3. Open http://127.0.0.1:8787 if the browser does not open automatically.
+4. Enter:
+   - Hosted application URL: the deployed HTTPS application URL
+   - Tally URL: http://127.0.0.1:9000
+   - Exact company name from Tally
+   - Final voucher types, normally Delivery Note, Sales
+   - Automatic sync enabled, normally every 15 minutes
+   - Report-only enabled during initial verification
+5. Select Save settings and Test Tally.
+6. Select Copy token. Add that exact tly_... value to the hosted application as
+   TALLY_BRIDGE_TOKEN. Set the same company as TALLY_COMPANY_NAME, then restart
+   or redeploy the hosted application.
+7. Select Sync now and confirm the run appears in the hosted Dispatch dashboard.
+8. Double-click install-autostart.cmd once.
+
+NORMAL OPERATION
+----------------
+- Windows must be signed in.
+- Tally must be running with the configured company open.
+- The bridge starts at Windows login and retries at the saved interval.
+- Tally uses port 9000. This local control panel uses port 8787.
+- Configuration, token, and ALTERID watermark are stored in bridge-data\config.json.
+  Back up that file and never send its token publicly.
+
+TO REMOVE AUTO-START
+--------------------
+Double-click uninstall-autostart.cmd. Saved settings are not deleted.
+

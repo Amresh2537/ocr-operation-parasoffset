@@ -4,6 +4,7 @@ import { database } from "@/lib/mongodb";
 import { errorResponse } from "@/lib/http";
 import { assessCanonicalEntry } from "@/lib/erp-entry";
 import { semanticKey } from "@/lib/erp-mapping";
+import { requireErpSession } from "@/lib/erp";
 
 export const runtime = "nodejs";
 
@@ -37,6 +38,7 @@ export async function POST(request, { params }) {
   let objectId;
   let entry;
   try {
+    await requireErpSession();
     const { id } = await params;
     if (!ObjectId.isValid(id)) throw new Error("Invalid extracted entry.");
     const input = bodySchema.parse(await request.json());

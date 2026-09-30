@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { chooseMachine, chooseOperation, processFromFilename, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
@@ -96,6 +97,7 @@ async function jsonCall(url, options) {
   const body = await response.json();
   if (!response.ok) {
     const error = new Error(body.error || "Request failed.");
+    error.status = response.status;
     error.details = body;
     throw error;
   }
@@ -182,11 +184,19 @@ export default function Dashboard() {
     fetch("/api/imports", { cache: "no-store" })
       .then(async (response) => {
         const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Dashboard could not be loaded.");
+        if (!response.ok) {
+          const error = new Error(body.error || "Dashboard could not be loaded.");
+          error.status = response.status;
+          throw error;
+        }
         return body;
       })
       .then((body) => { if (active) setData(body); })
-      .catch((error) => { if (active) setMessage(error.message); });
+      .catch((error) => {
+        if (!active) return;
+        if (error.status === 401) window.location.replace("/");
+        else setMessage(error.message);
+      });
     return () => { active = false; };
   }, [refresh]);
 
@@ -205,9 +215,28 @@ export default function Dashboard() {
       if (closeReview) setSelected(null);
       return body;
     } catch (error) {
+      if (error.status === 401) {
+        window.location.replace("/");
+        return;
+      }
       setMessage(error.message);
       throw error;
     } finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    setBusy(true);
+    setMessage("");
+    try {
+      await jsonCall("/api/erp/auth/logout", { method: "POST" });
+      // The authenticated dashboard and login screen share the `/` route.
+      // A full replacement forces a fresh server render and prevents Back
+      // from showing the previous authenticated client state.
+      window.location.replace("/");
+    } catch (error) {
+      setMessage(`Sign out failed: ${error.message}`);
+      setBusy(false);
+    }
   }
 
   function scan(event) {
@@ -250,6 +279,7 @@ export default function Dashboard() {
     setOtp("");
     setLoginOpen(false);
     if (needsGoogleSetup) router.push("/api/auth/google");
+    else router.replace("/choose-mode");
   }
 
   function openReview(sourceEntry) {
@@ -431,7 +461,7 @@ export default function Dashboard() {
   return (
     <div className="shell">
       <aside className="app-sidebar">
-        <div className="sidebar-brand"><span className="brand-mark">P</span><span><b>Paras Offset</b><small>Production desk</small></span></div>
+        <div className="sidebar-brand"><Image className="brand-mark" src="/paras-offset-logo.png" alt="Paras Offset" width={250} height={281} priority /><span><b>Paras Offset</b><small>Production desk</small></span></div>
         <nav className="sidebar-nav" aria-label="Workspace navigation">
           <p>Workspace</p>
           <button className={activeView === "overview" ? "active" : ""} onClick={() => setActiveView("overview")}><span className="nav-icon">⌂</span><span>Overview</span></button>
@@ -440,9 +470,10 @@ export default function Dashboard() {
           <p>Workspace setup</p>
           <button className={activeView === "connections" ? "active" : ""} onClick={() => setActiveView("connections")}><span className="nav-icon">⚙</span><span>Connections</span></button>
           <button className={activeView === "skills" ? "active" : ""} onClick={() => setActiveView("skills")}><span className="nav-icon">✦</span><span>Skills</span></button>
+          <button onClick={() => router.push("/choose-mode")}><span className="nav-icon">↔</span><span>Switch mode</span></button>
           {configured.erpAdmin ? <button onClick={() => setAdminOpen(true)}><span className="nav-icon">A</span><span>Admin panel</span></button> : null}
         </nav>
-        <div className="sidebar-user"><span className="user-avatar">{configured.erpAdmin ? "A" : "P"}</span><span><b>{configured.erpAdmin ? "Workspace admin" : "Production user"}</b><small>{configured.erpLoggedIn ? "ERP verified" : "Not signed in"}</small></span>{configured.erpLoggedIn ? <button onClick={() => run("/api/erp/auth/logout", { method: "POST" }).catch(() => {})}>Sign out</button> : <button onClick={() => setLoginOpen(true)}>Sign in</button>}</div>
+        <div className="sidebar-user"><span className="user-avatar">{configured.erpAdmin ? "A" : "P"}</span><span><b>{configured.erpAdmin ? "Workspace admin" : "Production user"}</b><small>{configured.erpLoggedIn ? "ERP verified" : "Not signed in"}</small></span>{configured.erpLoggedIn ? <button disabled={busy} onClick={signOut}>{busy ? "Please wait…" : "Sign out"}</button> : <button onClick={() => setLoginOpen(true)}>Sign in</button>}</div>
       </aside>
 
       <div className="workspace-shell">
@@ -460,7 +491,7 @@ export default function Dashboard() {
                 <div className="service-row">
                   <div className="service-identity"><span className="service-mark erp-mark">P</span><span><strong>Paras ERP</strong><small>{configured.erpLoggedIn ? "WhatsApp session verified" : "One login unlocks the complete production workspace"}</small></span></div>
                   {configured.erpLoggedIn
-                    ? <div className="service-actions"><span className="connected-badge"><i className="dot on" />Verified</span>{configured.erpAdmin ? <button className="text-action admin-action" onClick={() => setAdminOpen(true)}>Admin panel</button> : null}<button className="text-action" disabled={busy} onClick={() => run("/api/erp/test", { cache: "no-store" }).catch(() => {})}>Test</button><button className="text-action" disabled={busy} onClick={() => run("/api/erp/auth/logout", { method: "POST" }).catch(() => {})}>Sign out</button></div>
+                    ? <div className="service-actions"><span className="connected-badge"><i className="dot on" />Verified</span>{configured.erpAdmin ? <button className="text-action admin-action" onClick={() => setAdminOpen(true)}>Admin panel</button> : null}<button className="text-action" disabled={busy} onClick={() => run("/api/erp/test", { cache: "no-store" }).catch(() => {})}>Test</button><button className="text-action" disabled={busy} onClick={signOut}>{busy ? "Signing out…" : "Sign out"}</button></div>
                     : <button className="btn compact-btn" disabled={busy || !configured.erpAuth} onClick={() => setLoginOpen(true)}>Sign in to ERP</button>}
                 </div>
                 <div className="linked-services" aria-label="Automatically connected services">

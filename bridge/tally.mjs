@@ -1,0 +1,169 @@
+import { createHash, randomUUID } from "node:crypto";
+
+const BRIDGE_VERSION = "1.0.0";
+
+function escapeXml(value) {
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+
+function decodeXml(value) {
+  return String(value || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&amp;", "&")
+    .trim();
+}
+
+function tagValue(xml, tag) {
+  const match = String(xml || "").match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i"));
+  return decodeXml(match?.[1] || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function blocks(xml, tag) {
+  return [...String(xml || "").matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>[\\s\\S]*?<\\/${tag}>`, "gi"))].map((match) => match[0]);
+}
+
+function attribute(xml, name) {
+  return decodeXml(String(xml || "").match(new RegExp(`${name}="([^"]+)"`, "i"))?.[1] || "");
+}
+
+function tallyDate(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (/^\d{8}$/.test(digits)) return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+  return "";
+}
+
+function numericQuantity(value) {
+  const match = String(value || "").replaceAll(",", "").match(/-?\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : null;
+}
+
+function quantityUnit(value) {
+  return String(value || "").replace(/-?[\d,.]+/g, "").trim().replace(/^[=\s]+/, "").slice(0, 100);
+}
+
+function reference(text, pattern) {
+  return String(text || "").match(pattern)?.[1]?.trim() || "";
+}
+
+export function dispatchReferences(text) {
+  const value = String(text || "");
+  return {
+    challanNo: reference(value, /(?:DISPATCH\s*(?:DOC(?:UMENT)?|CHALLAN)\s*NO\.?|CHALLAN\s*NO\.?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/, -]{0,80})/i).split(/\s{2,}|\b(?:DATE|DT|BUYER|S\.?NO|JOB)\b/i)[0].trim(),
+    linkedDnNos: reference(value, /(?:DELIVERY\s*NOTE|D\.?N\.?)\s*(?:NO\.?|REF(?:ERENCE)?\.?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/,-]{0,80})/i),
+  };
+}
+
+function stableLineIdentity(block, itemName, occurrence) {
+  const tallyIdentity = tagValue(block, "GUID") || tagValue(block, "OLDAUDITENTRYID") || tagValue(block, "ORDERNO") || tagValue(block, "TRACKINGNUMBER");
+  if (tallyIdentity) return `tally:${tallyIdentity}`;
+  return `derived:${createHash("sha256").update(`${itemName.trim().toLowerCase()}|${occurrence}`).digest("hex").slice(0, 24)}`;
+}
+
+async function postTally(tallyUrl, xml) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25_000);
+  try {
+    const response = await fetch(tallyUrl, { method: "POST", headers: { "Content-Type": "text/xml; charset=utf-8" }, body: xml, signal: controller.signal });
+    const body = await response.text();
+    if (!response.ok) throw new Error(`Tally returned HTTP ${response.status}.`);
+    const error = tagValue(body, "LINEERROR");
+    if (error) throw new Error(`Tally: ${error}`);
+    return body;
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("Tally did not respond within 25 seconds.");
+    if (/fetch failed/i.test(error.message)) throw new Error(`Cannot reach Tally at ${tallyUrl}. Start Tally Prime and enable its HTTP server.`);
+    throw error;
+  } finally { clearTimeout(timeout); }
+}
+
+function collectionRequest(companyName, watermark = 0, companies = false) {
+  const collection = companies ? "BridgeCompanies" : "BridgeVouchers";
+  const type = companies ? "Company" : "Voucher";
+  const fetch = companies ? "NAME,GUID,ALTERID" : "GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER,PARTYLEDGERNAME,REFERENCE,NARRATION,DISPATCHDOCNO,CHALLANNO,ISOPTIONAL,ISCANCELLED,ALLINVENTORYENTRIES.*,INVENTORYENTRIES.*";
+  const filter = companies ? "" : `<FILTER>BridgeChanged</FILTER>`;
+  const formula = companies ? "" : `<SYSTEM TYPE="Formulae" NAME="BridgeChanged">$$Number:$AlterID &gt; ${Math.max(0, Number(watermark) || 0)}</SYSTEM>`;
+  return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>${collection}</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${companyName ? `<SVCURRENTCOMPANY>${escapeXml(companyName)}</SVCURRENTCOMPANY>` : ""}</STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="${collection}" ISINITIALIZE="Yes"><TYPE>${type}</TYPE><FETCH>${fetch}</FETCH>${filter}</COLLECTION>${formula}</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`;
+}
+
+export async function testTally(config) {
+  const xml = await postTally(config.tallyUrl, collectionRequest("", 0, true));
+  const companies = blocks(xml, "COMPANY").map((block) => ({ name: tagValue(block, "NAME"), guid: tagValue(block, "GUID"), alterId: Number(tagValue(block, "ALTERID")) || 0 })).filter((item) => item.name);
+  return { ok: true, companies };
+}
+
+export async function readChangedVouchers(config) {
+  if (!config.companyName.trim()) throw new Error("Choose the exact Tally company name first.");
+  const companyResult = await testTally(config);
+  const company = companyResult.companies.find((item) => item.name.trim().toLowerCase() === config.companyName.trim().toLowerCase());
+  if (!company) throw new Error(`Company “${config.companyName}” is not open or was not returned by Tally.`);
+  if (!company.guid && config.reportOnly === false) throw new Error("Tally did not expose a stable company GUID. Live dispatch sync is blocked until the XML/TDL feed supplies it.");
+  const xml = await postTally(config.tallyUrl, collectionRequest(config.companyName, config.watermark));
+  const acceptedTypes = new Set(config.voucherTypes.map((item) => item.trim().toLowerCase()).filter(Boolean));
+  const allVouchers = blocks(xml, "VOUCHER");
+  let maxAlterId = Number(config.watermark) || 0;
+  const documents = [];
+  for (const voucher of allVouchers) {
+    const alterId = Number(tagValue(voucher, "ALTERID")) || 0;
+    maxAlterId = Math.max(maxAlterId, alterId);
+    const voucherTypeName = tagValue(voucher, "VOUCHERTYPENAME");
+    if (!acceptedTypes.has(voucherTypeName.toLowerCase())) continue;
+    const voucherGuid = tagValue(voucher, "GUID") || attribute(voucher, "REMOTEID");
+    const voucherNumber = tagValue(voucher, "VOUCHERNUMBER");
+    const date = tallyDate(tagValue(voucher, "DATE"));
+    if (!voucherGuid || !voucherNumber || !date) continue;
+    const rawLines = [...blocks(voucher, "ALLINVENTORYENTRIES.LIST"), ...blocks(voucher, "INVENTORYENTRIES.LIST")];
+    const voucherEvidence = [tagValue(voucher, "REFERENCE"), tagValue(voucher, "NARRATION"), tagValue(voucher, "DISPATCHDOCNO"), tagValue(voucher, "CHALLANNO")].filter(Boolean).join("  ");
+    const voucherRefs = dispatchReferences(voucherEvidence);
+    voucherRefs.challanNo ||= tagValue(voucher, "DISPATCHDOCNO") || tagValue(voucher, "CHALLANNO");
+    const occurrences = new Map();
+    const lines = rawLines.map((line) => {
+      const itemName = tagValue(line, "STOCKITEMNAME") || tagValue(line, "LEDGERNAME");
+      if (!itemName) return null;
+      const occurrence = (occurrences.get(itemName) || 0) + 1;
+      occurrences.set(itemName, occurrence);
+      const quantityText = tagValue(line, "ACTUALQTY");
+      const billedQuantityText = tagValue(line, "BILLEDQTY");
+      const description = tagValue(line, "BASICUSERDESCRIPTION") || tagValue(line, "NARRATION");
+      const evidence = `${itemName} ${description} ${tagValue(voucher, "REFERENCE")} ${tagValue(voucher, "NARRATION")}`;
+      const lineRefs = dispatchReferences(`${description}  ${evidence}`);
+      return {
+        lineIdentity: stableLineIdentity(line, itemName, occurrence), itemName, description,
+        quantity: numericQuantity(quantityText), quantityText,
+        billedQuantity: numericQuantity(billedQuantityText), billedQuantityText,
+        unit: quantityUnit(quantityText || billedQuantityText), rate: tagValue(line, "RATE"), amount: tagValue(line, "AMOUNT"),
+        poNumber: reference(evidence, /(?:P\.?\s*O\.?|PURCHASE\s*ORDER)\s*(?:NO\.?)?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
+        jobReference: reference(evidence, /(?:JOB|JOB\s*NO\.?|JC)\s*[:#-]?\s*(\d+)/i),
+        lotReference: reference(evidence, /LOT\s*(?:NO\.?)?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
+        serialReference: reference(evidence, /S\.?\s*NO\.?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
+        challanNo: lineRefs.challanNo || voucherRefs.challanNo,
+        linkedDnNos: lineRefs.linkedDnNos || voucherRefs.linkedDnNos,
+        source: { stockItemName: itemName, actualQty: quantityText, billedQty: billedQuantityText, description, orderNo: tagValue(line, "ORDERNO"), trackingNumber: tagValue(line, "TRACKINGNUMBER") },
+      };
+    }).filter(Boolean);
+    documents.push({
+      voucherGuid, masterId: tagValue(voucher, "MASTERID"), alterId, voucherTypeName, voucherNumber, date,
+      partyName: tagValue(voucher, "PARTYLEDGERNAME"), reference: tagValue(voucher, "REFERENCE"),
+      challanNo: voucherRefs.challanNo, linkedDnNos: voucherRefs.linkedDnNos,
+      isCancelled: /^yes$/i.test(tagValue(voucher, "ISCANCELLED")), isOptional: /^yes$/i.test(tagValue(voucher, "ISOPTIONAL")),
+      sourceVersion: String(alterId), source: { narration: tagValue(voucher, "NARRATION") }, lines,
+    });
+  }
+  return {
+    syncId: randomUUID(), bridgeId: config.bridgeId, bridgeVersion: BRIDGE_VERSION, company: config.companyName,
+    companyIdentity: company.guid || `unverified:${company.name}`, previousAlterId: Number(config.watermark) || 0,
+    maxAlterId, reportOnly: config.reportOnly !== false, documents,
+  };
+}
+
+export async function sendBatch(config, batch) {
+  if (!config.appUrl.trim()) throw new Error("Hosted application URL is missing.");
+  const target = new URL("/api/dispatch/bridge/ingest", config.appUrl).toString();
+  const response = await fetch(target, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.token}` }, body: JSON.stringify(batch) });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.error || `Hosted application returned HTTP ${response.status}.`);
+    error.code = body.code;
+    throw error;
+  }
+  return body;
+}

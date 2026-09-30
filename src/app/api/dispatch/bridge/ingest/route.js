@@ -1,0 +1,134 @@
+import { database } from "@/lib/mongodb";
+import { authenticateBridgeRequest, companyKey, tallyBatchSchema } from "@/lib/dispatch-bridge";
+import { errorResponse } from "@/lib/http";
+import { postDispatchVoucher, processDispatchLines } from "@/lib/dispatch-processing";
+import { dispatchWritesEnabled } from "@/lib/dispatch-erp-client";
+import { appendDispatchAudit } from "@/lib/dispatch-audit";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+
+export async function POST(request) {
+  if (!authenticateBridgeRequest(request)) return Response.json({ error: "Invalid Tally bridge token." }, { status: 401 });
+  let db;
+  let syncId;
+  try {
+    const batch = tallyBatchSchema.parse(await request.json());
+    syncId = batch.syncId;
+    const key = companyKey(batch.company);
+    const configuredCompany = companyKey(process.env.TALLY_COMPANY_NAME);
+    if (configuredCompany && configuredCompany !== key) {
+      return Response.json({ error: "The bridge company does not match TALLY_COMPANY_NAME.", code: "COMPANY_MISMATCH" }, { status: 409 });
+    }
+
+    db = await database();
+    const settingId = `tally:${batch.bridgeId}:${key}`;
+    const setting = await db.collection("dispatch_settings").findOne({ _id: settingId });
+    if (setting?.companyIdentity && batch.companyIdentity && setting.companyIdentity !== batch.companyIdentity) {
+      return Response.json({ error: "Tally company identity changed. Run a controlled full reconciliation before continuing.", code: "COMPANY_IDENTITY_CHANGED" }, { status: 409 });
+    }
+    if (batch.syncMode === "LIVE" && Number(setting?.watermark || 0) > batch.maxAlterId) {
+      return Response.json({ error: "Tally ALTERID moved behind the server watermark. A restore or company rewrite may have occurred.", code: "WATERMARK_REGRESSION" }, { status: 409 });
+    }
+
+    const claimed = await db.collection("dispatch_sync_runs").updateOne(
+      { syncId: batch.syncId },
+      { $setOnInsert: { syncId: batch.syncId, bridgeId: batch.bridgeId, company: batch.company, companyKey: key, previousAlterId: batch.previousAlterId, maxAlterId: batch.maxAlterId, reportOnly: batch.reportOnly, syncMode: batch.syncMode, status: "RECEIVING", startedAt: new Date() } },
+      { upsert: true },
+    );
+    if (!claimed.upsertedCount) {
+      const prior = await db.collection("dispatch_sync_runs").findOne({ syncId: batch.syncId });
+      return Response.json({ message: "This sync batch was already received.", duplicate: true, status: prior?.status || "UNKNOWN" });
+    }
+
+    const now = new Date();
+    let documentsRecorded = 0;
+    let linesRecorded = 0;
+    let staleDocuments = 0;
+    let alreadyKnownDocuments = 0;
+    const lineIdsToProcess = [];
+    for (const document of batch.documents) {
+      const existing = await db.collection("dispatch_documents").findOne({ companyKey: key, voucherGuid: document.voucherGuid }, { projection: { alterId: 1 } });
+      if (batch.syncMode === "RECONCILIATION" && existing) {
+        alreadyKnownDocuments += 1;
+        continue;
+      }
+      if (Number(existing?.alterId || 0) > document.alterId) {
+        staleDocuments += 1;
+        continue;
+      }
+      const documentState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "RECEIVED";
+      await db.collection("dispatch_documents").updateOne(
+        { companyKey: key, voucherGuid: document.voucherGuid },
+        { $set: { ...document, company: batch.company, companyKey: key, voucherDate: document.date, documentState, bridgeId: batch.bridgeId, syncId: batch.syncId, reportOnly: batch.reportOnly, sourceUpdatedAt: now, updatedAt: now }, $setOnInsert: { createdAt: now } },
+        { upsert: true },
+      );
+      const identities = document.lines.map((line) => line.lineIdentity);
+      for (const [lineIndex, line] of document.lines.entries()) {
+        const processingState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "UNPROCESSED";
+        const prior = await db.collection("dispatch_lines").findOne(
+          { companyKey: key, voucherGuid: document.voucherGuid, lineIdentity: line.lineIdentity },
+          { projection: { _id: 1, sourceAlterId: 1, processingState: 1, version: 1, attemptId: 1 } },
+        );
+        const sourceChanged = prior && Number(prior.sourceAlterId) !== document.alterId;
+        const wasWritten = prior && (["POSTED", "ALREADY_RECORDED", "VERIFICATION_REQUIRED", "POSTING"].includes(prior.processingState) || prior.attemptId);
+        const nextState = sourceChanged && wasWritten ? "SOURCE_CHANGED_AFTER_POST" :
+          !sourceChanged && prior ? prior.processingState : processingState;
+        const update = {
+          ...line, company: batch.company, companyKey: key, voucherGuid: document.voucherGuid,
+          voucherTypeName: document.voucherTypeName, voucherNumber: document.voucherNumber,
+          voucherDate: document.date, partyName: document.partyName,
+          challanNo: line.challanNo || document.challanNo || "",
+          linkedDnNos: line.linkedDnNos || document.linkedDnNos || "",
+          sourceAlterId: document.alterId, sourceLineIndex: lineIndex, sourcePresent: true,
+          processingState: nextState, bridgeId: batch.bridgeId, syncId: batch.syncId,
+          reportOnly: batch.reportOnly, syncMode: batch.syncMode, updatedAt: now,
+          ...(sourceChanged ? { version: Number(prior.version || 0) + 1 } : {}),
+          ...(sourceChanged && wasWritten ? { flags: [{ code: document.isCancelled ? "source_cancelled" : "source_changed_after_post", severity: "block", reason: document.isCancelled ? "The posted Tally voucher was cancelled; reconcile its ERP transaction manually." : "The Tally voucher changed after an ERP write; reconcile the existing transaction before reposting." }] } : {}),
+        };
+        const result = await db.collection("dispatch_lines").updateOne(
+          { companyKey: key, voucherGuid: document.voucherGuid, lineIdentity: line.lineIdentity },
+          { $set: update, ...(sourceChanged && !wasWritten ? { $unset: { overrides: "" } } : {}), $setOnInsert: { ...(!sourceChanged ? { version: 0 } : {}), events: [{ at: now, state: processingState, message: "Tally source line recorded." }], createdAt: now } },
+          { upsert: true },
+        );
+        await appendDispatchAudit(db, { ...update, _id: result.upsertedId || prior?._id }, { outcome: nextState, ruleResult: "tally_source_ingest", flags: update.flags || [], message: sourceChanged ? "Changed Tally source version recorded." : "Tally source line recorded for this sync attempt.", resolved: ["POSTED", "ALREADY_RECORDED"].includes(nextState) });
+        if (!document.isCancelled && !document.isOptional && !wasWritten && (sourceChanged || !prior || ["UNPROCESSED", "ERROR"].includes(nextState))) {
+          lineIdsToProcess.push(result.upsertedId || prior?._id);
+        }
+        linesRecorded += 1;
+      }
+      await db.collection("dispatch_lines").updateMany(
+        { companyKey: key, voucherGuid: document.voucherGuid, ...(identities.length ? { lineIdentity: { $nin: identities } } : {}) },
+        { $set: { sourcePresent: false, processingState: "SOURCE_REMOVED", updatedAt: now }, $push: { events: { at: now, state: "SOURCE_REMOVED", message: "Line no longer exists in the latest Tally voucher version." } } },
+      );
+      documentsRecorded += 1;
+    }
+
+    await db.collection("dispatch_settings").updateOne(
+      { _id: settingId },
+      { $set: { bridgeId: batch.bridgeId, company: batch.company, companyKey: key, companyIdentity: batch.companyIdentity || setting?.companyIdentity || "", ...(batch.syncMode === "RECONCILIATION" ? { lastReconciliationAt: now, lastReconciliationSyncId: batch.syncId } : { watermark: Math.max(Number(setting?.watermark || 0), batch.maxAlterId), reportOnly: batch.reportOnly, lastSuccessfulSyncAt: now, lastSyncId: batch.syncId }), updatedAt: now }, $setOnInsert: { createdAt: now } },
+      { upsert: true },
+    );
+    await db.collection("dispatch_sync_runs").updateOne({ syncId: batch.syncId }, { $set: { status: "RECORDED", documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, completedAt: now } });
+    const results = await processDispatchLines(db, lineIdsToProcess.filter(Boolean).slice(0, 25), { autoPost: false });
+    const posted = [];
+    if (batch.syncMode === "LIVE" && !batch.reportOnly && dispatchWritesEnabled()) {
+      for (const voucherGuid of [...new Set(batch.documents.map((document) => document.voucherGuid))]) {
+        try {
+          const documentLines = await db.collection("dispatch_lines").find({ companyKey: key, voucherGuid, sourcePresent: true }).toArray();
+          if (documentLines.length && documentLines.every((line) => line.processingState === "READY_TO_POST")) {
+            const outcomes = await postDispatchVoucher(db, key, voucherGuid, { actor: { type: "bridge" } });
+            posted.push(...outcomes.map((line) => ({ id: String(line._id), state: line.processingState })));
+          }
+        } catch (error) {
+          posted.push({ voucherGuid, state: "ERROR", error: String(error.message || error).slice(0, 500) });
+        }
+      }
+    }
+    await db.collection("dispatch_sync_runs").updateOne({ syncId: batch.syncId }, { $set: { status: "EVALUATED", evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, processingErrors: results.filter((item) => item.state === "ERROR").length + posted.filter((item) => item.state === "ERROR").length, evaluationCompletedAt: new Date() } });
+    return Response.json({ message: "Tally batch recorded and evaluated.", syncId: batch.syncId, documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, watermark: batch.syncMode === "RECONCILIATION" ? Number(setting?.watermark || 0) : batch.maxAlterId });
+  } catch (error) {
+    if (db && syncId) await db.collection("dispatch_sync_runs").updateOne({ syncId }, { $set: { status: "FAILED", error: String(error.message || error).slice(0, 1000), completedAt: new Date() } });
+    return errorResponse(error, 400);
+  }
+}

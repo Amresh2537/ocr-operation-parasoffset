@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { database } from "@/lib/mongodb";
-import { erpRequest } from "@/lib/erp";
+import { erpRequest, requireErpSession } from "@/lib/erp";
 import { validatedCanonicalEntry, findSavedCompletion } from "@/lib/erp-entry";
 import { completionPayload, semanticKey } from "@/lib/erp-mapping";
 import { errorResponse } from "@/lib/http";
@@ -13,6 +13,7 @@ export async function POST(_request, { params }) {
   let objectId;
   let attemptId;
   try {
+    await requireErpSession();
     const { id } = await params;
     if (!ObjectId.isValid(id)) throw new Error("Invalid extracted entry.");
     objectId = new ObjectId(id);

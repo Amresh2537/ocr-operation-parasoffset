@@ -1,0 +1,286 @@
+const STOP_WORDS = new Set(["the", "and", "for", "with", "pvt", "ltd", "private", "limited", "printed", "sheets", "sheet", "nos", "pcs", "piece", "pieces"]);
+
+export const DISPATCH_FLAG_REASONS = Object.freeze({
+  missing_chalan: "The Tally voucher does not contain a dispatch/challan number.",
+  missing_job_reference_on_invoice: "The source line has no JOB reference and was matched through a fallback rule.",
+  ambiguous_split: "The source quantity could map to more than one ERP order and must be split explicitly.",
+  multi_chalan: "More than one challan number appears on the source line.",
+  multi_chalan_dedup_gap: "The ERP duplicate response could not be tied safely to this individual line.",
+  qty_exceeds_pending: "The dispatch quantity exceeds the selected order's pending quantity.",
+  qty_exceeds_order: "The dispatch quantity exceeds the selected order's total quantity.",
+  sno_discrepancy_doc_vs_erp: "The printed S.No and JOB reference resolve to different ERP orders.",
+  sno_reuse_different_dn: "The same S.No, job and quantity appear on another delivery document.",
+  dn_invoice_qty_mismatch: "The invoice quantity differs from its linked delivery-note quantity.",
+  chalan_date_mismatch: "The same challan appears with a materially different dispatch date.",
+  missing_dispatch_order: "No unique ERP dispatch order could be resolved for this source line.",
+  item_written_under_different_dn: "The same physical item appears to have been written under another delivery note.",
+  dn_referenced_never_written: "The invoice references a delivery note that is not present in the ERP dispatch ledger.",
+  write_409_unclassified: "The ERP rejected the write as a conflict, but no matching transaction could be verified.",
+  confirmed_override_written: "A human-confirmed override was used for this dispatch entry.",
+  source_cancelled: "The source voucher is cancelled in Tally and cannot be posted automatically.",
+  source_optional: "The source voucher is optional/draft in Tally and cannot be posted automatically.",
+  source_changed_after_post: "The Tally source changed after an ERP transaction had already been recorded.",
+  integration_not_configured: "The Dispatch ERP integration is not configured on the hosted server.",
+  unsupported_write_contract: "The configured ERP write contract cannot safely represent this multi-line dispatch.",
+});
+
+export function normalizeDispatchText(value) {
+  return String(value ?? "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase("en-IN")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function splitChallanNumbers(value) {
+  return String(value || "").split(/\s*[,;]+\s*/).map((item) => item.trim()).filter(Boolean);
+}
+
+function tokens(value) {
+  return normalizeDispatchText(value).split(" ").filter((token) => token.length >= 2 && !STOP_WORDS.has(token));
+}
+
+function positiveNumber(value) {
+  const number = Number(String(value ?? "").replaceAll(",", "").match(/-?\d+(?:\.\d+)?/)?.[0]);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function integerReference(value) {
+  const match = String(value || "").match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
+function sameNumber(left, right) {
+  const a = positiveNumber(left);
+  const b = positiveNumber(right);
+  return a !== null && b !== null && Math.abs(a - b) < 0.000001;
+}
+
+function clientMatches(left, right) {
+  const a = normalizeDispatchText(left);
+  const b = normalizeDispatchText(right);
+  if (!a || !b) return false;
+  if (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)) return true;
+  const aWords = a.split(" ");
+  const bWords = b.split(" ");
+  const shorter = aWords.length <= bWords.length ? aWords : bWords;
+  const longer = aWords.length <= bWords.length ? bWords : aWords;
+  return shorter.every((word) => longer.includes(word));
+}
+
+function itemScore(source, order) {
+  const evidence = normalizeDispatchText([source.itemName, source.description, source.poNumber, source.lotReference, source.rawText].filter(Boolean).join(" "));
+  const evidenceTokens = new Set(tokens(evidence));
+  const orderTokens = tokens(order.itemName);
+  const overlap = orderTokens.filter((token) => evidenceTokens.has(token)).length;
+  const overlapScore = orderTokens.length ? (overlap / orderTokens.length) * 35 : 0;
+  const exactItemCode = order.itemCode && evidence.includes(normalizeDispatchText(order.itemCode));
+  const exactPo = source.poNumber && order.poNo && normalizeDispatchText(source.poNumber) === normalizeDispatchText(order.poNo);
+  const client = clientMatches(source.partyName, order.partyName);
+  return overlapScore + (exactItemCode ? 100 : 0) + (exactPo ? 55 : 0) + (client ? 12 : 0);
+}
+
+function uniqueOrders(orders) {
+  const seen = new Set();
+  return (orders || []).filter((order) => {
+    const key = String(order?.id ?? `${order?.jobCardNo}:${normalizeDispatchText(order?.itemName)}:${normalizeDispatchText(order?.poNo)}`);
+    if (!order || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function sourceSerials(source) {
+  const raw = [source.serialReference, source.description, source.rawText].filter(Boolean).join(" ");
+  const matches = [...raw.matchAll(/(?:S\.?\s*NO\.?|SERIAL)\s*[:#-]?\s*(\d+)/gi)].map((match) => Number(match[1]));
+  const direct = integerReference(source.serialReference);
+  if (direct) matches.push(direct);
+  return [...new Set(matches.filter(Number.isFinite))];
+}
+
+function orderMatchesFmsEntry(order, entry) {
+  if (Number(order.jobCardNo) !== Number(entry.jobNo)) return false;
+  if (normalizeDispatchText(order.itemName) !== normalizeDispatchText(entry.itemName)) return false;
+  const leftPo = normalizeDispatchText(order.poNo);
+  const rightPo = normalizeDispatchText(entry.poNumber);
+  return !leftPo || !rightPo || leftPo === rightPo;
+}
+
+function makeFlag(code, severity = "block", detail = "") {
+  return { code, severity, reason: detail || DISPATCH_FLAG_REASONS[code] || code };
+}
+
+function determineDispatchType(source) {
+  if (source.dispatchType) return source.dispatchType;
+  const type = normalizeDispatchText(source.voucherTypeName);
+  if (type.includes("delivery") || type === "dn") return "Delivery Note";
+  if (type.includes("return")) return "Material Return";
+  if ((source.linkedDnNos || "").trim()) return "Only for Invoice";
+  return "Invoice";
+}
+
+function exactTransactionMatch(transaction, payload) {
+  if (!transaction) return false;
+  return normalizeDispatchText(transaction.challanNo) === normalizeDispatchText(payload.challanNo)
+    && String(transaction.jobCardNo || "") === String(payload.jobCardNo || "")
+    && normalizeDispatchText(transaction.itemName) === normalizeDispatchText(payload.itemName)
+    && sameNumber(transaction.dispatchQty, payload.dispatchQty);
+}
+
+function buildPayload(source, order, quantity) {
+  const dispatchType = determineDispatchType(source);
+  const voucherNumber = String(source.voucherNumber || "").trim();
+  return {
+    challanNo: String(source.challanNo || "").trim(),
+    dispatchDate: source.voucherDate,
+    dispatchQty: String(quantity),
+    itemName: String(order.itemName || "").trim(),
+    partyName: String(order.partyName || source.partyName || "").trim(),
+    dispatchType,
+    jobCardNo: Number(order.jobCardNo),
+    jobCardId: order.jobCardId == null ? undefined : Number(order.jobCardId),
+    dispatchOrderId: order.id == null ? undefined : Number(order.id),
+    invoiceNo: dispatchType === "Invoice" || dispatchType === "Only for Invoice" ? voucherNumber : "",
+    dnNo: dispatchType === "Delivery Note" ? voucherNumber : "",
+    linkedDnNos: dispatchType === "Only for Invoice" ? String(source.linkedDnNos || "").trim() : "",
+    poNo: String(order.poNo || source.poNumber || "").trim(),
+    itemCode: String(order.itemCode || "").trim(),
+    unit: String(order.unit || source.unit || "").trim(),
+    orderQty: String(order.orderQty || ""),
+    rate: String(source.rate || "").trim(),
+    remarks: `Tally ${source.voucherTypeName || "voucher"} ${voucherNumber}; source line ${Number(source.sourceLineIndex || 0) + 1}`,
+    isAdhoc: false,
+    isBillable: dispatchType !== "Delivery Note",
+  };
+}
+
+export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {} }) {
+  const effective = { ...source, ...(overrides.values || {}) };
+  const candidates = uniqueOrders(orders);
+  const flags = [];
+  const serials = sourceSerials(effective);
+  const jobReference = integerReference(effective.jobCardNo || effective.jobReference);
+  const sourceQuantity = positiveNumber(effective.quantity);
+  const overrideSplits = Array.isArray(overrides.quantitySplits) ? overrides.quantitySplits : [];
+  let ruleResult = "unmatched";
+  let matchedOrders = [];
+
+  if (!String(effective.challanNo || "").trim()) flags.push(makeFlag("missing_chalan"));
+  if (splitChallanNumbers(effective.challanNo).length > 1) flags.push(makeFlag("multi_chalan", "visibility"));
+  if (!sourceQuantity) flags.push(makeFlag("missing_dispatch_order", "block", "The source quantity is missing or not greater than zero."));
+  if (serials.length > 1 && !overrideSplits.length) flags.push(makeFlag("ambiguous_split"));
+
+  if (overrideSplits.length) {
+    const requested = overrideSplits.map((split) => ({ order: candidates.find((order) => String(order.id) === String(split.orderId)), quantity: positiveNumber(split.quantity) }));
+    const complete = requested.every((item) => item.order && item.quantity);
+    const total = requested.reduce((sum, item) => sum + (item.quantity || 0), 0);
+    if (!complete || !sourceQuantity || Math.abs(total - sourceQuantity) > 0.000001) {
+      flags.push(makeFlag("ambiguous_split", "block", `Split quantities must resolve to ERP orders and total ${sourceQuantity || "the printed quantity"}.`));
+    } else {
+      matchedOrders = requested;
+      ruleResult = "human_quantity_split";
+    }
+  } else if (overrides.values?.orderId) {
+    const selected = candidates.find((order) => String(order.id) === String(overrides.values.orderId));
+    if (selected && jobReference && Number(selected.jobCardNo) !== jobReference) {
+      flags.push(makeFlag("sno_discrepancy_doc_vs_erp", "block", "The selected ERP order belongs to a different job card than the confirmed JOB reference."));
+    } else if (selected && sourceQuantity) {
+      matchedOrders = [{ order: selected, quantity: sourceQuantity }];
+      ruleResult = "human_order_override";
+    } else flags.push(makeFlag("missing_dispatch_order", "block", "The selected ERP order no longer exists."));
+  } else {
+    const serial = serials[0] || integerReference(effective.serialReference);
+    const serialEntries = serial ? jobEntries.filter((entry) => Number(entry.serialNumber) === serial) : [];
+    const bySerial = candidates.filter((order) => serialEntries.some((entry) => orderMatchesFmsEntry(order, entry)));
+    const byJob = jobReference ? candidates.filter((order) => Number(order.jobCardNo) === jobReference) : [];
+
+    if (serial && jobReference) {
+      const exact = bySerial.filter((order) => Number(order.jobCardNo) === jobReference);
+      if (exact.length === 1) {
+        matchedOrders = [{ order: exact[0], quantity: sourceQuantity }];
+        ruleResult = "exact_sno_and_job";
+      } else if (bySerial.length === 1 && byJob.length && !byJob.some((order) => String(order.id) === String(bySerial[0].id))) {
+        flags.push(makeFlag("sno_discrepancy_doc_vs_erp"));
+      }
+    }
+    if (!matchedOrders.length && !flags.some((flag) => flag.code === "sno_discrepancy_doc_vs_erp") && bySerial.length === 1) {
+      matchedOrders = [{ order: bySerial[0], quantity: sourceQuantity }];
+      ruleResult = "sno_alone";
+    }
+    if (!matchedOrders.length && byJob.length) {
+      if (byJob.length === 1) {
+        matchedOrders = [{ order: byJob[0], quantity: sourceQuantity }];
+        ruleResult = "job_alone";
+      } else {
+        const ranked = byJob.map((order) => ({ order, score: itemScore(effective, order) })).sort((a, b) => b.score - a.score);
+        if (ranked[0]?.score >= 20 && (!ranked[1] || ranked[0].score - ranked[1].score >= 8)) {
+          matchedOrders = [{ order: ranked[0].order, quantity: sourceQuantity }];
+          ruleResult = "job_with_item_disambiguation";
+        }
+      }
+    }
+    if (!matchedOrders.length && effective.lotReference) {
+      const lot = normalizeDispatchText(effective.lotReference);
+      const lotMatches = candidates.filter((order) => normalizeDispatchText([order.lotReference, order.poNo, order.itemName].join(" ")).split(" ").includes(lot));
+      if (lotMatches.length === 1) {
+        matchedOrders = [{ order: lotMatches[0], quantity: sourceQuantity }];
+        ruleResult = "lot_number";
+      }
+    }
+    if (!matchedOrders.length && candidates.length) {
+      const ranked = candidates.map((order) => ({ order, score: itemScore(effective, order) })).sort((a, b) => b.score - a.score);
+      if (ranked[0]?.score >= 55 && (!ranked[1] || ranked[0].score - ranked[1].score >= 10)) {
+        matchedOrders = [{ order: ranked[0].order, quantity: sourceQuantity }];
+        ruleResult = "description_itemcode_po";
+      }
+    }
+    if (!matchedOrders.length) {
+      const clientCandidates = candidates.filter((order) => clientMatches(effective.partyName, order.partyName));
+      if (clientCandidates.length === 1) {
+        matchedOrders = [{ order: clientCandidates[0], quantity: sourceQuantity }];
+        ruleResult = "tolerant_client_name";
+      }
+    }
+  }
+
+  if (!matchedOrders.length && !flags.some((flag) => flag.code === "missing_dispatch_order")) flags.push(makeFlag("missing_dispatch_order"));
+
+  if (!jobReference && matchedOrders.length) flags.push(makeFlag("missing_job_reference_on_invoice", "visibility"));
+  if ((overrides.values && Object.keys(overrides.values).length) || overrideSplits.length) flags.push(makeFlag("confirmed_override_written", "visibility"));
+
+  for (const match of matchedOrders) {
+    const pending = positiveNumber(match.order.pendingQty);
+    const ordered = positiveNumber(match.order.orderQty);
+    if (ordered !== null && match.quantity > ordered) flags.push(makeFlag("qty_exceeds_order"));
+    if (pending !== null && match.quantity > pending) flags.push(makeFlag("qty_exceeds_pending", "block", `Dispatch quantity ${match.quantity} exceeds pending quantity ${pending} on ERP order ${match.order.id}.`));
+  }
+
+  if (localConflicts.some((conflict) => conflict.kind === "SNO_REUSE")) flags.push(makeFlag("sno_reuse_different_dn"));
+  if (localConflicts.some((conflict) => conflict.kind === "ITEM_DIFFERENT_DN")) flags.push(makeFlag("item_written_under_different_dn"));
+  if (localConflicts.some((conflict) => conflict.kind === "CHALLAN_DATE_HARD")) flags.push(makeFlag("chalan_date_mismatch"));
+  if (localConflicts.some((conflict) => conflict.kind === "CHALLAN_DATE_SOFT")) flags.push(makeFlag("chalan_date_mismatch", "visibility", "The same challan appears one day apart; verify when convenient."));
+  if (localConflicts.some((conflict) => conflict.kind === "DN_MISSING")) flags.push(makeFlag("dn_referenced_never_written"));
+  if (localConflicts.some((conflict) => conflict.kind === "DN_PENDING")) flags.push(makeFlag("dn_referenced_never_written", "block", "The referenced DN is present in Tally but has not yet been verified in the ERP."));
+  if (localConflicts.some((conflict) => conflict.kind === "DN_QTY_MISMATCH")) flags.push(makeFlag("dn_invoice_qty_mismatch"));
+  if (localConflicts.some((conflict) => conflict.kind === "MULTI_CHALLAN_PARTIAL")) flags.push(makeFlag("multi_chalan_dedup_gap"));
+
+  const payloads = matchedOrders.filter((match) => match.order && match.quantity).map((match) => buildPayload(effective, match.order, match.quantity));
+  const duplicate = payloads.length && payloads.every((payload) => transactions.some((transaction) => exactTransactionMatch(transaction, payload)));
+  if (duplicate) return { outcome: "ALREADY_RECORDED", ruleResult, flags, payloads, matchedOrders: matchedOrders.map((match) => match.order), duplicate: true };
+
+  const blocking = flags.some((flag) => flag.severity === "block");
+  return {
+    outcome: blocking || !payloads.length ? "REVIEW_REQUIRED" : "READY_TO_POST",
+    ruleResult,
+    flags,
+    payloads,
+    matchedOrders: matchedOrders.map((match) => match.order),
+    duplicate: false,
+  };
+}
+
+export function transactionMatchesPayload(transaction, payload) {
+  return exactTransactionMatch(transaction, payload);
+}

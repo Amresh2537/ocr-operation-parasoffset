@@ -1,30 +1,34 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { requireEnv } from "./config";
+import { createSessionJwt, JWT_MAX_AGE_SECONDS, verifySessionJwt } from "./jwt-session.mjs";
+import { canonicalIndianPhone } from "./phone.mjs";
+import { sessionSecret } from "./session-secret.mjs";
+import { database } from "./mongodb";
+import { erpAuthFailureMessage } from "./auth-errors.mjs";
 
 const SESSION_COOKIE = "paras_erp_session";
 const OTP_COOKIE = "paras_erp_otp";
 const APP_NAME = "Production Data Entry App";
-const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
+const SESSION_MAX_AGE = JWT_MAX_AGE_SECONDS;
+const OTP_MAX_AGE_MS = 10 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
 
 const cookieOptions = {
   httpOnly: true,
   sameSite: "lax",
   secure: process.env.NODE_ENV === "production",
   path: "/",
+  priority: "high",
 };
 
 function baseUrl() {
   return (process.env.ERP_BASE_URL || "https://parasfms.replit.app").replace(/\/$/, "");
 }
 
-function secret() {
-  return process.env.ERP_SESSION_SECRET?.trim() || requireEnv("ERP_AUTH_SERVICE_KEY");
-}
-
 function encryptionKey() {
-  return createHash("sha256").update(`paras-erp-session:${secret()}`).digest();
+  return createHash("sha256").update(`paras-erp-otp:${sessionSecret()}`).digest();
 }
 
 function seal(value) {
@@ -44,13 +48,6 @@ function unseal(value) {
   } catch {
     return null;
   }
-}
-
-function canonicalPhone(value) {
-  let digits = String(value ?? "").trim().replace(/\D/g, "");
-  if (digits.startsWith("00")) digits = digits.slice(2);
-  if (/^[6-9][0-9]{9}$/.test(digits)) digits = `91${digits}`;
-  return /^[1-9][0-9]{9,14}$/.test(digits) ? digits : "";
 }
 
 function redact(value) {
@@ -84,22 +81,37 @@ async function authRequest(path, payload) {
   }
   const result = await parseResponse(response);
   if (result.code < 200 || result.code >= 300 || !result.body) {
-    throw new Error(`OTP request failed (HTTP ${result.code}). Check the service key, phone, OTP, or retry limit.`);
+    const error = new Error(erpAuthFailureMessage(path, result.code, result.body));
+    error.status = result.code === 429 ? 429 : result.code === 403 ? 403 : 400;
+    throw error;
   }
   return result.body;
 }
 
 export async function sendErpOtp(phone) {
-  const normalized = canonicalPhone(phone);
-  if (!normalized) throw new Error("Enter a valid WhatsApp number with country code.");
+  const normalized = canonicalIndianPhone(phone);
+  if (!normalized) throw new Error("Enter a valid Indian WhatsApp number, with or without +91.");
   const cookieStore = await cookies();
   const previous = unseal(cookieStore.get(OTP_COOKIE)?.value || "");
   if (previous?.sentAt && Date.now() - previous.sentAt < 60_000) {
     throw new Error("Wait 60 seconds before requesting another OTP.");
   }
+  const db = await database();
+  const sentAt = new Date();
+  const recent = await db.collection("auth_challenges").findOne({ phone: normalized, sentAt: { $gt: new Date(sentAt.getTime() - 60_000) } });
+  if (recent) throw new Error("Wait 60 seconds before requesting another OTP.");
   const result = await authRequest("send-otp", { phone: normalized, appName: APP_NAME });
   if (result.success !== true) throw new Error("ERP auth service did not confirm OTP delivery.");
-  cookieStore.set(OTP_COOKIE, seal({ phone: normalized, sentAt: Date.now() }), { ...cookieOptions, maxAge: 10 * 60 });
+  const challengeId = randomUUID();
+  await db.collection("auth_challenges").insertOne({
+    _id: challengeId,
+    phone: normalized,
+    sentAt,
+    expiresAt: new Date(sentAt.getTime() + OTP_MAX_AGE_MS),
+    attempts: 0,
+    consumedAt: null,
+  });
+  cookieStore.set(OTP_COOKIE, seal({ challengeId, phone: normalized, sentAt: sentAt.getTime() }), { ...cookieOptions, maxAge: OTP_MAX_AGE_MS / 1000 });
 }
 
 export async function verifyErpOtp(otp) {
@@ -107,27 +119,56 @@ export async function verifyErpOtp(otp) {
   if (!/^[0-9]{4,8}$/.test(value)) throw new Error("Enter the numeric OTP.");
   const cookieStore = await cookies();
   const pending = unseal(cookieStore.get(OTP_COOKIE)?.value || "");
-  if (!pending?.phone) throw new Error("Send an OTP first.");
+  if (!pending?.phone || !/^[0-9a-f-]{36}$/i.test(String(pending.challengeId || ""))) throw new Error("Send an OTP first.");
+  const age = Date.now() - Number(pending.sentAt);
+  if (!Number.isFinite(age) || age < -30_000 || age > OTP_MAX_AGE_MS) {
+    cookieStore.delete(OTP_COOKIE);
+    throw new Error("The OTP request expired. Send a new OTP.");
+  }
+  // Atomically consume an attempt on the server before contacting the ERP.
+  // The count cannot be reset by restoring an older browser cookie.
+  const db = await database();
+  const claimed = await db.collection("auth_challenges").findOneAndUpdate(
+    { _id: pending.challengeId, phone: pending.phone, consumedAt: null, expiresAt: { $gt: new Date() }, attempts: { $lt: OTP_MAX_ATTEMPTS } },
+    { $inc: { attempts: 1 }, $set: { lastAttemptAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  if (!claimed) {
+    cookieStore.delete(OTP_COOKIE);
+    throw new Error("The OTP expired or reached its attempt limit. Send a new OTP.");
+  }
   const result = await authRequest("verify-otp", { phone: pending.phone, otp: value });
   if (typeof result.token !== "string" || !result.token || result.token.length > 7000) {
     throw new Error("ERP auth service did not return a valid login token.");
   }
-  const returnedPhone = canonicalPhone(result.user?.phone);
+  const returnedPhone = canonicalIndianPhone(result.user?.phone);
   const samePhone = returnedPhone.length === pending.phone.length
     && timingSafeEqual(Buffer.from(returnedPhone), Buffer.from(pending.phone));
   if (!result.user?.userId || !samePhone) throw new Error("ERP login identity did not match the requested phone.");
-  cookieStore.set(SESSION_COOKIE, seal({ token: result.token, user: { userId: result.user.userId, phone: returnedPhone }, verifiedAt: new Date().toISOString(), expiresAt: Date.now() + SESSION_MAX_AGE * 1000 }), { ...cookieOptions, maxAge: SESSION_MAX_AGE });
+  const sessionJwt = createSessionJwt({ userId: result.user.userId, phone: returnedPhone }, sessionSecret(), { maxAgeSeconds: SESSION_MAX_AGE });
+  await db.collection("auth_challenges").updateOne(
+    { _id: pending.challengeId, consumedAt: null },
+    { $set: { consumedAt: new Date(), verifiedUserId: String(result.user.userId) } },
+  );
+  cookieStore.set(SESSION_COOKIE, sessionJwt, { ...cookieOptions, maxAge: SESSION_MAX_AGE });
   cookieStore.delete(OTP_COOKIE);
 }
 
 export async function erpSession() {
   const cookieStore = await cookies();
-  const session = unseal(cookieStore.get(SESSION_COOKIE)?.value || "");
-  return session?.token && (!session.expiresAt || session.expiresAt > Date.now()) ? session : null;
+  return verifySessionJwt(cookieStore.get(SESSION_COOKIE)?.value || "", sessionSecret());
 }
 
 export async function hasErpSession() {
   return Boolean(await erpSession());
+}
+
+export async function requireErpSession() {
+  const session = await erpSession();
+  if (session) return session;
+  const error = new Error("Paras ERP OTP login required.");
+  error.status = 401;
+  throw error;
 }
 
 function configuredAdminValues(name) {
@@ -138,7 +179,7 @@ export function isErpAdminSession(session) {
   if (!session?.user) return false;
   const adminPhones = configuredAdminValues("ERP_ADMIN_PHONES");
   const adminUserIds = configuredAdminValues("ERP_ADMIN_USER_IDS");
-  return adminPhones.has(canonicalPhone(session.user.phone)) || adminUserIds.has(String(session.user.userId));
+  return [...adminPhones].some((phone) => canonicalIndianPhone(phone) === session.user.phone) || adminUserIds.has(String(session.user.userId));
 }
 
 export async function isErpAdmin() {

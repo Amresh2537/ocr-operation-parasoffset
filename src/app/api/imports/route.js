@@ -10,10 +10,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const configured = publicConfig();
-  configured.googleConnected = await hasGoogleOAuthSession();
   const session = await erpSession();
   if (!session) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
+  const configured = publicConfig();
+  configured.googleConnected = await hasGoogleOAuthSession();
   configured.erpLoggedIn = Boolean(session);
   configured.erpAdmin = isErpAdminSession(session);
   configured.erpAdminConfigured = isErpAdminConfigured();

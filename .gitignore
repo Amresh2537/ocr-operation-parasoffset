@@ -19,6 +19,9 @@
 
 # production
 /build
+/bridge-data/
+/release/
+/bridge/bridge-data/
 
 # misc
 .DS_Store

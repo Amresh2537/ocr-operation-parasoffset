@@ -2,11 +2,13 @@ import { ObjectId } from "mongodb";
 import { database } from "@/lib/mongodb";
 import { findSavedCompletion } from "@/lib/erp-entry";
 import { errorResponse } from "@/lib/http";
+import { requireErpSession } from "@/lib/erp";
 
 export const runtime = "nodejs";
 
 export async function POST(_request, { params }) {
   try {
+    await requireErpSession();
     const { id } = await params;
     if (!ObjectId.isValid(id)) throw new Error("Invalid extracted entry.");
     const db = await database();

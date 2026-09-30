@@ -1,48 +1,243 @@
 # Paras PDF Extraction Desk
 
-Next.js application that scans Google Drive PDFs, extracts structured production-register rows, maps reviewed rows to live Paras Offset ERP Job Cards/operations, and saves verified production completions with a MongoDB audit trail.
+Paras PDF Extraction Desk is a Next.js application for turning Paras Offset production-register PDFs into verified ERP completion entries.
 
-## Setup
+The application:
 
-1. Copy `.env.example` to `.env.local`.
-2. Add `MONGODB_URI` and `OPENAI_API_KEY`.
-3. Add the Paras Offset ERP keys as `ERP_AUTH_SERVICE_KEY` and `ERP_SCHEDULE_API_KEY`. Paste values only, without a `Bearer` prefix. `ERP_BASE_URL` defaults to `https://parasfms.replit.app`.
-   Add the administrator's country-code WhatsApp number to `ERP_ADMIN_PHONES` (comma-separated for multiple admins). `ERP_ADMIN_USER_IDS` can additionally allow specific ERP user IDs.
-4. For a private Drive folder, either configure Google OAuth (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI`) or use a service account. Enable the Google Drive API in both cases.
-5. For OAuth, add `http://localhost:3000/api/auth/google/callback` to the OAuth client's Authorized redirect URIs. On the first admin ERP login, authorize Google Drive once from **Admin panel**. The encrypted refresh token is stored in MongoDB as the shared workspace connection, so other devices only need the normal ERP login. Open the app on the same hostname (`localhost`, not `127.0.0.1`) during that first OAuth callback.
-6. Start the app:
+- uses the shared ERP WhatsApp OTP session to select a workspace mode;
+- scans one Google Drive PDF or up to 500 PDFs directly inside a Drive folder;
+- uses the OpenAI Responses API to extract physical production rows and source evidence;
+- supports printing, binding, and post-press register formats, including Hindi/English source text;
+- compares extracted rows with live Paras Offset ERP Job Cards, operations, and machines;
+- requires a human to confirm the final ERP mapping;
+- prevents duplicate submissions and unsafe automatic ERP retries; and
+- stores extraction, review, ERP-write, verification, and audit data in MongoDB.
 
-```bash
-npm run dev
+## Requirements
+
+- Node.js and npm
+- MongoDB
+- An OpenAI API key
+- Paras Offset ERP service keys
+- Google Drive access through one of a shared Google OAuth connection, a Google service account, or a Google Drive API key for public content
+- For dispatch sync: a Windows computer with Tally Prime, Node.js LTS, and Tally's HTTP server enabled
+
+## Local setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy the environment template:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. Configure `.env.local` as described below.
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Open [http://localhost:3000](http://localhost:3000).
+
+## Environment variables
+
+### Required
+
+```dotenv
+MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/?retryWrites=true&w=majority
+OPENAI_API_KEY=
+ERP_AUTH_SERVICE_KEY=
+ERP_SCHEDULE_API_KEY=
 ```
 
-Open `http://localhost:3000`.
+`MONGODB_DB` is optional and defaults to `paras_pdf_extraction`. `OPENAI_MODEL` is optional and defaults to `gpt-5.6-luna`.
 
-## Production workflow
+ERP values must be pasted without a `Bearer` prefix. `ERP_BASE_URL` is optional and defaults to `https://parasfms.replit.app`.
 
-1. Sign in to Paras Offset with WhatsApp OTP. The first administrator login completes the one-time shared Google Drive authorization; OpenAI uses the server-side API key automatically.
-2. Scan a Drive PDF/folder and process one queued PDF.
-3. Review every extracted source row. Search/select the exact ERP Job Card, operation, and actual machine.
-4. Confirm the match. The server re-reads ERP data and blocks Job/JC, process, reference, unit, machine, duplicate, or pending-quantity conflicts.
-5. Use **Save to ERP**. The write intent and unique attempt ID are stored before the POST. Unknown outcomes cannot be resent; use **Verify ERP** instead.
+`ERP_SESSION_SECRET` signs the 30-day browser JWT and protects the short-lived OTP cookie. It is required in production, must be independent from the ERP service keys, and must contain at least 32 characters. Generate one with:
 
-Extraction jobs that remain in `EXTRACTING` for more than 15 minutes are recovered to `FAILED`. **Process next** only processes new queued PDFs; failed PDFs require an explicit retry and are limited to three attempts. Exact duplicate PDF content is detected before another OpenAI extraction call.
+```bash
+openssl rand -base64 48
+```
 
-Workspace administrators can maintain shared **Skills** under Workspace Setup. Document-reading guidance is added to future OpenAI extraction requests, matching guidance is used during AI Job Card comparison, and explicit `PDF name = ERP name` alias rules are used by deterministic machine and operation matching. Saving a skill clears cached readiness results for pending rows so they are checked again with the new rules.
+For local development only, the application derives a signing key from `ERP_AUTH_SERVICE_KEY` when `ERP_SESSION_SECRET` is omitted. The JWT contains only the verified ERP user ID, phone number, session ID, and timestamps; the upstream ERP login token is not stored in the browser session.
+
+Login accepts an Indian mobile number with or without `91`/`+91` and stores only the canonical `91XXXXXXXXXX` identity. OTP challenges expire after 10 minutes, allow at most five server-recorded verification attempts, and are consumed after successful verification. All application APIs are denied by a central fail-closed session boundary except OTP bootstrap endpoints and the separately authenticated Tally bridge ingestion endpoint.
+
+At least one administrator must be configured:
+
+```dotenv
+ERP_ADMIN_PHONES=919876543210,919812345678
+ERP_ADMIN_USER_IDS=
+```
+
+Phone numbers must include the country code. `ERP_ADMIN_USER_IDS` can be used to allow specific ERP user IDs as administrators.
+
+### Workspace modes
+
+After ERP login, the application shows a server-checked mode selector. **PDF Extraction Desk** is the existing production workflow. **Dispatch Reconciliation** has a separate access gate and is disabled until its Tally bridge and dispatch ERP contracts are configured:
+
+```dotenv
+DISPATCH_ENABLED=false
+DISPATCH_ADMIN_PHONES=
+DISPATCH_ADMIN_USER_IDS=
+```
+
+The repository includes the mode boundary, local Tally bridge, authenticated ingestion API, durable source ledger, deterministic line matching, review queue, audit log, watermark tracking, and bridge-health dashboard. Keep the first cutover report-only until the installation-specific Tally voucher names, extraction fields, and deleted-voucher behavior have been verified against live data.
+
+Each sync evaluates Tally lines independently against PrintFlow FMS entries and dispatch orders. The bridge's maintenance call retries unprocessed lines and verifies uncertain writes. Multi-item vouchers use the documented `POST /api/dispatch/record` batch contract so one challan can contain multiple items. The single-transaction Dispatch Service endpoint is not used for a shared-challan batch. A voucher with blocked or previously written siblings stays in review until the remaining write behavior is confirmed.
+
+ERP writes require both `DISPATCH_WRITE_ENABLED=true` on the hosted app and **Report-only cutover** disabled in the bridge. Leave writes disabled while checking real Tally XML and sample DNs/invoices. `ERP_DISPATCH_API_KEY` can be omitted when `ERP_AUTH_SERVICE_KEY` has PrintFlow dispatch access; the service-key fallback has been verified for read endpoints. Production write behavior has not been tested by this repository's automated tests.
+
+### Tally bridge
+
+The repository includes a local-only Windows bridge for the computer running Tally Prime. It reads structured voucher XML from Tally at `http://127.0.0.1:9000` and sends authenticated batches to the hosted application. The hosted server never attempts to connect to the Tally computer’s `localhost`.
+
+Create the standalone package on the development computer:
+
+```bash
+npm run bridge:package
+```
+
+This creates `release/paras-tally-bridge`. Copy only that folder to a permanent location on the Tally computer, such as `C:\Paras-Tally-Bridge`; the Next.js project and source environment files are not needed there.
+
+On the Tally computer:
+
+1. Install Node.js LTS and copy the generated `paras-tally-bridge` folder.
+2. Open Tally Prime, load the correct company, and enable its HTTP server on port `9000`.
+3. Double-click `start-bridge.cmd` inside that folder. When running directly from the source repository instead, use:
+
+   ```bash
+   npm run bridge:start
+   ```
+
+4. Open [http://127.0.0.1:8787](http://127.0.0.1:8787).
+5. Enter the hosted application URL, exact Tally company name, finalized voucher types, and automatic-sync interval. Fifteen minutes is the recommended starting interval.
+6. The bridge automatically creates a 256-bit token on its first start. In **Bridge identity**, select **Copy token**. No token-generation command or manually written token is required.
+7. Paste that exact value into the hosted application's environment as `TALLY_BRIDGE_TOKEN`. Do not paste it into Tally Prime.
+8. Set the same exact company as `TALLY_COMPANY_NAME`, enable dispatch access, deploy, select **Test Tally**, and run the first sync in report-only mode.
+9. After the first sync succeeds, double-click `install-autostart.cmd` once. It installs a per-user Windows Scheduled Task that starts the bridge at every Windows login and restarts it after a crash. The bridge then syncs automatically at the interval selected in the local panel.
+
+```dotenv
+DISPATCH_ENABLED=true
+ERP_DISPATCH_API_KEY=
+TALLY_BRIDGE_TOKEN=tly_generated_on_the_tally_computer
+TALLY_COMPANY_NAME=PARAS OFFSET PVT LTD
+```
+
+Bridge state is stored locally in ignored `bridge-data/config.json`. The token is generated with 256 bits of randomness and the local control panel binds only to `127.0.0.1`. Each batch has a unique sync ID; MongoDB stores source documents and individual lines separately in `dispatch_*` collections and advances the per-company `ALTERID` watermark only after the batch is durably recorded.
+
+The Windows user must remain signed in, Tally Prime must be running with the configured company open, and the Tally HTTP service must remain enabled on port `9000`. The bridge control panel uses port `8787`; these are separate services. To remove startup later, run `uninstall-autostart.cmd` in the standalone folder. Uninstalling startup does not delete `bridge-data/config.json`, the token, or the saved watermark.
+
+Keep **Report-only cutover** enabled until historical Tally vouchers have been reconciled with existing ERP dispatch transactions. Standard Tally XML does not reliably expose deleted vouchers on every installation; configure and verify an installation-specific deleted-voucher TDL feed before treating deletions as automatic.
+
+### Google Drive access
+
+For public single-file links, no Google credential is required; the file must be shared as “Anyone with the link”. For folders and private files, configure either a service account or Google OAuth.
+
+Service account:
+
+```dotenv
+GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account",...}
+```
+
+Share private Drive files or folders with the service account’s `client_email` as Viewer. Store the complete JSON on one line.
+
+Public API-key access:
+
+```dotenv
+GOOGLE_DRIVE_API_KEY=
+```
+
+OAuth access:
+
+```dotenv
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=http://localhost:3000/api/auth/google/callback
+```
+
+Add the redirect URI to the Google Cloud OAuth client’s Authorized redirect URIs. The first configured ERP administrator can connect Google Drive from **Admin panel**. The encrypted refresh token is stored in MongoDB as the shared workspace connection, so other devices only need to sign in to ERP. Use the same hostname throughout the OAuth flow (`localhost`, not `127.0.0.1`).
+
+## Application workflow
+
+1. Sign in with a registered WhatsApp number and ERP OTP. The session lasts 30 days on that device.
+2. In **Connections**, paste a Google Drive PDF or folder link and select **Scan PDFs**.
+3. In **Documents**, select a queued PDF and choose **Process this PDF** or **Process next**.
+4. Open **ERP mapping** and run ERP readiness checks. These are read-only checks that suggest Job Cards, operations, and machines where confidence is sufficient.
+5. Review each physical source row. Confirm the exact ERP Job Card, operation, actual machine, quantity, date, and source verification note.
+6. Accept any displayed caution only after checking it, then choose **Confirm & match ERP**.
+7. Choose **Save to ERP**. The write intent and unique attempt ID are saved before the ERP request is made.
+8. If the result cannot be verified, the row is locked and shows **Verify ERP**. Use verification or inspect the ERP Daily Log; do not resend the completion.
+
+The application also supports **Reject row** for source rows that should not be entered. Rejected rows and rows with an ERP write attempt cannot be edited as new submissions.
+
+## Extraction queue behavior
+
+- PDFs are limited to 15 MB.
+- Folder scans are non-recursive and include at most 500 PDFs directly inside the selected folder.
+- Extraction is intentionally one PDF per action.
+- A PDF stuck in `EXTRACTING` for more than 15 minutes is recovered to `FAILED`.
+- New queued PDFs and failed PDFs can be processed; failed PDFs have a maximum of three extraction attempts.
+- An extracted PDF can be explicitly re-extracted. Protected rows that are already matched, sending, awaiting verification, or saved are preserved.
+- Exact duplicate PDF content and duplicate source rows are flagged before another ERP submission. Duplicate rows are not saved to ERP.
+- The **Import JSON** action loads the bundled `src/data/pre-extracted-production.json` data without an OpenAI call. Scan the matching Drive files first; existing ERP-progress rows are protected.
+
+## Workspace skills
+
+Workspace administrators can edit shared skills under **Skills**:
+
+- **Document reading skill**: guidance for page headers, row boundaries, dates, machines, quantities, and handwriting. It is added to future extraction prompts.
+- **ERP matching skill**: guidance for comparing extracted rows with ERP candidates. Matching remains conservative and still requires human confirmation.
+- **Machine aliases**: one `PDF name = ERP name` mapping per line.
+- **Operation aliases**: one `PDF process = ERP operation` mapping per line.
+
+Saving skills clears cached readiness results for pending rows so they are checked again with the updated rules.
 
 ## Supported Drive links
 
-- Public single PDF: works without Google credentials when sharing is “Anyone with the link”.
-- Private single PDF: requires connected Google OAuth or service-account access.
-- Folder link: requires connected Google OAuth, `GOOGLE_SERVICE_ACCOUNT_JSON`, or `GOOGLE_DRIVE_API_KEY` for public content.
+- A single PDF file link
+- A folder link containing PDFs directly inside the folder
 
-The scanner reads up to 500 PDFs directly inside the selected folder. It does not recursively scan subfolders. PDFs are limited to 15 MB and extraction is intentionally one file per action.
+The scanner accepts `drive.google.com` and `docs.google.com` links. It does not recursively scan subfolders. A private file or folder requires OAuth or service-account access; a public file can be downloaded through its shared link.
 
-## MongoDB collections
+## Data storage
 
-- `files`: Drive identity, queue state, attempts, warnings and extraction status.
-- `entries`: one document per physical production row, including immutable source evidence, reviewed ERP mapping, write intent, response, completion ID, and audit events.
-- `app_settings`: encrypted shared Google Drive OAuth credentials and workspace-level integration settings.
+The application uses these MongoDB collections:
 
-Google Sheet/Google Doc is not required. The original PDF remains in Drive; extracted and mapped data is stored in MongoDB. OpenAI, ERP, Google, and database secrets remain server-only and are never sent to the browser.
-# ocr-operation-parasoffset
+- `files`: Drive identity, source link, queue status, extraction attempts, warnings, hashes, and extraction metadata.
+- `entries`: one document per physical production row, including immutable source evidence, extracted fields, ERP mapping, readiness results, write payload, ERP response, completion ID, and audit events.
+- `app_settings`: encrypted shared Google OAuth credentials and workspace skills/integration settings.
+- `auth_challenges`: short-lived, TTL-cleaned OTP challenge identity, expiry, attempt count, and consumption state.
+- `dispatch_documents`: immutable Tally voucher identity plus the latest source version and source state.
+- `dispatch_lines`: independently tracked voucher lines, source references, reconciliation state, and audit events.
+- `dispatch_settings`: per-bridge company identity, durable `ALTERID` watermark, and last successful sync.
+- `dispatch_sync_runs`: idempotent batch receipts, counts, failures, and sync audit history.
+- `dispatch_audit`: line-level source, rule, override, API response, and outcome history.
+
+The original PDFs remain in Google Drive. Extracted and reviewed data is stored in MongoDB. OpenAI, ERP, Google, and database credentials are server-only and are not sent to the browser.
+
+## Useful commands
+
+```bash
+npm run dev      # Start the development server
+npm run lint     # Run ESLint
+npm test         # Run session/security tests
+npm run bridge:start  # Start the local Windows Tally bridge
+npm run build    # Create a production build
+npm run start    # Start the production server
+```
+
+## Production notes
+
+- Set a strong, separate `ERP_SESSION_SECRET` in production.
+- Keep `.env.local` and service-account JSON out of source control.
+- Configure the production Google OAuth redirect URI to match the deployed hostname.
+- Use HTTPS in production so secure session cookies are enabled.
