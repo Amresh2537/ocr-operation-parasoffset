@@ -1,0 +1,73 @@
+{
+  "source": "DISPAT~1 (1).HTM, Section 11",
+  "context": "The document text and expected outcomes come from the spec. ERP order IDs, full item names, capacities and the invoice date were not supplied there, so the ERP rows below are synthetic historical test context. No live ERP write is implied.",
+  "documents": [
+    {
+      "voucherTypeName": "Delivery Note",
+      "voucherNumber": "POPL/716/26-27",
+      "voucherDate": "2026-08-01",
+      "partyName": "VEE PEE CREATIONS PVT LTD",
+      "challanNo": "543",
+      "lines": [
+        {
+          "source": { "itemName": "PRINTED SHEETS", "description": "V.P.KO# 5912+5912 S.No 1255, JOB:-525", "quantity": 6050, "unit": "Nos", "jobReference": "525", "serialReference": "1255" },
+          "orders": [{ "id": 1101, "jobCardNo": 525, "itemName": "VPKO 5912 + 5912", "partyName": "VEE PEE CREATIONS PVT LTD", "orderQty": "10000", "pendingQty": "6000", "unit": "Nos" }],
+          "jobEntries": [{ "serialNumber": 1255, "jobNo": 525, "itemName": "VPKO 5912 + 5912" }],
+          "transactions": [],
+          "expected": { "ruleNumber": 1, "flags": ["qty_exceeds_pending"], "outcome": "REVIEW_REQUIRED", "specOutcome": "Blocked: quantity exceeds pending by 50" }
+        },
+        {
+          "source": { "itemName": "PRINTED SHEETS", "description": "V.P.K.O# 4311 + 4312 S.No 896, JOB:-370", "quantity": 5050, "unit": "Nos", "jobReference": "370", "serialReference": "896" },
+          "orders": [{ "id": 1102, "jobCardNo": 370, "itemName": "VPKO 4311 + 4312", "partyName": "VEE PEE CREATIONS PVT LTD", "orderQty": "10000", "pendingQty": "6000", "unit": "Nos" }],
+          "jobEntries": [{ "serialNumber": 896, "jobNo": 370, "itemName": "VPKO 4311 + 4312" }],
+          "transactions": [{ "id": 2502, "challanNo": "543", "jobCardNo": 370, "itemName": "VPKO 4311 + 4312", "dispatchQty": "5050" }],
+          "expected": { "ruleNumber": 1, "flags": [], "outcome": "ALREADY_RECORDED", "specOutcome": "Already recorded as transaction 2502" }
+        }
+      ]
+    },
+    {
+      "voucherTypeName": "Sales",
+      "voucherNumber": "1290/2026-27",
+      "voucherDate": "2026-08-01",
+      "partyName": "KRIGLER FRAGRANCE PRIVATE LTD",
+      "challanNo": "571",
+      "poNumber": "507/26/PO-376",
+      "lines": [
+        {
+          "source": { "itemName": "RIGID BOX", "description": "ITEM CODE:-1013673 S.No 1005, JOB:-413", "quantity": 3942, "unit": "Nos", "jobReference": "413", "serialReference": "1005" },
+          "orders": [{ "id": 1201, "jobCardNo": 413, "itemName": "RIGID BOX 1013673", "itemCode": "1013673", "poNo": "507/26/PO-376", "partyName": "KRIGLER FRAGRANCE PRIVATE LTD", "orderQty": "8000", "pendingQty": "5000", "unit": "Nos" }],
+          "jobEntries": [{ "serialNumber": 1005, "jobNo": 413, "itemName": "RIGID BOX 1013673", "poNumber": "507/26/PO-376" }],
+          "transactions": [],
+          "expected": { "ruleNumber": 1, "flags": [], "outcome": "READY_TO_POST", "specOutcome": "Would post cleanly; dry-run makes no write" }
+        },
+        {
+          "source": { "itemName": "MONO CARTON", "description": "ITEM CODE:-1013454 S.No 1332, JOB:-554", "quantity": 16050, "unit": "Nos", "jobReference": "554", "serialReference": "1332" },
+          "orders": [{ "id": 1202, "jobCardNo": 554, "itemName": "MONO CARTON 1013454", "itemCode": "1013454", "poNo": "507/26/PO-376", "partyName": "KRIGLER FRAGRANCE PRIVATE LTD", "orderQty": "20000", "pendingQty": "17000", "unit": "Nos" }],
+          "jobEntries": [{ "serialNumber": 1332, "jobNo": 554, "itemName": "MONO CARTON 1013454", "poNumber": "507/26/PO-376" }],
+          "transactions": [],
+          "expected": { "ruleNumber": 1, "flags": [], "outcome": "READY_TO_POST", "specOutcome": "Would post cleanly; dry-run makes no write" }
+        },
+        {
+          "source": { "itemName": "MONO CARTON", "description": "ITEM CODE:-1013496", "quantity": 5700, "unit": "Nos", "jobReference": "", "serialReference": "" },
+          "orders": [
+            { "id": 1203, "jobCardNo": 99003, "itemName": "MONO CARTON 1013496", "itemCode": "1013496", "poNo": "507/26/PO-376", "partyName": "KRIGLER FRAGRANCE PRIVATE LTD", "orderQty": "8000", "pendingQty": "6000", "unit": "Nos" },
+            { "id": 1204, "jobCardNo": 99004, "itemName": "RIGID BOX 1019999", "itemCode": "1019999", "poNo": "OTHER-PO", "partyName": "KRIGLER FRAGRANCE PRIVATE LTD", "orderQty": "8000", "pendingQty": "6000", "unit": "Nos" }
+          ],
+          "jobEntries": [],
+          "transactions": [],
+          "expected": { "ruleNumber": 5, "flags": ["missing_job_reference_on_invoice"], "outcome": "REVIEW_REQUIRED", "specOutcome": "Fallback resolved; flagged for human review because S.No and JOB are absent", "decisionPendingOwner": true }
+        },
+        {
+          "source": { "itemName": "MONO CARTON", "description": "ITEM CODE:-1011087 S.No 1338, JOB:-558", "quantity": 3402, "unit": "Nos", "jobReference": "558", "serialReference": "1338" },
+          "orders": [
+            { "id": 1205, "jobCardNo": 558, "itemName": "MONO CARTON 1011087", "itemCode": "1011087", "poNo": "507/26/PO-376", "partyName": "KRIGLER FRAGRANCE PRIVATE LTD", "orderQty": "2000", "pendingQty": "2000", "unit": "Nos" },
+            { "id": 1206, "jobCardNo": 558, "itemName": "MONO CARTON 1011087", "itemCode": "1011087", "poNo": "507/26/PO-527", "partyName": "KRIGLER FRAGRANCE PRIVATE LTD", "orderQty": "2000", "pendingQty": "2000", "unit": "Nos" }
+          ],
+          "jobEntries": [{ "serialNumber": 1338, "jobNo": 558, "itemName": "MONO CARTON 1011087" }],
+          "transactions": [],
+          "expected": { "ruleNumber": 1, "flags": ["ambiguous_split"], "outcome": "REVIEW_REQUIRED", "specOutcome": "Rule 1 reaches two same-item POs; hold for human-confirmed quantity split" }
+        }
+      ]
+    }
+  ]
+}

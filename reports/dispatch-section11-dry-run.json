@@ -1,0 +1,340 @@
+{
+  "mode": "DRY_RUN",
+  "missingJobInvoiceMode": "review",
+  "erpWritesAttempted": 0,
+  "fixtureSource": "DISPAT~1 (1).HTM, Section 11",
+  "fixtureContext": "The document text and expected outcomes come from the spec. ERP order IDs, full item names, capacities and the invoice date were not supplied there, so the ERP rows below are synthetic historical test context. No live ERP write is implied.",
+  "summary": {
+    "lines": 6,
+    "passed": 6,
+    "failed": 0,
+    "ownerDecisionsPending": 1
+  },
+  "results": [
+    {
+      "document": "POPL/716/26-27",
+      "line": 1,
+      "source": {
+        "itemName": "PRINTED SHEETS",
+        "description": "V.P.KO# 5912+5912 S.No 1255, JOB:-525",
+        "quantity": 6050,
+        "jobReference": "525",
+        "serialReference": "1255"
+      },
+      "expected": {
+        "ruleNumber": 1,
+        "flags": [
+          "qty_exceeds_pending"
+        ],
+        "outcome": "REVIEW_REQUIRED",
+        "specOutcome": "Blocked: quantity exceeds pending by 50"
+      },
+      "matchedRuleNumber": 1,
+      "ruleResult": "exact_sno_and_job",
+      "flags": [
+        {
+          "code": "qty_exceeds_pending",
+          "severity": "block",
+          "reason": "Dispatch quantity 6050 exceeds pending quantity 6000 on ERP order 1101."
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "api_call": {
+        "endpoint": "/api/dispatch/record",
+        "method": "POST",
+        "body": {
+          "entries": [
+            {
+              "challanNo": "543",
+              "dispatchDate": "2026-08-01",
+              "dispatchQty": "6050",
+              "itemName": "VPKO 5912 + 5912",
+              "partyName": "VEE PEE CREATIONS PVT LTD",
+              "dispatchType": "Delivery Note",
+              "jobCardNo": 525,
+              "dispatchOrderId": 1101,
+              "invoiceNo": "",
+              "dnNo": "POPL/716/26-27",
+              "linkedDnNos": "",
+              "poNo": "",
+              "itemCode": "",
+              "unit": "Nos",
+              "orderQty": "10000",
+              "rate": "",
+              "remarks": "Tally Delivery Note POPL/716/26-27; source line 1",
+              "isAdhoc": false,
+              "isBillable": false
+            }
+          ]
+        },
+        "wouldSendIfWritesEnabled": false,
+        "sent": false
+      },
+      "decisionPendingOwner": false,
+      "matchesFixtureExpectation": true,
+      "mismatches": []
+    },
+    {
+      "document": "POPL/716/26-27",
+      "line": 2,
+      "source": {
+        "itemName": "PRINTED SHEETS",
+        "description": "V.P.K.O# 4311 + 4312 S.No 896, JOB:-370",
+        "quantity": 5050,
+        "jobReference": "370",
+        "serialReference": "896"
+      },
+      "expected": {
+        "ruleNumber": 1,
+        "flags": [],
+        "outcome": "ALREADY_RECORDED",
+        "specOutcome": "Already recorded as transaction 2502"
+      },
+      "matchedRuleNumber": 1,
+      "ruleResult": "exact_sno_and_job",
+      "flags": [],
+      "outcome": "ALREADY_RECORDED",
+      "api_call": {
+        "endpoint": "/api/dispatch/record",
+        "method": "POST",
+        "body": {
+          "entries": [
+            {
+              "challanNo": "543",
+              "dispatchDate": "2026-08-01",
+              "dispatchQty": "5050",
+              "itemName": "VPKO 4311 + 4312",
+              "partyName": "VEE PEE CREATIONS PVT LTD",
+              "dispatchType": "Delivery Note",
+              "jobCardNo": 370,
+              "dispatchOrderId": 1102,
+              "invoiceNo": "",
+              "dnNo": "POPL/716/26-27",
+              "linkedDnNos": "",
+              "poNo": "",
+              "itemCode": "",
+              "unit": "Nos",
+              "orderQty": "10000",
+              "rate": "",
+              "remarks": "Tally Delivery Note POPL/716/26-27; source line 2",
+              "isAdhoc": false,
+              "isBillable": false
+            }
+          ]
+        },
+        "wouldSendIfWritesEnabled": false,
+        "sent": false
+      },
+      "decisionPendingOwner": false,
+      "matchesFixtureExpectation": true,
+      "mismatches": []
+    },
+    {
+      "document": "1290/2026-27",
+      "line": 1,
+      "source": {
+        "itemName": "RIGID BOX",
+        "description": "ITEM CODE:-1013673 S.No 1005, JOB:-413",
+        "quantity": 3942,
+        "jobReference": "413",
+        "serialReference": "1005"
+      },
+      "expected": {
+        "ruleNumber": 1,
+        "flags": [],
+        "outcome": "READY_TO_POST",
+        "specOutcome": "Would post cleanly; dry-run makes no write"
+      },
+      "matchedRuleNumber": 1,
+      "ruleResult": "exact_sno_and_job",
+      "flags": [],
+      "outcome": "READY_TO_POST",
+      "api_call": {
+        "endpoint": "/api/dispatch/record",
+        "method": "POST",
+        "body": {
+          "entries": [
+            {
+              "challanNo": "571",
+              "dispatchDate": "2026-08-01",
+              "dispatchQty": "3942",
+              "itemName": "RIGID BOX 1013673",
+              "partyName": "KRIGLER FRAGRANCE PRIVATE LTD",
+              "dispatchType": "Invoice",
+              "jobCardNo": 413,
+              "dispatchOrderId": 1201,
+              "invoiceNo": "1290/2026-27",
+              "dnNo": "",
+              "linkedDnNos": "",
+              "poNo": "507/26/PO-376",
+              "itemCode": "1013673",
+              "unit": "Nos",
+              "orderQty": "8000",
+              "rate": "",
+              "remarks": "Tally Sales 1290/2026-27; source line 1",
+              "isAdhoc": false,
+              "isBillable": true
+            }
+          ]
+        },
+        "wouldSendIfWritesEnabled": true,
+        "sent": false
+      },
+      "decisionPendingOwner": false,
+      "matchesFixtureExpectation": true,
+      "mismatches": []
+    },
+    {
+      "document": "1290/2026-27",
+      "line": 2,
+      "source": {
+        "itemName": "MONO CARTON",
+        "description": "ITEM CODE:-1013454 S.No 1332, JOB:-554",
+        "quantity": 16050,
+        "jobReference": "554",
+        "serialReference": "1332"
+      },
+      "expected": {
+        "ruleNumber": 1,
+        "flags": [],
+        "outcome": "READY_TO_POST",
+        "specOutcome": "Would post cleanly; dry-run makes no write"
+      },
+      "matchedRuleNumber": 1,
+      "ruleResult": "exact_sno_and_job",
+      "flags": [],
+      "outcome": "READY_TO_POST",
+      "api_call": {
+        "endpoint": "/api/dispatch/record",
+        "method": "POST",
+        "body": {
+          "entries": [
+            {
+              "challanNo": "571",
+              "dispatchDate": "2026-08-01",
+              "dispatchQty": "16050",
+              "itemName": "MONO CARTON 1013454",
+              "partyName": "KRIGLER FRAGRANCE PRIVATE LTD",
+              "dispatchType": "Invoice",
+              "jobCardNo": 554,
+              "dispatchOrderId": 1202,
+              "invoiceNo": "1290/2026-27",
+              "dnNo": "",
+              "linkedDnNos": "",
+              "poNo": "507/26/PO-376",
+              "itemCode": "1013454",
+              "unit": "Nos",
+              "orderQty": "20000",
+              "rate": "",
+              "remarks": "Tally Sales 1290/2026-27; source line 2",
+              "isAdhoc": false,
+              "isBillable": true
+            }
+          ]
+        },
+        "wouldSendIfWritesEnabled": true,
+        "sent": false
+      },
+      "decisionPendingOwner": false,
+      "matchesFixtureExpectation": true,
+      "mismatches": []
+    },
+    {
+      "document": "1290/2026-27",
+      "line": 3,
+      "source": {
+        "itemName": "MONO CARTON",
+        "description": "ITEM CODE:-1013496",
+        "quantity": 5700,
+        "jobReference": "",
+        "serialReference": ""
+      },
+      "expected": {
+        "ruleNumber": 5,
+        "flags": [
+          "missing_job_reference_on_invoice"
+        ],
+        "outcome": "REVIEW_REQUIRED",
+        "specOutcome": "Fallback resolved; flagged for human review because S.No and JOB are absent",
+        "decisionPendingOwner": true
+      },
+      "matchedRuleNumber": 5,
+      "ruleResult": "description_itemcode_po",
+      "flags": [
+        {
+          "code": "missing_job_reference_on_invoice",
+          "severity": "block",
+          "reason": "The source line has no JOB reference and was matched through a fallback rule."
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "api_call": {
+        "endpoint": "/api/dispatch/record",
+        "method": "POST",
+        "body": {
+          "entries": [
+            {
+              "challanNo": "571",
+              "dispatchDate": "2026-08-01",
+              "dispatchQty": "5700",
+              "itemName": "MONO CARTON 1013496",
+              "partyName": "KRIGLER FRAGRANCE PRIVATE LTD",
+              "dispatchType": "Invoice",
+              "jobCardNo": 99003,
+              "dispatchOrderId": 1203,
+              "invoiceNo": "1290/2026-27",
+              "dnNo": "",
+              "linkedDnNos": "",
+              "poNo": "507/26/PO-376",
+              "itemCode": "1013496",
+              "unit": "Nos",
+              "orderQty": "8000",
+              "rate": "",
+              "remarks": "Tally Sales 1290/2026-27; source line 3",
+              "isAdhoc": false,
+              "isBillable": true
+            }
+          ]
+        },
+        "wouldSendIfWritesEnabled": false,
+        "sent": false
+      },
+      "decisionPendingOwner": true,
+      "matchesFixtureExpectation": true,
+      "mismatches": []
+    },
+    {
+      "document": "1290/2026-27",
+      "line": 4,
+      "source": {
+        "itemName": "MONO CARTON",
+        "description": "ITEM CODE:-1011087 S.No 1338, JOB:-558",
+        "quantity": 3402,
+        "jobReference": "558",
+        "serialReference": "1338"
+      },
+      "expected": {
+        "ruleNumber": 1,
+        "flags": [
+          "ambiguous_split"
+        ],
+        "outcome": "REVIEW_REQUIRED",
+        "specOutcome": "Rule 1 reaches two same-item POs; hold for human-confirmed quantity split"
+      },
+      "matchedRuleNumber": 1,
+      "ruleResult": "exact_sno_and_job_ambiguous",
+      "flags": [
+        {
+          "code": "ambiguous_split",
+          "severity": "block",
+          "reason": "The S.No and JOB resolve to multiple ERP order lines. Confirm the quantity split across those orders."
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "api_call": null,
+      "decisionPendingOwner": false,
+      "matchesFixtureExpectation": true,
+      "mismatches": []
+    }
+  ]
+}

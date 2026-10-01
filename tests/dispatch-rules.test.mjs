@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dispatchReferences } from "../bridge/tally.mjs";
-import { evaluateDispatchRules, splitChallanNumbers } from "../src/lib/dispatch-rules.mjs";
+import { evaluateDispatchRules, splitChallanNumbers, transactionsCoveredByPayloads } from "../src/lib/dispatch-rules.mjs";
 
 const source = {
   voucherTypeName: "Delivery Note", voucherNumber: "POPL/716/26-27", voucherDate: "2026-08-01",
@@ -29,10 +29,26 @@ test("holds a quantity above the ERP pending balance", () => {
   assert.ok(result.flags.some((flag) => flag.code === "qty_exceeds_pending"));
 });
 
+test("a recorded human quantity confirmation changes the rule block to a visible exception", () => {
+  const result = evaluateDispatchRules({ source: { ...source, quantity: 7050 }, orders: [order], jobEntries: [fmsEntry], overrides: { confirmQuantityException: true } });
+  assert.equal(result.outcome, "READY_TO_POST");
+  assert.equal(result.flags.find((flag) => flag.code === "qty_exceeds_pending")?.severity, "visibility");
+  assert.ok(result.flags.some((flag) => flag.code === "confirmed_override_written"));
+});
+
 test("a complete physical transaction is already recorded per line", () => {
   const transaction = { challanNo: "543", jobCardNo: 525, itemName: order.itemName, dispatchQty: "6050", id: 2502 };
   const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [fmsEntry], transactions: [transaction] });
   assert.equal(result.outcome, "ALREADY_RECORDED");
+});
+
+test("an existing shared-challan transaction is safe only when a known sibling accounts for it", () => {
+  const sibling = { challanNo: "543", jobCardNo: 370, itemName: "Printed Sheets 4311", dispatchQty: "5050" };
+  const recorded = { ...sibling, id: 2502 };
+  assert.equal(transactionsCoveredByPayloads([recorded], [sibling]), true);
+  assert.equal(transactionsCoveredByPayloads([recorded], [source]), false);
+  assert.equal(transactionsCoveredByPayloads([{ ...recorded, dispatchQty: "5000" }], [sibling]), false);
+  assert.equal(transactionsCoveredByPayloads([], [sibling]), false);
 });
 
 test("a human quantity split must total the source line and use live ERP orders", () => {
@@ -63,4 +79,45 @@ test("holds an invoice whose linked DN has not been written", () => {
   const result = evaluateDispatchRules({ source: invoice, orders: [order], jobEntries: [fmsEntry], localConflicts: [{ kind: "DN_PENDING" }] });
   assert.equal(result.outcome, "REVIEW_REQUIRED");
   assert.ok(result.flags.some((flag) => flag.code === "dn_referenced_never_written"));
+});
+
+test("matching priority uses S.No, JOB, LOT and client fallbacks without inventing a split", () => {
+  const serialOnly = evaluateDispatchRules({ source: { ...source, jobReference: "" }, orders: [order], jobEntries: [fmsEntry] });
+  assert.equal(serialOnly.ruleResult, "sno_alone");
+  const invoiceSerialOnly = evaluateDispatchRules({ source: { ...source, voucherTypeName: "Sales", jobReference: "" }, orders: [order], jobEntries: [fmsEntry] });
+  assert.equal(invoiceSerialOnly.outcome, "READY_TO_POST");
+  assert.equal(invoiceSerialOnly.flags.find((flag) => flag.code === "missing_job_reference_on_invoice")?.severity, "visibility");
+  const jobOnly = evaluateDispatchRules({ source: { ...source, serialReference: "", description: "" }, orders: [order] });
+  assert.equal(jobOnly.ruleResult, "job_alone");
+  const jobWithItem = evaluateDispatchRules({ source: { ...source, serialReference: "", description: "VPKO 5912" }, orders: [{ ...order, itemName: "VPKO 5912" }, { ...order, id: 49, itemName: "VPKO 7777" }] });
+  assert.equal(jobWithItem.ruleResult, "job_with_item_disambiguation");
+  const lotOnly = evaluateDispatchRules({ source: { ...source, jobReference: "", serialReference: "", description: "", lotReference: "LOT9" }, orders: [{ ...order, lotReference: "LOT9" }] });
+  assert.equal(lotOnly.ruleResult, "lot_number");
+  const clientOnly = evaluateDispatchRules({ source: { ...source, jobReference: "", serialReference: "", itemName: "UNKNOWN", description: "" }, orders: [{ ...order, itemName: "ANOTHER ITEM" }] });
+  assert.equal(clientOnly.ruleResult, "tolerant_client_name");
+  const combined = evaluateDispatchRules({ source: { ...source, serialReference: "", description: "S.No 1255 and S.No 896 JOB:-525" }, orders: [order], jobEntries: [fmsEntry] });
+  assert.equal(combined.outcome, "REVIEW_REQUIRED");
+  assert.ok(combined.flags.some((flag) => flag.code === "ambiguous_split"));
+});
+
+test("queue flags reflect source gaps, quantity limits and local consistency conflicts", () => {
+  const missingChallan = evaluateDispatchRules({ source: { ...source, challanNo: "" }, orders: [order], jobEntries: [fmsEntry] });
+  assert.ok(missingChallan.flags.some((flag) => flag.code === "missing_chalan"));
+  const overOrder = evaluateDispatchRules({ source: { ...source, quantity: 10001 }, orders: [order], jobEntries: [fmsEntry] });
+  assert.ok(overOrder.flags.some((flag) => flag.code === "qty_exceeds_order"));
+  const noOrder = evaluateDispatchRules({ source, orders: [], jobEntries: [] });
+  assert.ok(noOrder.flags.some((flag) => flag.code === "missing_dispatch_order"));
+
+  const conflicts = [
+    ["SNO_REUSE", "sno_reuse_different_dn", "block"],
+    ["ITEM_DIFFERENT_DN", "item_written_under_different_dn", "block"],
+    ["DN_QTY_MISMATCH", "dn_invoice_qty_mismatch", "block"],
+    ["CHALLAN_DATE_SOFT", "chalan_date_mismatch", "visibility"],
+    ["CHALLAN_DATE_HARD", "chalan_date_mismatch", "block"],
+    ["DN_MISSING", "dn_referenced_never_written", "block"],
+  ];
+  for (const [kind, code, severity] of conflicts) {
+    const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [fmsEntry], localConflicts: [{ kind }] });
+    assert.equal(result.flags.find((flag) => flag.code === code)?.severity, severity, kind);
+  }
 });

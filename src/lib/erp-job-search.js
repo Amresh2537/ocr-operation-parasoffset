@@ -1,5 +1,6 @@
 import "server-only";
-import { erpError, erpRequest } from "./erp";
+import { erpError } from "./erp";
+import { pdfErpMasterRequest } from "./pdf-erp-cache";
 import { cardField, validId } from "./erp-mapping";
 
 const SEARCH_NOISE = new Set(["job", "name", "the", "and", "many", "items", "book", "books", "part", "volume", "vol"]);
@@ -35,13 +36,15 @@ export async function searchErpJobCardsByName({ jobName, jobNameSearch, workDate
   const terms = [...new Set([...jobNameSearchTerms(jobNameSearch, jobName), ...extraTerms.map((term) => String(term).trim()).filter(Boolean)])].slice(0, 10);
   const financialYear = financialYearForDate(workDate);
   const cardsById = new Map();
-  for (const term of terms) {
+  const responses = await Promise.all(terms.map(async (term) => {
     const params = new URLSearchParams({ search: term });
     if (financialYear) {
       params.set("fyStart", financialYear.fyStart);
       params.set("fyEnd", financialYear.fyEnd);
     }
-    const result = await erpRequest("GET", `/api/job-cards?${params.toString()}`);
+    return pdfErpMasterRequest(`/api/job-cards?${params.toString()}`);
+  }));
+  for (const result of responses) {
     if (result.code !== 200 || !Array.isArray(result.body)) throw erpError(result, "ERP Job Name search");
     for (const card of result.body) {
       const id = cardField(card, ["jobCardNumber", "jobCardNo", "id"]);

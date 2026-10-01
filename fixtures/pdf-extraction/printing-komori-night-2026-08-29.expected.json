@@ -1,0 +1,25 @@
+{
+  "sourceFile": "printing.pdf",
+  "physicalPage": 4,
+  "verification": "visual review of the supplied scanned PDF; uncertain handwriting is marked unverified",
+  "header": {
+    "rawText": "Rajkumar | Komori GL-37 (handwritten model resembles CL-37) | Night | DATE: 29-08-026 | PAGE: blank",
+    "machineSource": "Komori GL-37",
+    "machineCanonical": "GL-37",
+    "machineVerification": "unverified exact G/C letter; both observed spellings map to GL-37",
+    "dateSource": "29-08-026",
+    "suggestedDate": "2026-08-29",
+    "dateNeedsConfirmation": true,
+    "shift": "Night",
+    "printedPageNumber": null
+  },
+  "rows": [
+    { "rowId": "printing.pdf:p4:A:1", "section": "A", "circledNumber": 1, "jobNumber": 954, "setNumber": 125, "quantity": 9120, "side": "1A", "rowTopFraction": 0.157, "rowBottomFraction": 0.187 },
+    { "rowId": "printing.pdf:p4:B:2", "section": "B", "circledNumber": 2, "jobNumber": 984, "jobNumberVerification": "unverified handwriting", "setNumber": 126, "quantity": 2165, "side": "1A", "rowTopFraction": 0.264, "rowBottomFraction": 0.291 },
+    { "rowId": "printing.pdf:p4:C:3", "section": "C", "circledNumber": 3, "jobNumber": 949, "jobNumberVerification": "unverified handwriting", "setNumber": null, "quantity": 2476, "side": "1A", "rowTopFraction": 0.367, "rowBottomFraction": 0.395 },
+    { "rowId": "printing.pdf:p4:D:4", "section": "D", "circledNumber": 4, "jobNumber": 970, "setNumber": null, "quantity": 15225, "side": "3B", "rowTopFraction": 0.481, "rowBottomFraction": 0.505 },
+    { "rowId": "printing.pdf:p4:D:5", "section": "D", "circledNumber": 5, "jobNumber": 970, "setNumber": null, "quantity": 15218, "side": "3A", "rowTopFraction": 0.506, "rowBottomFraction": 0.53 }
+  ],
+  "excluded": ["Hindi maintenance instruction near the lower middle", "operator and crew timing list near page bottom"],
+  "erpMatches": "unverified without a live ERP lookup for these five Job Numbers"
+}

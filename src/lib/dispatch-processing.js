@@ -9,15 +9,17 @@ import {
   dispatchWriteMode,
   dispatchWritesEnabled,
   getDispatchTransaction,
+  findErpJobCards,
   listDispatchTransactions,
   lookupCandidatesForLine,
+  listDispatchOrders,
   recordDispatchPayloads,
   verifyDispatchPayloads,
 } from "./dispatch-erp-client";
-import { DISPATCH_FLAG_REASONS, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload } from "./dispatch-rules.mjs";
+import { DISPATCH_FLAG_REASONS, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads } from "./dispatch-rules.mjs";
 
 const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
-const OPEN_STATES = new Set(["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR", "SOURCE_CHANGED_AFTER_POST"]);
+const OPEN_STATES = new Set(["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"]);
 
 function objectId(value) {
   if (!ObjectId.isValid(String(value || ""))) throw Object.assign(new Error("Invalid dispatch line ID."), { status: 400 });
@@ -135,7 +137,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
       if (individual.some((rows) => rows.length)) localConflicts.push({ kind: "MULTI_CHALLAN_PARTIAL" });
     }
     const sourceForRules = dnResult.linkedChallans.length ? { ...source, linkedDnNos: dnResult.linkedChallans.join(", ") } : source;
-    const evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {} });
+    const evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE });
     let duplicateCheck = null;
     if (evaluation.payloads.length) {
       const first = evaluation.payloads[0];
@@ -146,8 +148,13 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
       });
       const coarseDuplicate = duplicateCheck && (duplicateCheck.challanExists || duplicateCheck.invoiceExists || duplicateCheck.dnExists);
       if (coarseDuplicate && evaluation.outcome !== "ALREADY_RECORDED") {
-        evaluation.flags.push({ code: "multi_chalan_dedup_gap", severity: "block", reason: DISPATCH_FLAG_REASONS.multi_chalan_dedup_gap });
-        evaluation.outcome = "REVIEW_REQUIRED";
+        const siblings = await db.collection("dispatch_lines").find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, _id: { $ne: line._id }, processingState: { $in: ["POSTED", "ALREADY_RECORDED"] } }, { projection: { proposedPayloads: 1 } }).toArray();
+        const knownPayloads = siblings.flatMap((sibling) => sibling.proposedPayloads || []);
+        const knownSiblingTransactions = transactionsCoveredByPayloads(transactions, knownPayloads);
+        if (!knownSiblingTransactions) {
+          evaluation.flags.push({ code: "multi_chalan_dedup_gap", severity: "block", reason: DISPATCH_FLAG_REASONS.multi_chalan_dedup_gap });
+          evaluation.outcome = "REVIEW_REQUIRED";
+        }
       }
     }
     const now = new Date();
@@ -206,12 +213,20 @@ export async function processDispatchLines(db, ids, { actor = { type: "system" }
   return results;
 }
 
-async function duplicateBeforeWrite(payloads) {
+async function duplicateBeforeWrite(payloads, knownSiblingPayloads = []) {
   const verification = await verifyDispatchPayloads(payloads);
   if (verification.complete) return { duplicate: true, verification };
   for (const payload of payloads) {
     const coarse = await checkDispatchDuplicate({ challanNo: payload.challanNo, invoiceNo: payload.invoiceNo || undefined, dnNo: payload.dnNo || undefined });
-    if (coarse && (coarse.challanExists || coarse.invoiceExists || coarse.dnExists)) return { duplicate: false, conflict: true, verification, coarse };
+    if (coarse && (coarse.challanExists || coarse.invoiceExists || coarse.dnExists)) {
+      let existing = await listDispatchTransactions({ challanNo: payload.challanNo });
+      if (!existing.length) {
+        const single = await getDispatchTransaction(payload.challanNo);
+        if (single) existing = [single];
+      }
+      const accountedFor = transactionsCoveredByPayloads(existing, [...payloads, ...knownSiblingPayloads]);
+      if (!accountedFor || verification.verified.length) return { duplicate: false, conflict: true, verification, coarse };
+    }
   }
   return { duplicate: false, conflict: false, verification };
 }
@@ -302,13 +317,16 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   if (!lines.length) throw Object.assign(new Error("No dispatch lines exist for this voucher."), { status: 404 });
   const selected = expectedLineId && lines.find((line) => String(line._id) === String(expectedLineId));
   if (expectedLineId && (!selected || Number(selected.version || 0) !== Number(expectedVersion))) throw Object.assign(new Error("This dispatch row changed. Refresh before posting."), { status: 409 });
-  if (lines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
+  const readyLines = lines.filter((line) => line.processingState === "READY_TO_POST");
+  if (!readyLines.length || (selected && selected.processingState !== "READY_TO_POST")) throw Object.assign(new Error("No selected voucher line is ready to post."), { status: 409 });
+  if (lines.some((line) => line.processingState === "SOURCE_CHANGED_AFTER_POST")) throw Object.assign(new Error("A previously posted source line changed in Tally. Reconcile that ERP entry before posting this voucher."), { status: 409 });
+  if (readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
   if (!dispatchWritesEnabled()) throw Object.assign(new Error("Dispatch writes are disabled on the hosted server."), { status: 503 });
-  if (lines.some((line) => line.processingState !== "READY_TO_POST")) throw Object.assign(new Error("Every item on this voucher must be ready before a shared-challan batch can be posted."), { status: 409 });
-  const payloads = lines.flatMap((line) => line.proposedPayloads || []);
-  if (payloads.length < lines.length || !payloads.length) throw Object.assign(new Error("A verified ERP payload is missing for this voucher."), { status: 409 });
+  const payloads = readyLines.flatMap((line) => line.proposedPayloads || []);
+  if (payloads.length < readyLines.length || !payloads.length) throw Object.assign(new Error("A verified ERP payload is missing for a ready voucher line."), { status: 409 });
   if (new Set(payloads.map((item) => item.challanNo)).size !== 1) throw Object.assign(new Error("A batch voucher must have one consistent challan number."), { status: 409 });
-  if (payloads.length > 1 && dispatchWriteMode() !== "legacy-batch") throw Object.assign(new Error("Multi-item vouchers require the legacy batch dispatch contract."), { status: 503 });
+  if (lines.length > 1 && dispatchWriteMode() !== "legacy-batch") throw Object.assign(new Error("Multi-item vouchers require the legacy batch dispatch contract."), { status: 503 });
+  const knownSiblingPayloads = lines.filter((line) => ["POSTED", "ALREADY_RECORDED"].includes(line.processingState)).flatMap((line) => line.proposedPayloads || []);
   const attemptId = randomUUID();
   const locked = await db.collection("dispatch_documents").findOneAndUpdate(
     { companyKey, voucherGuid, $or: [{ writeLock: { $exists: false } }, { "writeLock.expiresAt": { $lt: new Date() } }] },
@@ -319,7 +337,7 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   const claimed = [];
   try {
     try {
-      for (const line of lines) {
+      for (const line of readyLines) {
         claimed.push(await transition(db, line, { processingState: "POSTING", attemptId, writeIntentAt: new Date(), writeMode: dispatchWriteMode(), writePayloads: line.proposedPayloads }, { actor: actorValue(actor), outcome: "POSTING", attemptId, apiCall: { endpoint: "/api/dispatch/record", payloads: line.proposedPayloads }, message: "ERP batch write intent persisted.", resolved: false }));
       }
     } catch (error) {
@@ -338,7 +356,7 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
     return results;
   }
   try {
-    const duplicate = await duplicateBeforeWrite(payloads);
+    const duplicate = await duplicateBeforeWrite(payloads, knownSiblingPayloads);
     if (duplicate.duplicate) return settle(duplicate.verification, duplicate, { message: "Existing ERP transactions" });
     if (duplicate.conflict) return settle(duplicate.verification, duplicate, { status: 409, message: "ERP identifiers already exist without a complete line match." });
     const response = await recordDispatchPayloads(payloads, { idempotencyKey: attemptId });
@@ -375,12 +393,25 @@ export async function verifyDispatchLine(db, id, { actor } = {}) {
   return line;
 }
 
-export async function saveDispatchOverride(db, id, { version, values = {}, quantitySplits = [], note = "", processWithUpload = false }, actor) {
+export async function saveDispatchOverride(db, id, { version, values = {}, quantitySplits = [], confirmQuantityException = false, note = "", processWithUpload = false }, actor) {
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (!OPEN_STATES.has(line.processingState)) throw Object.assign(new Error("This row is locked and cannot accept a new override."), { status: 409 });
   if (Number(version) !== Number(line.version || 0)) throw Object.assign(new Error("This row changed in another session. Refresh before saving the override."), { status: 409 });
-  const override = { values: { ...(line.overrides?.values || {}), ...values }, quantitySplits, note: String(note || "").slice(0, 1000), by: actorValue(actor), at: new Date() };
+  if (!Object.keys(values).length && !quantitySplits.length && !confirmQuantityException) throw Object.assign(new Error("Enter a field correction, quantity split, or quantity confirmation before saving an override."), { status: 400 });
+  if (confirmQuantityException) {
+    if (!(line.flags || []).some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code))) throw Object.assign(new Error("This row has no quantity exception to confirm."), { status: 400 });
+    if (String(note).trim().length < 10) throw Object.assign(new Error("Explain the quantity exception in the review note (at least 10 characters)."), { status: 400 });
+  }
+  if (values.jobCardNo !== undefined) {
+    const jobNo = String(values.jobCardNo).trim();
+    if (!/^\d{1,10}$/.test(jobNo)) throw Object.assign(new Error("Enter a numeric job card number."), { status: 400 });
+    const [cards, orders] = await Promise.all([findErpJobCards(jobNo), listDispatchOrders({ jobCardNo: jobNo })]);
+    const confirmed = cards.some((card) => String(card.jobCardNumber ?? card.jobCardNo ?? "") === jobNo)
+      || orders.some((order) => String(order.jobCardNo) === jobNo);
+    if (!confirmed) throw Object.assign(new Error("The job card number was not confirmed by the live ERP."), { status: 409 });
+  }
+  const override = { values: { ...(line.overrides?.values || {}), ...values }, quantitySplits, confirmQuantityException, note: String(note || "").slice(0, 1000), by: actorValue(actor), at: new Date() };
   const nextVersion = Number(line.version || 0) + 1;
   const result = await db.collection("dispatch_lines").updateOne(
     { _id: line._id, version: Number(line.version || 0) === 0 ? { $in: [null, 0] } : Number(line.version), processingState: { $in: [...OPEN_STATES] } },
@@ -404,7 +435,7 @@ export async function rejectDispatchLine(db, id, { version, reason }, actor) {
 }
 
 export async function runDispatchMaintenance(db, { limit = 50, allowPost = true } = {}) {
-  const open = await db.collection("dispatch_lines").find({ $or: [{ processingState: { $in: ["UNPROCESSED", "ERROR"] } }, { processingState: "REVIEW_REQUIRED", "flags.code": "dn_referenced_never_written" }], sourcePresent: true }).sort({ updatedAt: 1 }).limit(limit).project({ _id: 1 }).toArray();
+    const open = await db.collection("dispatch_lines").find({ $or: [{ processingState: { $in: ["UNPROCESSED", "ERROR"] } }, { processingState: "REVIEW_REQUIRED", "flags.code": { $in: ["dn_referenced_never_written", "multi_chalan_dedup_gap"] } }], sourcePresent: true }).sort({ updatedAt: 1 }).limit(limit).project({ _id: 1 }).toArray();
   const verificationRows = await db.collection("dispatch_lines").find({ processingState: { $in: ["POSTING", "VERIFICATION_REQUIRED"] } }).sort({ updatedAt: 1 }).limit(limit).project({ _id: 1 }).toArray();
   const processed = await processDispatchLines(db, open.map((item) => item._id), { actor: { type: "maintenance" }, autoPost: false });
   const posted = [];
@@ -413,7 +444,7 @@ export async function runDispatchMaintenance(db, { limit = 50, allowPost = true 
     for (const row of ready) {
       if (posted.some((item) => item.voucherGuid === row.voucherGuid && item.companyKey === row.companyKey)) continue;
       const siblings = await db.collection("dispatch_lines").find({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, sourcePresent: true }).toArray();
-      if (!siblings.length || !siblings.every((item) => item.processingState === "READY_TO_POST")) continue;
+      if (!siblings.some((item) => item.processingState === "READY_TO_POST")) continue;
       try {
         const results = await postDispatchVoucher(db, row.companyKey, row.voucherGuid, { actor: { type: "maintenance" } });
         posted.push({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, states: results.map((item) => item.processingState) });

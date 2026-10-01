@@ -1,5 +1,7 @@
 import "server-only";
-import { machineNamesMatch, processFamily } from "./production-auto-match";
+import { rankMachineCandidates, machineMismatchMessage, headerShift } from "./machine-matcher.mjs";
+import { operationMismatchMessage, rankOperationCandidates } from "./operation-matcher.mjs";
+import { rowLocationKey } from "./row-identity.mjs";
 
 export function validId(value) {
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -24,10 +26,6 @@ function unitKey(value) {
   return key;
 }
 
-function processKey(value, operationAliases = "") {
-  return processFamily(value, operationAliases);
-}
-
 function referenceTokens(value) {
   const text = String(value || "").toUpperCase();
   const prefixed = text.match(/[A-Z]{2,}\s*-?\s*\d+[A-Z0-9-]*/g) || [];
@@ -50,7 +48,7 @@ export function mapCandidates(operations, machines) {
   };
 }
 
-export function validateMatch(source, operation, machine, skills = {}) {
+export function validateMatch(source, operation, machine, skills = {}, machines = machine ? [machine] : []) {
   const errors = [];
   if (!validId(source.jobNumber) && !validId(source.jobCardNumber)) errors.push("PDF Job No. or Job Card No. is missing");
   if (!validId(source.jobCardNumber)) errors.push("Select an ERP Job Card");
@@ -61,17 +59,34 @@ export function validateMatch(source, operation, machine, skills = {}) {
   if (!machine) errors.push("Select a current actual machine");
   if (operation && !operation.unit) errors.push("Selected ERP operation has no quantity unit");
   if (source.unit && operation?.unit && unitKey(source.unit) !== unitKey(operation.unit)) errors.push("PDF quantity unit does not match the ERP operation unit");
-  if (source.sourceMachineName && machine && !machineNamesMatch(source.sourceMachineName, machine.name, skills.machineAliases)) errors.push("Actual machine does not match the PDF page header");
-  if (source.processType && operation && processKey(source.processType, skills.operationAliases) !== processKey(operation.operationName, skills.operationAliases)) errors.push("PDF process does not match the ERP operation");
-  const tokens = referenceTokens(source.reference);
-  const target = compact(`${operation?.jobName || ""} ${operation?.component || ""}`);
-  if (tokens.length && !tokens.some((token) => target.includes(token.toLowerCase()))) errors.push("PDF reference was not found in the ERP job/component");
+  if (source.sourceMachineName && machine) {
+    const resolved = rankMachineCandidates(machines, source.sourceMachineName, skills);
+    if ((!resolved.autoSelected || Number(resolved.autoSelected.id) !== Number(machine.id))
+      && !source.manualMachineCorrection) errors.push(machineMismatchMessage(source.sourceMachineName, machine, machines, skills));
+  }
+  const shift = headerShift(source.rawText);
+  if (shift && source.shift && shift.toLowerCase() !== String(source.shift).trim().toLowerCase()) errors.push(`PDF header shift “${shift}” conflicts with selected shift “${source.shift}”.`);
   return errors;
 }
 
-export function matchWarnings(source, operation) {
+export function matchWarnings(source, operation, operations = [], skills = {}) {
   if (!operation) return [];
   const warnings = [];
+  if (!source.processType) warnings.push("PDF process is missing. Check the source page before approving this ERP operation.");
+  else {
+    const result = rankOperationCandidates(operations.length ? operations : [operation], {
+      filename: source.fileName, processType: source.processType, reference: source.reference,
+      sourceMachineName: source.sourceMachineName, operationAliases: skills.operationAliases,
+      learnedOperationAliases: skills.learnedOperationAliases,
+    });
+    const selected = result.suggestions.find((item) => item.operation.operationId === operation.operationId);
+    if (!selected || selected.score < 0.9) warnings.push(operationMismatchMessage(source, operations.length ? operations : [operation], operation, result));
+  }
+  if (!source.sourceMachineName) warnings.push("PDF machine is missing. Confirm the suggested ERP machine against the source page.");
+  const tokens = referenceTokens(source.reference).filter((token) => !/^SETNO?\d+$/.test(token));
+  const target = compact(`${operation.jobName || ""} ${operation.component || ""}`);
+  if (tokens.length && !tokens.some((token) => target.includes(token.toLowerCase()))) warnings.push(`PDF reference “${source.reference}” is not visible in ERP job “${operation.jobName || "?"}” / component “${operation.component || "?"}”. Confirm it as secondary evidence.`);
+  if (source.clientName && operation.partyName && compact(source.clientName) !== compact(operation.partyName)) warnings.push(`PDF party “${source.clientName}” differs from ERP party “${operation.partyName}”. Confirm the Job No. match.`);
   if (!validId(source.jobNumber)) warnings.push("The PDF Job No. is missing. Confirm the selected ERP Job Card manually using the Job Name and source page.");
   if (!Number.isFinite(operation.pendingQty)) return [...warnings, "ERP pending quantity is unavailable. Verify the quantity before continuing."];
   if (operation.pendingQty < source.quantity) {
@@ -81,7 +96,7 @@ export function matchWarnings(source, operation) {
 }
 
 export function semanticKey(source) {
-  return [source.jobNumber, source.jobCardNumber, source.selectedOperationId, source.actualMachineId, source.workDate, source.quantity, source.unit, source.side, source.reference, source.printSpec, source.colour].map(normalized).join("|");
+  return [rowLocationKey(source), source.jobNumber, source.jobCardNumber, source.selectedOperationId, source.actualMachineId, source.workDate, source.quantity, source.unit, source.side, source.reference, source.printSpec, source.colour].map(normalized).join("|");
 }
 
 export function completionPayload(entry, attemptId) {

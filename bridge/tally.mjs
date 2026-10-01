@@ -114,7 +114,7 @@ export async function readChangedVouchers(config) {
     const rawLines = [...blocks(voucher, "ALLINVENTORYENTRIES.LIST"), ...blocks(voucher, "INVENTORYENTRIES.LIST")];
     const voucherEvidence = [tagValue(voucher, "REFERENCE"), tagValue(voucher, "NARRATION"), tagValue(voucher, "DISPATCHDOCNO"), tagValue(voucher, "CHALLANNO")].filter(Boolean).join("  ");
     const voucherRefs = dispatchReferences(voucherEvidence);
-    voucherRefs.challanNo ||= tagValue(voucher, "DISPATCHDOCNO") || tagValue(voucher, "CHALLANNO");
+    voucherRefs.challanNo = tagValue(voucher, "DISPATCHDOCNO") || tagValue(voucher, "CHALLANNO") || voucherRefs.challanNo;
     const occurrences = new Map();
     const lines = rawLines.map((line) => {
       const itemName = tagValue(line, "STOCKITEMNAME") || tagValue(line, "LEDGERNAME");
@@ -125,14 +125,14 @@ export async function readChangedVouchers(config) {
       const billedQuantityText = tagValue(line, "BILLEDQTY");
       const description = tagValue(line, "BASICUSERDESCRIPTION") || tagValue(line, "NARRATION");
       const evidence = `${itemName} ${description} ${tagValue(voucher, "REFERENCE")} ${tagValue(voucher, "NARRATION")}`;
-      const lineRefs = dispatchReferences(`${description}  ${evidence}`);
+      const lineRefs = dispatchReferences(description);
       return {
         lineIdentity: stableLineIdentity(line, itemName, occurrence), itemName, description,
         quantity: numericQuantity(quantityText), quantityText,
         billedQuantity: numericQuantity(billedQuantityText), billedQuantityText,
         unit: quantityUnit(quantityText || billedQuantityText), rate: tagValue(line, "RATE"), amount: tagValue(line, "AMOUNT"),
         poNumber: reference(evidence, /(?:P\.?\s*O\.?|PURCHASE\s*ORDER)\s*(?:NO\.?)?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
-        jobReference: reference(evidence, /(?:JOB|JOB\s*NO\.?|JC)\s*[:#-]?\s*(\d+)/i),
+        jobReference: reference(evidence, /\b(?:JOB(?:\s*NO\.?)?|JC)\s*[:#-]*\s*(\d+)/i),
         lotReference: reference(evidence, /LOT\s*(?:NO\.?)?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
         serialReference: reference(evidence, /S\.?\s*NO\.?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
         challanNo: lineRefs.challanNo || voucherRefs.challanNo,

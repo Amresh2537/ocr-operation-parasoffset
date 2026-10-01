@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { rowLocationKey } from "./row-identity.mjs";
 
 const normalized = (value) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -9,6 +10,7 @@ export function pdfContentHash(buffer) {
 
 export function sourceFingerprint(entry) {
   const evidence = [
+    rowLocationKey(entry),
     entry.sourceMachineName,
     entry.workDate,
     entry.shift,

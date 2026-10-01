@@ -4,23 +4,31 @@ import { requireEnv } from "./config";
 
 const globalForMongo = globalThis;
 
-export async function database() {
+async function connectedClient() {
   const uri = requireEnv("MONGODB_URI");
   if (!globalForMongo.__parasMongoPromise) {
     const client = new MongoClient(uri, { maxPoolSize: 10 });
     globalForMongo.__parasMongoPromise = client.connect();
   }
-  const client = await globalForMongo.__parasMongoPromise;
+  return globalForMongo.__parasMongoPromise;
+}
+
+export async function database() {
+  const client = await connectedClient();
   const db = client.db(process.env.MONGODB_DB || "paras_pdf_extraction");
-  await Promise.all([
+  if (!globalForMongo.__parasMongoIndexPromise) globalForMongo.__parasMongoIndexPromise = Promise.all([
     db.collection("files").createIndex({ driveFileId: 1, modifiedTime: 1 }, { unique: true }),
     db.collection("files").createIndex({ status: 1, updatedAt: -1 }),
     db.collection("files").createIndex({ contentHash: 1 }, { sparse: true }),
     db.collection("files").createIndex({ sourceSignature: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ fileId: 1, rowIndex: 1 }, { unique: true }),
+    db.collection("entries").createIndex({ rowId: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ sourceFingerprint: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ semanticKey: 1, status: 1 }),
     db.collection("entries").createIndex({ attemptId: 1 }, { sparse: true }),
+    db.collection("entries").createIndex({ submissionKey: 1 }, { unique: true, sparse: true }),
+    db.collection("operation_alias_learning").createIndex({ group: 1, sourceKey: 1 }, { unique: true }),
+    db.collection("machine_alias_learning").createIndex({ sourceKey: 1 }, { unique: true }),
     db.collection("auth_challenges").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("auth_challenges").createIndex({ phone: 1, sentAt: -1 }),
     db.collection("dispatch_documents").createIndex({ companyKey: 1, voucherGuid: 1 }, { unique: true }),
@@ -31,6 +39,16 @@ export async function database() {
     db.collection("dispatch_sync_runs").createIndex({ bridgeId: 1, startedAt: -1 }),
     db.collection("dispatch_audit").createIndex({ timestamp: -1 }),
     db.collection("dispatch_sync_commands").createIndex({ bridgeId: 1, status: 1, requestedAt: 1 }),
-  ]);
+  ]).catch((error) => { globalForMongo.__parasMongoIndexPromise = null; throw error; });
+  await globalForMongo.__parasMongoIndexPromise;
+  return db;
+}
+
+export async function trialDatabase() {
+  const client = await connectedClient();
+  const db = client.db(process.env.PDF_TRIAL_MONGODB_DB || "paras_pdf_extraction_trial");
+  if (!globalForMongo.__parasTrialIndexPromise) globalForMongo.__parasTrialIndexPromise = db.collection("trial_completions")
+    .createIndex({ submissionKey: 1 }, { unique: true }).catch((error) => { globalForMongo.__parasTrialIndexPromise = null; throw error; });
+  await globalForMongo.__parasTrialIndexPromise;
   return db;
 }

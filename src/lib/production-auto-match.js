@@ -1,3 +1,6 @@
+import { rankOperationCandidates } from "./operation-matcher.mjs";
+import { rankMachineCandidates } from "./machine-matcher.mjs";
+
 const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 function configuredAliasKey(value, aliases) {
@@ -250,25 +253,16 @@ export function machineNamesMatch(left, right, machineAliases = "") {
   return a === b || (Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a)));
 }
 
-function referenceTokens(value) {
-  return String(value || "").toLowerCase().match(/[a-z0-9]{4,}/g) || [];
+export function chooseOperation(operations, { filename, processType, reference, sourceMachineName, operationAliases = "", machineAliases = "", learnedOperationAliases = [] } = {}) {
+  return rankOperationCandidates(operations, {
+    filename, processType, reference, sourceMachineName,
+    operationAliases, machineAliases, learnedOperationAliases,
+  }).autoSelected;
 }
 
-export function chooseOperation(operations, { filename, processType, reference, sourceMachineName, operationAliases = "", machineAliases = "" } = {}) {
-  const wanted = processFamily(processType || processFromFilename(filename), operationAliases);
-  const matching = operations.filter((operation) => processFamily(operation.operationName, operationAliases) === wanted);
-  if (!matching.length) return null;
-  const tokens = referenceTokens(reference);
-  return matching
-    .map((operation, index) => {
-      const target = `${operation.jobName || ""} ${operation.component || ""}`.toLowerCase();
-      const referenceScore = tokens.reduce((score, token) => score + (target.includes(token) ? 2 : 0), 0);
-      const machineScore = machineNamesMatch(sourceMachineName, operation.machineName, machineAliases) ? 1 : 0;
-      return { operation, score: referenceScore + machineScore, index };
-    })
-    .sort((a, b) => b.score - a.score || a.index - b.index)[0].operation;
-}
-
-export function chooseMachine(machines, sourceMachineName, machineAliases = "") {
-  return machines.find((machine) => machineNamesMatch(sourceMachineName, machine.name, machineAliases)) || null;
+export function chooseMachine(machines, sourceMachineName, machineAliases = "", fallbackMachineName = "", learnedMachineAliases = []) {
+  const direct = rankMachineCandidates(machines, sourceMachineName, { machineAliases, learnedMachineAliases }).autoSelected;
+  if (direct) return direct;
+  if (sourceMachineName) return null;
+  return rankMachineCandidates(machines, fallbackMachineName, { machineAliases, learnedMachineAliases }).autoSelected;
 }

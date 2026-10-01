@@ -2,42 +2,39 @@ import "server-only";
 import { erpError, erpRequest } from "./erp";
 import { cardField, mapCandidates, matchWarnings, validateMatch, validId } from "./erp-mapping";
 import { getWorkspaceSkills } from "./workspace-skills";
+import { pdfErpMasterRequest } from "./pdf-erp-cache";
+import { rankMachineCandidates } from "./machine-matcher.mjs";
 
 export async function liveSelection(source) {
   if (!validId(source.jobCardNumber)) throw new Error("Select a valid ERP Job Card.");
   const jc = Number(source.jobCardNumber);
   const [operationsResult, machinesResult] = await Promise.all([
-    erpRequest("GET", `/api/schedule/operations?status=all&jobCardNumber=${jc}`),
-    erpRequest("GET", "/api/schedule/machines"),
+    pdfErpMasterRequest(`/api/schedule/operations?status=all&jobCardNumber=${jc}`),
+    pdfErpMasterRequest("/api/schedule/machines"),
   ]);
   if (operationsResult.code !== 200 || !Array.isArray(operationsResult.body)) throw erpError(operationsResult, "ERP operations read");
   if (machinesResult.code !== 200 || !Array.isArray(machinesResult.body)) throw erpError(machinesResult, "ERP machines read");
   const { operations, machines } = mapCandidates(operationsResult.body, machinesResult.body);
   const operation = operations.find((item) => item.operationId === Number(source.selectedOperationId));
   const machine = machines.find((item) => item.id === Number(source.actualMachineId));
-  return { operation, machine };
+  return { operation, machine, operations, machines };
 }
 
 export async function verifySelectedCard(source) {
   if (!validId(source.jobNumber)) return;
-  const result = await erpRequest("GET", `/api/job-cards?search=${encodeURIComponent(String(source.jobNumber))}`);
+  const result = await pdfErpMasterRequest(`/api/job-cards?search=${encodeURIComponent(String(source.jobNumber))}`);
   if (result.code !== 200 || !Array.isArray(result.body)) throw erpError(result, "ERP Job No. verification");
   const selected = result.body.find((card) => Number(cardField(card, ["jobCardNumber", "jobCardNo", "id"])) === Number(source.jobCardNumber));
   if (!selected) throw new Error("Selected ERP Job Card was not returned by the PDF Job No. search.");
-  const exactJobCard = result.body.filter((card) => String(cardField(card, ["jobCardNumber", "jobCardNo", "id"])).trim() === String(source.jobNumber));
   const selectedJob = String(cardField(selected, ["jobNumber", "jobNo", "productionJobNumber"])).trim();
-  if (exactJobCard.length === 1 && Number(cardField(exactJobCard[0], ["jobCardNumber", "jobCardNo", "id"])) !== Number(source.jobCardNumber)) {
-    throw new Error(`PDF Job No. exactly matches ERP JC ${cardField(exactJobCard[0], ["jobCardNumber", "jobCardNo", "id"])}. Select that Job Card.`);
-  }
-  if (!exactJobCard.length && selectedJob !== String(source.jobNumber)) {
-    throw new Error("Selected ERP record matches neither the exact Job Card nor the exact ERP Job number.");
+  if (selectedJob !== String(source.jobNumber)) {
+    throw new Error(`PDF Job No. ${source.jobNumber}; selected ERP JC ${source.jobCardNumber} has Job No. ${selectedJob || "missing"}. Select the card whose ERP Job No. matches the PDF.`);
   }
 }
 
 export async function assessCanonicalEntry(source) {
-  const skills = await getWorkspaceSkills();
-  await verifySelectedCard(source);
-  const { operation, machine } = await liveSelection(source);
+  const [skills, , selection] = await Promise.all([getWorkspaceSkills(), verifySelectedCard(source), liveSelection(source)]);
+  const { operation, machine, operations, machines } = selection;
   const canonical = {
     ...source,
     erpJobName: operation?.jobName || "",
@@ -46,9 +43,16 @@ export async function assessCanonicalEntry(source) {
     machineName: operation?.machineName || "",
     erpUnit: operation?.unit || "",
   };
-  const errors = validateMatch(canonical, operation, machine, skills);
+  const errors = validateMatch(canonical, operation, machine, skills, machines);
   if (errors.length) throw new Error(errors.join("; "));
-  return { canonical, warnings: matchWarnings(canonical, operation) };
+  const warnings = matchWarnings(canonical, operation, operations, skills);
+  if (source.dateNeedsConfirmation) warnings.push(`PDF date “${source.dateSourceText || "unclear year"}” was suggested as ${source.workDate}. Confirm the year on the PDF before saving.`);
+  const resolvedMachine = rankMachineCandidates(machines, source.sourceMachineName, skills).autoSelected;
+  if (source.manualMachineCorrection && source.sourceMachineName
+    && Number(resolvedMachine?.id) !== Number(machine?.id)) {
+    warnings.push(`PDF machine “${source.sourceMachineName}” ${resolvedMachine ? `currently resolves to ERP #${resolvedMachine.id}` : "has no verified ERP ID alias"}. Confirm ERP machine “${machine.name}” (#${machine.id}) against the PDF header; this correction will be saved.`);
+  }
+  return { canonical, warnings };
 }
 
 export async function validatedCanonicalEntry(source) {

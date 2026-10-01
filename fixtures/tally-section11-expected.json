@@ -1,0 +1,20 @@
+{
+  "company": "PARAS OFFSET PVT LTD",
+  "companyGuid": "fixture-company-guid",
+  "watermarkBefore": 100,
+  "maxAlterId": 103,
+  "document": {
+    "voucherGuid": "fixture-popl-716-guid",
+    "voucherNumber": "POPL/716/26-27",
+    "voucherTypeName": "Delivery Note",
+    "date": "2026-08-01",
+    "partyName": "VEE PEE CREATIONS PVT LTD",
+    "challanNo": "543",
+    "lines": [
+      { "jobReference": "525", "serialReference": "1255", "quantity": 6050, "unit": "Nos", "challanNo": "543" },
+      { "jobReference": "370", "serialReference": "896", "quantity": 5050, "unit": "Nos", "challanNo": "543" }
+    ]
+  },
+  "optionalVoucher": "OPTIONAL-TEST",
+  "cancelledVoucher": "CANCELLED-TEST"
+}

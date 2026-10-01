@@ -1,19 +1,23 @@
 import { database } from "@/lib/mongodb";
-import { erpError, erpRequest, requireErpSession } from "@/lib/erp";
+import { erpError, requireErpSession } from "@/lib/erp";
 import { cardField, mapCandidates, matchWarnings, validateMatch } from "@/lib/erp-mapping";
-import { chooseMachine, chooseOperation, jobNumberFromText, processFamily, rankJobCardsByName } from "@/lib/production-auto-match";
+import { chooseMachine, jobNumberFromText, processFamily, rankJobCardsByName } from "@/lib/production-auto-match";
+import { rankOperationCandidates } from "@/lib/operation-matcher.mjs";
+import { headerShift } from "@/lib/machine-matcher.mjs";
 import { searchErpJobCardsByName } from "@/lib/erp-job-search";
 import { errorResponse } from "@/lib/http";
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
+import { pdfErpMasterRequest } from "@/lib/pdf-erp-cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 function findCard(cards, jobNumber) {
-  const exactCard = cards.filter((card) => String(cardField(card, ["jobCardNumber", "jobCardNo", "id"])) === String(jobNumber));
-  if (exactCard.length === 1) return exactCard[0];
   const exactJob = cards.filter((card) => String(cardField(card, ["jobNumber", "jobNo", "productionJobNumber"])) === String(jobNumber));
-  return exactJob.length === 1 ? exactJob[0] : null;
+  if (exactJob.length === 1) return exactJob[0];
+  if (exactJob.length > 1) return null;
+  const exactCard = cards.filter((card) => String(cardField(card, ["jobCardNumber", "jobCardNo", "id"])) === String(jobNumber));
+  return exactCard.length === 1 ? exactCard[0] : null;
 }
 
 const comparisonKey = (entry) => [entry.jobCardNumber, entry.selectedOperationId, entry.actualMachineId].map(String).join("|");
@@ -32,7 +36,7 @@ export async function POST() {
     const entries = await db.collection("entries").find(pendingFilter).sort({ createdAt: -1 }).limit(40).toArray();
     if (!entries.length) return Response.json({ message: "Readiness checks are complete for all pending rows.", checked: 0, remaining: 0 });
 
-    const machinesResult = await erpRequest("GET", "/api/schedule/machines");
+    const machinesResult = await pdfErpMasterRequest("/api/schedule/machines");
     if (machinesResult.code !== 200 || !Array.isArray(machinesResult.body)) throw erpError(machinesResult, "ERP machines read");
     const machines = mapCandidates([], machinesResult.body).machines;
     const submitted = await db.collection("entries").find({
@@ -60,8 +64,9 @@ export async function POST() {
       let jobNameMatchScore = null;
       let matchedBy = null;
       let operation = null;
+      let operationMatch = null;
       let machine = null;
-      const inferredJobNumber = entry.jobNumber || jobNumberFromText(`${entry.rawText || ""} ${entry.sourceRow || ""}`);
+      const inferredJobNumber = jobNumberFromText(entry.rawText) || entry.jobNumber || jobNumberFromText(entry.sourceRow);
       try {
         const jobNameLookup = String(entry.jobNameSearch || entry.jobName || "").trim();
         const lookup = inferredJobNumber || jobNameLookup;
@@ -69,7 +74,7 @@ export async function POST() {
         const jobKey = `${inferredJobNumber ? "number" : "name"}:${lookup}`;
         if (!cardsCache.has(jobKey)) {
           if (inferredJobNumber) {
-            const result = await erpRequest("GET", `/api/job-cards?search=${encodeURIComponent(String(lookup))}`);
+            const result = await pdfErpMasterRequest(`/api/job-cards?search=${encodeURIComponent(String(lookup))}`);
             if (result.code !== 200 || !Array.isArray(result.body)) throw erpError(result, "ERP Job Card search");
             cardsCache.set(jobKey, { cards: result.body, terms: [String(lookup)] });
           } else {
@@ -88,28 +93,36 @@ export async function POST() {
           jobNameMatchScore = closest ? Math.round(closest.score * 100) : null;
           if (card) remarks.push(`The PDF Job No. is missing. The backend compared ERP candidates using ${searchResult.terms.join(", ")} and suggested the closest Job Card (${jobNameMatchScore}% text match); human confirmation is required.`);
         }
-        if (!card) throw new Error(inferredJobNumber ? "A unique ERP Job Card could not be identified automatically." : "No unique, strong ERP Job Card match was found from the Job Name. Select one manually.");
+        if (!card) throw new Error(inferredJobNumber ? `PDF Job No. ${inferredJobNumber}; ERP returned ${searchResult.cards.length ? searchResult.cards.map((item) => `JC ${cardField(item, ["jobCardNumber", "jobCardNo", "id"])} / Job ${cardField(item, ["jobNumber", "jobNo", "productionJobNumber"]) || "?"}`).slice(0, 5).join(", ") : "no Job Cards"}. Select the exact Job No. manually.` : "No unique, strong ERP Job Card match was found from the Job Name. Select one manually.");
         matchedBy = inferredJobNumber ? "job-number" : "job-name";
         jobCardNumber = Number(cardField(card, ["jobCardNumber", "jobCardNo", "id"]));
         if (!operationsCache.has(jobCardNumber)) {
-          const result = await erpRequest("GET", `/api/schedule/operations?status=all&jobCardNumber=${jobCardNumber}`);
+          const result = await pdfErpMasterRequest(`/api/schedule/operations?status=all&jobCardNumber=${jobCardNumber}`);
           if (result.code !== 200 || !Array.isArray(result.body)) throw erpError(result, "ERP operations read");
           operationsCache.set(jobCardNumber, mapCandidates(result.body, []).operations);
         }
         const operations = operationsCache.get(jobCardNumber);
-        operation = chooseOperation(operations, { ...entry, filename: entry.fileName, operationAliases: skills.operationAliases, machineAliases: skills.machineAliases });
-        machine = chooseMachine(machines, entry.sourceMachineName, skills.machineAliases);
+        machine = chooseMachine(machines, entry.sourceMachineName, skills.machineAliases, "", skills.learnedMachineAliases);
+        if (!machine && /print/i.test(String(entry.processType || ""))) remarks.push(`HEADER_MACHINE_UNRESOLVED: PDF header “${entry.rawHeaderText || "not read"}”; ERP machine options: ${machines.map((item) => `${item.name} (#${item.id})`).join(", ")}.`);
+        operationMatch = rankOperationCandidates(operations, {
+          ...entry, machineId: machine?.id, filename: entry.fileName, operationAliases: skills.operationAliases,
+          learnedOperationAliases: skills.learnedOperationAliases,
+        });
+        operation = operationMatch.autoSelected || (!entry.processType && operations.length === 1 ? operations[0] : null);
+        machine ||= chooseMachine(machines, entry.sourceMachineName, skills.machineAliases, operation?.machineName, skills.learnedMachineAliases);
         const sameProcess = operations.filter((item) => processFamily(item.operationName, skills.operationAliases) === processFamily(entry.processType, skills.operationAliases));
         if (!entry.reference && sameProcess.length > 1) remarks.push("The reference is missing and multiple ERP operations are available.");
         const candidate = {
           ...entry,
           jobNumber: inferredJobNumber,
+          shift: entry.shift || headerShift(entry.rawText),
           jobCardNumber,
           selectedOperationId: operation?.operationId || null,
           actualMachineId: machine?.id || null,
         };
-        remarks.push(...validateMatch(candidate, operation, machine, skills));
-        const cautions = matchWarnings(candidate, operation);
+        remarks.push(...validateMatch(candidate, operation, machine, skills, machines));
+        const cautions = matchWarnings(candidate, operation, operations, skills);
+        if (!operation && operationMatch?.suggestions.length) remarks.push(`PDF process “${entry.processType || "missing"}” needs operation review. ERP suggestions: ${operationMatch.suggestions.map((item) => `${item.operation.operationName} (${Math.round(item.score * 100)}%)`).join(", ")}.`);
         if (operation && machine) {
           const prior = submittedDates.get(comparisonKey(candidate)) || [];
           const sameDocument = prior.find((row) => String(row.fileId) !== String(entry.fileId) && submissionKey(row) === submissionKey(candidate));
@@ -134,13 +147,15 @@ export async function POST() {
         review += 1;
       }
       await db.collection("entries").updateOne({ _id: entry._id, status: "PENDING_REVIEW" }, { $set: {
-        ...(inferredJobNumber && !entry.jobNumber ? { jobNumber: inferredJobNumber, jobNumberSource: "deterministic-raw-text" } : {}),
+        ...(inferredJobNumber && inferredJobNumber !== entry.jobNumber ? { jobNumber: inferredJobNumber, jobNumberSource: "deterministic-raw-text" } : {}),
+        ...(!entry.shift && headerShift(entry.rawText) ? { shift: headerShift(entry.rawText) } : {}),
         autoReadiness: {
           state,
           remarks: [...new Set(remarks)],
           checkedAt: new Date(),
           suggestedJobCardNumber: jobCardNumber,
           suggestedOperationId: operation?.operationId || null,
+          operationSuggestions: operationMatch?.suggestions.map((item) => ({ operationId: item.operation.operationId, name: item.operation.operationName, score: Math.round(item.score * 100) })) || [],
           suggestedMachineId: machine?.id || null,
           jobNameMatchScore,
           matchedBy,

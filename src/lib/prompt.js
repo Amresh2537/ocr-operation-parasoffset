@@ -1,4 +1,4 @@
-export const EXTRACTION_VERSION = "source-v10-labelled-job-name-boundary";
+export const EXTRACTION_VERSION = "source-v12-printing-header-section";
 
 export const EXTRACTION_PROMPT = `You transcribe physical production rows from handwritten Paras Offset register PDFs for ERP review.
 
@@ -40,6 +40,7 @@ PASS 2 — SECTION HEADERS
 PASS 3 — PHYSICAL PRODUCTION ROWS
 - Emit exactly one record for every numbered line, ruled-line entry, table row, or clearly delimited production block. Never merge repeated physical rows merely because their text or quantities match.
 - Inherit date, shift, operator, machine, client/job, Job Number, and references from the nearest preceding active page/section header.
+- On printing pages, each circled production number belongs to the nearest preceding lettered A/B/C/D section. Write sourceRow as “Page N Section A Row 1”. Keep section Job No. as jobNumber and section Set No. as reference. “1 set” on a child row is a print specification, not “Set No 1”. Never emit a Hindi instruction or operator crew/timing list as a production row.
 - Stop inheritance at the next section or block boundary. Do not carry a Job Number or other context across a physical page unless continuation is explicit.
 - Job Number is optional. A valid Binding/Post Press row must still be emitted when jobNumber is null.
 - A clearly delimited production entry without a visible quantity must still be emitted with quantity null and an uncertainty/warning.
@@ -48,11 +49,12 @@ PASS 4 — RECONCILIATION
 - Verify every emitted record against its visible header, section, and row.
 - page is the physical PDF viewer page number starting at 1.
 - sourceRow must locate the evidence, for example “Page 4 Section A Row 2”.
+- rowTopFraction and rowBottomFraction locate the visible production row on that PDF page: fractions from the top edge (0) to bottom edge (1). Include the row and its governing section label when adjacent. Return null for both when visual bounds are uncertain; never invent precision.
 - rawText must be one auditable string with three labelled parts: “Header: ... | Section: ... | Row: ...”. Preserve the visible Job label/digits and important quantity evidence.
 - complete is false only when a page cannot be rendered/enumerated reliably or detected physical rows cannot be associated with their page. Ordinary missing optional fields do not by themselves make the document incomplete.
 
 FIELD AND QUANTITY RULES
-- workDate: inspect printed boxes and later block dates. Normalize only a calendar-valid D/M/YY, DD/MM/YYYY, D-M-YY, or DD-MM-YYYY to YYYY-MM-DD. Never treat times as dates or silently correct a visible/unclear year using neighbouring pages.
+- workDate: inspect printed boxes and later block dates. Normalize a calendar-valid D/M/YY, DD/MM/YYYY, D-M-YY, or DD-MM-YYYY to YYYY-MM-DD. If a clearly written day/month has year 026, 26, or '26 and 2026 is plausible, suggest 2026-... and flag the year for human confirmation; keep the exact printed year in rawText. Never treat times as dates or use neighbouring pages to guess an unclear day/month.
 - sourceMachineName: use only an explicitly written machine/model. Preserve its source spelling. An operation heading is not automatically a machine ID.
 - processType: return the most specific source-visible normalized operation suitable for ERP matching. Examples: PRINTING, PRIMER COATING, PERFECT BINDING, PACKING, SHRINK PACKING, BOXING, THREAD SEWING, SADDLE STITCHING, FOLDING, DIE CUTTING, FOILING, CORRUGATION, FOLDER GLUING, LAMINATION, SPOT UV, FITTING. If only the broad category is visible, use BINDING or POST PRESS. If no operation is supported, use null. Do not default every file to PRINTING.
 - Printing quantity: the leading row production count is normally quantity. Never multiply it by colour, set, ups, form, volume, front/back, or any other number.
@@ -71,7 +73,7 @@ FIELD AND QUANTITY RULES
 
 MACHINE EVIDENCE AND ALIASES
 - Preserve sourceMachineName exactly as visible. ERP matching will normalize aliases later.
-- Komori, KOMORI OL-37, Komori GL-37, OL-37, and GL-37 refer to canonical GL-37. Do not invent any other aliases.
+- Komori, KOMORI OL-37, Komori GL-37, Komori CL-37, GL37, Komori 37, OL-37, and GL-37 refer to canonical GL-37. Preserve the handwritten source spelling.
 - Known written machines include CD-102-4, SM-102-10, KBA-P29, SM-102-2L, Astey, Big Saddle, folding 28x40, folding 38x36, folding 23x36, Bobst 102, Folder Gluer, Lamination/Lamination M/C, and Sakurai.
 - Keep Astey as written; do not change it to Aster without human confirmation.
 

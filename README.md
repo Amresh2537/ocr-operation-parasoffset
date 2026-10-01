@@ -92,9 +92,11 @@ DISPATCH_ADMIN_USER_IDS=
 
 The repository includes the mode boundary, local Tally bridge, authenticated ingestion API, durable source ledger, deterministic line matching, review queue, audit log, watermark tracking, and bridge-health dashboard. Keep the first cutover report-only until the installation-specific Tally voucher names, extraction fields, and deleted-voucher behavior have been verified against live data.
 
-Each sync evaluates Tally lines independently against PrintFlow FMS entries and dispatch orders. The bridge's maintenance call retries unprocessed lines and verifies uncertain writes. Multi-item vouchers use the documented `POST /api/dispatch/record` batch contract so one challan can contain multiple items. The single-transaction Dispatch Service endpoint is not used for a shared-challan batch. A voucher with blocked or previously written siblings stays in review until the remaining write behavior is confirmed.
+Each sync evaluates Tally lines independently against PrintFlow FMS entries and dispatch orders. The bridge's maintenance call retries unprocessed lines and verifies uncertain writes. Ready lines on a multi-item voucher can post while blocked lines remain in review; known sibling transactions must match the ERP ledger before another line is written under the same challan. Multi-item vouchers use the `POST /api/dispatch/record` batch contract. An uncertain partial write remains locked for verification rather than being resent automatically.
 
 ERP writes require both `DISPATCH_WRITE_ENABLED=true` on the hosted app and **Report-only cutover** disabled in the bridge. Leave writes disabled while checking real Tally XML and sample DNs/invoices. `ERP_DISPATCH_API_KEY` can be omitted when `ERP_AUTH_SERVICE_KEY` has PrintFlow dispatch access; the service-key fallback has been verified for read endpoints. Production write behavior has not been tested by this repository's automated tests.
+
+`DISPATCH_MISSING_JOB_INVOICE_MODE=review` (default) holds an invoice line whose JOB and S.No are both absent, even when its item-code/PO fallback resolves. `DISPATCH_MISSING_JOB_INVOICE_MODE=visibility` allows that resolved line to become ready for posting while retaining the `missing_job_reference_on_invoice` visibility flag. The Section 11 spec is ambiguous here; the owner must choose the policy before enabling ERP writes.
 
 ### Tally bridge
 

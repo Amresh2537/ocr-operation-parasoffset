@@ -5,6 +5,12 @@ import { errorResponse } from "@/lib/http";
 import { assessCanonicalEntry } from "@/lib/erp-entry";
 import { semanticKey } from "@/lib/erp-mapping";
 import { requireErpSession } from "@/lib/erp";
+import { rankOperationCandidates } from "@/lib/operation-matcher.mjs";
+import { learnOperationCorrection, learnMachineCorrection } from "@/lib/workspace-skills";
+import { headerShift } from "@/lib/machine-matcher.mjs";
+import { jobNumberFromText } from "@/lib/production-auto-match";
+import { rowIdentity } from "@/lib/row-identity.mjs";
+import { createStepTimer } from "@/lib/step-timing.mjs";
 
 export const runtime = "nodejs";
 
@@ -37,21 +43,27 @@ export async function POST(request, { params }) {
   let db;
   let objectId;
   let entry;
+  let timer;
   try {
-    await requireErpSession();
+    const session = await requireErpSession();
     const { id } = await params;
+    timer = createStepTimer("review", id);
     if (!ObjectId.isValid(id)) throw new Error("Invalid extracted entry.");
     const input = bodySchema.parse(await request.json());
     db = await database();
     objectId = new ObjectId(id);
     entry = await db.collection("entries").findOne({ _id: objectId });
     if (!entry) throw new Error("Extracted entry not found.");
-    if (entry.attemptId || ["SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after an ERP write attempt, rejection, or duplicate detection.");
+    if (entry.attemptId || ["SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
     const { reviewNote, warningAccepted, ...editable } = input;
+    const visibleJobNumber = jobNumberFromText(entry.rawText);
+    if (visibleJobNumber && Number(editable.jobNumber) !== visibleJobNumber) throw new Error(`PDF row says Job No. ${visibleJobNumber}, but selected PDF Job No. is ${editable.jobNumber || "missing"}. Correct the row before matching ERP.`);
     // Only schema-approved review fields belong in the canonical ERP payload.
     // Spreading the stored entry here also copied workflow fields such as
     // pendingWarnings into $set while the update below was unsetting them.
-    const { canonical: candidate, warnings: liveWarnings } = await assessCanonicalEntry(editable);
+    const { canonical, warnings: liveWarnings } = await assessCanonicalEntry({ ...editable, page: entry.page, sourceRow: entry.sourceRow, rawText: entry.rawText, dateNeedsConfirmation: entry.dateNeedsConfirmation, dateSourceText: entry.dateSourceText, shift: editable.shift || headerShift(entry.rawText), manualMachineCorrection: true });
+    const { manualMachineCorrection, ...candidate } = canonical;
+    timer.mark("erp-read-and-validate");
     const sameSubmission = await db.collection("entries").findOne({
       _id: { $ne: objectId },
       fileId: { $ne: entry.fileId },
@@ -83,6 +95,8 @@ export async function POST(request, { params }) {
         { _id: objectId, attemptId: { $exists: false } },
         { $set: { pendingWarnings: warnings, updatedAt: new Date() }, $unset: { lastValidationError: "", lastValidationAt: "" } },
       );
+      timer.mark("warning-confirmation");
+      timer.finish();
       return Response.json({
         error: "Please confirm the ERP caution before continuing.",
         requiresConfirmation: true,
@@ -95,8 +109,38 @@ export async function POST(request, { params }) {
       { $set: { ...candidate, semanticKey: semanticKey(candidate), reviewed: true, reviewNote, acceptedWarnings: warnings, warningAcceptedAt: warnings.length ? now : null, status: "MATCHED", error: null, updatedAt: now }, $unset: { lastValidationError: "", lastValidationAt: "", pendingWarnings: "" }, $push: { events: { at: now, status: "MATCHED", message: warnings.length ? `Source matched after reviewer accepted ${warnings.length} caution(s).` : "Source reviewed and live ERP mapping validated." } } },
     );
     if (!updated.modifiedCount) throw new Error("Entry changed while it was being reviewed. Refresh and try again.");
-    return Response.json({ message: "The PDF row was matched with ERP and is ready to save." });
+    timer.mark("duplicate-check-and-match");
+    let learningMessage = "";
+    if (candidate.processType && candidate.operationName && warningAccepted) {
+      const match = rankOperationCandidates([{ operationId: candidate.selectedOperationId, operationName: candidate.operationName }], {
+        filename: entry.fileName, processType: candidate.processType,
+      });
+      if (match.score < 0.9) {
+        try {
+          const learning = await learnOperationCorrection({ processType: candidate.processType, fileName: entry.fileName, erpName: candidate.operationName, rowId: rowIdentity(entry), session });
+          learningMessage = learning.active ? " Operation alias activated after two distinct row confirmations." : " Operation correction recorded (1 of 2 distinct rows); alias is not active yet.";
+        } catch {
+          learningMessage = " The row was matched, but the operation correction could not be saved for future reviews.";
+        }
+      }
+    }
+    if (candidate.sourceMachineName && candidate.actualMachineId && Number(entry.actualMachineId || entry.autoReadiness?.suggestedMachineId) !== Number(candidate.actualMachineId)) {
+      try {
+        const learning = await learnMachineCorrection({ sourceName: candidate.sourceMachineName, machineId: candidate.actualMachineId, rowId: rowIdentity(entry), session });
+        if (learning.active) {
+          await db.collection("entries").updateMany({ fileId: entry.fileId, page: entry.page, sourceMachineName: candidate.sourceMachineName, status: "PENDING_REVIEW", attemptId: { $exists: false } }, {
+            $unset: { autoReadiness: "" }, $set: { updatedAt: new Date() },
+          });
+        }
+        learningMessage += learning.active ? " Machine alias activated after two distinct row confirmations." : " Machine correction recorded (1 of 2 distinct rows); alias is not active yet.";
+      } catch {
+        learningMessage += " The row was matched, but the machine correction could not be saved for future reviews.";
+      }
+    }
+    timer.finish();
+    return Response.json({ message: `The PDF row was matched with ERP and is ready to save.${learningMessage}` });
   } catch (error) {
+    timer?.finish();
     if (db && objectId && entry && !entry.attemptId && entry.status !== "DUPLICATE") {
       await db.collection("entries").updateOne(
         { _id: objectId, attemptId: { $exists: false } },

@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-10-01T07:39:01.199Z",
+  "mode": "READ_ONLY_GET",
+  "erpWritesAttempted": 0,
+  "target": {
+    "document": "POPL/716/26-27",
+    "line": 2,
+    "challanNo": "543",
+    "jobCardNo": 370,
+    "dispatchQty": "5050"
+  },
+  "listHttpStatus": 200,
+  "directHttpStatus": 200,
+  "duplicateHttpStatus": 200,
+  "returnedForChallan": 5,
+  "matchingTransactions": [
+    {
+      "id": 2502,
+      "challanNo": "543",
+      "jobCardNo": 370,
+      "itemName": "VPKO4311 + VPKO4312",
+      "dispatchQty": "5050",
+      "dnNo": "POPL/716/26-27",
+      "invoiceNo": "1296/2026-27"
+    }
+  ],
+  "id2502Found": true,
+  "id2502ConfirmedByDirectGet": true,
+  "duplicateCheck": {
+    "challanExists": true,
+    "dnExists": true,
+    "invoiceExists": false
+  }
+}

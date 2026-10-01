@@ -9,6 +9,8 @@ export const extractionResultSchema = z.object({
     page: z.number().int().positive(),
     sourceRow: z.string().min(1),
     rawText: z.string().min(1).max(6000),
+    rowTopFraction: z.number().min(0).max(1).nullable().optional(),
+    rowBottomFraction: z.number().min(0).max(1).nullable().optional(),
     jobNumber: z.number().int().positive().nullable(),
     jobCardNumber: z.number().int().positive().nullable(),
     clientName: nullableString,
@@ -32,6 +34,7 @@ export const extractionResultSchema = z.object({
 
 const fields = {
   page: { type: "integer", minimum: 1 }, sourceRow: { type: "string" }, rawText: { type: "string" },
+  rowTopFraction: { type: ["number", "null"], minimum: 0, maximum: 1 }, rowBottomFraction: { type: ["number", "null"], minimum: 0, maximum: 1 },
   jobNumber: { type: ["integer", "null"] }, jobCardNumber: { type: ["integer", "null"] },
   clientName: { type: ["string", "null"] }, jobName: { type: ["string", "null"] }, jobNameSearch: { type: ["string", "null"] }, reference: { type: ["string", "null"] },
   sourceMachineName: { type: ["string", "null"] }, shift: { type: ["string", "null"] }, processType: { type: ["string", "null"] },

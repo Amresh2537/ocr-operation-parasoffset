@@ -4,6 +4,7 @@ import { errorResponse } from "@/lib/http";
 import { postDispatchVoucher, processDispatchLines } from "@/lib/dispatch-processing";
 import { dispatchWritesEnabled } from "@/lib/dispatch-erp-client";
 import { appendDispatchAudit } from "@/lib/dispatch-audit";
+import { randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -48,15 +49,27 @@ export async function POST(request) {
     let alreadyKnownDocuments = 0;
     const lineIdsToProcess = [];
     for (const document of batch.documents) {
-      const existing = await db.collection("dispatch_documents").findOne({ companyKey: key, voucherGuid: document.voucherGuid }, { projection: { alterId: 1 } });
-      if (batch.syncMode === "RECONCILIATION" && existing) {
-        alreadyKnownDocuments += 1;
-        continue;
+      const lockId = randomUUID();
+      let existing;
+      try {
+        existing = await db.collection("dispatch_documents").findOneAndUpdate(
+          { companyKey: key, voucherGuid: document.voucherGuid, $or: [{ writeLock: { $exists: false } }, { "writeLock.expiresAt": { $lt: new Date() } }] },
+          { $set: { writeLock: { attemptId: lockId, expiresAt: new Date(Date.now() + 5 * 60_000) } }, $setOnInsert: { companyKey: key, voucherGuid: document.voucherGuid, createdAt: now } },
+          { upsert: true, returnDocument: "before" },
+        );
+      } catch (error) {
+        if (error?.code === 11000) throw Object.assign(new Error(`Voucher ${document.voucherNumber} is being processed by another sync or ERP write. Retry the sync.`), { status: 409 });
+        throw error;
       }
-      if (Number(existing?.alterId || 0) > document.alterId) {
-        staleDocuments += 1;
-        continue;
-      }
+      try {
+        if (batch.syncMode === "RECONCILIATION" && existing?.alterId != null) {
+          alreadyKnownDocuments += 1;
+          continue;
+        }
+        if (Number(existing?.alterId || 0) > document.alterId) {
+          staleDocuments += 1;
+          continue;
+        }
       const documentState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "RECEIVED";
       await db.collection("dispatch_documents").updateOne(
         { companyKey: key, voucherGuid: document.voucherGuid },
@@ -76,6 +89,7 @@ export async function POST(request) {
           !sourceChanged && prior ? prior.processingState : processingState;
         const update = {
           ...line, company: batch.company, companyKey: key, voucherGuid: document.voucherGuid,
+          sourceOriginal: { ...line, voucherTypeName: document.voucherTypeName, voucherNumber: document.voucherNumber, voucherDate: document.date, partyName: document.partyName, voucherReference: document.reference, voucherChallanNo: document.challanNo, voucherLinkedDnNos: document.linkedDnNos },
           voucherTypeName: document.voucherTypeName, voucherNumber: document.voucherNumber,
           voucherDate: document.date, partyName: document.partyName,
           challanNo: line.challanNo || document.challanNo || "",
@@ -102,6 +116,9 @@ export async function POST(request) {
         { $set: { sourcePresent: false, processingState: "SOURCE_REMOVED", updatedAt: now }, $push: { events: { at: now, state: "SOURCE_REMOVED", message: "Line no longer exists in the latest Tally voucher version." } } },
       );
       documentsRecorded += 1;
+      } finally {
+        await db.collection("dispatch_documents").updateOne({ companyKey: key, voucherGuid: document.voucherGuid, "writeLock.attemptId": lockId }, { $unset: { writeLock: "" } });
+      }
     }
 
     await db.collection("dispatch_settings").updateOne(
@@ -116,7 +133,7 @@ export async function POST(request) {
       for (const voucherGuid of [...new Set(batch.documents.map((document) => document.voucherGuid))]) {
         try {
           const documentLines = await db.collection("dispatch_lines").find({ companyKey: key, voucherGuid, sourcePresent: true }).toArray();
-          if (documentLines.length && documentLines.every((line) => line.processingState === "READY_TO_POST")) {
+          if (documentLines.some((line) => line.processingState === "READY_TO_POST")) {
             const outcomes = await postDispatchVoucher(db, key, voucherGuid, { actor: { type: "bridge" } });
             posted.push(...outcomes.map((line) => ({ id: String(line._id), state: line.processingState })));
           }

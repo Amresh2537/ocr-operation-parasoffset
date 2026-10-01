@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
 import { database } from "@/lib/mongodb";
 import { downloadDrivePdf } from "@/lib/drive";
-import { extractProductionPdf } from "@/lib/extractor";
+import { extractProductionPdf, extractPrintingHeaders } from "@/lib/extractor";
 import { errorResponse } from "@/lib/http";
 import { EXTRACTION_VERSION } from "@/lib/prompt";
 import { jobNumberFromText, processFromFilename, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
@@ -9,20 +9,25 @@ import { pdfContentHash, sourceFingerprint, sourceSignature } from "@/lib/duplic
 import { hasErpSession } from "@/lib/erp";
 import { MAX_EXTRACTION_ATTEMPTS, recoverStaleExtractions } from "@/lib/extraction-policy";
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
+import { propagateProductionDates } from "@/lib/production-date.mjs";
+import { createStepTimer } from "@/lib/step-timing.mjs";
+import { rowIdentity } from "@/lib/row-identity.mjs";
+import { applyPrintingPageHeaders, looksLikePrintingProductionRow } from "@/lib/printing-page.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
-const PROTECTED_STATUSES = ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"];
-const sourceLocator = (entry) => `${entry.page || ""}|${String(entry.sourceRow || "").trim().toLowerCase()}`;
+const PROTECTED_STATUSES = ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED", "TRIAL_SAVED"];
 
 export async function POST(request, { params }) {
   let db;
   let objectId;
   let previousStatus = null;
   let reextract = false;
+  let timer;
   try {
     if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
     const { id } = await params;
+    timer = createStepTimer("extract", id);
     if (!ObjectId.isValid(id)) return Response.json({ error: "Invalid queue item." }, { status: 400 });
     if (request.headers.get("content-type")?.includes("application/json")) {
       const body = await request.json();
@@ -47,7 +52,9 @@ export async function POST(request, { params }) {
     );
     if (!claimed.modifiedCount) return Response.json({ error: "PDF status changed. Refresh and try again." }, { status: 409 });
     const file = await db.collection("files").findOne({ _id: objectId });
+    timer.mark("claim-and-load");
     const buffer = await downloadDrivePdf(file.driveFileId);
+    timer.mark("drive-download");
     const contentHash = pdfContentHash(buffer);
     const duplicateFile = await db.collection("files").findOne({
       _id: { $ne: objectId },
@@ -63,12 +70,15 @@ export async function POST(request, { params }) {
           duplicateOfFileId: duplicateFile._id, updatedAt: new Date(),
         } }),
       ]);
+      timer.finish();
       return Response.json({ message: duplicateReason });
     }
     const skills = await getWorkspaceSkills();
+    const printingHeaders = /print/i.test(file.name) ? await extractPrintingHeaders(buffer, file.name) : [];
     const result = await extractProductionPdf(buffer, file.name, skills);
+    timer.mark("openai-extraction");
     const filenameProcess = processFromFilename(file.name);
-    const extracted = result.entries.map((sourceEntry) => {
+    const extracted = applyPrintingPageHeaders(propagateProductionDates(result.entries.map((sourceEntry) => {
       const entry = repairKnownRegisterTerms(repairExtractedProcess(repairExtractedJobName(sourceEntry)));
       const inferredJobNumber = jobNumberFromText(`${entry.rawText || ""} ${entry.sourceRow || ""}`);
       return {
@@ -77,9 +87,10 @@ export async function POST(request, { params }) {
         jobNumberSource: entry.jobNumber ? "ai" : inferredJobNumber ? "deterministic-raw-text" : null,
         // Keep the specific visible operation (Folding, Foiling, Perfect Binding,
         // etc.). The filename is only a fallback when the page has no process.
-        processType: entry.processType || filenameProcess,
+        processType: entry.processType,
+        processHint: entry.processType ? null : filenameProcess,
       };
-    });
+    })), printingHeaders).filter(looksLikePrintingProductionRow).map((entry, rowIndex) => ({ ...entry, rowIndex }));
     const fingerprints = extracted.map(sourceFingerprint);
     const signature = sourceSignature(fingerprints);
     const priorFiles = await db.collection("files").find({
@@ -111,9 +122,9 @@ export async function POST(request, { params }) {
       status: { $in: PROTECTED_STATUSES },
     }).toArray() : [];
     const protectedFingerprints = new Set(protectedRows.map((entry) => entry.sourceFingerprint || sourceFingerprint(entry)));
-    const protectedLocators = new Set(protectedRows.map(sourceLocator));
+    const protectedLocators = new Set(protectedRows.map(rowIdentity));
     const replaceableEntries = preparedEntries.filter(({ fingerprint, entry }) =>
-      !protectedFingerprints.has(fingerprint) && !protectedLocators.has(sourceLocator(entry)));
+      !protectedFingerprints.has(fingerprint) && !protectedLocators.has(rowIdentity({ ...entry, fileId: objectId })));
     const duplicateCount = replaceableEntries.filter((item) => item.duplicateReason).length;
     await db.collection("entries").deleteMany(reextract
       ? { fileId: objectId, status: { $nin: PROTECTED_STATUSES } }
@@ -123,6 +134,7 @@ export async function POST(request, { params }) {
       await db.collection("entries").insertMany(replaceableEntries.map(({ entry, rowIndex, fingerprint, duplicate, duplicateReason }) => ({
         ...entry,
         fileId: objectId, driveFileId: file.driveFileId, fileName: file.name,
+        rowId: rowIdentity({ ...entry, fileId: objectId }),
         rowIndex, extractorVersion: EXTRACTION_VERSION, documentComplete: result.complete,
         documentWarnings: result.warnings, originalSource: entry, sourceFingerprint: fingerprint,
         status: duplicateReason ? "DUPLICATE" : "PENDING_REVIEW",
@@ -138,14 +150,17 @@ export async function POST(request, { params }) {
     await db.collection("files").updateOne({ _id: objectId }, { $set: {
       status: allDuplicate ? "DUPLICATE" : result.complete && result.entries.length ? "EXTRACTED" : "FAILED",
       error: allDuplicate ? "This machine register was already uploaded." : result.complete && result.entries.length ? null : `Incomplete extraction: ${result.warnings.join("; ") || "no rows found"}`,
-      entryCount: totalRows, duplicateCount, warnings: extractionWarnings, documentComplete: result.complete,
+      entryCount: totalRows, duplicateCount, warnings: extractionWarnings, documentComplete: result.complete, printingHeaders,
       contentHash, sourceSignature: signature, extractorVersion: EXTRACTION_VERSION, updatedAt: new Date(),
     } });
+    timer.mark("normalize-and-persist");
+    timer.finish();
     const protectedMessage = protectedRows.length ? ` ${protectedRows.length} ERP-progress row${protectedRows.length === 1 ? " was" : "s were"} preserved.` : "";
     return Response.json({ message: allDuplicate
       ? `${file.name} was already uploaded; all ${duplicateCount} rows were flagged as duplicates.`
       : `${replaceableEntries.length} production rows ${reextract ? "re-extracted" : "extracted"} from ${file.name}.${protectedMessage}${duplicateCount ? ` ${duplicateCount} already-uploaded row${duplicateCount === 1 ? " was" : "s were"} flagged.` : ""}` });
   } catch (error) {
+    timer?.finish();
     if (db && objectId) await db.collection("files").updateOne({ _id: objectId }, { $set: {
       status: reextract && previousStatus ? previousStatus : "FAILED",
       error: `${reextract ? "Re-extraction failed: " : ""}${String(error.message || error)}`.slice(0, 500),

@@ -1,6 +1,7 @@
-import { erpError, erpRequest } from "@/lib/erp";
+import { erpError } from "@/lib/erp";
 import { cardField, mapCandidates, validId } from "@/lib/erp-mapping";
 import { errorResponse } from "@/lib/http";
+import { pdfErpMasterRequest } from "@/lib/pdf-erp-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,9 +12,9 @@ export async function GET(_request, { params }) {
     if (!validId(jobCardNumber)) throw new Error("Select a valid ERP Job Card.");
     const jc = Number(jobCardNumber);
     const [operations, machines, cards] = await Promise.all([
-      erpRequest("GET", `/api/schedule/operations?status=all&jobCardNumber=${jc}`),
-      erpRequest("GET", "/api/schedule/machines"),
-      erpRequest("GET", `/api/job-cards?search=${encodeURIComponent(String(jc))}`),
+      pdfErpMasterRequest(`/api/schedule/operations?status=all&jobCardNumber=${jc}`),
+      pdfErpMasterRequest("/api/schedule/machines"),
+      pdfErpMasterRequest(`/api/job-cards?search=${encodeURIComponent(String(jc))}`),
     ]);
     if (operations.code !== 200 || !Array.isArray(operations.body)) throw erpError(operations, "ERP operations read");
     if (machines.code !== 200 || !Array.isArray(machines.body)) throw erpError(machines, "ERP machines read");

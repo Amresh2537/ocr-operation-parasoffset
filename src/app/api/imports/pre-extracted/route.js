@@ -5,6 +5,8 @@ import { extractionResultSchema } from "@/lib/extraction-schema";
 import { sourceFingerprint, sourceSignature } from "@/lib/duplicate-detection";
 import { repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
 import { hasErpSession } from "@/lib/erp";
+import { propagateProductionDates } from "@/lib/production-date.mjs";
+import { rowIdentity } from "@/lib/row-identity.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -16,7 +18,7 @@ const FILE_ALIASES = new Map([
   ["binding (1).pdf", "binding-2-v2.pdf"],
   ["post press.pdf", "post-press-v2.pdf"],
 ]);
-const PROTECTED_STATUSES = ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"];
+const PROTECTED_STATUSES = ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED", "TRIAL_SAVED"];
 
 function normalizeEntry(entry) {
   const combinedJobs = Array.isArray(entry.jobNumber) ? entry.jobNumber.filter(Number.isSafeInteger) : [];
@@ -35,11 +37,12 @@ function normalizeEntry(entry) {
 }
 
 function parsedDocument(document) {
-  return extractionResultSchema.parse({
+  const parsed = extractionResultSchema.parse({
     complete: document.complete,
     warnings: document.warnings || [],
     entries: (document.entries || []).map(normalizeEntry),
   });
+  return { ...parsed, entries: propagateProductionDates(parsed.entries) };
 }
 
 export async function POST() {
@@ -67,7 +70,7 @@ export async function POST() {
       }
 
       const parsed = parsedDocument(document);
-      const fingerprints = parsed.entries.map(sourceFingerprint);
+      const fingerprints = parsed.entries.map((entry, rowIndex) => sourceFingerprint({ ...entry, rowIndex }));
       const signature = sourceSignature(fingerprints);
       const now = new Date();
 
@@ -76,6 +79,7 @@ export async function POST() {
         await db.collection("entries").insertMany(parsed.entries.map((entry, rowIndex) => ({
           ...entry,
           fileId: file._id,
+          rowId: rowIdentity({ ...entry, fileId: file._id, rowIndex }),
           driveFileId: file.driveFileId,
           fileName: targetName,
           rowIndex,

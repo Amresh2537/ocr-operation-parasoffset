@@ -18,6 +18,10 @@ function syncInterval(config) {
   return Math.min(1440, Math.max(5, Number.isFinite(minutes) ? minutes : 15));
 }
 
+function localDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 function canAutoSync(config) {
   return config.autoSync !== false && Boolean(config.appUrl?.trim() && config.tallyUrl?.trim() && config.companyName?.trim() && config.voucherTypes?.length);
 }
@@ -49,6 +53,9 @@ async function performSync(trigger = "manual", mode = "LIVE") {
   try {
     const config = await loadConfig();
     const reconciliation = mode === "RECONCILIATION";
+    if (!reconciliation && config.reportOnly === false && !config.cutoverAt) {
+      throw new Error("Set the live cutover watermark after a full report-only reconciliation before enabling ERP writes.");
+    }
     const batch = await readChangedVouchers(reconciliation ? { ...config, watermark: 0, reportOnly: true } : config);
     const documents = [...batch.documents].sort((left, right) => left.alterId - right.alterId);
     let watermark = reconciliation ? 0 : Number(config.watermark) || 0;
@@ -83,14 +90,14 @@ async function performSync(trigger = "manual", mode = "LIVE") {
       companyIdentity: batch.companyIdentity,
       ...(reconciliation && !maintenance?.warning ? { lastReconciliationAt: new Date().toISOString() } : {}),
       lastSyncAttemptAt: attemptedAt,
-      lastSuccessfulSyncAt: reconciliation ? config.lastSuccessfulSyncAt : new Date().toISOString(),
+      lastSuccessfulSyncAt: reconciliation || maintenance?.warning ? config.lastSuccessfulSyncAt : new Date().toISOString(),
       lastSyncError: maintenance?.warning || "",
       consecutiveFailures: maintenance?.warning ? Number(config.consecutiveFailures || 0) + 1 : 0,
       lastSyncResult: { ...result, trigger, uploaded, maintenance },
     };
     await saveConfig(next);
     await sendHeartbeat(next, maintenance?.warning ? "FAILED" : "HEALTHY", attemptedAt, maintenance?.warning || "");
-    return { message: reconciliation ? maintenance?.warning ? "Historical scan uploaded; maintenance failed, so cutover is not available yet." : "Full report-only reconciliation completed." : "Sync completed successfully.", sourceDocuments: batch.documents.length, watermark: next.watermark, result, maintenance };
+    return { message: maintenance?.warning ? "Source batch uploaded, but processing maintenance failed. Check sync health before continuing." : reconciliation ? "Full report-only reconciliation completed." : "Sync completed successfully.", sourceDocuments: batch.documents.length, watermark: next.watermark, result, maintenance };
   } catch (error) {
     const config = await loadConfig();
     const failed = { ...config, lastSyncAttemptAt: attemptedAt, lastSyncError: String(error.message || error).slice(0, 1000), consecutiveFailures: Number(config.consecutiveFailures || 0) + 1 };
@@ -142,8 +149,10 @@ function scheduleAutoSync(config) {
 setInterval(() => {
   pollDashboardCommand().catch((error) => console.error(`[dashboard-sync] ${error.message || error}`));
   const now = new Date();
-  loadConfig().then((config) => {
-    if (!canAutoSync(config) || syncRunning || now.getHours() !== 2 || config.lastReconciliationAt?.slice(0, 10) === now.toISOString().slice(0, 10)) return;
+  loadConfig().then(async (config) => {
+    const today = localDateKey(now);
+    if (!canAutoSync(config) || syncRunning || now.getHours() !== 2 || config.lastReconciliationAttemptDate === today) return;
+    await saveConfig({ ...config, lastReconciliationAttemptDate: today });
     performSync("nightly", "RECONCILIATION").catch((error) => console.error(`[nightly-reconciliation] ${error.message || error}`));
   }).catch((error) => console.error(`[nightly-reconciliation] ${error.message || error}`));
 }, 30_000).unref?.();
@@ -192,6 +201,7 @@ async function handle(request, response) {
   }
   if (request.method === "POST" && !localUiRequest(request)) return json(response, 403, { error: "Local bridge UI header required." });
   if (request.method === "POST" && url.pathname === "/api/config") {
+    if (syncRunning) return json(response, 409, { error: "Wait for the current sync to finish before changing the Tally source or bridge settings." });
     const current = await loadConfig();
     const input = await requestBody(request);
     const next = {
@@ -206,6 +216,15 @@ async function handle(request, response) {
     };
     if (!/^https?:\/\//i.test(next.appUrl) || !/^https?:\/\//i.test(next.tallyUrl)) return json(response, 400, { error: "Enter valid hosted-app and Tally HTTP URLs." });
     if (!next.voucherTypes.length) return json(response, 400, { error: "Enter at least one finalized Tally voucher type." });
+    const sourceChanged = next.companyName !== current.companyName || next.tallyUrl !== current.tallyUrl || next.voucherTypes.join("|") !== current.voucherTypes.join("|");
+    if (sourceChanged) {
+      next.watermark = 0;
+      next.companyIdentity = "";
+      next.cutoverAt = null;
+      next.lastReconciliationAt = null;
+      next.reportOnly = true;
+    }
+    if (!next.reportOnly && !next.cutoverAt) return json(response, 409, { error: "Run a full report-only reconciliation and set the live cutover watermark before turning off report-only mode." });
     await saveConfig(next);
     scheduleAutoSync(next);
     return json(response, 200, { message: "Bridge settings saved.", config: next });
@@ -235,6 +254,7 @@ async function handle(request, response) {
     if (!config.reportOnly || !config.lastReconciliationAt || Date.now() - new Date(config.lastReconciliationAt).getTime() > 24 * 60 * 60_000) return json(response, 409, { error: "Complete a report-only full reconciliation within the last 24 hours before setting the live cutover watermark." });
     if (syncRunning) return json(response, 409, { error: "Wait for the current sync to finish." });
     const snapshot = await readChangedVouchers({ ...config, watermark: 0, reportOnly: true });
+    if (config.companyIdentity && config.companyIdentity !== snapshot.companyIdentity) return json(response, 409, { error: "Tally company identity changed since the reconciliation. Run the report-only reconciliation again." });
     const next = { ...config, watermark: snapshot.maxAlterId, companyIdentity: snapshot.companyIdentity, cutoverAt: new Date().toISOString() };
     await saveConfig(next);
     return json(response, 200, { message: "Live watermark set to current Tally ALTERID after report-only reconciliation.", watermark: next.watermark });

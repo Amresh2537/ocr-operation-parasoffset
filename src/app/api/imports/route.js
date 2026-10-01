@@ -5,6 +5,7 @@ import { hasGoogleOAuthSession } from "@/lib/google-oauth";
 import { erpSession, isErpAdminConfigured, isErpAdminSession } from "@/lib/erp";
 import { MAX_EXTRACTION_ATTEMPTS, recoverStaleExtractions } from "@/lib/extraction-policy";
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
+import { rowIdentity } from "@/lib/row-identity.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function GET() {
       configured: { ...configured, maxExtractionAttempts: MAX_EXTRACTION_ATTEMPTS },
       skills,
       files: files.map(({ _id, ...file }) => ({ id: _id.toString(), ...file })),
-      entries: entries.map(({ _id, fileId, ...entry }) => ({ id: _id.toString(), fileId: fileId.toString(), ...entry })),
+      entries: entries.map(({ _id, fileId, ...entry }) => ({ id: _id.toString(), fileId: fileId.toString(), ...entry, rowId: entry.rowId || rowIdentity({ ...entry, fileId }) })),
       stats: { queued: counts.QUEUED || 0, extracting: counts.EXTRACTING || 0, extracted: counts.EXTRACTED || 0, duplicate: counts.DUPLICATE || 0, failed: counts.FAILED || 0 },
     });
   } catch (error) { return errorResponse(error); }

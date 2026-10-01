@@ -1,0 +1,65 @@
+{
+  "sourceFile": "Tally_Prime_Paras_All_Data.json",
+  "sourceSha256": "396c04cece72dcc6e12c8a9aa44c3633309714be56d69ede6e9e03ff89cf4bd4",
+  "checkedAt": "2026-10-01T07:11:24.387Z",
+  "tally": {
+    "companyCount": 2,
+    "ledgerCount": 4536,
+    "stockItemCount": 3219,
+    "voucherCount": 2,
+    "voucherTypes": {
+      "Journal": 1,
+      "Payment": 1
+    },
+    "dispatchVoucherCount": 0,
+    "dispatchVoucherLineCount": 0
+  },
+  "erp": {
+    "dispatchOrderCount": 1696,
+    "uniqueItemNames": 1510,
+    "uniquePartyNames": 101
+  },
+  "comparison": {
+    "uniqueTallyStockItemNames": 3183,
+    "exactStockItemNameMatches": 7,
+    "uniqueTallyLedgerNames": 4532,
+    "exactLedgerPartyNameMatches": 54
+  },
+  "specExampleLiveChecks": {
+    "source": "Worked examples in DISPAT~1 (1).HTM; these records are not in the temporary Tally JSON.",
+    "results": [
+      {
+        "jobCardNo": 525,
+        "serialNumber": 1255,
+        "dispatchOrderCount": 5,
+        "matchingFmsEntries": 1
+      },
+      {
+        "jobCardNo": 370,
+        "serialNumber": 896,
+        "dispatchOrderCount": 11,
+        "matchingFmsEntries": 1
+      },
+      {
+        "jobCardNo": 413,
+        "serialNumber": 1005,
+        "dispatchOrderCount": 1,
+        "matchingFmsEntries": 1
+      },
+      {
+        "jobCardNo": 554,
+        "serialNumber": 1332,
+        "dispatchOrderCount": 1,
+        "matchingFmsEntries": 1
+      },
+      {
+        "jobCardNo": 558,
+        "serialNumber": 1338,
+        "dispatchOrderCount": 1,
+        "matchingFmsEntries": 1
+      }
+    ]
+  },
+  "dispatchEntryTestReady": false,
+  "note": "Master-name matches are read-only evidence only. Dispatch posting requires numbered Delivery Note or Sales vouchers with inventory lines, quantities, and challan references."
+}

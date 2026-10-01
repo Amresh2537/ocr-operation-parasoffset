@@ -156,7 +156,7 @@ function buildPayload(source, order, quantity) {
   };
 }
 
-export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {} }) {
+export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review" }) {
   const effective = { ...source, ...(overrides.values || {}) };
   const candidates = uniqueOrders(orders);
   const flags = [];
@@ -201,15 +201,19 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
       if (exact.length === 1) {
         matchedOrders = [{ order: exact[0], quantity: sourceQuantity }];
         ruleResult = "exact_sno_and_job";
+      } else if (exact.length > 1) {
+        flags.push(makeFlag("ambiguous_split", "block", "The S.No and JOB resolve to multiple ERP order lines. Confirm the quantity split across those orders."));
+        ruleResult = "exact_sno_and_job_ambiguous";
       } else if (bySerial.length === 1 && byJob.length && !byJob.some((order) => String(order.id) === String(bySerial[0].id))) {
         flags.push(makeFlag("sno_discrepancy_doc_vs_erp"));
       }
     }
-    if (!matchedOrders.length && !flags.some((flag) => flag.code === "sno_discrepancy_doc_vs_erp") && bySerial.length === 1) {
+    const anchoredConflict = flags.some((flag) => ["sno_discrepancy_doc_vs_erp", "ambiguous_split"].includes(flag.code));
+    if (!matchedOrders.length && !anchoredConflict && bySerial.length === 1) {
       matchedOrders = [{ order: bySerial[0], quantity: sourceQuantity }];
       ruleResult = "sno_alone";
     }
-    if (!matchedOrders.length && byJob.length) {
+    if (!matchedOrders.length && !anchoredConflict && byJob.length) {
       if (byJob.length === 1) {
         matchedOrders = [{ order: byJob[0], quantity: sourceQuantity }];
         ruleResult = "job_alone";
@@ -221,7 +225,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
         }
       }
     }
-    if (!matchedOrders.length && effective.lotReference) {
+    if (!matchedOrders.length && !anchoredConflict && effective.lotReference) {
       const lot = normalizeDispatchText(effective.lotReference);
       const lotMatches = candidates.filter((order) => normalizeDispatchText([order.lotReference, order.poNo, order.itemName].join(" ")).split(" ").includes(lot));
       if (lotMatches.length === 1) {
@@ -229,14 +233,14 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
         ruleResult = "lot_number";
       }
     }
-    if (!matchedOrders.length && candidates.length) {
+    if (!matchedOrders.length && !anchoredConflict && candidates.length) {
       const ranked = candidates.map((order) => ({ order, score: itemScore(effective, order) })).sort((a, b) => b.score - a.score);
       if (ranked[0]?.score >= 55 && (!ranked[1] || ranked[0].score - ranked[1].score >= 10)) {
         matchedOrders = [{ order: ranked[0].order, quantity: sourceQuantity }];
         ruleResult = "description_itemcode_po";
       }
     }
-    if (!matchedOrders.length) {
+    if (!matchedOrders.length && !anchoredConflict) {
       const clientCandidates = candidates.filter((order) => clientMatches(effective.partyName, order.partyName));
       if (clientCandidates.length === 1) {
         matchedOrders = [{ order: clientCandidates[0], quantity: sourceQuantity }];
@@ -245,16 +249,20 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     }
   }
 
-  if (!matchedOrders.length && !flags.some((flag) => flag.code === "missing_dispatch_order")) flags.push(makeFlag("missing_dispatch_order"));
+  if (!matchedOrders.length && !flags.some((flag) => ["missing_dispatch_order", "ambiguous_split"].includes(flag.code))) flags.push(makeFlag("missing_dispatch_order"));
 
-  if (!jobReference && matchedOrders.length) flags.push(makeFlag("missing_job_reference_on_invoice", "visibility"));
-  if ((overrides.values && Object.keys(overrides.values).length) || overrideSplits.length) flags.push(makeFlag("confirmed_override_written", "visibility"));
+  if (!jobReference && matchedOrders.length && ["Invoice", "Only for Invoice"].includes(determineDispatchType(effective))) {
+    const severity = missingJobInvoiceMode === "visibility" || serials.length ? "visibility" : "block";
+    flags.push(makeFlag("missing_job_reference_on_invoice", severity));
+  }
+  if ((overrides.values && Object.keys(overrides.values).length) || overrideSplits.length || overrides.confirmQuantityException) flags.push(makeFlag("confirmed_override_written", "visibility"));
 
   for (const match of matchedOrders) {
     const pending = positiveNumber(match.order.pendingQty);
     const ordered = positiveNumber(match.order.orderQty);
-    if (ordered !== null && match.quantity > ordered) flags.push(makeFlag("qty_exceeds_order"));
-    if (pending !== null && match.quantity > pending) flags.push(makeFlag("qty_exceeds_pending", "block", `Dispatch quantity ${match.quantity} exceeds pending quantity ${pending} on ERP order ${match.order.id}.`));
+    const quantitySeverity = overrides.confirmQuantityException ? "visibility" : "block";
+    if (ordered !== null && match.quantity > ordered) flags.push(makeFlag("qty_exceeds_order", quantitySeverity));
+    if (pending !== null && match.quantity > pending) flags.push(makeFlag("qty_exceeds_pending", quantitySeverity, `Dispatch quantity ${match.quantity} exceeds pending quantity ${pending} on ERP order ${match.order.id}.`));
   }
 
   if (localConflicts.some((conflict) => conflict.kind === "SNO_REUSE")) flags.push(makeFlag("sno_reuse_different_dn"));
@@ -283,4 +291,9 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
 
 export function transactionMatchesPayload(transaction, payload) {
   return exactTransactionMatch(transaction, payload);
+}
+
+export function transactionsCoveredByPayloads(transactions, payloads) {
+  return transactions.length > 0 && transactions.every((transaction) =>
+    payloads.some((payload) => transactionMatchesPayload(transaction, payload)));
 }

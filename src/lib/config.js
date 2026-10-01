@@ -12,6 +12,7 @@ export function publicConfig() {
     erpAuth: Boolean(process.env.ERP_AUTH_SERVICE_KEY?.trim()),
     erpSchedule: Boolean(process.env.ERP_SCHEDULE_API_KEY?.trim()),
     model: process.env.OPENAI_MODEL || "gpt-5.6-luna",
+    pdfWriteMode: process.env.PDF_ERP_WRITE_MODE || "live",
   };
 }
 

@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 function ModeIcon({ type }) {
   if (type === "dispatch") return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4.5 7.5h14v15h-14z"/><path d="M18.5 12.5h5l4 4v6h-9zM9 26a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm14 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M8 11h7M8 15h6"/></svg>;
@@ -15,7 +14,6 @@ function maskedPhone(phone) {
 }
 
 export default function ModeSelector({ phone }) {
-  const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
@@ -25,7 +23,7 @@ export default function ModeSelector({ phone }) {
       const response = await fetch("/api/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Mode selection failed.");
-      router.push(path); router.refresh();
+      window.location.assign(path);
     } catch (selectionError) { setError(selectionError.message); setBusy(""); }
   }
 
