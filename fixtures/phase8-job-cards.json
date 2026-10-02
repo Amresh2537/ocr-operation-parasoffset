@@ -1,0 +1,718 @@
+{
+  "provenance": "Read-only audit 2026-10-02; original PDFs unverified",
+  "cards": [
+    {
+      "id": 416,
+      "jobCardNumber": 397,
+      "jobType": "NEW",
+      "date": "22/06/2026",
+      "poNumber": "",
+      "oldJobNo": "",
+      "totalQty": "",
+      "paperBy": "CLIENT",
+      "jobNames": [
+        {
+          "qty": "600",
+          "name": "CALL PLUS POCKET",
+          "number": 1,
+          "itemCode": "",
+          "poNumber": "",
+          "componentId": "5ba56b52f21fce8fcf43b653f74c49c9",
+          "componentType": "standard"
+        }
+      ],
+      "clientName": "INNOVATIVE PRE-PRESS & PRINT PVT. LTD.",
+      "category": "SHEET",
+      "typeOfBinding": "",
+      "productItems": [
+        {
+          "qty": "600",
+          "sNo": 1,
+          "jobSize": "",
+          "pagesUps": "",
+          "planning": "25\"X19\"",
+          "nameOfJob": "CALL PLUS POCKET",
+          "componentId": "5ba56b52f21fce8fcf43b653f74c49c9",
+          "totalPagesRemark": "600 SHEET"
+        }
+      ],
+      "jobSpecDescription": "1+0col (Spl Red hm khud bnayenge). ptg on 350mic PP White Sheet + Sheet Dispatch",
+      "poplSample": false,
+      "clientSample": false,
+      "digitalPtg": false,
+      "ferrow": false,
+      "oldSheet": "",
+      "paperCuttings": [
+        {
+          "gsmMm": "350MIC",
+          "forWhat": "CALL PLUS POCKET",
+          "jobName": "CALL PLUS POCKET",
+          "paperSize": "28\"X40\"",
+          "totalSheet": "800",
+          "actualSheet": "600",
+          "componentId": "5ba56b52f21fce8fcf43b653f74c49c9",
+          "cuttingSize": "25\"X19\"",
+          "wastageSheet": "200",
+          "paperMillName": "",
+          "typeOfPaperBoard": "PP SHEET WHITE"
+        }
+      ],
+      "printingRows": [
+        {
+          "forms": "1",
+          "forWhat": "CALL PLUS POCKET",
+          "jobName": "CALL PLUS POCKET",
+          "printing": "1+0",
+          "machineId": 7,
+          "noOfPlate": "1",
+          "componentId": "5ba56b52f21fce8fcf43b653f74c49c9",
+          "impressions": "800",
+          "totalSheets": "800",
+          "typeOfPlate": "All New",
+          "printingSide": "1",
+          "nameOfMachine": "CD-6LX"
+        }
+      ],
+      "printingRemark": "",
+      "postPressOperations": [
+        {
+          "sNo": 1,
+          "jobOperation": ""
+        }
+      ],
+      "howManyDie": "",
+      "typeOfDie": "",
+      "nameOfDie": "",
+      "cartonBy": "",
+      "labelBy": "",
+      "shrink": "",
+      "typeOfPacking": "",
+      "packingRemark": "",
+      "remark": "",
+      "bookedBy": "",
+      "approvedBy": "",
+      "companyName": "PARAS OFFSET PVT LTD",
+      "requiredItems": [],
+      "paperRequired": [
+        {
+          "gsm": "350MIC",
+          "qty": "800",
+          "unit": "SHEETS",
+          "remark": "CALL PLUS POCKET",
+          "millQty": "400",
+          "millSize": "28\"X40\"",
+          "sizeOfPaper": "25\"X19\"",
+          "gradeBrandName": "",
+          "paperOrBoardName": "PP SHEET WHITE"
+        }
+      ],
+      "paperRequiredRemark": "",
+      "machineLoads": [],
+      "operationMachineLoads": [
+        {
+          "qty": "800",
+          "sNo": 1,
+          "unit": "sheets",
+          "loadId": "dd4352d9f34e5fe5373d5cd90822b66d",
+          "details": "Side: 1",
+          "forWhat": "CALL PLUS POCKET",
+          "jobName": "CALL PLUS POCKET",
+          "machineId": 7,
+          "componentId": "5ba56b52f21fce8fcf43b653f74c49c9",
+          "machineName": "CD-6LX",
+          "operationId": 62,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "PRINTING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": ""
+        },
+        {
+          "qty": "",
+          "sNo": 2,
+          "unit": "",
+          "loadId": "1cf12c693514f17053847301903e9122",
+          "details": "",
+          "forWhat": "",
+          "jobName": "CALL PLUS POCKET",
+          "componentId": "5ba56b52f21fce8fcf43b653f74c49c9",
+          "machineName": "",
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": "",
+          "purchaseItemDetail": "",
+          "purchaseItemCategory": ""
+        }
+      ],
+      "machineLoadRemark": "",
+      "status": "confirmed",
+      "createdAt": "2026-06-22T05:21:09.646Z",
+      "updatedAt": "2026-06-23T10:26:10.110Z",
+      "jobOwner": "VKJ",
+      "designer": "LALIT",
+      "noNameOnLabel": false,
+      "labelByClient": false,
+      "packingSelections": [
+        {
+          "note": "",
+          "label": "Single Shrink",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Multi Shrink",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Patti",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Carton",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Courier Packing",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Taat/ Bori Packing",
+          "checked": false
+        }
+      ],
+      "reservedBy": "Ankit",
+      "billingValue": "",
+      "deliveryDates": [
+        {
+          "qty": "",
+          "date": ""
+        }
+      ],
+      "orderConfirmationDate": "",
+      "crmPerson": "",
+      "firstNonEmptyAt": null,
+      "packingType": "loose",
+      "piecesPerShrink": null,
+      "reservationDate": "22/06/2026",
+      "isEmpty": false
+    },
+    {
+      "id": 864,
+      "jobCardNumber": 814,
+      "jobType": "NEW",
+      "date": "08/08/2026",
+      "poNumber": "821",
+      "oldJobNo": "",
+      "totalQty": "",
+      "paperBy": "CLIENT",
+      "jobNames": [
+        {
+          "qty": "3000",
+          "name": "I CAN COLOUR- UNICORN",
+          "number": 1,
+          "itemCode": "",
+          "poNumber": "",
+          "createdBy": "",
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "componentType": "standard"
+        },
+        {
+          "qty": "3000",
+          "name": "I CAN COLOUR- PRINCESS",
+          "number": 2,
+          "itemCode": "",
+          "poNumber": "",
+          "createdBy": "",
+          "componentId": "615854be546c7823ae12979eac31c0b4",
+          "componentType": "standard"
+        },
+        {
+          "qty": "3000",
+          "name": "I CAN COLOUR- ANIMALS",
+          "number": 3,
+          "itemCode": "",
+          "poNumber": "",
+          "createdBy": "",
+          "componentId": "4f575d30b3be0c5b48349a4a8072a44c",
+          "componentType": "standard"
+        },
+        {
+          "qty": "3000",
+          "name": "I CAN COLOUR- DINOSAURS",
+          "number": 4,
+          "itemCode": "",
+          "poNumber": "",
+          "createdBy": "",
+          "componentId": "10b404dc9b017da1e15b877d9d9e5984",
+          "componentType": "standard"
+        }
+      ],
+      "clientName": "PINWHEEL PUBLICATIONS",
+      "category": "BOOK",
+      "typeOfBinding": "CENTER PINNING",
+      "productItems": [
+        {
+          "qty": "3000",
+          "sNo": 1,
+          "jobSize": "",
+          "pagesUps": "8",
+          "planning": "23\"X36\"",
+          "nameOfJob": "I CAN COLOUR- UNICORN",
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "totalPagesRemark": "16 PAGE"
+        },
+        {
+          "qty": "3000",
+          "sNo": 2,
+          "jobSize": "",
+          "pagesUps": "8",
+          "planning": "23\"X36\"",
+          "nameOfJob": "I CAN COLOUR- PRINCESS",
+          "componentId": "615854be546c7823ae12979eac31c0b4",
+          "totalPagesRemark": "16 PAGE"
+        },
+        {
+          "qty": "3000",
+          "sNo": 3,
+          "jobSize": "",
+          "pagesUps": "8",
+          "planning": "23\"X36\"",
+          "nameOfJob": "I CAN COLOUR- ANIMALS",
+          "componentId": "4f575d30b3be0c5b48349a4a8072a44c",
+          "totalPagesRemark": "16 PAGE"
+        },
+        {
+          "qty": "3000",
+          "sNo": 4,
+          "jobSize": "",
+          "pagesUps": "8",
+          "planning": "23\"X36\"",
+          "nameOfJob": "I CAN COLOUR- DINOSAURS",
+          "componentId": "10b404dc9b017da1e15b877d9d9e5984",
+          "totalPagesRemark": "16 PAGE"
+        }
+      ],
+      "jobSpecDescription": "4+4col. ptg on 90gsm True Print Paper\n+ Folding + Gathering + Center Pinning With Face Die Cutting (Manual NO. 4259)",
+      "poplSample": false,
+      "clientSample": false,
+      "digitalPtg": false,
+      "ferrow": false,
+      "oldSheet": "",
+      "paperCuttings": [
+        {
+          "gsmMm": "90",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- UNICORN",
+          "paperSize": "23\"X36\"",
+          "totalSheet": "3180",
+          "actualSheet": "3000",
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "cuttingSize": "23\"X36\"",
+          "wastageSheet": "180",
+          "paperMillName": "",
+          "typeOfPaperBoard": "TRUE PRINT"
+        },
+        {
+          "gsmMm": "90",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- PRINCESS",
+          "paperSize": "23\"X36\"",
+          "totalSheet": "3180",
+          "actualSheet": "3000",
+          "componentId": "615854be546c7823ae12979eac31c0b4",
+          "cuttingSize": "23\"X36\"",
+          "wastageSheet": "180",
+          "paperMillName": "",
+          "typeOfPaperBoard": "TRUE PRINT"
+        },
+        {
+          "gsmMm": "90",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- ANIMALS",
+          "paperSize": "23\"X36\"",
+          "totalSheet": "3180",
+          "actualSheet": "3000",
+          "componentId": "4f575d30b3be0c5b48349a4a8072a44c",
+          "cuttingSize": "23\"X36\"",
+          "wastageSheet": "180",
+          "paperMillName": "",
+          "typeOfPaperBoard": "TRUE PRINT"
+        },
+        {
+          "gsmMm": "90",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- DINOSAURS",
+          "paperSize": "23\"X36\"",
+          "totalSheet": "3180",
+          "actualSheet": "3000",
+          "componentId": "10b404dc9b017da1e15b877d9d9e5984",
+          "cuttingSize": "23\"X36\"",
+          "wastageSheet": "180",
+          "paperMillName": "",
+          "typeOfPaperBoard": "TRUE PRINT"
+        }
+      ],
+      "printingRows": [
+        {
+          "forms": "1",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- UNICORN",
+          "printing": "4+4",
+          "machineId": 5,
+          "noOfPlate": "8",
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "impressions": "6360",
+          "totalSheets": "3180",
+          "typeOfPlate": "All New",
+          "printingSide": "2",
+          "nameOfMachine": "CD-4C"
+        },
+        {
+          "forms": "1",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- PRINCESS",
+          "printing": "4+4",
+          "machineId": 5,
+          "noOfPlate": "8",
+          "componentId": "615854be546c7823ae12979eac31c0b4",
+          "impressions": "6360",
+          "totalSheets": "3180",
+          "typeOfPlate": "All New",
+          "printingSide": "2",
+          "nameOfMachine": "CD-4C"
+        },
+        {
+          "forms": "1",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- ANIMALS",
+          "printing": "4+4",
+          "machineId": 5,
+          "noOfPlate": "8",
+          "componentId": "4f575d30b3be0c5b48349a4a8072a44c",
+          "impressions": "6360",
+          "totalSheets": "3180",
+          "typeOfPlate": "All New",
+          "printingSide": "2",
+          "nameOfMachine": "CD-4C"
+        },
+        {
+          "forms": "1",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- DINOSAURS",
+          "printing": "4+4",
+          "machineId": 5,
+          "noOfPlate": "8",
+          "componentId": "10b404dc9b017da1e15b877d9d9e5984",
+          "impressions": "6360",
+          "totalSheets": "3180",
+          "typeOfPlate": "All New",
+          "printingSide": "2",
+          "nameOfMachine": "CD-4C"
+        }
+      ],
+      "printingRemark": "",
+      "postPressOperations": [
+        {
+          "sNo": 1,
+          "jobOperation": ""
+        }
+      ],
+      "howManyDie": "",
+      "typeOfDie": "",
+      "nameOfDie": "",
+      "cartonBy": "",
+      "labelBy": "",
+      "shrink": "",
+      "typeOfPacking": "",
+      "packingRemark": "",
+      "remark": "",
+      "bookedBy": "",
+      "approvedBy": "",
+      "companyName": "PARAS OFFSET PVT LTD",
+      "requiredItems": [],
+      "paperRequired": [
+        {
+          "gsm": "90",
+          "qty": "3180",
+          "unit": "SHEETS",
+          "remark": "TEXT PAGE",
+          "millQty": "3180",
+          "millSize": "23\"X36\"",
+          "sizeUnit": "in",
+          "sizeOfPaper": "23\"X36\"",
+          "gradeBrandName": "",
+          "paperOrBoardName": "TRUE PRINT"
+        },
+        {
+          "gsm": "90",
+          "qty": "3180",
+          "unit": "SHEETS",
+          "remark": "TEXT PAGE",
+          "millQty": "3180",
+          "millSize": "23\"X36\"",
+          "sizeUnit": "in",
+          "sizeOfPaper": "23\"X36\"",
+          "gradeBrandName": "",
+          "paperOrBoardName": "TRUE PRINT"
+        },
+        {
+          "gsm": "90",
+          "qty": "3180",
+          "unit": "SHEETS",
+          "remark": "TEXT PAGE",
+          "millQty": "3180",
+          "millSize": "23\"X36\"",
+          "sizeUnit": "in",
+          "sizeOfPaper": "23\"X36\"",
+          "gradeBrandName": "",
+          "paperOrBoardName": "TRUE PRINT"
+        },
+        {
+          "gsm": "90",
+          "qty": "3180",
+          "unit": "SHEETS",
+          "remark": "TEXT PAGE",
+          "millQty": "3180",
+          "millSize": "23\"X36\"",
+          "sizeUnit": "in",
+          "sizeOfPaper": "23\"X36\"",
+          "gradeBrandName": "",
+          "paperOrBoardName": "TRUE PRINT"
+        }
+      ],
+      "paperRequiredRemark": "",
+      "machineLoads": [],
+      "operationMachineLoads": [
+        {
+          "qty": "3180",
+          "sNo": 1,
+          "unit": "sheets",
+          "loadId": "868473b890b888bcdfe0220703995010",
+          "details": "Side: 2",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- UNICORN",
+          "machineId": 5,
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "machineName": "CD-4C",
+          "operationId": 62,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "PRINTING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": ""
+        },
+        {
+          "qty": "3180",
+          "sNo": 2,
+          "unit": "sheets",
+          "loadId": "e3af5030cba7f86a670c94006e87efa6",
+          "details": "Side: 2",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- PRINCESS",
+          "machineId": 5,
+          "componentId": "615854be546c7823ae12979eac31c0b4",
+          "machineName": "CD-4C",
+          "operationId": 62,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "PRINTING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": ""
+        },
+        {
+          "qty": "3180",
+          "sNo": 3,
+          "unit": "sheets",
+          "loadId": "e5ffa3197ac980b46b4191ee2a853021",
+          "details": "Side: 2",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- ANIMALS",
+          "machineId": 5,
+          "componentId": "4f575d30b3be0c5b48349a4a8072a44c",
+          "machineName": "CD-4C",
+          "operationId": 62,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "PRINTING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": ""
+        },
+        {
+          "qty": "3180",
+          "sNo": 4,
+          "unit": "sheets",
+          "loadId": "064280157269763dde5565bcba1bada1",
+          "details": "Side: 2",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- DINOSAURS",
+          "machineId": 5,
+          "componentId": "10b404dc9b017da1e15b877d9d9e5984",
+          "machineName": "CD-4C",
+          "operationId": 62,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "PRINTING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": ""
+        },
+        {
+          "qty": "3180",
+          "sNo": 5,
+          "unit": "",
+          "loadId": "2a0bcde0857becbf5b4670fb04b93979",
+          "details": "",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- UNICORN",
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "machineName": "",
+          "operationId": 8,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "FOLDING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": "",
+          "purchaseItemDetail": "",
+          "purchaseItemCategory": ""
+        },
+        {
+          "qty": "3180",
+          "sNo": 6,
+          "unit": "",
+          "loadId": "b8b95160ab85621f8f0091f3f9fe4148",
+          "details": "",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- UNICORN",
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "machineName": "",
+          "operationId": 9,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "GATHERING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": "",
+          "purchaseItemDetail": "",
+          "purchaseItemCategory": ""
+        },
+        {
+          "qty": "3180",
+          "sNo": 7,
+          "unit": "",
+          "loadId": "1c7ce26813244b46c407abd106eb5a7a",
+          "details": "",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- UNICORN",
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "machineName": "",
+          "operationId": 52,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "CENTER PINNING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": "",
+          "purchaseItemDetail": "",
+          "purchaseItemCategory": ""
+        },
+        {
+          "qty": "3000",
+          "sNo": 8,
+          "unit": "",
+          "loadId": "2efa2954ac77d6f61abd7e9e99b11259",
+          "details": "",
+          "forWhat": "TEXT PAGE",
+          "jobName": "I CAN COLOUR- UNICORN",
+          "componentId": "add2e8f0825bf47bd6a1c0cbe65490a3",
+          "machineName": "",
+          "operationId": 7,
+          "laminationKg": "",
+          "purchaseItem": "",
+          "operationName": "DIE CUTTING",
+          "laminationWidth": "",
+          "laminationHeight": "",
+          "laminationSheets": "",
+          "laminationFilmType": "",
+          "purchaseItemDetail": "MANUAL NO. 4259",
+          "purchaseItemCategory": ""
+        }
+      ],
+      "machineLoadRemark": "",
+      "status": "confirmed",
+      "createdAt": "2026-08-08T08:28:07.112Z",
+      "updatedAt": "2026-08-29T06:00:41.565Z",
+      "jobOwner": "VKJ",
+      "designer": "GUDDU",
+      "noNameOnLabel": false,
+      "labelByClient": false,
+      "packingSelections": [
+        {
+          "note": "",
+          "label": "Single Shrink",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Multi Shrink",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Patti",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Carton",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Courier Packing",
+          "checked": false
+        },
+        {
+          "note": "",
+          "label": "Taat/ Bori Packing",
+          "checked": false
+        }
+      ],
+      "reservedBy": "Guddu",
+      "billingValue": "",
+      "deliveryDates": [
+        {
+          "qty": "",
+          "date": "05/09/2026"
+        }
+      ],
+      "orderConfirmationDate": "",
+      "crmPerson": "Sushil Sharma",
+      "firstNonEmptyAt": "2026-08-29T05:42:43.208Z",
+      "packingType": "loose",
+      "piecesPerShrink": null,
+      "reservationDate": "08/08/2026",
+      "isEmpty": false
+    }
+  ]
+}

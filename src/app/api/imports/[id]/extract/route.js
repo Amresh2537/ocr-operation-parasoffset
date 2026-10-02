@@ -1,3 +1,4 @@
+import { requireAiConnection } from "@/lib/ai-settings";
 import { ObjectId } from "mongodb";
 import { database } from "@/lib/mongodb";
 import { downloadDrivePdf } from "@/lib/drive";
@@ -24,6 +25,7 @@ export async function POST(request, { params }) {
   let previousStatus = null;
   let reextract = false;
   let timer;
+  let extractionClaimed = false;
   try {
     if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
     const { id } = await params;
@@ -46,11 +48,13 @@ export async function POST(request, { params }) {
     if (!reextract && previousStatus === "FAILED" && Number(existingFile.attempts || 0) >= MAX_EXTRACTION_ATTEMPTS) {
       return Response.json({ error: `Retry limit reached after ${MAX_EXTRACTION_ATTEMPTS} extraction attempts. Review the source PDF before trying again.` }, { status: 409 });
     }
+    const aiConnection = await requireAiConnection();
     const claimed = await db.collection("files").updateOne(
       { _id: objectId, status: previousStatus },
       { $set: { status: "EXTRACTING", error: null, updatedAt: new Date() }, $inc: { attempts: 1 } },
     );
     if (!claimed.modifiedCount) return Response.json({ error: "PDF status changed. Refresh and try again." }, { status: 409 });
+    extractionClaimed = true;
     const file = await db.collection("files").findOne({ _id: objectId });
     timer.mark("claim-and-load");
     const buffer = await downloadDrivePdf(file.driveFileId);
@@ -74,9 +78,10 @@ export async function POST(request, { params }) {
       return Response.json({ message: duplicateReason });
     }
     const skills = await getWorkspaceSkills();
-    const printingHeaders = /print/i.test(file.name) ? await extractPrintingHeaders(buffer, file.name) : [];
-    const result = await extractProductionPdf(buffer, file.name, skills);
-    timer.mark("openai-extraction");
+    const aiContext = { connection: aiConnection, fileId: String(objectId), fileName: file.name };
+    const printingHeaders = /print/i.test(file.name) ? await extractPrintingHeaders(buffer, file.name, aiContext) : [];
+    const result = await extractProductionPdf(buffer, file.name, skills, aiContext);
+    timer.mark("ai-extraction");
     const filenameProcess = processFromFilename(file.name);
     const extracted = applyPrintingPageHeaders(propagateProductionDates(result.entries.map((sourceEntry) => {
       const entry = repairKnownRegisterTerms(repairExtractedProcess(repairExtractedJobName(sourceEntry)));
@@ -151,6 +156,7 @@ export async function POST(request, { params }) {
       status: allDuplicate ? "DUPLICATE" : result.complete && result.entries.length ? "EXTRACTED" : "FAILED",
       error: allDuplicate ? "This machine register was already uploaded." : result.complete && result.entries.length ? null : `Incomplete extraction: ${result.warnings.join("; ") || "no rows found"}`,
       entryCount: totalRows, duplicateCount, warnings: extractionWarnings, documentComplete: result.complete, printingHeaders,
+      aiProvider: aiConnection.provider, aiModel: aiConnection.model,
       contentHash, sourceSignature: signature, extractorVersion: EXTRACTION_VERSION, updatedAt: new Date(),
     } });
     timer.mark("normalize-and-persist");
@@ -161,7 +167,7 @@ export async function POST(request, { params }) {
       : `${replaceableEntries.length} production rows ${reextract ? "re-extracted" : "extracted"} from ${file.name}.${protectedMessage}${duplicateCount ? ` ${duplicateCount} already-uploaded row${duplicateCount === 1 ? " was" : "s were"} flagged.` : ""}` });
   } catch (error) {
     timer?.finish();
-    if (db && objectId) await db.collection("files").updateOne({ _id: objectId }, { $set: {
+    if (db && objectId && extractionClaimed) await db.collection("files").updateOne({ _id: objectId }, { $set: {
       status: reextract && previousStatus ? previousStatus : "FAILED",
       error: `${reextract ? "Re-extraction failed: " : ""}${String(error.message || error)}`.slice(0, 500),
       updatedAt: new Date(),

@@ -5,7 +5,7 @@ import { chooseMachine, jobNumberFromText } from "../src/lib/production-auto-mat
 import { headerShift, machineMismatchMessage, rankMachineCandidates } from "../src/lib/machine-matcher.mjs";
 import { rankOperationCandidates } from "../src/lib/operation-matcher.mjs";
 
-const data = JSON.parse(await readFile(new URL("../src/data/pre-extracted-production.json", import.meta.url)));
+const data = JSON.parse(await readFile(new URL("../fixtures/pdf-extraction/pre-extracted-production-legacy.json", import.meta.url)));
 const document = data.documents.find((item) => item.fileName === "post press.pdf");
 const machines = [{ id: 11, name: "BOBST DIE CUTTING" }, { id: 12, name: "Komori" }];
 const operations = [

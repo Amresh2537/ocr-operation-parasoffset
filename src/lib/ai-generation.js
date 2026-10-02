@@ -1,0 +1,77 @@
+import "server-only";
+import OpenAI from 'openai';
+import { database } from './mongodb';
+import { requireAiConnection } from './ai-settings';
+import { normalizeAiUsage, claudeRequest, parseClaudeResponse } from './ai-provider.mjs';
+import { getTokenBudget, reserveTokens, settleTokens } from './ai-token-budget.mjs';
+
+export async function generateExtractionJson({ connection, context = {}, stage, schema, instructions, content, maxTokens, validate }) {
+  const current = await requireAiConnection();
+  if (current.provider !== connection.provider || current.model !== connection.model || current.key !== connection.key) throw new Error('AI configuration changed. Extraction stopped before the next call.');
+  const { provider, model, key, metadata } = connection;
+  const db = await database();
+  const client = provider === 'openai' ? new OpenAI({ apiKey: key, maxRetries: 0, timeout: 240000 }) : null;
+  const headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' };
+  const payload = provider === 'openai'
+    ? { model, instructions, input: [{ role: 'user', content }], text: { format: { type: 'json_schema', name: stage, strict: true, schema } } }
+    : claudeRequest({ model, instructions, schema, maxTokens, metadata, content: content.map(item => item.type === 'input_file'
+      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: item.file_data.split(',')[1] } }
+      : item.type === 'input_image'
+        ? { type: 'image', source: { type: 'base64', media_type: 'image/png', data: item.image_url.split(',')[1] } }
+        : { type: 'text', text: item.text }) });
+  let inputTokens = null;
+  if ((await getTokenBudget(db)).limit !== null) {
+    try {
+      let count;
+      if (provider === 'openai') count = await client.responses.inputTokens.count(payload);
+      else {
+        const { max_tokens, ...countPayload } = payload;
+        void max_tokens;
+        const http = await fetch('https://api.anthropic.com/v1/messages/count_tokens', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20000), headers, body: JSON.stringify(countPayload) });
+        if (!http.ok) throw new Error('Token counting failed.');
+        count = await http.json();
+      }
+      if (!Number.isSafeInteger(count.input_tokens) || count.input_tokens < 0) throw new Error('Invalid token count.');
+      // Claude documents counts as estimates. Keep extra room before reserving output.
+      inputTokens = count.input_tokens + (provider === 'anthropic' ? Math.max(256, Math.ceil(count.input_tokens * 0.1)) : 0);
+    } catch { throw new Error('AI input tokens could not be verified. Extraction blocked to protect your token limit.'); }
+  }
+  const reservation = await reserveTokens(db, inputTokens, provider === 'anthropic' ? payload.max_tokens : maxTokens);
+  const startedAt = new Date();
+  const record = { provider, model, stage, fileId: context.fileId || null, fileName: context.fileName || null, page: context.page || null, startedAt, status: 'started', budgetReservationId: reservation.id, reservedTokens: reservation.tokens, maxOutputTokens: reservation.outputTokens, ...normalizeAiUsage(provider, null) };
+  // Durable intent before a potentially billable call. No automatic paid retries.
+  let insertedId, response, status = 'failed', result, sent = false;
+  try {
+    ({ insertedId } = await db.collection('ai_usage').insertOne(record));
+    if (provider === 'openai') {
+      sent = true;
+      response = await client.responses.create({ ...payload, store: false, max_output_tokens: reservation.outputTokens });
+      if (response.status !== 'completed') { status = response.status === 'incomplete' ? 'incomplete' : 'failed'; throw new Error(`OpenAI extraction ended with status ${response.status}. Review output token limits before retrying.`); }
+      if (!response.output_text) throw new Error('OpenAI returned no extraction text.');
+      result = JSON.parse(response.output_text);
+    } else {
+      sent = true;
+      const http = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(240000),
+        headers, body: JSON.stringify({ ...payload, max_tokens: reservation.outputTokens }) });
+      if (!http.ok) throw new Error(`Claude extraction request failed (HTTP ${http.status}). Check model access, PDF support and output limits.`);
+      response = await http.json();
+      if (response.stop_reason === 'max_tokens') status = 'incomplete';
+      result = parseClaudeResponse(response);
+    }
+    if (validate) result = validate(result);
+    status = 'completed';
+    return result;
+  } catch (error) {
+    // SDK errors may contain key/request details. Never forward/log those objects.
+    if (error instanceof SyntaxError) throw new Error(`${provider === 'openai' ? 'OpenAI' : 'Claude'} returned invalid extraction JSON.`);
+    if (error?.status) throw new Error(`OpenAI extraction request failed (HTTP ${Number(error.status)}). Check API key, model access and account limits.`);
+    const message = String(error.message || 'AI request failed.').replaceAll(key, '[redacted]');
+    throw new Error(message);
+  } finally {
+    await settleTokens(db, reservation, normalizeAiUsage(provider, response?.usage), sent);
+    if (insertedId !== undefined) await db.collection('ai_usage').updateOne({ _id: insertedId }, { $set: {
+      ...normalizeAiUsage(provider, response?.usage), status, finishedAt: new Date(), elapsedMs: Date.now() - startedAt.getTime(),
+      requestId: response?.id || null, rawUsage: response?.usage || null,
+    } });
+  }
+}

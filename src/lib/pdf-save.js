@@ -8,6 +8,7 @@ import { completionPayload, semanticKey } from "./erp-mapping";
 import { duplicateMessage, findErpDuplicate, productionDuplicateKey } from "./production-duplicate.mjs";
 import { invalidatePdfErpMasterCache } from "./pdf-erp-cache";
 import { createStepTimer } from "./step-timing.mjs";
+import { productionSubmissionFailure } from "./production-submit-error.mjs";
 
 export function pdfWriteMode() {
   const mode = String(process.env.PDF_ERP_WRITE_MODE || "live").trim().toLowerCase();
@@ -82,10 +83,10 @@ export async function saveApprovedEntry(id, { batchKeys } = {}) {
     timer.mark("write-intent");
     const response = await erpRequest("POST", "/api/schedule/completions", payload);
     if (response.code < 200 || response.code >= 300) {
-      const validatorReason = response.body?.message || response.body?.error || response.excerpt || `HTTP ${response.code}`;
-      await db.collection("entries").updateOne({ _id: objectId, attemptId }, { $set: { httpCode: response.code, response: response.excerpt, submissionError: { codePath: "src/lib/pdf-save.js:saveApprovedEntry -> erpRequest POST /api/schedule/completions", payload, validatorReason: String(validatorReason).slice(0, 1000) }, updatedAt: new Date() } });
-      console.error("[production-completion-validation]", JSON.stringify({ entryId: id, codePath: "pdf-save.saveApprovedEntry", payload, httpCode: response.code, validatorReason }));
-      throw new Error(`ERP rejected workDate=${JSON.stringify(payload.workDate)} (HTTP ${response.code}): ${validatorReason}`);
+      const failure = productionSubmissionFailure(payload, response);
+      await db.collection("entries").updateOne({ _id: objectId, attemptId }, { $set: { httpCode: response.code, response: response.excerpt, submissionError: failure.record, updatedAt: new Date() } });
+      console.error("[production-completion-validation]", JSON.stringify({ entryId: id, ...failure.record, httpCode: response.code }));
+      throw new Error(failure.message);
     }
     invalidatePdfErpMasterCache(`/api/schedule/operations?status=all&jobCardNumber=${canonical.jobCardNumber}`);
     timer.mark("erp-post");

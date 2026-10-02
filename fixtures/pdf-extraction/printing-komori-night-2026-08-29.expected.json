@@ -1,5 +1,6 @@
 {
   "sourceFile": "printing.pdf",
+  "pageImage": "printing-komori-night-page4.png",
   "physicalPage": 4,
   "verification": "visual review of the supplied scanned PDF; uncertain handwriting is marked unverified",
   "header": {

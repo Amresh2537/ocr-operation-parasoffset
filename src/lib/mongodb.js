@@ -17,6 +17,8 @@ export async function database() {
   const client = await connectedClient();
   const db = client.db(process.env.MONGODB_DB || "paras_pdf_extraction");
   if (!globalForMongo.__parasMongoIndexPromise) globalForMongo.__parasMongoIndexPromise = Promise.all([
+    db.collection("ai_usage").createIndex({ startedAt: -1 }),
+    db.collection("ai_usage").createIndex({ provider: 1, model: 1, startedAt: -1 }),
     db.collection("files").createIndex({ driveFileId: 1, modifiedTime: 1 }, { unique: true }),
     db.collection("files").createIndex({ status: 1, updatedAt: -1 }),
     db.collection("files").createIndex({ contentHash: 1 }, { sparse: true }),

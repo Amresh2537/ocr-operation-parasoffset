@@ -1,15 +1,18 @@
 "use client";
 
 import Image from "next/image";
+import AiConnections from "@/components/AiConnections";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { chooseMachine, chooseOperation, jobNumberFromText, processFromFilename, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
 import PdfPageViewer from "@/components/PdfPageViewer";
 import SidebarIcon from "@/components/SidebarIcon";
+import LoginPage from "@/components/LoginPage";
 import { rankOperationCandidates } from "@/lib/operation-matcher.mjs";
-import { dateFromEvidence, normalizeProductionDate } from "@/lib/production-date.mjs";
+import { dateFromEvidence, normalizeProductionDate, productionDateNeedsConfirmation } from "@/lib/production-date.mjs";
+import { operationAvailability } from "@/lib/job-card-match.mjs";
 import { bulkReviewEligibility } from "@/lib/bulk-review.mjs";
-import { headerShift, rankMachineCandidates } from "@/lib/machine-matcher.mjs";
+import { headerShift, rankMachineCandidates, suggestProductionMachine } from "@/lib/machine-matcher.mjs";
 
 const emptySkills = { readingInstructions: "", matchingInstructions: "", machineAliases: "", operationAliases: "" };
 const initial = { configured: {}, skills: emptySkills, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, duplicate: 0, failed: 0 } };
@@ -54,6 +57,7 @@ function readinessFor(entry) {
       detail: entry.lastValidationError,
     };
   }
+  if (entry.autoReadiness?.state === "operation_not_in_erp") return { label: "Operation not in ERP", tone: "blocked", detail: entry.autoReadiness.remarks?.join(" ") };
   if (entry.autoReadiness?.state === "READY") return { label: "Ready to entry", tone: "ready", detail: entry.autoReadiness.remarks?.join(" ") || "Automatic ERP check passed." };
   if (entry.autoReadiness?.state === "WARNING") return { label: "Warning", tone: "verify", detail: entry.autoReadiness.remarks?.join(" ") || "Check the ERP caution before continuing." };
   if (entry.autoReadiness?.state === "REVIEW_REQUIRED") return { label: "Review required", tone: "review", detail: entry.autoReadiness.remarks?.join(" ") || "Automatic match needs human review." };
@@ -67,6 +71,7 @@ function readinessBucket(entry) {
   if (entry.autoReadiness?.state === "READY") return "ready";
   if (entry.autoReadiness?.state === "WARNING" || entry.pendingWarnings?.length || entry.acceptedWarnings?.length) return "warning";
   if (entry.lastValidationError?.includes("pending quantity")) return "warning";
+  if (entry.status === "PENDING_REVIEW" && entry.autoReadiness?.state === "operation_not_in_erp") return "operation_not_in_erp";
   if (entry.status === "PENDING_REVIEW") return "review";
   return "other";
 }
@@ -88,7 +93,7 @@ function matchesConfidence(entry, filter) {
   return true;
 }
 
-async function jsonCall(url, options) {
+async function requestJson(url, options) {
   const { timeoutMs, ...fetchOptions } = options || {};
   const controller = new AbortController();
   const timeout = timeoutMs ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -111,9 +116,11 @@ async function jsonCall(url, options) {
   return body;
 }
 
-export default function Dashboard() {
+export default function Dashboard({ session }) {
   const router = useRouter();
-  const [data, setData] = useState(initial);
+  const [data, setData] = useState(() => ({ ...initial, configured: { erpLoggedIn: Boolean(session), erpAdmin: Boolean(session?.admin) } }));
+  const [sessionExpired, setSessionExpired] = useState(!session);
+  const [signingOut, setSigningOut] = useState(false);
   const [activeView, setActiveView] = useState("overview");
   const [menuSearch, setMenuSearch] = useState("");
   const [selectedFileId, setSelectedFileId] = useState("");
@@ -145,11 +152,24 @@ export default function Dashboard() {
   const [options, setOptions] = useState({ card: null, operations: [], machines: [] });
   const [skillsDraft, setSkillsDraft] = useState(null);
 
+  const jsonCall = useCallback(async (url, options) => {
+    try {
+      return await requestJson(url, options);
+    } catch (error) {
+      if (error.status === 401) {
+        setSessionExpired(true);
+        setData(initial);
+        window.location.replace("/");
+      }
+      throw error;
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     const body = await jsonCall("/api/imports", { cache: "no-store" });
     setData(body);
     return body;
-  }, []);
+  }, [jsonCall]);
 
   const runReadiness = useCallback(async (silent = false) => {
     if (readinessRunning.current) return;
@@ -176,7 +196,24 @@ export default function Dashboard() {
       readinessRunning.current = false;
       setReadinessBusy(false);
     }
-  }, [refresh]);
+  }, [refresh, jsonCall]);
+
+  useEffect(() => {
+    if (!session) return;
+    const expire = () => {
+      setSessionExpired(true);
+      setData(initial);
+    };
+    // Long-lived sessions exceed the browser's maximum timeout duration.
+    let timeout;
+    const checkExpiry = () => {
+      const remaining = session.expiresAt - Date.now();
+      if (remaining <= 0) expire();
+      else timeout = window.setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+    };
+    checkExpiry();
+    return () => window.clearTimeout(timeout);
+  }, [session]);
 
   useEffect(() => {
     let active = true;
@@ -191,27 +228,21 @@ export default function Dashboard() {
       queueMicrotask(() => { if (active) setMessage(googleMessages[googleResult]); });
       window.history.replaceState({}, "", window.location.pathname);
     }
-    fetch("/api/imports", { cache: "no-store" })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) {
-          const error = new Error(body.error || "Dashboard could not be loaded.");
-          error.status = response.status;
-          throw error;
-        }
-        return body;
-      })
+    requestJson("/api/imports", { cache: "no-store" })
       .then((body) => { if (active) setData(body); })
       .catch((error) => {
         if (!active) return;
-        if (error.status === 401) window.location.replace("/");
-        else setMessage(error.message);
+        if (error.status === 401) {
+          setSessionExpired(true);
+          setData(initial);
+          window.location.replace("/");
+        } else setMessage(error.message);
       });
     return () => { active = false; };
-  }, [refresh]);
+  }, []);
 
   useEffect(() => {
-    const unchecked = data.entries.some((entry) => entry.status === "PENDING_REVIEW" && !entry.autoReadiness?.checkedAt);
+    const unchecked = data.entries.some((entry) => entry.status === "PENDING_REVIEW" && entry.autoReadiness?.version !== 8);
     if (data.configured?.erpLoggedIn && unchecked) queueMicrotask(() => runReadiness(true));
   }, [data.configured?.erpLoggedIn, data.entries, runReadiness]);
 
@@ -226,7 +257,6 @@ export default function Dashboard() {
       return body;
     } catch (error) {
       if (error.status === 401) {
-        window.location.replace("/");
         return;
       }
       setMessage(error.message);
@@ -235,7 +265,7 @@ export default function Dashboard() {
   }
 
   async function signOut() {
-    setBusy(true);
+    setSigningOut(true);
     setMessage("");
     try {
       await jsonCall("/api/erp/auth/logout", { method: "POST" });
@@ -245,7 +275,7 @@ export default function Dashboard() {
       window.location.replace("/");
     } catch (error) {
       setMessage(`Sign out failed: ${error.message}`);
-      setBusy(false);
+      setSigningOut(false);
     }
   }
 
@@ -297,6 +327,7 @@ export default function Dashboard() {
     // re-import a PDF just to recover a labelled Job Name split across fields.
     const entry = repairKnownRegisterTerms(repairExtractedProcess(repairExtractedJobName(sourceEntry)));
     const nextDraft = Object.fromEntries(editableFields.map(([key]) => [key, entry[key] ?? ""]).concat([
+      ["jobCardKey", entry.jobCardKey ?? entry.autoReadiness?.suggestedJobCardKey ?? ""],
       ["jobCardNumber", entry.jobCardNumber ?? entry.autoReadiness?.suggestedJobCardNumber ?? ""],
       ["selectedOperationId", entry.selectedOperationId ?? entry.autoReadiness?.suggestedOperationId ?? ""],
       ["actualMachineId", entry.actualMachineId ?? entry.autoReadiness?.suggestedMachineId ?? ""], ["remarks", entry.remarks || defaultRemarks(entry)],
@@ -319,6 +350,7 @@ export default function Dashboard() {
     setCardSearchMessage("");
     setCards([]);
     setOptions({ card: null, operations: [], machines: [] });
+    if (configured.erpLoggedIn) loadMachines(nextDraft);
     if (configured.erpLoggedIn && (nextDraft.jobNumber || nextDraft.jobNameSearch || nextDraft.jobName)) findCards(nextDraft, entry.fileName);
   }
 
@@ -336,6 +368,7 @@ export default function Dashboard() {
       if (source.processType) params.set("processType", source.processType);
       if (source.workDate) params.set("workDate", source.workDate);
       const body = await jsonCall(`/api/erp/job-cards?${params.toString()}`, { cache: "no-store" });
+      setOptions(value => ({ ...value, card: null, operations: [] }));
       setCards(body.cards);
       const resultMessage = body.jobNameMatchScore
         ? `${body.cards.length} ERP candidates were compared using ${body.matchMethod?.startsWith("ai") ? "OpenAI" : "backend text matching"}. The closest Job Name match is ${body.jobNameMatchScore}%${body.autoSelected ? " and was selected for review" : "—confidence was too low for automatic selection"}.${body.matchReason ? ` ${body.matchReason}` : ""}`
@@ -344,34 +377,44 @@ export default function Dashboard() {
           : `No ERP Job Card candidate was found${body.searchedTerms?.length ? ` (searched: ${body.searchedTerms.join(", ")})` : ""}.${body.aiNote ? ` ${body.aiNote}` : ""}`;
       setMessage(resultMessage);
       setCardSearchMessage(resultMessage);
-      const exactJc = source.jobNumber ? body.cards.filter((card) => String(card.jobCardNumber) === String(source.jobNumber)) : [];
-      const exactJob = source.jobNumber ? body.cards.filter((card) => String(card.jobNumber) === String(source.jobNumber)) : [];
-      const match = exactJob.length === 1
-        ? exactJob[0]
-        : exactJob.length === 0 && exactJc.length === 1
-          ? exactJc[0]
-          : body.cards.find((card) => String(card.jobCardNumber) === String(body.suggestedJobCardNumber));
-      if (match) {
-        setDraft((value) => ({ ...value, jobCardNumber: String(match.jobCardNumber) }));
-        await loadOptions(match.jobCardNumber, source, filename);
+      const match = body.cards.find(card => card.cardKey === source.jobCardKey)
+        || body.cards.find(card => card.cardKey === body.suggestedJobCardKey) || body.cards[0];
+      if (match && !match.nameConflict) {
+        const next = { ...source, jobCardNumber: String(match.jobCardNumber), jobCardKey: match.cardKey, selectedOperationId: "" };
+        setDraft(value => ({ ...value, ...next, actualMachineId: value.actualMachineId || next.actualMachineId }));
+        await loadOptions(match.jobCardNumber, next, filename);
+      } else if (match?.nameConflict) {
+        setDraft(value => ({ ...value, jobCardNumber: "", jobCardKey: "", selectedOperationId: "" }));
       }
     } catch (error) { setMessage(error.message); setReviewError(error.message); setCardSearchMessage(error.message); }
     finally { setBusy(false); }
+  }
+
+  async function loadMachines(source) {
+    try {
+      const body = await jsonCall("/api/erp/machines", { cache: "no-store" });
+      const machine = chooseMachine(body.machines, source.sourceMachineName, data.skills?.machineAliases, "", data.skills?.learnedMachineAliases);
+      setOptions(value => ({ ...value, machines: body.machines }));
+      if (machine) setDraft(value => ({ ...value, actualMachineId: String(machine.id) }));
+    } catch (error) { setReviewError(error.message); }
   }
 
   async function loadOptions(jobCardNumber, source = draft, filename = selected?.fileName) {
     if (!jobCardNumber) return setOptions({ card: null, operations: [], machines: [] });
     setBusy(true);
     try {
-      const body = await jsonCall(`/api/erp/job-cards/${jobCardNumber}/options`, { cache: "no-store" });
+      const body = await jsonCall(`/api/erp/job-cards/${jobCardNumber}/options?${new URLSearchParams({ cardKey: source.jobCardKey || "" })}`, { cache: "no-store" });
       setOptions(body);
       setDraft((value) => {
-        const machine = chooseMachine(body.machines, source.sourceMachineName, data.skills?.machineAliases, "", data.skills?.learnedMachineAliases);
+        let machine = chooseMachine(body.machines, source.sourceMachineName, data.skills?.machineAliases, "", data.skills?.learnedMachineAliases);
         const operation = chooseOperation(body.operations, { ...source, machineId: machine?.id, filename, operationAliases: data.skills?.operationAliases, machineAliases: data.skills?.machineAliases, learnedOperationAliases: data.skills?.learnedOperationAliases }) || (!source.processType && body.operations.length === 1 ? body.operations[0] : null);
+        const availability = operationAvailability(body.operations, { ...source, ...data.skills });
+        machine ||= suggestProductionMachine(body.machines, source, body.operations, data.skills).machine;
         return {
           ...value,
+          jobCardKey: body.card.cardKey,
           jobCardNumber: String(jobCardNumber),
-          selectedOperationId: value.selectedOperationId || (operation ? String(operation.operationId) : ""),
+          selectedOperationId: availability.state === "operation_not_in_erp" ? "" : value.selectedOperationId || (operation ? String(operation.operationId) : ""),
           actualMachineId: machine ? String(machine.id) : value.actualMachineId || "",
         };
       });
@@ -391,6 +434,7 @@ export default function Dashboard() {
     const numberOrNull = (value) => value === "" || value == null ? null : Number(value);
     const payload = {
       ...Object.fromEntries(editableFields.map(([key, , type]) => [key, type === "number" ? numberOrNull(draft[key]) : (draft[key] || null)])),
+      jobCardKey: draft.jobCardKey || undefined,
       jobCardNumber: Number(draft.jobCardNumber), selectedOperationId: Number(draft.selectedOperationId),
       actualMachineId: Number(draft.actualMachineId), remarks: draft.remarks || "", reviewNote: draft.reviewNote || "", warningAccepted,
     };
@@ -456,7 +500,7 @@ export default function Dashboard() {
     const bucket = readinessBucket(entry);
     if (bucket !== "other") stats[bucket] += 1;
     return stats;
-  }, { ready: 0, warning: 0, review: 0, saved: 0, trial: 0 });
+  }, { ready: 0, warning: 0, review: 0, saved: 0, trial: 0, operation_not_in_erp: 0 });
   const jobCardOptions = [...new Set(data.entries.map(effectiveJobCard).filter(Boolean).map(String))]
     .sort((left, right) => Number(left) - Number(right));
   const machineOptions = [...new Set(data.entries.map(effectiveMachine).filter(Boolean).map(String))]
@@ -515,6 +559,8 @@ export default function Dashboard() {
     ...draft, machineId: draft.actualMachineId, filename: selected.fileName, operationAliases: data.skills?.operationAliases,
     learnedOperationAliases: data.skills?.learnedOperationAliases,
   }) : null;
+  const availability = selected && options.card ? operationAvailability(options.operations, { ...draft, ...data.skills }) : null;
+  const dateWarning = selected ? productionDateNeedsConfirmation({ ...selected, workDate: draft.workDate }) : false;
   const machineMatch = selected && options.machines.length ? rankMachineCandidates(options.machines, draft.sourceMachineName, data.skills) : null;
   const reviewGaps = selected ? [
     !draft.workDate && "production date",
@@ -523,6 +569,9 @@ export default function Dashboard() {
     !draft.quantity && "quantity",
     !draft.jobNumber && !draft.jobName && "Job No. or Job Name",
   ].filter(Boolean) : [];
+
+  if (sessionExpired) return <LoginPage />;
+  if (signingOut) return <main className="auth-screen" role="status">Signing out…</main>;
 
   return (
     <div className="shell">
@@ -546,7 +595,7 @@ export default function Dashboard() {
           <button className="sidebar-switch" type="button" onClick={() => router.push("/choose-mode")}><SidebarIcon name="switch" /><span>Switch mode</span><SidebarIcon name="chevron" /></button>
           <div className="sidebar-connection"><i className={configured.erpLoggedIn ? "connected" : ""} />{configured.erpLoggedIn ? "ERP connected" : "ERP sign in required"}</div>
           <div className="sidebar-user"><span className="user-avatar">{configured.erpAdmin ? "A" : "P"}</span><span><b>{configured.erpAdmin ? "Workspace admin" : "Production user"}</b><small>{configured.erpAdmin ? "Administrator" : "ERP user"}</small></span></div>
-          <button className="sidebar-signout" type="button" disabled={busy} onClick={configured.erpLoggedIn ? signOut : () => setLoginOpen(true)}><SidebarIcon name="logout" />{configured.erpLoggedIn ? busy ? "Please wait…" : "Sign out" : "Sign in"}</button>
+          <button className="sidebar-signout" type="button" onClick={signOut}><SidebarIcon name="logout" />Sign out</button>
         </div>
       </aside>
 
@@ -570,11 +619,12 @@ export default function Dashboard() {
                 </div>
                 <div className="linked-services" aria-label="Automatically connected services">
                   <div><span className="service-mark google-mark">G</span><span><small>Google Drive</small><b>{configured.googleConnected || configured.driveAuth ? "Shared by admin" : configured.erpAdmin ? "Connect your Drive once" : configured.erpLoggedIn ? "Waiting for admin" : "Available after ERP login"}</b></span>{configured.erpAdmin && !configured.googleConnected && !configured.driveAuth ? <a className="mini-setup-btn" href="/api/auth/google">Connect</a> : <i className={`dot ${configured.googleConnected || configured.driveAuth ? "on" : ""}`} />}</div>
-                  <div><span className="service-mark openai-mark">AI</span><span><small>OpenAI</small><b>{configured.openai ? displayModel(configured.model) : "API key required"}</b></span><i className={`dot ${configured.openai ? "on" : ""}`} /></div>
+                  <div><span className="service-mark openai-mark">AI</span><span><small>{configured.ai?.activeProvider === "anthropic" ? "Claude" : "OpenAI"}</small><b>{configured.openai ? displayModel(configured.model) : "Extraction disconnected"}</b></span><i className={`dot ${configured.ai?.connections?.[configured.ai.activeProvider]?.testStatus === "verified" && configured.openai ? "on" : ""}`} /></div>
                 </div>
               </div>
               {!configured.erpAuth || !configured.erpSchedule ? <p className="warning">ERP keys are missing. Add ERP_AUTH_SERVICE_KEY and ERP_SCHEDULE_API_KEY to `.env.local`.</p> : null}
               {!configured.erpAdminConfigured ? <p className="warning">Administrator setup is pending. Add the administrator WhatsApp number, including country code, to ERP_ADMIN_PHONES in `.env.local`.</p> : null}
+              <AiConnections isAdmin={configured.erpAdmin} call={jsonCall} onChanged={refresh} />
               <form className="source-form" onSubmit={scan}><label className="label" htmlFor="driveLink">Google Drive link</label><div className="input-action"><input id="driveLink" className="input" value={driveLink} onChange={(event) => setDriveLink(event.target.value)} placeholder="Paste a PDF or folder link" required disabled={!configured.erpLoggedIn} /><button className="btn" disabled={busy || !configured.erpLoggedIn || !(configured.googleConnected || configured.driveAuth)}>{busy ? "Scanning…" : "Scan PDFs"}</button></div><p className="help">{configured.erpLoggedIn ? "Supports a single PDF or up to 500 PDFs inside one folder." : "Sign in to Paras ERP to unlock Drive scanning."}</p></form>
               <div className="steps"><div className="step"><span className="step-no">1</span><span><strong>Extract</strong>Read the PDF into a structured review queue.</span></div><div className="step"><span className="step-no">2</span><span><strong>Validate</strong>Confirm the Job Card, operation, quantity, and machine.</span></div><div className="step"><span className="step-no">3</span><span><strong>Save</strong>Write to ERP with verification and an audit trail.</span></div></div>
             </div>
@@ -620,7 +670,7 @@ export default function Dashboard() {
           <div className="mapping-filter-panel">
             <div className="mapping-filters">
               <label className="search-filter">Search rows<input className="input" type="search" value={entrySearch} onChange={(event) => setEntrySearch(event.target.value)} placeholder="Job no., client, reference…" /></label>
-              <label>Readiness<select className="input" value={readinessFilter} onChange={(event) => setReadinessFilter(event.target.value)}><option value="all">All readiness</option><option value="ready">Ready to entry ({readinessStats.ready})</option><option value="warning">Warnings ({readinessStats.warning})</option><option value="review">Review required ({readinessStats.review})</option><option value="saved">Saved in ERP ({readinessStats.saved})</option><option value="trial">Saved in trial ({readinessStats.trial})</option></select></label>
+              <label>Readiness<select className="input" value={readinessFilter} onChange={(event) => setReadinessFilter(event.target.value)}><option value="all">All readiness</option><option value="ready">Ready to entry ({readinessStats.ready})</option><option value="warning">Warnings ({readinessStats.warning})</option><option value="review">Review required ({readinessStats.review})</option><option value="operation_not_in_erp">Operation not in ERP ({readinessStats.operation_not_in_erp})</option><option value="saved">Saved in ERP ({readinessStats.saved})</option><option value="trial">Saved in trial ({readinessStats.trial})</option></select></label>
               <label>Machine<select className="input" value={machineFilter} onChange={(event) => setMachineFilter(event.target.value)}><option value="">All machines</option>{machineOptions.map((machine) => <option key={machine} value={machine}>{machine}</option>)}<option value="__missing__">Machine not captured</option></select></label>
               <label>Process<select className="input" value={processFilter} onChange={(event) => setProcessFilter(event.target.value)}><option value="">All processes</option>{processOptions.map((process) => <option key={process} value={process}>{process}</option>)}</select></label>
               <label>Source PDF<select className="input" value={fileFilter} onChange={(event) => setFileFilter(event.target.value)}><option value="">All PDFs</option>{fileOptions.map((fileName) => <option key={fileName} value={fileName}>{fileName}</option>)}</select></label>
@@ -639,6 +689,12 @@ export default function Dashboard() {
             <div className="mapping-columns" aria-hidden="true"><span /><span>Extracted row</span><span>ERP readiness</span><span>Remarks</span><span>Actions</span></div>
             {filteredEntries.map((entry, index) => { const readiness = readinessFor(entry); const previous = filteredEntries[index - 1]; const newPdf = !previous || entryFileName(previous) !== entryFileName(entry); return <div className="mapping-file-group" key={entry.id}>
               {newPdf ? <div className="mapping-file-heading"><span className="queue-file-icon">PDF</span><div><b>{entryFileName(entry)}</b><small>{filteredEntries.filter((item) => entryFileName(item) === entryFileName(entry)).length} rows · pages arranged in order</small></div></div> : null}
+              <div className="mapping-chips" aria-label="Row mapping checks">{[
+                ["Job Card", effectiveJobCard(entry), entry.status === "MATCHED" || entry.status === "SAVED"],
+                ["Operation", entry.selectedOperationId || entry.autoReadiness?.suggestedOperationId, entry.autoReadiness?.state !== "operation_not_in_erp"],
+                ["Machine", entry.actualMachineId || entry.autoReadiness?.suggestedMachineId, true],
+                ["Date", entry.workDate, !productionDateNeedsConfirmation(entry)],
+              ].map(([label, value, valid]) => <span key={label} className={`mapping-chip ${!value ? "red" : valid ? "green" : "yellow"}`}>{label}: {value || "missing"}{label === "Job Card" && value && !valid ? " · confirm" : ""}</span>)}</div>
               <article className={`mapping-row ${entry.status === "DUPLICATE" ? "duplicate-row" : ""}`}>
               <div className="bulk-score-cell"><div className="score" style={{ "--score": entry.extractionConfidence || 0 }}><span>{entry.extractionConfidence || 0}%</span></div>{!bulkReviewEligibility(entry) ? <label className="bulk-select"><input type="checkbox" checked={selectedBulkIds.includes(entry.id)} onChange={(event) => setSelectedBulkIds((current) => event.target.checked ? [...current, entry.id].slice(0, 20) : current.filter((id) => id !== entry.id))} aria-label={`Select ${entry.fileName} page ${entry.page} for bulk review`} /></label> : null}</div>
               <div><div className="entry-title">PDF Job {entry.jobNumber || "?"} · {entry.clientName || "Client unclear"}</div><div className="entry-context"><span className="context-chip machine-chip">{displayMachine(entry)}</span>{entry.processType ? <span className="context-chip">{entry.processType}</span> : null}{effectiveJobCard(entry) ? <span className="context-chip">JC {effectiveJobCard(entry)}</span> : null}</div><div className="entry-fields">{entry.quantity ?? "?"} {entry.unit || "unit not written"} · {entry.reference || "reference missing"} · Page {entry.page} · <a href={`/api/imports/${entry.fileId}/pdf#page=${entry.page}`} target="_blank" rel="noreferrer">Check PDF ↗</a></div><div className="sub">{entry.operationName ? `ERP: ${entry.operationName} / ${entry.component || "—"}` : entry.rawText}</div></div>
@@ -652,26 +708,33 @@ export default function Dashboard() {
       </main>
       </div>
 
-      {adminOpen && configured.erpAdmin ? <div className="modal-backdrop"><section className="modal small-modal admin-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Workspace admin</h2><p>Manage shared integrations</p></div><button className="close" onClick={() => setAdminOpen(false)}>×</button></div><div className="modal-body"><div className="admin-service"><div className="service-identity"><span className="service-mark google-mark">G</span><span><strong>Shared Google Drive</strong><small>Every ERP user can use the Drive connection approved by an administrator.</small></span></div><span className={`connected-badge ${configured.googleConnected || configured.driveAuth ? "" : "muted"}`}><i className={`dot ${configured.googleConnected || configured.driveAuth ? "on" : ""}`} />{configured.googleConnected || configured.driveAuth ? "Connected" : "Setup required"}</span></div><a className="btn full" href="/api/auth/google">{configured.googleConnected ? "Replace Drive account" : "Connect shared Drive"}</a><div className="admin-service"><div className="service-identity"><span className="service-mark openai-mark">AI</span><span><strong>OpenAI extraction</strong><small>Server API key · {displayModel(configured.model)}</small></span></div><span className={`connected-badge ${configured.openai ? "" : "muted"}`}><i className={`dot ${configured.openai ? "on" : ""}`} />{configured.openai ? "Ready" : "Key required"}</span></div><p className="admin-footnote">After Drive is authorized once, its token is stored in encrypted form in MongoDB. Regular users do not need to sign in to Google.</p></div></section></div> : null}
+      {adminOpen && configured.erpAdmin ? <div className="modal-backdrop"><section className="modal small-modal admin-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Workspace admin</h2><p>Manage shared integrations</p></div><button className="close" onClick={() => setAdminOpen(false)}>×</button></div><div className="modal-body"><div className="admin-service"><div className="service-identity"><span className="service-mark google-mark">G</span><span><strong>Shared Google Drive</strong><small>Every ERP user can use the Drive connection approved by an administrator.</small></span></div><span className={`connected-badge ${configured.googleConnected || configured.driveAuth ? "" : "muted"}`}><i className={`dot ${configured.googleConnected || configured.driveAuth ? "on" : ""}`} />{configured.googleConnected || configured.driveAuth ? "Connected" : "Setup required"}</span></div><a className="btn full" href="/api/auth/google">{configured.googleConnected ? "Replace Drive account" : "Connect shared Drive"}</a><div className="admin-service"><div className="service-identity"><span className="service-mark openai-mark">AI</span><span><strong>AI extraction</strong><small>{configured.ai?.activeProvider === "anthropic" ? "Claude" : "OpenAI"} · {displayModel(configured.model)} · manage in Connections</small></span></div><span className={`connected-badge ${configured.openai ? "" : "muted"}`}><i className={`dot ${configured.ai?.connections?.[configured.ai.activeProvider]?.testStatus === "verified" && configured.openai ? "on" : ""}`} />{configured.openai ? "Ready" : "Key required"}</span></div><p className="admin-footnote">After Drive is authorized once, its token is stored in encrypted form in MongoDB. Regular users do not need to sign in to Google.</p></div></section></div> : null}
 
       {loginOpen ? <div className="modal-backdrop"><section className="modal small-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Production workspace login</h2><p>Verify your Paras ERP identity</p></div><button className="close" onClick={() => setLoginOpen(false)}>×</button></div><div className="modal-body"><div className="login-note"><b>One secure login</b><span>After ERP verification, the administrator-approved Google Drive connection and {displayModel(configured.model)} will be ready for the workspace automatically.</span></div><label className="label">WhatsApp number with country code</label><input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="919876543210" /><button className="btn full" disabled={busy} onClick={() => sendOtp().catch(() => {})}>Send OTP</button><label className="label spaced">OTP</label><input className="input" value={otp} onChange={(event) => setOtp(event.target.value)} inputMode="numeric" maxLength={8} /><button className="btn full" disabled={busy} onClick={() => verifyOtp().catch(() => {})}>Verify & open workspace</button></div></section></div> : null}
 
       {selected ? <div className="modal-backdrop"><section className="modal review-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Compare PDF line with ERP</h2><p>{selected.fileName} · Page {selected.page} · {selected.sourceRow}</p></div><button className="close" onClick={() => setSelected(null)}>×</button></div>
+        <div className="mapping-chips" aria-label="Mapping checks">{[
+          ["Job Card", draft.jobCardNumber, options.card && !cards.find(card => card.cardKey === draft.jobCardKey)?.nameConflict],
+          ["Operation", draft.selectedOperationId, availability?.state === "available"],
+          ["Machine", draft.actualMachineId, Boolean(draft.actualMachineId)],
+          ["Date", draft.workDate, !dateWarning],
+        ].map(([label, value, valid]) => <span key={label} className={`mapping-chip ${!value ? "red" : valid ? "green" : "yellow"}`}>{label}: {value || "missing"}{value && label === "Job Card" ? " · suggested, confirm" : ""}</span>)}</div>
         <div className="review-grid">
           <section className="review-pane source-pane"><div className="pane-heading"><h3>1. Source PDF page</h3><a className="source-link" target="_blank" rel="noreferrer" href={`/api/imports/${selected.fileId}/pdf#page=${selected.page}`}>Open ↗</a></div><PdfPageViewer url={`/api/imports/${selected.fileId}/pdf`} pageNumber={selected.page} title={`${selected.fileName} page ${selected.page}`} rowEvidence={selected} /><p className="page-hint">Showing PDF page {selected.page}. On mobile, the page is rendered inside the app; use Open to view the original PDF.</p></section>
-          <section className="review-pane extraction-pane"><h3>2. PDF extracted data</h3>{selected.rawHeaderText ? <pre className="evidence">Header crop: {selected.rawHeaderText}</pre> : null}{selected.dateNeedsConfirmation ? <div className="review-gaps" role="status">Suggested date {selected.workDate} from PDF “{selected.dateSourceText}”. Confirm the year before matching ERP.</div> : null}<pre className="evidence">{selected.originalSource?.rawText || selected.rawText}</pre><div className="form-grid">{extractionFields.map(([key, label, type]) => <label key={key}>{label}<input className="input" type={type} step={type === "number" ? "any" : undefined} value={draft[key] ?? ""} onChange={(event) => setDraft((value) => ({ ...value, [key]: event.target.value }))} /></label>)}</div></section>
-          <section className="review-pane erp-pane"><div className="pane-heading"><h3>3. ERP completion</h3><button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn} onClick={() => findCards()}>Find Job Card</button></div>{reviewGaps.length ? <div className="review-gaps" role="status"><strong>Check missing PDF fields:</strong> {reviewGaps.join(", ")}. Confirm them against the source page.</div> : null}<label>ERP Job Card<select className="input" value={draft.jobCardNumber || ""} onChange={(event) => { const jobCardNumber = event.target.value; const source = { ...draft, jobCardNumber, selectedOperationId: "", actualMachineId: "" }; setDraft(source); loadOptions(jobCardNumber, source); }}><option value="">Select Job Card</option>{cards.map((card) => <option key={card.jobCardNumber} value={card.jobCardNumber}>JC {card.jobCardNumber} · Job {card.jobNumber || "—"} · {card.clientName} · {card.jobName}</option>)}</select>{cardSearchMessage ? <span className={`field-help search-feedback ${cards.length ? "found" : ""}`}>{cardSearchMessage}</span> : null}</label>
+          <section className="review-pane extraction-pane"><h3>2. PDF extracted data</h3>{selected.rawHeaderText ? <pre className="evidence">Header crop: {selected.rawHeaderText}</pre> : null}{dateWarning ? <div className="review-gaps" role="status">Suggested date {selected.workDate} from PDF “{selected.dateSourceText}”. Confirm the year before matching ERP.</div> : null}<pre className="evidence">{selected.originalSource?.rawText || selected.rawText}</pre><div className="form-grid">{extractionFields.map(([key, label, type]) => <label key={key}>{label}<input className="input" type={type} step={type === "number" ? "any" : undefined} value={draft[key] ?? ""} onChange={(event) => setDraft((value) => ({ ...value, [key]: event.target.value }))} /></label>)}</div></section>
+          <section className="review-pane erp-pane"><div className="pane-heading"><h3>3. ERP completion</h3><button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn} onClick={() => findCards()}>Find Job Card</button></div>{reviewGaps.length ? <div className="review-gaps" role="status"><strong>Check missing PDF fields:</strong> {reviewGaps.join(", ")}. Confirm them against the source page.</div> : null}<label>ERP Job Card<select className="input" value={draft.jobCardKey || ""} onChange={(event) => { const card = cards.find(item => item.cardKey === event.target.value); if (!card) return; const source = { ...draft, jobCardNumber: String(card.jobCardNumber), jobCardKey: card.cardKey, selectedOperationId: "" }; setDraft(source); loadOptions(card.jobCardNumber, source); }}><option value="">Select Job Card</option>{cards.map((card) => <option key={card.cardKey} value={card.cardKey}>{card.idMatch ? `PDF Job ${draft.jobNumber} → ` : "Naam se: "}JC {card.jobCardNumber} · FY {card.financialYear} · {card.closed ? "closed" : card.status} · {card.clientName} · {card.jobName}{card.nameConflict ? " · naam match nahi" : " · suggested — confirm"}</option>)}</select>{cardSearchMessage ? <span className={`field-help search-feedback ${cards.length ? "found" : ""}`}>{cardSearchMessage}</span> : null}</label>
             {options.card ? <div className="erp-summary">JC {options.card.jobCardNumber} · Job {options.card.jobNumber || "—"}<br />{options.card.clientName} · {options.card.jobName}{selected.autoReadiness?.matchedBy === "job-name" ? <><br /><strong>Suggested from Job Name · {selected.autoReadiness.jobNameMatchScore}% text match — please confirm</strong></> : null}</div> : null}
-            <label>ERP operation {draft.processType ? <span className="auto-note">From PDF: {draft.processType}</span> : processFromFilename(selected.fileName) ? <span className="auto-note">Filename hint: {processFromFilename(selected.fileName)} — confirm from PDF</span> : null}<select className="input" disabled={!draft.jobCardNumber || !options.operations.length} value={draft.selectedOperationId || ""} onChange={(event) => setDraft((value) => ({ ...value, selectedOperationId: event.target.value }))}><option value="">{draft.jobCardNumber ? "Select exact operation" : "Select Job Card first"}</option>{options.operations.map((operation) => <option key={operation.operationId} value={operation.operationId}>{operation.operationName} · {operation.component || "—"} · {operation.machineName || "—"} · pending {operation.pendingQty ?? "?"} {operation.unit}</option>)}</select>{!draft.jobCardNumber ? <span className="field-help">Select a Job Card to see its operation options and suggestions.</span> : null}</label>
-            {operationMatch && operationMatch.suggestions.length && (operationMatch.confidence !== "high" || operationMatch.ambiguous) ? <div className="operation-suggestions"><strong>{operationMatch.confidence === "low" ? "Check PDF operation" : "Suggested ERP operations"}</strong><small>{operationMatch.pdfTerm ? `PDF term: ${operationMatch.pdfTerm}` : "PDF process missing"} · {operationMatch.ambiguous ? "Multiple close matches" : `${operationMatch.confidence} confidence`}</small><div>{operationMatch.suggestions.map((item) => <button key={item.operation.operationId} type="button" onClick={() => setDraft((value) => ({ ...value, selectedOperationId: String(item.operation.operationId) }))}>{item.operation.operationName} <b>{Math.round(item.score * 100)}%</b></button>)}</div></div> : null}
-            <label>Actual machine <span className="auto-note">From PDF header: {draft.sourceMachineName || "not read"}</span><select className="input" value={draft.actualMachineId || ""} onChange={(event) => setDraft((value) => ({ ...value, actualMachineId: event.target.value }))}><option value="">Select machine used</option>{options.machines.map((machine) => <option key={machine.id} value={machine.id}>{machine.name} (#{machine.id})</option>)}</select>{machineMatch ? <span className="field-help">{machineMatch.autoSelected && String(machineMatch.autoSelected.id) === String(draft.actualMachineId) ? `Auto: ${draft.sourceMachineName} → #${machineMatch.autoSelected.id} (${machineMatch.suggestions[0]?.reason === "Verified alias" ? "alias" : "ERP name"})` : machineMatch.ambiguous ? "Several machine matches need review" : "Check the PDF machine against ERP"} · {machineMatch.confidence} confidence</span> : null}</label>
+            <label>ERP operation {draft.processType ? <span className="auto-note">From PDF: {draft.processType}</span> : processFromFilename(selected.fileName) ? <span className="auto-note">Filename hint: {processFromFilename(selected.fileName)} — confirm from PDF</span> : null}<select className="input" disabled={!draft.jobCardNumber || !options.operations.length || availability?.state === "operation_not_in_erp"} value={draft.selectedOperationId || ""} onChange={(event) => setDraft((value) => ({ ...value, selectedOperationId: event.target.value }))}><option value="">{draft.jobCardNumber ? "Select exact operation" : "Select Job Card first"}</option>{options.operations.map((operation) => <option key={operation.operationId} value={operation.operationId}>{operation.operationName} · {operation.component || "—"} · {operation.machineName || "—"} · pending {operation.pendingQty ?? "?"} {operation.unit}{selected.status === "PENDING_REVIEW" && String(operation.operationId) === String(draft.selectedOperationId) ? " · suggested — confirm" : ""}</option>)}</select>{!draft.jobCardNumber ? <span className="field-help">Select a Job Card to see its operation options and suggestions.</span> : null}</label>
+            {availability?.state === "operation_not_in_erp" ? <div className="review-gaps" role="status">{availability.message} Status: operation_not_in_erp. Save disabled.</div> : null}
+            {availability?.state !== "operation_not_in_erp" && operationMatch && operationMatch.suggestions.length && (operationMatch.confidence !== "high" || operationMatch.ambiguous) ? <div className="operation-suggestions"><strong>{operationMatch.confidence === "low" ? "Check PDF operation" : "Suggested ERP operations"}</strong><small>{operationMatch.pdfTerm ? `PDF term: ${operationMatch.pdfTerm}` : "PDF process missing"} · {operationMatch.ambiguous ? "Multiple close matches" : `${operationMatch.confidence} confidence`}</small><div>{operationMatch.suggestions.map((item) => <button key={item.operation.operationId} type="button" onClick={() => setDraft((value) => ({ ...value, selectedOperationId: String(item.operation.operationId) }))}>{item.operation.operationName} <b>{Math.round(item.score * 100)}%</b></button>)}</div></div> : null}
+            <label>Actual machine <span className="auto-note">From PDF header: {draft.sourceMachineName || "not read"}</span><select className="input" value={draft.actualMachineId || ""} onChange={(event) => setDraft((value) => ({ ...value, actualMachineId: event.target.value }))}><option value="">Select machine used</option>{options.machines.map((machine) => <option key={machine.id} value={machine.id}>{machine.name} (#{machine.id}){selected.status === "PENDING_REVIEW" && String(machine.id) === String(draft.actualMachineId) ? " · suggested — confirm" : ""}</option>)}</select>{!draft.sourceMachineName && selected.rawHeaderText ? <span className="field-help">HEADER_MACHINE_MISSING: top crop “{selected.rawHeaderText}”. ERP options: {options.machines.map((machine) => `${machine.name} (#${machine.id})`).join(", ") || "load a Job Card to view machines"}.</span> : null}{!draft.sourceMachineName && draft.actualMachineId ? <span className="field-help">Source: unique machine for operation — confirm</span> : null}{machineMatch ? <span className="field-help">{machineMatch.autoSelected && String(machineMatch.autoSelected.id) === String(draft.actualMachineId) ? `Auto: ${draft.sourceMachineName} → #${machineMatch.autoSelected.id} (${machineMatch.suggestions[0]?.reason === "Saved reviewer correction" ? "learned" : "header alias"})` : machineMatch.ambiguous ? "Several machine matches need review" : "Check the PDF machine against ERP"} · {machineMatch.confidence} confidence</span> : null}</label>
             <div className="completion-grid"><label>Completed Qty ({options.operations.find((operation) => String(operation.operationId) === String(draft.selectedOperationId))?.unit || draft.unit || "sheets"})<input className="input" type="number" step="any" value={draft.quantity ?? ""} onChange={(event) => setDraft((value) => ({ ...value, quantity: event.target.value }))} /></label><label>Operator<input className="input" value={draft.operator ?? ""} onChange={(event) => setDraft((value) => ({ ...value, operator: event.target.value }))} /></label></div>
             <label>Remarks<textarea className="input textarea remarks" value={draft.remarks || ""} onChange={(event) => setDraft((value) => ({ ...value, remarks: event.target.value }))} /></label>
             <label>Source verification note<textarea className="input textarea" value={draft.reviewNote || ""} onChange={(event) => setDraft((value) => ({ ...value, reviewNote: event.target.value }))} placeholder="Verify the PDF page and ERP selection, then enter a note of at least 8 characters" /></label>
             <div className="safety-note">The match action reads the latest ERP values again. Duplicate documents and identity mismatches are blocked; quantity warnings require confirmation before you can continue.</div>
           </section>
         </div>
-        <div className="modal-footer"><button className="btn danger" disabled={busy || Boolean(selected.attemptId)} onClick={() => run(`/api/entries/${selected.id}/reject`, { method: "POST" }, true).catch(() => {})}>Reject row</button>{reviewError ? <div className="modal-notice" role="alert">{reviewError}</div> : null}<div className="toolbar"><button className="btn secondary" onClick={() => setSelected(null)}>Close</button><button className="btn" disabled={busy || Boolean(selected.attemptId)} onClick={() => confirmMatch().catch(() => {})}>Confirm & match ERP</button></div></div>
+        <div className="modal-footer"><button className="btn danger" disabled={busy || Boolean(selected.attemptId)} onClick={() => run(`/api/entries/${selected.id}/reject`, { method: "POST" }, true).catch(() => {})}>Reject row</button>{reviewError ? <div className="modal-notice" role="alert">{reviewError}</div> : null}<div className="toolbar"><button className="btn secondary" onClick={() => setSelected(null)}>Close</button><button className="btn" disabled={busy || Boolean(selected.attemptId) || availability?.state === "operation_not_in_erp" || !draft.selectedOperationId} onClick={() => confirmMatch().catch(() => {})}>Confirm & match ERP</button></div></div>
       </section></div> : null}
       {warningConfirmation ? <div className="warning-dialog-backdrop"><section className="warning-dialog" role="alertdialog" aria-modal="true" aria-labelledby="warning-title"><div className="warning-symbol">⚠</div><h2 id="warning-title">ERP caution</h2><p>The entry will not be rejected automatically. Review the warnings below before continuing:</p><ul>{warningConfirmation.map((warning) => <li key={warning}>{warning}</li>)}</ul><div className="toolbar"><button className="btn secondary" disabled={busy} onClick={() => setWarningConfirmation(null)}>Go back</button><button className="btn warning-action" disabled={busy} onClick={() => { setWarningConfirmation(null); confirmMatch(true).catch(() => {}); }}>I checked — continue</button></div></section></div> : null}
     </div>

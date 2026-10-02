@@ -1,3 +1,4 @@
+import { getAiPublicState } from "@/lib/ai-settings";
 import { database } from "@/lib/mongodb";
 import { publicConfig } from "@/lib/config";
 import { errorResponse } from "@/lib/http";
@@ -21,6 +22,10 @@ export async function GET() {
   configured.driveAuth ||= configured.googleConnected;
   if (!configured.mongodb) return Response.json({ configured, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, failed: 0 } });
   try {
+    const ai = await getAiPublicState();
+    configured.ai = ai;
+    configured.openai = ai.enabled; // Legacy UI extraction gate, now provider-independent.
+    configured.model = ai.model;
     const db = await database();
     await recoverStaleExtractions(db);
     const [files, entries, grouped, skills] = await Promise.all([

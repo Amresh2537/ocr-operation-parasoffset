@@ -1,0 +1,68 @@
+{
+  "source": "User-supplied extraction JSON attachment",
+  "scope": "Local bundled data replacement only. No ERP or database writes. No new AI extraction or ERP matching.",
+  "attachmentSha256": "86203a993ef7a6b517ed13e08f1c129ebb165fd3e1a0d0ee09a4d69a11dea32f",
+  "previousBundleSha256": "90a9def0ab99ee61923ab9b0b7fd5dd2b29c382eda3df0e61f410e9c8d041754",
+  "bundleSha256": "d0538fbc8c6d099afcbc068ec6741b58795e52f595868de050f1e2ce543e72ef",
+  "historicalFixture": "fixtures/pdf-extraction/pre-extracted-production-legacy.json",
+  "documents": [
+    {
+      "fileName": "binding (2).pdf",
+      "rows": 41,
+      "pages": 7,
+      "rowsByPage": {
+        "1": 7,
+        "2": 4,
+        "3": 1,
+        "4": 3,
+        "5": 8,
+        "6": 14,
+        "7": 4
+      },
+      "schemaValidation": "passed",
+      "erpMatching": "unverified",
+      "humanSourceVerification": "unverified"
+    },
+    {
+      "fileName": "post press (1).pdf",
+      "rows": 50,
+      "pages": 10,
+      "rowsByPage": {
+        "1": 2,
+        "2": 1,
+        "3": 10,
+        "4": 7,
+        "5": 3,
+        "6": 9,
+        "7": 4,
+        "8": 8,
+        "9": 4,
+        "10": 2
+      },
+      "schemaValidation": "passed",
+      "erpMatching": "unverified",
+      "humanSourceVerification": "unverified"
+    },
+    {
+      "fileName": "printing (1).pdf",
+      "rows": 45,
+      "pages": 8,
+      "rowsByPage": {
+        "1": 11,
+        "2": 11,
+        "3": 4,
+        "4": 5,
+        "5": 2,
+        "6": 5,
+        "7": 3,
+        "8": 4
+      },
+      "schemaValidation": "passed",
+      "erpMatching": "unverified",
+      "humanSourceVerification": "unverified"
+    }
+  ],
+  "totalRows": 136,
+  "totalPages": 25,
+  "phase9Reports": "Historical reports preserved; they do not cover this new supplied bundle."
+}

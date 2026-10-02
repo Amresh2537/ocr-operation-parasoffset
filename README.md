@@ -6,7 +6,7 @@ The application:
 
 - uses the shared ERP WhatsApp OTP session to select a workspace mode;
 - scans one Google Drive PDF or up to 500 PDFs directly inside a Drive folder;
-- uses the OpenAI Responses API to extract physical production rows and source evidence;
+- uses OpenAI Responses or Claude Messages to extract physical production rows and source evidence;
 - supports printing, binding, and post-press register formats, including Hindi/English source text;
 - compares extracted rows with live Paras Offset ERP Job Cards, operations, and machines;
 - requires a human to confirm the final ERP mapping;
@@ -17,7 +17,7 @@ The application:
 
 - Node.js and npm
 - MongoDB
-- An OpenAI API key
+- An OpenAI or Anthropic API key (or manually supplied extraction JSON)
 - Paras Offset ERP service keys
 - Google Drive access through one of a shared Google OAuth connection, a Google service account, or a Google Drive API key for public content
 - For dispatch sync: a Windows computer with Tally Prime, Node.js LTS, and Tally's HTTP server enabled
@@ -52,10 +52,31 @@ The application:
 
 ```dotenv
 MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/?retryWrites=true&w=majority
-OPENAI_API_KEY=
 ERP_AUTH_SERVICE_KEY=
 ERP_SCHEDULE_API_KEY=
 ```
+
+Configure an AI key in **Connections → AI extraction**, or through environment variables:
+
+```dotenv
+AI_PROVIDER=openai
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-5.6-luna
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=
+```
+
+`AI_PROVIDER` accepts `openai` or `anthropic`. The Claude model can be selected from the account's model list after connecting. API keys are separate from ChatGPT/Claude website subscriptions.
+
+ERP administrators can connect/update either provider's key, test access, refresh the full account-visible Models API list, select the active provider/model, and disconnect. Non-PDF models remain visible but disabled; models whose PDF compatibility is unknown are labelled unverified. The test checks key/model-list access only and makes no generation call. Generation capability is established only by an explicitly requested extraction.
+
+Workspace API keys are encrypted in `app_settings` using a domain-specific AES-GCM key derived from `ERP_SESSION_SECRET` (the local session-secret fallback applies in development). Keep that secret stable; rotating it requires reconnecting saved AI keys. Credentials are never returned to the browser. Disconnect removes the saved credential and explicitly blocks environment-key fallback until Connect is chosen; it does not revoke a provider-side key. An in-flight request may finish, but subsequent stages recheck the current connection. No automatic paid retry or provider fallback occurs.
+
+**Token usage** shows per-provider/model totals and the latest 50 requests, including PDF/header stage, filename, status, input/output tokens, cache counters and time. `ai_usage` stores request intent before the provider call and records usage even for incomplete responses. Calls without provider-reported usage remain unknown, not zero. Totals cover calls recorded by this app since tracking was enabled, not historical account usage or the provider balance. Cached/reasoning counters are subsets where applicable and must not be added again to totals.
+
+**Token limit (optional)** in Connections lets an ERP administrator save one shared cumulative input + output budget for both providers, all users, and all PDFs. Blank means unlimited. Budget usage begins when the first limit is saved and never resets when the limit, model, or key changes; usage while subsequently unlimited still counts. It is separate from the historical usage table and has no daily/monthly reset. Increasing the limit adds headroom. A limit cannot be set below used + reserved tokens or enabled while an unlimited call is running.
+
+With a limit, the app counts the full PDF/image/schema input before generation ([OpenAI token counting](https://developers.openai.com/api/docs/guides/token-counting), [Claude token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting)), reserves input + allowed output atomically in MongoDB, and caps generation output to the remaining allowance. Concurrent calls cannot reserve the same tokens. Failed token counting blocks generation. Claude counts are estimates: the app reserves an additional 10% or 256 input tokens, whichever is larger; an absolute provider-side billing ceiling cannot be guaranteed for Claude. If an actual count exceeds the estimate, reported usage is charged in full and subsequent calls stop. Failed/incomplete requests with reported usage count too; missing usage after sending charges the entire reservation. Unreported unlimited calls after budget tracking starts block re-enabling a cumulative limit until their usage is reconciled. An interrupted process keeps its reservation held to avoid unsafe reuse. The budget protects calls made by this app, not other applications using the same API key.
 
 `MONGODB_DB` is optional and defaults to `paras_pdf_extraction`. `OPENAI_MODEL` is optional and defaults to `gpt-5.6-luna`.
 
@@ -216,7 +237,8 @@ The application uses these MongoDB collections:
 
 - `files`: Drive identity, source link, queue status, extraction attempts, warnings, hashes, and extraction metadata.
 - `entries`: one document per physical production row, including immutable source evidence, extracted fields, ERP mapping, readiness results, write payload, ERP response, completion ID, and audit events.
-- `app_settings`: encrypted shared Google OAuth credentials and workspace skills/integration settings.
+- `app_settings`: encrypted shared Google OAuth and AI credentials, provider/model selections, and workspace skills/integration settings.
+- `ai_usage`: provider/model request intents, stage/file identity, status, timestamps, and provider-reported token usage.
 - `auth_challenges`: short-lived, TTL-cleaned OTP challenge identity, expiry, attempt count, and consumption state.
 - `dispatch_documents`: immutable Tally voucher identity plus the latest source version and source state.
 - `dispatch_lines`: independently tracked voucher lines, source references, reconciliation state, and audit events.

@@ -30,7 +30,7 @@ export default function PdfPageViewer({ url, pageNumber, title, rowEvidence }) {
     queueMicrotask(() => { if (active) setState({ loading: true, error: "" }); });
     (async () => {
       const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
       loadingTask = pdfjs.getDocument({ url });
       document = await loadingTask.promise;
       const page = await document.getPage(Math.min(Math.max(Number(pageNumber) || 1, 1), document.numPages));

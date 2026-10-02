@@ -18,6 +18,7 @@ const nullableText = z.string().max(1000).nullable();
 const bodySchema = z.object({
   jobNumber: z.number().int().positive().nullable(),
   jobCardNumber: z.number().int().positive(),
+  jobCardKey: z.string().max(1000).optional(),
   clientName: nullableText,
   jobName: nullableText,
   jobNameSearch: nullableText,
@@ -61,7 +62,7 @@ export async function POST(request, { params }) {
     // Only schema-approved review fields belong in the canonical ERP payload.
     // Spreading the stored entry here also copied workflow fields such as
     // pendingWarnings into $set while the update below was unsetting them.
-    const { canonical, warnings: liveWarnings } = await assessCanonicalEntry({ ...editable, page: entry.page, sourceRow: entry.sourceRow, rawText: entry.rawText, dateNeedsConfirmation: entry.dateNeedsConfirmation, dateSourceText: entry.dateSourceText, shift: editable.shift || headerShift(entry.rawText), manualMachineCorrection: true });
+    const { canonical, warnings: liveWarnings } = await assessCanonicalEntry({ ...editable, page: entry.page, sourceRow: entry.sourceRow, rawText: entry.rawText, dateNeedsConfirmation: entry.dateNeedsConfirmation, dateSourceText: entry.dateSourceText, createdAt: entry.createdAt, shift: editable.shift || headerShift(entry.rawText), manualMachineCorrection: true });
     const { manualMachineCorrection, ...candidate } = canonical;
     timer.mark("erp-read-and-validate");
     const sameSubmission = await db.collection("entries").findOne({

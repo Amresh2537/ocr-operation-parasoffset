@@ -2,6 +2,11 @@ import { z } from "zod";
 
 const nullableString = z.string().nullable();
 
+export const printingHeaderSchema = z.object({
+  rawText: z.string().min(1).max(6000), machine: nullableString, rawDate: nullableString,
+  shift: nullableString, printedPageNumber: z.number().int().nullable(),
+});
+
 export const extractionResultSchema = z.object({
   complete: z.boolean(),
   warnings: z.array(z.string()),

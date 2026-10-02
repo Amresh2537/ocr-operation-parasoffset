@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { normalizeJobCard } from '../src/lib/job-card-match.mjs';
+
+// Execute the real server validation with GET-only in-memory ERP dependencies.
+// No environment credentials, network, database or ERP mutations are used.
+const lib = new URL('../src/lib/', import.meta.url);
+const localImports = text => text.replace('import "server-only";', '').replace(/from "(\.\/[^"\n]+)"/g, (_, path) => `from "${new URL(path, lib)}"`);
+const mappingUrl = `data:text/javascript;base64,${Buffer.from(localImports(readFileSync(new URL('erp-mapping.js',lib),'utf8'))).toString('base64')}`;
+const calls=[];
+let cards=[];
+let operations=[];
+let completions=[];
+globalThis.__phase8Services = {
+  erpError: result => new Error(`ERP read failed ${result.code}`),
+  getWorkspaceSkills: async () => ({}),
+  pdfErpMasterRequest: async path => {
+    calls.push({method:'GET',path});
+    return {code:200,body:path.startsWith('/api/job-cards') ? cards : path.includes('/operations') ? operations : [{id:7,name:'CD-6LX'}]};
+  },
+  erpRequest: async (method,path) => {
+    assert.equal(method,'GET');
+    calls.push({method,path});
+    return {code:200,body:{completions}};
+  },
+};
+let server = readFileSync(new URL('erp-entry.js',lib),'utf8');
+server = server.replace(/import \{ erpError, erpRequest \} from "\.\/erp";/,'const { erpError, erpRequest } = globalThis.__phase8Services;')
+  .replace(/import \{ getWorkspaceSkills \} from "\.\/workspace-skills";/,'const { getWorkspaceSkills } = globalThis.__phase8Services;')
+  .replace(/import \{ pdfErpMasterRequest \} from "\.\/pdf-erp-cache";/,'const { pdfErpMasterRequest } = globalThis.__phase8Services;')
+  .replace('from "./erp-mapping"',`from "${mappingUrl}"`);
+const api = await import(`data:text/javascript;base64,${Buffer.from(localImports(server)).toString('base64')}`);
+const fixture=JSON.parse(readFileSync(new URL('../fixtures/phase8-job-cards.json',import.meta.url))).cards;
+const B={jobNumber:397,jobCardNumber:397,jobName:'Pinwheel Book I Can Colour Princess',processType:'LAMINATION',selectedOperationId:8268,actualMachineId:7,quantity:850,unit:'sheets',workDate:'2026-09-28',createdAt:'2026-10-02'};
+
+test('FIX 2: real final verifier accepts JC identity without separate jobNumber, including name fallback', async () => {
+  cards=fixture;
+  assert.equal((await api.verifySelectedCard(B)).jobCardNumber,397);
+  assert.equal((await api.verifySelectedCard({...B,jobCardNumber:814})).jobCardNumber,814);
+  await assert.rejects(api.verifySelectedCard({...B,jobNumber:999}),/naam match nahi/);
+});
+test('FIX 5: real canonical validator blocks wrong PRINTING even when warnings were accepted', async () => {
+  cards=fixture;
+  operations=[{operationKey:8268,operationName:'PRINTING',machineName:'CD-6LX',pendingQty:50,unit:'sheets',status:'Pending'}];
+  await assert.rejects(api.assessCanonicalEntry({...B,warningAccepted:true}),/LAMINATION operation nahi hai.*PRINTING \(pending 50 sheets\)/);
+});
+test('FIX 3: real canonical verifier requires selected FY and scopes operations by load ID', async () => {
+  cards=[{id:1,jobCardNumber:397,date:'2025-06-01',title:B.jobName,operationMachineLoads:[{loadId:'old'}]},{id:2,jobCardNumber:397,date:'2026-06-01',title:B.jobName,operationMachineLoads:[{loadId:'new'}]}];
+  await assert.rejects(api.verifySelectedCard(B),/multiple FYs/);
+  const key=normalizeJobCard(cards[0]).cardKey;
+  const card=await api.verifySelectedCard({...B,jobCardKey:key});
+  operations=[{operationKey:1,operationName:'LAMINATION',loadId:'old',unit:'sheets',status:'Pending'},{operationKey:8268,operationName:'LAMINATION',loadId:'new',unit:'sheets',status:'Pending'}];
+  assert.equal((await api.liveSelection(B,card)).operation,undefined);
+  assert.deepEqual((await api.liveSelection({...B,selectedOperationId:1},card)).operations.map(op=>op.operationId),[1]);
+});
+test('Verify ERP still requires one exact completion with attempt ID, date, quantity and machine', async () => {
+  const entry={attemptId:'unique-attempt',payload:{operationId:8268,workDate:'2026-09-28',completedQty:850,actualMachineId:7}};
+  const completion={id:99,remarks:'Drive import unique-attempt',workDate:'2026-09-28T00:00:00Z',completedQty:850,actualMachineId:7};
+  completions=[completion];
+  assert.equal((await api.findSavedCompletion(entry)).id,99);
+  for (const changes of [{remarks:'different attempt'},{workDate:'2026-09-29'},{completedQty:849},{actualMachineId:45}]) {
+    completions=[{...completion,...changes}];
+    assert.equal(await api.findSavedCompletion(entry),null);
+  }
+  completions=[completion,{...completion,id:100}];
+  assert.equal(await api.findSavedCompletion(entry),null);
+  assert.ok(calls.every(call=>call.method==='GET'));
+});

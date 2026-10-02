@@ -2,6 +2,12 @@ const normalized = (value) => String(value || "").normalize("NFKC").toLocaleLowe
   .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
 
 export function locatePdfRow(items, entry, pageHeight) {
+  const top = Number(entry?.rowTopFraction);
+  const bottom = Number(entry?.rowBottomFraction);
+  if (entry?.rowTopFraction != null && entry?.rowBottomFraction != null
+    && top >= 0 && bottom <= 1 && bottom > top) {
+    return { y: Math.round(pageHeight * top), height: Math.max(28, Math.round(pageHeight * (bottom - top))), method: "extracted position" };
+  }
   const lines = [];
   for (const item of items || []) {
     if (!item.text?.trim() || !Number.isFinite(item.y)) continue;
@@ -26,12 +32,6 @@ export function locatePdfRow(items, entry, pageHeight) {
     if (score > (best?.score || 0)) best = { y: lines[index].y, score, exact: Boolean(hasJob && hasQty) };
   }
   if (best?.score >= 5) return { y: Math.max(0, best.y - 18), height: 38, method: best.exact ? "text match" : "text hint" };
-  const top = Number(entry?.rowTopFraction);
-  const bottom = Number(entry?.rowBottomFraction);
-  if (entry?.rowTopFraction != null && entry?.rowBottomFraction != null
-    && top >= 0 && bottom <= 1 && bottom > top) {
-    return { y: Math.round(pageHeight * top), height: Math.max(28, Math.round(pageHeight * (bottom - top))), method: "extracted position" };
-  }
   const rowNumber = Number(/\brow\s*(\d+)/i.exec(entry?.sourceRow || "")?.[1]) || 1;
   const fraction = shift === "night" ? 0.60 + (rowNumber - 1) * 0.07 : 0.13 + (rowNumber - 1) * 0.08;
   return { y: Math.round(pageHeight * Math.min(0.88, fraction)), height: Math.max(36, Math.round(pageHeight * 0.07)), method: "approximate" };

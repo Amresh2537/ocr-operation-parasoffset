@@ -6,7 +6,7 @@ import { locatePdfRow } from "../src/lib/pdf-row-location.mjs";
 import { nextAliasLearningState } from "../src/lib/machine-learning.mjs";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
-const data = JSON.parse(await readFile(new URL("../src/data/pre-extracted-production.json", import.meta.url)));
+const data = JSON.parse(await readFile(new URL("../fixtures/pdf-extraction/pre-extracted-production-legacy.json", import.meta.url)));
 const entries = data.documents.find((document) => document.fileName === "post press.pdf").entries;
 const day = entries.find((entry) => entry.sourceRow === "Page 1 Day Row 2");
 const night = entries.find((entry) => entry.sourceRow === "Page 1 Night Row 2");

@@ -1,4 +1,5 @@
 import { machineAliases as configuredAliases } from "../config/machine-aliases.mjs";
+import { rankOperationCandidates } from "./operation-matcher.mjs";
 
 export const normalizeMachine = (value) => String(value || "").normalize("NFKC").toLocaleLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
@@ -42,7 +43,8 @@ export function rankMachineCandidates(machines, sourceName, { machineAliases = "
     const names = aliasesFor(machine, machineAliases, learnedMachineAliases);
     const exact = term && names.includes(term);
     const score = exact ? 1 : Math.max(0, ...names.map((name) => similarity(term, name)));
-    const reason = exact ? term === normalizeMachine(machine.name) ? "ERP name" : "Verified alias" : "Name similarity";
+    const learned = (learnedMachineAliases || []).some(item => Number(item.machineId) === Number(machine.id) && normalizeMachine(item.sourceName) === term);
+    const reason = exact && learned ? "Saved reviewer correction" : exact ? term === normalizeMachine(machine.name) ? "ERP name" : "Verified alias" : "Name similarity";
     return { machine, score, reason };
   }).sort((a, b) => b.score - a.score || Number(a.machine.id) - Number(b.machine.id));
   const best = suggestions[0];
@@ -65,4 +67,15 @@ export function headerShift(rawText) {
   const header = String(rawText || "").split(/\|\s*(?:Section|Row):/i)[0];
   const match = header.match(/\b(Night|Day)\b/i);
   return match ? match[1].toLowerCase() === "night" ? "Night" : "Day" : null;
+}
+
+export function suggestProductionMachine(machines, source, operations = [], skills = {}) {
+  const header = rankMachineCandidates(machines, source.sourceMachineName, skills);
+  if (header.autoSelected) return { machine: header.autoSelected, source: header.suggestions[0]?.reason === "Saved reviewer correction" ? "learned" : "header alias" };
+  if (source.sourceMachineName) return { machine: null, source: null };
+  const matching = rankOperationCandidates(operations, { ...source, ...skills }).matchedOperations;
+  if (!matching.length) return { machine: null, source: null };
+  const resolved = matching.map(operation => machines.find(machine => Number(machine.id) === Number(operation.machineId)) || rankMachineCandidates(machines, operation.machineName, skills).autoSelected);
+  const ids = new Set(resolved.filter(Boolean).map(machine => machine.id));
+  return resolved.every(Boolean) && ids.size === 1 ? { machine: resolved[0], source: "unique" } : { machine: null, source: null };
 }

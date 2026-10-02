@@ -97,6 +97,7 @@ export function rankOperationCandidates(operations, source = {}) {
     group, pdfTerm, confidence, score: best?.score || 0,
     autoSelected: confidence === "high" && unique ? best.operation : null,
     suggestions: ranked.filter((item) => item.score > 0).slice(0, 3),
+    matchedOperations: ranked.filter((item) => item.score >= .9).map(item => item.operation),
     ambiguous: Boolean(best && !unique),
   };
 }

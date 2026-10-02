@@ -20,5 +20,8 @@ export function rowLocationKey(entry) {
 export function rowIdentity(entry) {
   const file = String(entry.fileId || entry.driveFileId || entry.fileName || "").trim();
   if (!file) throw new Error("File ID is required for row identity.");
+  if (entry.sectionLabel && Number.isInteger(Number(entry.circledNumber)) && Number(entry.circledNumber) > 0) {
+    return `${file}|${Number(entry.page) || 0}|${clean(entry.sectionLabel)}|${Number(entry.circledNumber)}`;
+  }
   return `${file}|${rowLocationKey(entry)}`;
 }

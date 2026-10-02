@@ -2,6 +2,7 @@ import "server-only";
 import { rankMachineCandidates, machineMismatchMessage, headerShift } from "./machine-matcher.mjs";
 import { operationMismatchMessage, rankOperationCandidates } from "./operation-matcher.mjs";
 import { rowLocationKey } from "./row-identity.mjs";
+import { referenceWarning } from "./production-reference.mjs";
 
 export function validId(value) {
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -26,13 +27,6 @@ function unitKey(value) {
   return key;
 }
 
-function referenceTokens(value) {
-  const text = String(value || "").toUpperCase();
-  const prefixed = text.match(/[A-Z]{2,}\s*-?\s*\d+[A-Z0-9-]*/g) || [];
-  const long = text.match(/[A-Z0-9]{5,}/g) || [];
-  return [...new Set(prefixed.concat(long).map((item) => item.replace(/[^A-Z0-9]/g, "")))];
-}
-
 export function mapCandidates(operations, machines) {
   return {
     operations: operations.filter((item) => validId(item.operationKey) && !["excluded", "completed"].includes(normalized(item.status))).map((item) => ({
@@ -41,6 +35,7 @@ export function mapCandidates(operations, machines) {
       operationName: String(item.operationName || item.type || ""),
       component: String(item.component || ""),
       machineName: String(item.machineName || ""),
+      machineId: validId(item.machineId) ? Number(item.machineId) : null,
       unit: String(item.unit || ""),
       pendingQty: item.pendingQty == null ? null : Number(item.pendingQty),
     })),
@@ -83,10 +78,8 @@ export function matchWarnings(source, operation, operations = [], skills = {}) {
     if (!selected || selected.score < 0.9) warnings.push(operationMismatchMessage(source, operations.length ? operations : [operation], operation, result));
   }
   if (!source.sourceMachineName) warnings.push("PDF machine is missing. Confirm the suggested ERP machine against the source page.");
-  const tokens = referenceTokens(source.reference).filter((token) => !/^SETNO?\d+$/.test(token));
-  const target = compact(`${operation.jobName || ""} ${operation.component || ""}`);
-  if (tokens.length && !tokens.some((token) => target.includes(token.toLowerCase()))) warnings.push(`PDF reference “${source.reference}” is not visible in ERP job “${operation.jobName || "?"}” / component “${operation.component || "?"}”. Confirm it as secondary evidence.`);
-  if (source.clientName && operation.partyName && compact(source.clientName) !== compact(operation.partyName)) warnings.push(`PDF party “${source.clientName}” differs from ERP party “${operation.partyName}”. Confirm the Job No. match.`);
+  const referenceCaution = referenceWarning(source.reference, operation.jobName, operation.component);
+  if (referenceCaution) warnings.push(referenceCaution);
   if (!validId(source.jobNumber)) warnings.push("The PDF Job No. is missing. Confirm the selected ERP Job Card manually using the Job Name and source page.");
   if (!Number.isFinite(operation.pendingQty)) return [...warnings, "ERP pending quantity is unavailable. Verify the quantity before continuing."];
   if (operation.pendingQty < source.quantity) {

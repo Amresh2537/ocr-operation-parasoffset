@@ -1,3 +1,4 @@
+import { normalizeJobText, normalizeJobCard, candidateMatch } from "./job-card-match.mjs";
 import { rankOperationCandidates } from "./operation-matcher.mjs";
 import { rankMachineCandidates } from "./machine-matcher.mjs";
 
@@ -17,11 +18,7 @@ function configuredAliasKey(value, aliases) {
 const JOB_NAME_NOISE = new Set(["job", "name", "title", "book", "the", "and", "many", "items", "part", "vol", "volume"]);
 
 function normalizedJobName(value) {
-  return String(value || "")
-    .normalize("NFKC")
-    .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+  return normalizeJobText(value);
 }
 
 function jobNameTokens(value) {
@@ -95,10 +92,8 @@ export function rankJobCardsByName(cards, { jobName, jobNameSearch, clientName }
   const sourceNames = [...new Set([jobNameSearch, jobName].map(normalizedJobName).filter((name) => name.length >= 3))];
   if (!sourceNames.length) return [];
   return cards.map((card) => {
-    const targetName = card.jobName || card.name || card.title || "";
-    const nameScore = Math.max(...sourceNames.map((source) => jobNameSimilarity(source, targetName)));
-    const clientScore = clientName ? jobNameSimilarity(clientName, card.clientName || card.client || card.customerName || "") : 0;
-    return { card, nameScore, score: Math.min(1, nameScore + (clientScore >= 0.75 ? 0.03 : 0)) };
+    const match = candidateMatch(normalizeJobCard(card), { jobName, jobNameSearch, clientName });
+    return { card, nameScore: match.score, score: match.score };
   }).sort((left, right) => right.score - left.score);
 }
 

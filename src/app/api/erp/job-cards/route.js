@@ -1,62 +1,32 @@
-import { erpError } from "@/lib/erp";
-import { cardField, validId } from "@/lib/erp-mapping";
-import { rankJobCardsByName } from "@/lib/production-auto-match";
-import { searchErpJobCardsByName } from "@/lib/erp-job-search";
+import { discoverJobCards, publicJobCard, cardConflictMessage } from "@/lib/job-card-match.mjs";
+import { validId } from "@/lib/erp-mapping";
 import { errorResponse } from "@/lib/http";
 import { pdfErpMasterRequest } from "@/lib/pdf-erp-cache";
+import { getWorkspaceSkills } from "@/lib/workspace-skills";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
-    const search = new URL(request.url).searchParams.get("search")?.trim() || "";
-    const sourceJobName = new URL(request.url).searchParams.get("jobName")?.trim() || "";
-    const sourceJobNameSearch = new URL(request.url).searchParams.get("jobNameSearch")?.trim() || "";
-    const clientName = new URL(request.url).searchParams.get("clientName")?.trim() || "";
-    const workDate = new URL(request.url).searchParams.get("workDate")?.trim() || "";
-    if (search.length < 2 || search.length > 100) throw new Error("Enter a PDF Job No. or Job Name.");
-    let rawCards;
-    let searchedTerms = [search];
-    if (validId(search)) {
-      const result = await pdfErpMasterRequest(`/api/job-cards?search=${encodeURIComponent(search)}`);
-      if (result.code !== 200 || !Array.isArray(result.body)) throw erpError(result, "ERP job-card search");
-      rawCards = result.body;
-    } else {
-      const result = await searchErpJobCardsByName({ jobName: sourceJobName || search, jobNameSearch: sourceJobNameSearch || search, workDate });
-      rawCards = result.cards;
-      searchedTerms = result.terms;
-      if (result.financialYear) searchedTerms = searchedTerms.map((term) => `${term} [FY ${result.financialYear.label}]`);
-    }
-    let cards = rawCards.filter((item) => item && validId(cardField(item, ["jobCardNumber", "jobCardNo", "id"]))).slice(0, 50).map((item) => ({
-      jobCardNumber: Number(cardField(item, ["jobCardNumber", "jobCardNo", "id"])),
-      jobNumber: String(cardField(item, ["jobNumber", "jobNo", "productionJobNumber"])),
-      clientName: String(cardField(item, ["clientName", "client", "customerName"])),
-      jobName: String(cardField(item, ["jobName", "name", "title"])),
-      poNumber: String(cardField(item, ["poNumber", "po", "purchaseOrder"])),
-      status: String(cardField(item, ["status"])),
-    }));
-    const ranked = !validId(search) ? rankJobCardsByName(cards, {
-      jobName: sourceJobName || search,
-      jobNameSearch: sourceJobNameSearch || search,
-      clientName,
-    }) : [];
-    if (ranked.length) cards = ranked.map((item) => item.card);
-    const closest = ranked[0]?.nameScore >= 0.8 ? ranked[0] : null;
-    const suggestedJobCardNumber = closest ? Number(cardField(closest.card, ["jobCardNumber", "jobCardNo", "id"])) : null;
-    if (suggestedJobCardNumber) {
-      cards.sort((left, right) => (right.jobCardNumber === suggestedJobCardNumber) - (left.jobCardNumber === suggestedJobCardNumber));
-    }
+    const params = new URL(request.url).searchParams;
+    const search = params.get("search")?.trim() || "";
+    if (!search || search.length > 1000) throw new Error("Enter a PDF Job No. or Job Name.");
+    const skills = await getWorkspaceSkills();
+    const source = Object.fromEntries(["jobName", "jobNameSearch", "clientName", "reference", "processType", "workDate"].map(key => [key, params.get(key) || ""]));
+    if (validId(search)) source.jobNumber = Number(search);
+    else source.jobName ||= search;
+    const result = await discoverJobCards({ ...source, ...skills }, pdfErpMasterRequest);
+    const conflicts = result.cards.filter(card => card.idMatch && card.nameConflict);
     return Response.json({
-      cards,
-      suggestedJobCardNumber,
-      jobNameMatchScore: closest ? Math.round(closest.score * 100) : null,
-      matchMethod: closest ? "text-similarity" : null,
-      matchReason: null,
-      autoSelected: Boolean(suggestedJobCardNumber),
-      aiSearchUsed: false,
-      aiNote: null,
-      searchedTerms,
+      cards: result.cards.map(publicJobCard),
+      suggestedJobCardNumber: result.suggested?.jobCardNumber || null,
+      suggestedJobCardKey: result.suggested?.cardKey || null,
+      jobNameMatchScore: result.suggested ? Math.round(result.suggested.score * 100) : null,
+      matchMethod: "token-text-matching",
+      matchReason: conflicts.map(card => cardConflictMessage(source, card)).join(" "),
+      autoSelected: result.autoSelected, needsReview: result.needsReview,
+      searchedTerms: result.terms,
     });
   } catch (error) { return errorResponse(error, 400); }
 }
