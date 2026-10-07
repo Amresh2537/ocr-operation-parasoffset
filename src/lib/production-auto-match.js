@@ -1,3 +1,4 @@
+import { applyProductionPolicy, laminationSource } from "./production-policy.mjs";
 import { normalizeJobText, normalizeJobCard, candidateMatch } from "./job-card-match.mjs";
 import { rankOperationCandidates } from "./operation-matcher.mjs";
 import { rankMachineCandidates } from "./machine-matcher.mjs";
@@ -134,6 +135,9 @@ export function repairExtractedJobName(entry) {
 }
 
 export function repairExtractedProcess(entry) {
+  entry = applyProductionPolicy(entry);
+  if (laminationSource(entry)) return entry;
+  if (entry.operationExplicit === false) return { ...entry, processHint: entry.processType || null, processType: null, sourceOperationMissing: true };
   const header = String(entry.rawText || "").split(/\|\s*(?:Section|Row):/i)[0];
   const evidence = `${header} ${entry.sourceMachineName || ""}`.toLocaleLowerCase();
   const explicitProcesses = [
@@ -142,8 +146,9 @@ export function repairExtractedProcess(entry) {
     [/thread\s*sew(?:ing)?/u, "THREAD SEWING"],
     [/saddle\s*stitch(?:ing)?/u, "SADDLE STITCHING"],
     [/die\s*cut(?:ting)?/u, "DIE CUTTING"],
+    [/scodix/u, "SCODIX UV"],
     [/spot\s*u\.?v\.?/u, "SPOT UV"],
-    [/lamination/u, "LAMINATION"],
+    [/lamination/u, "AUTO LAMINATION"],
     [/corrugation/u, "CORRUGATION"],
     [/foiling/u, "FOILING"],
     [/folding/u, "FOLDING"],

@@ -1,21 +1,31 @@
+import { sourceReviewIssue, reviewSourceProblems } from '@/lib/review-flow.mjs';
+import { applyProductionPolicy } from '@/lib/production-policy.mjs';
+import { rowIssues, stampResolutions, resolutionSnapshot } from '@/lib/review-issues.mjs';
+import { userNameForAudit } from '@/lib/saved-user-display.mjs';
+import { createPrevalidation } from "@/lib/save-prevalidation.mjs";
+import { machineSelectionReview } from "@/lib/machine-review.mjs";
+import { sourceWarnings } from "@/lib/source-warnings.mjs";
+import { duplicateMessage, findMongoDuplicate } from "@/lib/production-duplicate.mjs";
+import { sourceOperationMissing } from "@/lib/source-operation.mjs";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { database } from "@/lib/mongodb";
 import { errorResponse } from "@/lib/http";
-import { assessCanonicalEntry } from "@/lib/erp-entry";
+import { assessCanonicalEntry, verifySelectedCard } from "@/lib/erp-entry";
 import { semanticKey } from "@/lib/erp-mapping";
 import { requireErpSession } from "@/lib/erp";
-import { rankOperationCandidates } from "@/lib/operation-matcher.mjs";
-import { learnOperationCorrection, learnMachineCorrection } from "@/lib/workspace-skills";
 import { headerShift } from "@/lib/machine-matcher.mjs";
 import { jobNumberFromText } from "@/lib/production-auto-match";
 import { rowIdentity } from "@/lib/row-identity.mjs";
 import { createStepTimer } from "@/lib/step-timing.mjs";
+import { confirmReviewerCorrections } from "@/lib/learned-rules-store";
 
 export const runtime = "nodejs";
 
 const nullableText = z.string().max(1000).nullable();
 const bodySchema = z.object({
+  deferSaveWarnings: z.boolean().default(false),
+  resolutions: z.array(z.object({ code: z.string().max(2000), remark: z.string().max(1000), confirmed: z.boolean(), action: z.string().max(40).optional(), override: z.boolean().optional() })).max(100).default([]),
   jobNumber: z.number().int().positive().nullable(),
   jobCardNumber: z.number().int().positive(),
   jobCardKey: z.string().max(1000).optional(),
@@ -37,6 +47,8 @@ const bodySchema = z.object({
   actualMachineId: z.number().int().positive(),
   remarks: z.string().trim().min(1).max(4000),
   reviewNote: z.string().trim().min(8).max(1000),
+  conflictResolutionNote: z.string().trim().max(1000).default(""),
+  jobNumberMatchConfirmed: z.boolean().default(false),
   warningAccepted: z.boolean().default(false),
 });
 
@@ -55,46 +67,46 @@ export async function POST(request, { params }) {
     objectId = new ObjectId(id);
     entry = await db.collection("entries").findOne({ _id: objectId });
     if (!entry) throw new Error("Extracted entry not found.");
-    if (entry.attemptId || ["SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
-    const { reviewNote, warningAccepted, ...editable } = input;
+    if (["QUEUED", "RUNNING"].includes(entry.saveQueue?.status) || entry.attemptId || ["SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
+    const { deferSaveWarnings, resolutions, reviewNote, warningAccepted, jobNumberMatchConfirmed, conflictResolutionNote, ...editable } = input;
     const visibleJobNumber = jobNumberFromText(entry.rawText);
     if (visibleJobNumber && Number(editable.jobNumber) !== visibleJobNumber) throw new Error(`PDF row says Job No. ${visibleJobNumber}, but selected PDF Job No. is ${editable.jobNumber || "missing"}. Correct the row before matching ERP.`);
     // Only schema-approved review fields belong in the canonical ERP payload.
     // Spreading the stored entry here also copied workflow fields such as
     // pendingWarnings into $set while the update below was unsetting them.
-    const { canonical, warnings: liveWarnings } = await assessCanonicalEntry({ ...editable, page: entry.page, sourceRow: entry.sourceRow, rawText: entry.rawText, dateNeedsConfirmation: entry.dateNeedsConfirmation, dateSourceText: entry.dateSourceText, createdAt: entry.createdAt, shift: editable.shift || headerShift(entry.rawText), manualMachineCorrection: true });
+    const actor = { id: session.user.userId, name: await userNameForAudit(db, session.user) };
+    const sourceForIssues = applyProductionPolicy({ ...entry, ...editable, shift: editable.shift || headerShift(entry.rawText), shiftConfirmedByReviewer: true });
+    if (!Number(editable.jobNumber) && resolutions.some(value => value.code === 'job_no_missing' && value.action === 'confirm_by_name')) {
+      const selected = await verifySelectedCard(sourceForIssues, { fresh: true });
+      editable.jobCardKey = selected.cardKey;
+      sourceForIssues.jobCardKey = selected.cardKey;
+    }
+    const initialIssues = rowIssues(sourceForIssues).filter(problem => problem.code === "job_no_missing");
+    const preliminary = stampResolutions(initialIssues, resolutions, sourceForIssues, actor);
+    const { canonical, warnings: liveWarnings, selectedCard } = await assessCanonicalEntry({ ...editable, issueResolutions: preliminary, fileName: entry.fileName, sourceGroup: entry.sourceGroup, sourceParty: entry.sourceParty || entry.originalSource?.clientName || entry.clientName, originalSource: entry.originalSource, extractedQuantity: entry.extractedQuantity, page: entry.page, sourceRow: entry.sourceRow, rawText: entry.rawText, rawHeaderText: entry.rawHeaderText, shiftConfirmedByReviewer: true, dateNeedsConfirmation: entry.dateNeedsConfirmation, dateSourceText: entry.dateSourceText, createdAt: entry.createdAt, shift: sourceForIssues.shift, sourceOperationMissing: sourceOperationMissing(entry), operationConfirmedByReviewer: true }, { manualMachineCorrection: true, freshOperations: true, confirmJobNumberMatch: jobNumberMatchConfirmed, conflictResolutionNote });
     const { manualMachineCorrection, ...candidate } = canonical;
     timer.mark("erp-read-and-validate");
-    const sameSubmission = await db.collection("entries").findOne({
+    const sameSubmission = findMongoDuplicate(await db.collection("entries").find({
       _id: { $ne: objectId },
-      fileId: { $ne: entry.fileId },
       jobCardNumber: candidate.jobCardNumber,
       selectedOperationId: candidate.selectedOperationId,
-      actualMachineId: candidate.actualMachineId,
+      quantity: candidate.quantity,
       workDate: candidate.workDate,
       status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"] },
-    });
-    if (sameSubmission) throw new Error("This same document has already been submitted for this date, machine, operation and job.");
+    }).toArray(), candidate);
+    if (sameSubmission) throw new Error(duplicateMessage(sameSubmission, candidate));
     const duplicate = await db.collection("entries").findOne({
       _id: { $ne: objectId },
-      status: { $nin: ["REJECTED", "SUPERSEDED"] },
+      status: { $nin: ["REJECTED", "SUPERSEDED", "TRIAL_SAVED"] },
       semanticKey: semanticKey(candidate),
     });
     if (duplicate) throw new Error("Possible duplicate production row already exists in the import queue.");
-    const otherDate = await db.collection("entries").findOne({
-      _id: { $ne: objectId },
-      jobCardNumber: candidate.jobCardNumber,
-      selectedOperationId: candidate.selectedOperationId,
-      actualMachineId: candidate.actualMachineId,
-      workDate: { $ne: candidate.workDate },
-      status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"] },
-    });
-    const warnings = [...liveWarnings];
-    if (otherDate) warnings.push(`The same job, machine and operation was also entered on ${otherDate.workDate || "another date"}.`);
-    if (warnings.length && !warningAccepted) {
+    const warnings = [...new Set([...liveWarnings, ...sourceWarnings(entry)])];
+
+    if (warnings.length && !warningAccepted && !deferSaveWarnings) {
       await db.collection("entries").updateOne(
-        { _id: objectId, attemptId: { $exists: false } },
-        { $set: { pendingWarnings: warnings, updatedAt: new Date() }, $unset: { lastValidationError: "", lastValidationAt: "" } },
+        { _id: objectId, updatedAt: entry.updatedAt, "saveQueue.status": { $nin: ["QUEUED", "RUNNING"] }, attemptId: { $exists: false } },
+        { $set: { pendingWarnings: warnings, updatedAt: new Date() }, $unset: { groupConfirmation: "", groupReviewHolds: "", lastValidationError: "", lastValidationAt: "", lastValidationReasonCode: "" } },
       );
       timer.mark("warning-confirmation");
       timer.finish();
@@ -105,47 +117,25 @@ export async function POST(request, { params }) {
       }, { status: 409 });
     }
     const now = new Date();
+    const problems = reviewSourceProblems(entry, { ...entry, ...candidate }, { card: selectedCard, warnings });
+    const issueResolutions = stampResolutions(deferSaveWarnings ? problems.filter(sourceReviewIssue) : problems, resolutions, candidate, actor, now);
     const updated = await db.collection("entries").updateOne(
-      { _id: objectId, attemptId: { $exists: false } },
-      { $set: { ...candidate, semanticKey: semanticKey(candidate), reviewed: true, reviewNote, acceptedWarnings: warnings, warningAcceptedAt: warnings.length ? now : null, status: "MATCHED", error: null, updatedAt: now }, $unset: { lastValidationError: "", lastValidationAt: "", pendingWarnings: "" }, $push: { events: { at: now, status: "MATCHED", message: warnings.length ? `Source matched after reviewer accepted ${warnings.length} caution(s).` : "Source reviewed and live ERP mapping validated." } } },
+      { _id: objectId, updatedAt: entry.updatedAt, "saveQueue.status": { $nin: ["QUEUED", "RUNNING"] }, attemptId: { $exists: false } },
+      { $set: { ...candidate, issueResolutions, sourceReviewApproval: deferSaveWarnings ? { reviewer: String(actor.id), snapshot: resolutionSnapshot(candidate), at: now } : null, savePrevalidation: createPrevalidation(candidate, selectedCard, warnings, session.user.userId, now), semanticKey: semanticKey(candidate), reviewed: true, reviewNote, jobIdentityResolution: candidate.jobIdentityConflict ? { conflict: candidate.jobIdentityConflict, note: conflictResolutionNote, resolvedBy: String(session.user.userId), resolvedAt: now } : null, jobNumberMatchReview: candidate.jobNumberMatchRequired ? { sourceJobNumber: candidate.jobNumber, jobCardNumber: candidate.jobCardNumber, jobCardKey: candidate.jobCardKey, confirmedBy: String(session.user.userId), confirmedAt: now } : null, machineSelectionReview: machineSelectionReview(candidate, session.user.userId, reviewNote, now), matchEvidence: { sourceJobNumber: editable.jobNumber, sourceJobName: editable.jobName, selectedJobCardNumber: candidate.jobCardNumber, method: "manual_source_review", reviewedBy: String(session.user.userId), at: now }, acceptedWarnings: deferSaveWarnings ? [] : warnings, warningAcceptedAt: !deferSaveWarnings && warnings.length ? now : null, status: "MATCHED", error: null, updatedAt: now }, $unset: { groupConfirmation: "", groupReviewHolds: "", lastValidationError: "", lastValidationAt: "", lastValidationReasonCode: "", pendingWarnings: "", duplicateBlockedReason: "", duplicateBlockedAt: "" }, $push: { resolutionHistory: { $each: issueResolutions }, events: { at: now, status: "MATCHED", message: warnings.length ? `Source matched after reviewer accepted ${warnings.length} caution(s).` : "Source reviewed and live ERP mapping validated." } } },
     );
     if (!updated.modifiedCount) throw new Error("Entry changed while it was being reviewed. Refresh and try again.");
     timer.mark("duplicate-check-and-match");
     let learningMessage = "";
-    if (candidate.processType && candidate.operationName && warningAccepted) {
-      const match = rankOperationCandidates([{ operationId: candidate.selectedOperationId, operationName: candidate.operationName }], {
-        filename: entry.fileName, processType: candidate.processType,
-      });
-      if (match.score < 0.9) {
-        try {
-          const learning = await learnOperationCorrection({ processType: candidate.processType, fileName: entry.fileName, erpName: candidate.operationName, rowId: rowIdentity(entry), session });
-          learningMessage = learning.active ? " Operation alias activated after two distinct row confirmations." : " Operation correction recorded (1 of 2 distinct rows); alias is not active yet.";
-        } catch {
-          learningMessage = " The row was matched, but the operation correction could not be saved for future reviews.";
-        }
-      }
-    }
-    if (candidate.sourceMachineName && candidate.actualMachineId && Number(entry.actualMachineId || entry.autoReadiness?.suggestedMachineId) !== Number(candidate.actualMachineId)) {
-      try {
-        const learning = await learnMachineCorrection({ sourceName: candidate.sourceMachineName, machineId: candidate.actualMachineId, rowId: rowIdentity(entry), session });
-        if (learning.active) {
-          await db.collection("entries").updateMany({ fileId: entry.fileId, page: entry.page, sourceMachineName: candidate.sourceMachineName, status: "PENDING_REVIEW", attemptId: { $exists: false } }, {
-            $unset: { autoReadiness: "" }, $set: { updatedAt: new Date() },
-          });
-        }
-        learningMessage += learning.active ? " Machine alias activated after two distinct row confirmations." : " Machine correction recorded (1 of 2 distinct rows); alias is not active yet.";
-      } catch {
-        learningMessage += " The row was matched, but the machine correction could not be saved for future reviews.";
-      }
-    }
+    try { await confirmReviewerCorrections({ entry, candidate, selectedCard, session, rowId: rowIdentity(entry) }); }
+    catch { learningMessage = " Rule learning could not be saved; the matched row is unchanged."; }
     timer.finish();
     return Response.json({ message: `The PDF row was matched with ERP and is ready to save.${learningMessage}` });
   } catch (error) {
     timer?.finish();
     if (db && objectId && entry && !entry.attemptId && entry.status !== "DUPLICATE") {
       await db.collection("entries").updateOne(
-        { _id: objectId, attemptId: { $exists: false } },
-        { $set: { lastValidationError: String(error.message || error).slice(0, 500), lastValidationAt: new Date(), updatedAt: new Date() } },
+        { _id: objectId, updatedAt: entry.updatedAt, "saveQueue.status": { $nin: ["QUEUED", "RUNNING"] }, attemptId: { $exists: false } },
+        { $set: { lastValidationReasonCode: error.reasonCode || "validation_failed", lastValidationError: String(error.message || error).slice(0, 500), lastValidationAt: new Date(), updatedAt: new Date() } },
       );
     }
     return errorResponse(error, 400);

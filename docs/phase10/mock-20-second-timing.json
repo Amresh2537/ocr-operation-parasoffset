@@ -1,0 +1,47 @@
+{
+  "environment": "in-process mock ERP and mock Mongo collections; measured wall clock",
+  "ui": "unverified",
+  "totalMs": 20009,
+  "stages": [
+    {
+      "step": "api-auth",
+      "ms": 0
+    },
+    {
+      "step": "load-entry",
+      "ms": 0
+    },
+    {
+      "step": "erp-master-validation",
+      "ms": 8003
+    },
+    {
+      "step": "duplicate-check",
+      "ms": 2002
+    },
+    {
+      "step": "write-intent",
+      "ms": 0
+    },
+    {
+      "step": "erp-write",
+      "ms": 6501
+    },
+    {
+      "step": "database-response-status",
+      "ms": 0
+    },
+    {
+      "step": "erp-readback",
+      "ms": 3502
+    },
+    {
+      "step": "database-final-status",
+      "ms": 1
+    },
+    {
+      "step": "database-audit-finalize",
+      "ms": 0
+    }
+  ]
+}

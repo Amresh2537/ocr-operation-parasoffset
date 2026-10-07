@@ -1,0 +1,81 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { renderToStaticMarkup } from 'react-dom/server';
+const require = createRequire(import.meta.url), root = new URL('../', import.meta.url);
+const { transform, loadBindings } = require('next/dist/build/swc'); await loadBindings();
+let active;
+globalThis.__groupAiUiHooks = { useState: initial => active.useState(initial), useEffect: () => {} };
+async function component(path) {
+  const source = readFileSync(new URL(path, root), 'utf8').replace("import { useEffect, useState } from 'react';", 'const { useEffect, useState } = globalThis.__groupAiUiHooks;').replace(/from '(@\/[^']+)'/g, (_, path) => `from '${new URL(`src/${path.slice(2)}`, root)}'`);
+  const result = await transform(source, { filename: 'group-ai.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
+  const compiled = result.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
+  return (await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)).default;
+}
+const Panel = await component('src/components/GroupAiSuggestions.js');
+const Review = await component('src/components/GroupReview.js');
+const originalFetch = globalThis.fetch; after(() => { globalThis.fetch = originalFetch; });
+const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
+const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+function harness(Component, props) {
+  const state = []; let index = 0;
+  const context = { useState(initial) { const key = index++; if (!(key in state)) state[key] = typeof initial === 'function' ? initial() : initial; return [state[key], update => { state[key] = typeof update === 'function' ? update(state[key]) : update; }]; } };
+  return { state, props, render() { active = context; index = 0; return Component(props); } };
+}
+const config = { enabled: true, threshold: 95, dailyLimit: 20, cacheHours: 24 };
+test('AI off and an open editor prevent paid UI calls; unavailable AI leaves manual review usable', async () => {
+  const h = harness(Panel, { groupKey: 'group', editing: false, onSuggestions: () => { throw Error('Must not apply'); } });
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return Response.json({ status: 'UNAVAILABLE', message: 'Continue manual ERP review' }); };
+  h.render(); h.state[0] = { config, admin: false };
+  nodes(h.render()).find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: false } });
+  let button = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Get AI suggestions');
+  assert.equal(button.props.disabled, true); await button.props.onClick(); assert.equal(calls, 0);
+  nodes(h.render()).find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } });
+  h.props.editing = true;
+  button = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Get AI suggestions'); await button.props.onClick(); assert.equal(calls, 0);
+  h.props.editing = false; await nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Get AI suggestions').props.onClick();
+  assert.equal(calls, 1); assert.ok(renderToStaticMarkup(h.render()).includes('Continue manual ERP review'));
+});
+
+test('every displayed suggestion has confidence/reason/AI label; use suggestion is a review prefill only', async () => {
+  const applied = []; const h = harness(Panel, { groupKey: 'group', editing: false, onSuggestions: value => applied.push(value) });
+  h.render(); h.state[0] = { config, admin: false };
+  globalThis.fetch = async () => Response.json({ status: 'READY', cacheKey: 'cached', cached: true, jobCards: [{ cardKey: 'jc1182', jobCardNumber: 1182, name: 'Clinical Cases', clientName: 'Publisher', confidence: 60, reason: 'Name and client evidence', label: 'AI suggested', autoSelected: false }], summary: { text: 'Reviewer must confirm the Job Card.', confidence: 80, reason: 'Group pending', label: 'AI suggested' }, operation: null, machine: null, party: null, rejection: null, hardStops: ['Job No missing'], autoSelection: {} });
+  await nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Get AI suggestions').props.onClick();
+  const html = renderToStaticMarkup(h.render());
+  for (const value of ['AI suggested', '60%', 'Name and client evidence', 'Job No missing', 'Use suggestion for review']) assert.ok(html.includes(value), value);
+  assert.deepEqual(applied[0].autoSelection, {});
+  nodes(h.render()).find(node => node.props?.item?.cardKey === 'jc1182').props.onChoose();
+  assert.equal(applied[1].reviewSelection.jobCardNumber, 1182);
+  assert.deepEqual(applied[1].autoSelection, {});
+});
+
+test('auto-selected group fields are editable and never confirm themselves', async () => {
+  let confirmation;
+  const h = harness(Review, { rows: [{ id: 'row', jobNumber: 1182, jobName: 'Clinical Cases', quantity: 10, fileName: 'printing.pdf', reviewSnapshot: 'hash' }], initialSelection: { jobCardNumber: 1182, jobCardKey: 'jc1182', selectedOperationId: 10, actualMachineId: 7 }, suggestions: { jobCards: [{ autoSelected: true, jobCardNumber: 1182 }], operation: { autoSelected: true, operationId: 10 }, machine: { autoSelected: true, machineId: 7 } }, onConfirm: async body => { confirmation = body; return {}; } });
+  h.render(); h.state[0] = true; h.state[3] = { card: { cardKey: 'jc1182', jobCardNumber: 1182 }, operations: [{ operationId: 10, operationName: 'PRINTING' }, { operationId: 11, operationName: 'PRINTING COVER' }], machines: [{ id: 7, name: 'CD-6LX' }] };
+  let button = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Confirm group');
+  assert.equal(button.props.disabled, true); assert.equal(confirmation, undefined);
+  assert.ok(renderToStaticMarkup(h.render()).includes('auto-selected'));
+  nodes(h.render()).find(node => node.type === 'select' && node.props.value === '10').props.onChange({ target: { value: '11' } });
+  const remark = nodes(nodes(h.render()).find(node => node.type === 'label' && text(node).startsWith('Review remark'))).find(node => node.type === 'input');
+  remark.props.onChange({ target: { value: 'Reviewer checked the source' } });
+  nodes(h.render()).find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } });
+  button = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Confirm group');
+  assert.equal(button.props.disabled, false); await button.props.onClick();
+  assert.equal(confirmation.selectedOperationId, 11); assert.equal(confirmation.confirmed, true);
+});
+
+
+test('group JC change resets operation and machine through the shared selection state', () => {
+ const h = harness(Review, { rows: [{ id: 'row', jobNumber: 60, jobName: 'Smart Scholars', quantity: 10, fileName: 'binding (4).pdf', reviewSnapshot: 'hash' }], initialSelection: { jobCardNumber: 60, jobCardKey: 'jc60', selectedOperationId: 3183, actualMachineId: 7 }, onConfirm: async () => {} });
+ h.render(); h.state[0] = true;
+ nodes(h.render()).find(node => node.type === 'input' && node.props.type === 'number').props.onChange({ target: { value: '61' } });
+ const tree = h.render();
+ assert.equal(nodes(tree).find(node => node.type === 'input' && node.props.type === 'number').props.value, '61');
+ for (const select of nodes(tree).filter(node => node.type === 'select')) assert.equal(select.props.value, '');
+ assert.equal(nodes(tree).find(node => node.type === 'button' && text(node) === 'Confirm group').props.disabled, true);
+});

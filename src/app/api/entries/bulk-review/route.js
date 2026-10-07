@@ -1,3 +1,5 @@
+import { createPrevalidation } from "@/lib/save-prevalidation.mjs";
+import { productionDuplicateKey, duplicateMessage, findMongoDuplicate } from "@/lib/production-duplicate.mjs";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { database } from "@/lib/mongodb";
@@ -27,14 +29,16 @@ export async function POST(request) {
       try {
         const reason = row ? bulkReviewEligibility(row) : "Row not found.";
         if (reason) throw new Error(reason);
-        const { canonical, warnings } = await assessCanonicalEntry(bulkReviewSource(row));
+        const { canonical, warnings, selectedCard } = await assessCanonicalEntry(bulkReviewSource(row), { freshOperations: true });
         timer.mark("erp-read-and-validate");
         if (warnings.length) throw new Error(warnings.join("; "));
-        const key = semanticKey(canonical);
-        if (acceptedKeys.has(key) || await db.collection("entries").findOne({ _id: { $ne: row._id }, semanticKey: key, status: { $nin: ["REJECTED", "SUPERSEDED"] } })) throw new Error("Duplicate production row already exists in this batch or queue.");
+        const key = productionDuplicateKey(canonical);
+        const duplicate = findMongoDuplicate(await db.collection("entries").find({ _id: { $ne: row._id }, jobCardNumber: canonical.jobCardNumber, selectedOperationId: canonical.selectedOperationId, quantity: canonical.quantity, workDate: canonical.workDate, status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED", "ERP_REJECTED"] } }).toArray(), canonical);
+        if (duplicate) throw new Error(duplicateMessage(duplicate, canonical));
+        if (acceptedKeys.has(key) || await db.collection("entries").findOne({ _id: { $ne: row._id }, semanticKey: semanticKey(canonical), status: { $nin: ["REJECTED", "SUPERSEDED", "TRIAL_SAVED"] } })) throw new Error("Duplicate production row already exists in this batch or queue.");
         const now = new Date();
         const updated = await db.collection("entries").updateOne({ _id: row._id, status: "PENDING_REVIEW", attemptId: { $exists: false } }, {
-          $set: { ...canonical, semanticKey: key, reviewed: true, reviewedBy: String(session.user.userId), reviewNote, acceptedWarnings: [], status: "MATCHED", updatedAt: now },
+          $set: { ...canonical, savePrevalidation: createPrevalidation(canonical, selectedCard, warnings, session.user.userId, now), semanticKey: semanticKey(canonical), reviewed: true, reviewedBy: String(session.user.userId), reviewNote, acceptedWarnings: [], status: "MATCHED", updatedAt: now },
           $push: { events: { at: now, status: "MATCHED", message: "Reviewer approved source and live ERP mapping in bulk review." } },
         });
         if (!updated.modifiedCount) throw new Error("Row changed while being approved. Refresh and try again.");

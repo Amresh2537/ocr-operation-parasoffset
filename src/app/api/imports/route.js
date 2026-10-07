@@ -1,3 +1,6 @@
+import { resolveSavedUserRows } from "@/lib/saved-user-display.mjs";
+import { pdfErpMasterRequest } from "@/lib/pdf-erp-cache";
+import { withLearnedSuggestions } from "@/lib/learned-rules.mjs";
 import { getAiPublicState } from "@/lib/ai-settings";
 import { database } from "@/lib/mongodb";
 import { publicConfig } from "@/lib/config";
@@ -11,7 +14,8 @@ import { rowIdentity } from "@/lib/row-identity.mjs";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request) {
+  const includeEntries = !request || new URL(request.url).searchParams.get("entries") !== "none";
   const session = await erpSession();
   if (!session) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
   const configured = publicConfig();
@@ -28,20 +32,22 @@ export async function GET() {
     configured.model = ai.model;
     const db = await database();
     await recoverStaleExtractions(db);
-    const [files, entries, grouped, skills] = await Promise.all([
-      db.collection("files").find({}).sort({ updatedAt: -1 }).limit(60).toArray(),
+    const [files, entries, grouped, skills, rules] = await Promise.all([
+      db.collection("files").find({}).sort({ updatedAt: -1 }).toArray(),
       // A supplied multi-process register set can contain 150+ physical rows.
       // Return the complete review batch so readiness progress and filters are accurate.
-      db.collection("entries").find({}).sort({ createdAt: -1 }).limit(250).toArray(),
+      includeEntries ? db.collection("entries").find({}).sort({ createdAt: -1 }).toArray() : Promise.resolve([]),
       db.collection("files").aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]).toArray(),
       getWorkspaceSkills(),
+      db.collection("learned_rules").find({ active: true }).toArray(),
     ]);
+    const namedEntries = await resolveSavedUserRows(entries, { db, sessionUser: session.user, readOperation: pdfErpMasterRequest });
     const counts = Object.fromEntries(grouped.map((row) => [row._id, row.count]));
     return Response.json({
       configured: { ...configured, maxExtractionAttempts: MAX_EXTRACTION_ATTEMPTS },
       skills,
       files: files.map(({ _id, ...file }) => ({ id: _id.toString(), ...file })),
-      entries: entries.map(({ _id, fileId, ...entry }) => ({ id: _id.toString(), fileId: fileId.toString(), ...entry, rowId: entry.rowId || rowIdentity({ ...entry, fileId }) })),
+      entries: namedEntries.map(entry => withLearnedSuggestions(entry, rules)).map(({ _id, fileId, ...entry }) => ({ id: _id.toString(), fileId: fileId.toString(), ...entry, rowId: entry.rowId || rowIdentity({ ...entry, fileId }) })),
       stats: { queued: counts.QUEUED || 0, extracting: counts.EXTRACTING || 0, extracted: counts.EXTRACTED || 0, duplicate: counts.DUPLICATE || 0, failed: counts.FAILED || 0 },
     });
   } catch (error) { return errorResponse(error); }

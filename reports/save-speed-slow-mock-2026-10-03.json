@@ -1,0 +1,261 @@
+{
+  "environment": "In-memory Mongo and injected ERP only. No env file loaded, no network.",
+  "liveTiming": "unverified",
+  "browserEndToEnd": "unverified",
+  "stageNote": "Parallel validation and duplicate detail durations overlap. Queue wait excluded from ERP attempt total.",
+  "profiles": [
+    {
+      "scenario": "verified",
+      "acceptanceMs": 3,
+      "configuredMockDelayMs": {
+        "freshCard": 1500,
+        "freshOperationAndDuplicates": 2000,
+        "write": 6500,
+        "readback": 3500
+      },
+      "timings": {
+        "validationMs": 2002,
+        "duplicateLookupMs": 2001,
+        "writeMs": 6501,
+        "readbackMs": 3503,
+        "totalMs": 12011,
+        "scope": "Through outcome persistence; excludes this final timing-audit update. Parallel stage durations overlap.",
+        "stages": [
+          {
+            "step": "api-auth",
+            "ms": 0
+          },
+          {
+            "step": "load-entry",
+            "ms": 0
+          },
+          {
+            "step": "erp-master-validation",
+            "ms": 2003
+          },
+          {
+            "step": "duplicate-check",
+            "ms": 0
+          },
+          {
+            "step": "write-intent",
+            "ms": 1
+          },
+          {
+            "step": "erp-write",
+            "ms": 6502
+          },
+          {
+            "step": "erp-readback",
+            "ms": 3504
+          },
+          {
+            "step": "database-final-status",
+            "ms": 1
+          }
+        ],
+        "calls": [
+          {
+            "step": "db-audit-start",
+            "ms": 0
+          },
+          {
+            "step": "db-load-entry",
+            "ms": 0
+          },
+          {
+            "step": "db-date-duplicate",
+            "ms": 0
+          },
+          {
+            "step": "erp-jobcard-fresh-state",
+            "ms": 1503
+          },
+          {
+            "step": "erp-duplicate-detail",
+            "ms": 2001
+          },
+          {
+            "step": "erp-canonical-validation",
+            "ms": 2002
+          },
+          {
+            "step": "erp-completion-write",
+            "ms": 6501
+          },
+          {
+            "step": "erp-readback",
+            "ms": 3503
+          },
+          {
+            "step": "db-verified-save",
+            "ms": 0
+          }
+        ]
+      },
+      "outcome": "SAVED"
+    },
+    {
+      "scenario": "timeout",
+      "acceptanceMs": 1,
+      "configuredMockDelayMs": {
+        "freshCard": 1500,
+        "freshOperationAndDuplicates": 2000,
+        "write": 6500,
+        "readback": 3500
+      },
+      "timings": {
+        "validationMs": 2003,
+        "duplicateLookupMs": 2002,
+        "writeMs": 6502,
+        "readbackMs": 0,
+        "totalMs": 8507,
+        "scope": "Through outcome persistence; excludes this final timing-audit update. Parallel stage durations overlap.",
+        "stages": [
+          {
+            "step": "api-auth",
+            "ms": 0
+          },
+          {
+            "step": "load-entry",
+            "ms": 0
+          },
+          {
+            "step": "erp-master-validation",
+            "ms": 2004
+          },
+          {
+            "step": "duplicate-check",
+            "ms": 0
+          },
+          {
+            "step": "write-intent",
+            "ms": 0
+          },
+          {
+            "step": "erp-write",
+            "ms": 6502
+          },
+          {
+            "step": "database-error-status",
+            "ms": 1
+          }
+        ],
+        "calls": [
+          {
+            "step": "db-audit-start",
+            "ms": 0
+          },
+          {
+            "step": "db-load-entry",
+            "ms": 0
+          },
+          {
+            "step": "db-date-duplicate",
+            "ms": 0
+          },
+          {
+            "step": "erp-jobcard-fresh-state",
+            "ms": 1502
+          },
+          {
+            "step": "erp-duplicate-detail",
+            "ms": 2002
+          },
+          {
+            "step": "erp-canonical-validation",
+            "ms": 2003
+          },
+          {
+            "step": "erp-completion-write",
+            "ms": 6502
+          }
+        ]
+      },
+      "outcome": "VERIFICATION_REQUIRED"
+    },
+    {
+      "scenario": "no-readback",
+      "acceptanceMs": 1,
+      "configuredMockDelayMs": {
+        "freshCard": 1500,
+        "freshOperationAndDuplicates": 2000,
+        "write": 6500,
+        "readback": 3500
+      },
+      "timings": {
+        "validationMs": 2002,
+        "duplicateLookupMs": 2001,
+        "writeMs": 6502,
+        "readbackMs": 3501,
+        "totalMs": 12008,
+        "scope": "Through outcome persistence; excludes this final timing-audit update. Parallel stage durations overlap.",
+        "stages": [
+          {
+            "step": "api-auth",
+            "ms": 0
+          },
+          {
+            "step": "load-entry",
+            "ms": 0
+          },
+          {
+            "step": "erp-master-validation",
+            "ms": 2002
+          },
+          {
+            "step": "duplicate-check",
+            "ms": 0
+          },
+          {
+            "step": "write-intent",
+            "ms": 1
+          },
+          {
+            "step": "erp-write",
+            "ms": 6503
+          },
+          {
+            "step": "erp-readback",
+            "ms": 3502
+          }
+        ],
+        "calls": [
+          {
+            "step": "db-audit-start",
+            "ms": 0
+          },
+          {
+            "step": "db-load-entry",
+            "ms": 0
+          },
+          {
+            "step": "db-date-duplicate",
+            "ms": 0
+          },
+          {
+            "step": "erp-jobcard-fresh-state",
+            "ms": 1501
+          },
+          {
+            "step": "erp-duplicate-detail",
+            "ms": 2001
+          },
+          {
+            "step": "erp-canonical-validation",
+            "ms": 2002
+          },
+          {
+            "step": "erp-completion-write",
+            "ms": 6502
+          },
+          {
+            "step": "erp-readback",
+            "ms": 3501
+          }
+        ]
+      },
+      "outcome": "VERIFICATION_REQUIRED"
+    }
+  ]
+}

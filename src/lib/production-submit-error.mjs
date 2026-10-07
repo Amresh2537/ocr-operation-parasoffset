@@ -1,3 +1,4 @@
+import { rejectionReason } from './erp-rejection.mjs';
 export function productionSubmissionFailure(payload, response) {
   const validatorReason = String(response.body?.message || response.body?.error || response.excerpt || `HTTP ${response.code}`).slice(0, 1000);
   const record = {
@@ -5,5 +6,7 @@ export function productionSubmissionFailure(payload, response) {
     payload,
     validatorReason,
   };
-  return { record, message: `ERP rejected workDate=${JSON.stringify(payload.workDate)} (HTTP ${response.code}): ${validatorReason}` };
+  const friendly = rejectionReason(null, validatorReason);
+  record.reasonCode = friendly.code;
+  return { record, reasonCode: friendly.code, message: friendly.message };
 }

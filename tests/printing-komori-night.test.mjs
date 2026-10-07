@@ -50,7 +50,9 @@ test("ERP date validation failure records the exact submitted date, payload and 
   assert.equal(failure.record.payload.workDate, "2026-08-29");
   assert.equal(failure.record.validatorReason, "workDate must be YYYY-MM-DD");
   assert.match(failure.record.codePath, /pdf-save\.js:saveApprovedEntry/);
-  assert.match(failure.message, /workDate="2026-08-29"/);
+  assert.equal(failure.reasonCode, 'date_invalid');
+  assert.match(failure.message, /production date/);
+  assert.doesNotMatch(failure.message, /YYYY-MM-DD/);
 });
 
 test("Set No 125 comes from section, not a child row's 1 set", () => {

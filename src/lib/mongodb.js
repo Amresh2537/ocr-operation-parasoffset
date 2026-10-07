@@ -1,4 +1,5 @@
 import "server-only";
+import { ensureLiveSaveIndex } from "./live-save-index.mjs";
 import { MongoClient } from "mongodb";
 import { requireEnv } from "./config";
 
@@ -28,9 +29,14 @@ export async function database() {
     db.collection("entries").createIndex({ sourceFingerprint: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ semanticKey: 1, status: 1 }),
     db.collection("entries").createIndex({ attemptId: 1 }, { sparse: true }),
-    db.collection("entries").createIndex({ submissionKey: 1 }, { unique: true, sparse: true }),
+    db.collection("production_save_attempts").createIndex({ sourceEntryId: 1, createdAt: -1 }),
+    db.collection("production_save_attempts").createIndex({ attemptId: 1 }, { sparse: true }),
+    db.collection("production_save_queue").createIndex({ actor: 1, status: 1, createdAt: 1 }),
+    db.collection("production_save_queue").createIndex({ entryId: 1, createdAt: -1 }),
+    ensureLiveSaveIndex(db.collection("entries")),
     db.collection("operation_alias_learning").createIndex({ group: 1, sourceKey: 1 }, { unique: true }),
     db.collection("machine_alias_learning").createIndex({ sourceKey: 1 }, { unique: true }),
+    db.collection("learned_rules").createIndex({ group: 1, party: 1, active: 1 }),
     db.collection("auth_challenges").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("auth_challenges").createIndex({ phone: 1, sentAt: -1 }),
     db.collection("dispatch_documents").createIndex({ companyKey: 1, voucherGuid: 1 }, { unique: true }),

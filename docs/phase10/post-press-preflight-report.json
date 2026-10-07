@@ -1,0 +1,130 @@
+{
+  "checkedAt": "2026-10-03T02:48:48.424Z",
+  "action": "read-only preflight",
+  "protectedRows": [
+    {
+      "id": "6abf5083503f91ca7184d87f",
+      "page": 3,
+      "sourceRow": "Page 3 Table Row 4",
+      "jobName": "Innovative",
+      "quantity": 1615,
+      "status": "TRIAL_SAVED",
+      "completionId": null,
+      "trialCompletionId": "6abfe28a95436906541f3237"
+    },
+    {
+      "id": "6abf5083503f91ca7184d89e",
+      "page": 8,
+      "sourceRow": "Page 8 Day Row 2",
+      "jobName": "B P Bharat 2 Kind",
+      "quantity": 3960,
+      "status": "TRIAL_SAVED",
+      "completionId": null,
+      "trialCompletionId": "6abfab68503f91ca7184d8aa"
+    },
+    {
+      "id": "6abf5083503f91ca7184d8a4",
+      "page": 8,
+      "sourceRow": "Page 8 Night Row 5",
+      "jobName": "Alyna - Ankit toy - Ludo box",
+      "quantity": 1530,
+      "status": "MATCHED",
+      "completionId": null,
+      "trialCompletionId": null
+    }
+  ],
+  "pages": "10 reviewer-confirmed; independent PDF measurement unverified",
+  "sourceInventory": [
+    {
+      "fileName": "printing (6).pdf",
+      "stored": 45,
+      "expected": 45,
+      "linked": true,
+      "pageCount": 8,
+      "pageEvidence": "reviewer-confirmed; independent PDF measurement unverified"
+    },
+    {
+      "fileName": "post press (2).pdf",
+      "stored": 49,
+      "expected": 49,
+      "linked": true,
+      "pageCount": 10,
+      "pageEvidence": "reviewer-confirmed; independent PDF measurement unverified"
+    },
+    {
+      "fileName": "binding (4).pdf",
+      "stored": 41,
+      "expected": 41,
+      "linked": true,
+      "pageCount": 7,
+      "pageEvidence": "reviewer-confirmed; independent PDF measurement unverified"
+    }
+  ],
+  "preflight": {
+    "results": [
+      {
+        "fileName": "post press (2).pdf",
+        "expected": 49,
+        "loaded": 49,
+        "missing": [],
+        "extra": [],
+        "sourceDocument": "post_press__1_.pdf",
+        "fileId": "6abf4cd59fe5feba3318a038",
+        "expectedPages": 10,
+        "pageCountEvidence": "reviewer-confirmed",
+        "expectedProcesses": {
+          "Scodex U.V.": 1,
+          "Spot U.V.": 1,
+          "Operation missing": 1,
+          "LAMINATION": 33,
+          "DIE CUTTING": 10,
+          "FOILING": 3
+        },
+        "storedProcesses": {
+          "Scodex U.V.": 1,
+          "Spot U.V.": 1,
+          "Operation missing": 1,
+          "LAMINATION": 33,
+          "DIE CUTTING": 10,
+          "FOILING": 3
+        },
+        "protectedRows": [
+          {
+            "id": "6abf5083503f91ca7184d87f",
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 4",
+            "jobName": "Innovative",
+            "quantity": 1615,
+            "status": "TRIAL_SAVED",
+            "completionId": null,
+            "trialCompletionId": "6abfe28a95436906541f3237"
+          },
+          {
+            "id": "6abf5083503f91ca7184d89e",
+            "page": 8,
+            "sourceRow": "Page 8 Day Row 2",
+            "jobName": "B P Bharat 2 Kind",
+            "quantity": 3960,
+            "status": "TRIAL_SAVED",
+            "completionId": null,
+            "trialCompletionId": "6abfab68503f91ca7184d8aa"
+          },
+          {
+            "id": "6abf5083503f91ca7184d8a4",
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 5",
+            "jobName": "Alyna - Ankit toy - Ludo box",
+            "quantity": 1530,
+            "status": "MATCHED",
+            "completionId": null,
+            "trialCompletionId": null
+          }
+        ],
+        "conflicts": [],
+        "status": "READY"
+      }
+    ],
+    "message": "Preflight complete. No rows changed."
+  },
+  "envUnchanged": true
+}

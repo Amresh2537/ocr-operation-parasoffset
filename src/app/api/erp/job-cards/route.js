@@ -6,6 +6,7 @@ import { getWorkspaceSkills } from "@/lib/workspace-skills";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 export async function GET(request) {
   try {
@@ -17,13 +18,17 @@ export async function GET(request) {
     if (validId(search)) source.jobNumber = Number(search);
     else source.jobName ||= search;
     const result = await discoverJobCards({ ...source, ...skills }, pdfErpMasterRequest);
-    const conflicts = result.cards.filter(card => card.idMatch && card.nameConflict);
+    // Paid suggestions are group-scoped and cached; individual search stays read-only text matching.
+    const suggested = result.suggested;
+    const cards = result.cards;
+    const conflicts = cards.filter(card => card.idMatch && card.nameConflict);
     return Response.json({
-      cards: result.cards.map(publicJobCard),
-      suggestedJobCardNumber: result.suggested?.jobCardNumber || null,
-      suggestedJobCardKey: result.suggested?.cardKey || null,
-      jobNameMatchScore: result.suggested ? Math.round(result.suggested.score * 100) : null,
+      cards: cards.map(publicJobCard),
+      suggestedJobCardNumber: suggested?.jobCardNumber || null,
+      suggestedJobCardKey: suggested?.cardKey || null,
+      jobNameMatchScore: suggested ? Math.round(suggested.score * 100) : null,
       matchMethod: "token-text-matching",
+      aiNote: '',
       matchReason: conflicts.map(card => cardConflictMessage(source, card)).join(" "),
       autoSelected: result.autoSelected, needsReview: result.needsReview,
       searchedTerms: result.terms,

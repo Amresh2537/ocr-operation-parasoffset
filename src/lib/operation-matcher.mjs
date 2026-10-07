@@ -1,3 +1,6 @@
+import { rankOperationItems } from "./operation-item-match.mjs";
+import { confirmedUvTarget, safeOperationAliasLines } from "./confirmed-operation-policy.mjs";
+import { isManualLamination, laminationSource, isLamination } from "./production-policy.mjs";
 import { operationAliases } from "../config/operation-aliases.mjs";
 
 export function normalizeOperation(value) {
@@ -5,11 +8,7 @@ export function normalizeOperation(value) {
     .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
 }
 
-export function operationGroup({ filename, processType } = {}) {
-  const file = normalizeOperation(filename);
-  if (/\bpost\s*press\b/.test(file)) return "post_press";
-  if (/\bbind(?:ing)?\b/.test(file)) return "binding";
-  if (/\bprint(?:ing)?\b/.test(file)) return "printing";
+export function operationGroup({ processType } = {}) {
   const term = normalizeOperation(processType);
   for (const [group, families] of Object.entries(operationAliases)) {
     if (Object.entries(families).some(([canonical, names]) =>
@@ -21,7 +20,7 @@ export function operationGroup({ filename, processType } = {}) {
 function canonicalTerm(term, group, workspaceAliases = "") {
   const key = normalizeOperation(term);
   if (!key) return "";
-  for (const line of String(workspaceAliases || "").split(/\r?\n/)) {
+  for (const line of safeOperationAliasLines(workspaceAliases).split(/\r?\n/)) {
     const pair = line.split(/\s*(?:=>|=)\s*/).map(normalizeOperation);
     if (pair.length === 2 && pair.includes(key)) return pair.slice().sort().join("=");
   }
@@ -60,40 +59,53 @@ function lexicalScore(left, right) {
 }
 
 export function rankOperationCandidates(operations, source = {}) {
-  const dieMachine = Number(source.machineId || source.actualMachineId) === 11
-    || /\bbobst\s*102\b/i.test(String(source.sourceMachineName || ""));
+  const dieMachine = !laminationSource(source) && (Number(source.machineId || source.actualMachineId) === 11
+    || /\bbobst\s*102\b/i.test(String(source.sourceMachineName || "")));
   const inferredProcess = dieMachine && (!source.processType || normalizeOperation(source.processType) === "bobst") ? "DIE CUTTING" : "";
-  const pdfTerm = inferredProcess || source.processType || source.fallbackProcess || "";
-  const group = source.group || operationGroup(source);
+  const pdfTerm = (laminationSource(source) ? 'AUTO LAMINATION' : '') || inferredProcess || source.processType || source.fallbackProcess || "";
   const normalizedPdf = normalizeOperation(pdfTerm);
-  const pdfCanonical = canonicalTerm(pdfTerm, group, source.operationAliases);
+  const learnedGroups = [...new Set((source.learnedOperationAliases || []).filter(item => item.sourceKey === normalizedPdf).map(item => item.group))];
+  const group = source.group || operationGroup({ processType: pdfTerm }) || (learnedGroups.length === 1 ? learnedGroups[0] : null);
+  const pdfCanonical = canonicalTerm(pdfTerm, group, laminationSource(source) ? '' : source.operationAliases);
   const learned = (source.learnedOperationAliases || []).find((item) =>
     item.group === group && item.sourceKey === normalizedPdf);
-  const eligible = dieMachine ? (operations || []).filter((operation) => canonicalTerm(operation.operationName, "post_press") === "post_press:die cutting") : (operations || []);
+  const allowed = (operations || []).filter(operation => (!source.jobCardNumber || !operation.jobCardNumber || Number(source.jobCardNumber) === Number(operation.jobCardNumber)) && !isManualLamination(operation.operationName) && !isManualLamination(operation.machineName));
+  const uvTarget = confirmedUvTarget(pdfTerm);
+  const policyAllowed = uvTarget ? allowed.filter(operation => String(operation.operationName).trim().toUpperCase() === uvTarget) : laminationSource(source) ? allowed.filter(operation => isLamination(operation.operationName)) : allowed;
+  const eligible = dieMachine && (!source.processType || normalizeOperation(source.processType) === "bobst" || pdfCanonical === "post_press:die cutting") ? allowed.filter((operation) => canonicalTerm(operation.operationName, "post_press") === "post_press:die cutting") : policyAllowed;
   const ranked = eligible.map((operation) => {
     const erpTerm = operation.operationName || "";
     const normalizedErp = normalizeOperation(erpTerm);
-    const erpCanonical = canonicalTerm(erpTerm, group, source.operationAliases);
+    const erpCanonical = canonicalTerm(erpTerm, group, laminationSource(source) ? '' : source.operationAliases);
     let score = normalizedPdf && normalizedPdf === normalizedErp ? 1 : 0;
     let reason = score ? "Exact normalized name" : "Text similarity";
     if (pdfCanonical && pdfCanonical === erpCanonical) { score = 0.98; reason = "Configured process alias"; }
-    if (normalizedPdf && learned && normalizeOperation(learned.erpName) === normalizedErp) {
+    if (!laminationSource(source) && normalizedPdf && learned && normalizeOperation(learned.erpName) === normalizedErp) {
       score = 1; reason = "Saved reviewer correction";
     }
     if (!score) score = normalizedPdf ? lexicalScore(normalizedPdf, normalizedErp) : 0;
+    const processScore = score;
     const machine = normalizeOperation(source.sourceMachineName);
     const targetMachine = normalizeOperation(operation.machineName);
     const machineBonus = machine && targetMachine && (machine === targetMachine || machine.includes(targetMachine) || targetMachine.includes(machine)) ? 0.025 : 0;
     const reference = normalizeOperation(source.reference);
     const target = normalizeOperation(`${operation.jobName || ""} ${operation.component || ""}`);
     const referenceBonus = reference && reference.split(" ").some((token) => token.length >= 4 && target.includes(token)) ? 0.025 : 0;
-    return { operation, score: Math.min(1, score + machineBonus + referenceBonus), reason };
+    return { operation, processScore, score: Math.min(1, score + machineBonus + referenceBonus), reason };
   }).sort((a, b) => b.score - a.score || Number(a.operation.operationId || 0) - Number(b.operation.operationId || 0));
+  const sameType = ranked.filter(item => item.processScore >= .9);
+  const itemMatchRequired = sameType.length > 1;
+  const itemMatch = itemMatchRequired ? rankOperationItems(sameType.map(item => item.operation), source) : null;
+  if (itemMatch) {
+    sameType.forEach((item,index) => { item.itemScore = itemMatch.scores[index]; });
+    ranked.sort((a,b) => Number(b.processScore >= .9) - Number(a.processScore >= .9) || (b.itemScore || 0) - (a.itemScore || 0) || b.score - a.score);
+  }
   const best = ranked[0];
   const second = ranked[1];
   const confidence = !best || best.score < 0.55 ? "low" : best.score < 0.9 ? "medium" : "high";
-  const unique = !second || best.score - second.score >= 0.08;
+  const unique = itemMatchRequired ? itemMatch.clear : !second || best.score - second.score >= 0.08;
   return {
+    itemMatchRequired, itemMatchReason: itemMatch?.reason || "",
     group, pdfTerm, confidence, score: best?.score || 0,
     autoSelected: confidence === "high" && unique ? best.operation : null,
     suggestions: ranked.filter((item) => item.score > 0).slice(0, 3),
@@ -105,6 +117,8 @@ export function rankOperationCandidates(operations, source = {}) {
 export function operationMismatchMessage(source, operations, selected, result = rankOperationCandidates(operations, source)) {
   const options = (operations || []).map((item) => item.operationName || "unnamed").join(", ") || "none";
   const selectedName = selected?.operationName || "none";
-  const why = !result.pdfTerm ? "PDF process is missing" : result.ambiguous ? "multiple options are similarly ranked" : `selected option “${selectedName}” has low similarity`;
+  const why = result.itemMatchRequired ? `${result.itemMatchReason}; selected component “${selected?.component || selected?.jobName || "unverified"}” (#${selected?.operationId || "?"}); first suggestion “${result.suggestions[0]?.operation.component || result.suggestions[0]?.operation.jobName || "unverified"}”` : !result.pdfTerm ? "PDF process is missing" : result.ambiguous ? "multiple options are similarly ranked" : `selected option “${selectedName}” has low similarity`;
   return `PDF process “${result.pdfTerm || "missing"}” could not be matched confidently. ERP options: ${options}. Reason: ${why}. Check the source page and choose the correct operation.`;
 }
+
+export const scodixAliasTarget = value => confirmedUvTarget(value) === 'SCODIX' ? 'SCODIX' : null;

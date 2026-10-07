@@ -1,4 +1,5 @@
 import "server-only";
+import { erpUserName } from "./saved-user-display.mjs";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { requireEnv } from "./config";
@@ -145,7 +146,9 @@ export async function verifyErpOtp(otp) {
   const samePhone = returnedPhone.length === pending.phone.length
     && timingSafeEqual(Buffer.from(returnedPhone), Buffer.from(pending.phone));
   if (!result.user?.userId || !samePhone) throw new Error("ERP login identity did not match the requested phone.");
-  const sessionJwt = createSessionJwt({ userId: result.user.userId, phone: returnedPhone }, sessionSecret(), { maxAgeSeconds: SESSION_MAX_AGE });
+  const displayName = erpUserName(result.user);
+  if (displayName) await db.collection("erp_user_display_names").updateOne({ _id: String(result.user.userId) }, { $set: { displayName, updatedAt: new Date() } }, { upsert: true });
+  const sessionJwt = createSessionJwt({ userId: result.user.userId, phone: returnedPhone, displayName }, sessionSecret(), { maxAgeSeconds: SESSION_MAX_AGE });
   await db.collection("auth_challenges").updateOne(
     { _id: pending.challengeId, consumedAt: null },
     { $set: { consumedAt: new Date(), verifiedUserId: String(result.user.userId) } },
@@ -203,14 +206,14 @@ export async function erpRequest(method, path, payload) {
   const headers = { Accept: "application/json" };
   if (schedule) headers.Authorization = `Bearer ${key}`;
   else headers["x-service-key"] = key;
-  const options = { method, headers, redirect: "manual", cache: "no-store" };
+  const options = { method, headers, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) };
   if (payload !== undefined) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
   let response;
   try { response = await fetch(`${baseUrl()}${path}`, options); }
-  catch { throw new Error("Paras Offset ERP could not be reached."); }
+  catch (error) { throw new Error(error.name === "TimeoutError" || error.name === "AbortError" ? "ERP request timed out; a write may have completed. Verify before retrying." : "Paras Offset ERP could not be reached."); }
   return parseResponse(response);
 }
 

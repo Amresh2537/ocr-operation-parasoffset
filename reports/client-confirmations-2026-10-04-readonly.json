@@ -1,0 +1,94 @@
+{
+  "checkedAt": "2026-10-04T04:49:44.341Z",
+  "scope": "ERP GET; Mongo alias collections read-only. JC779 qty1530 entry not read or mutated.",
+  "mapping": "unverified",
+  "exactOperationNames": [
+    "SCODIX",
+    "SPOT UV"
+  ],
+  "exactNamesVerified": true,
+  "jc779": [
+    {
+      "operationKey": 13732,
+      "operationId": 7,
+      "operationName": "DIE CUTTING",
+      "jobName": null,
+      "component": "1716 2 IN 1 KIDS LUDO BOX (TOP+BOTTOM)",
+      "machineId": 11,
+      "machineName": "BOBST DIE CUTTING",
+      "unit": "sheets",
+      "status": "Pending",
+      "workedQty": 3080,
+      "pendingQty": 120,
+      "totalQty": 3200
+    },
+    {
+      "operationKey": 13735,
+      "operationId": 7,
+      "operationName": "DIE CUTTING",
+      "jobName": null,
+      "component": "BINGO GAME BOX (TOP+BOTTOM)",
+      "machineId": 11,
+      "machineName": "BOBST DIE CUTTING",
+      "unit": "sheets",
+      "status": "Pending",
+      "workedQty": 3075,
+      "pendingQty": 125,
+      "totalQty": 3200
+    }
+  ],
+  "details": [
+    {
+      "operationKey": 13732,
+      "operationId": 7,
+      "operationName": "DIE CUTTING",
+      "jobName": null,
+      "component": "1716 2 IN 1 KIDS LUDO BOX (TOP+BOTTOM)",
+      "machineId": 11,
+      "machineName": "BOBST DIE CUTTING",
+      "unit": "sheets",
+      "status": "Pending",
+      "workedQty": 3080,
+      "pendingQty": 120,
+      "totalQty": 3200,
+      "scheduleOperationId": 13732,
+      "plannedQuantityDerived": 3200,
+      "plannedQuantityStatus": "unverified: derived from completed + pending unless explicit planned field exists",
+      "completionCount": 2,
+      "completedQtySum": 3080
+    },
+    {
+      "operationKey": 13735,
+      "operationId": 7,
+      "operationName": "DIE CUTTING",
+      "jobName": null,
+      "component": "BINGO GAME BOX (TOP+BOTTOM)",
+      "machineId": 11,
+      "machineName": "BOBST DIE CUTTING",
+      "unit": "sheets",
+      "status": "Pending",
+      "workedQty": 3075,
+      "pendingQty": 125,
+      "totalQty": 3200,
+      "scheduleOperationId": 13735,
+      "plannedQuantityDerived": 3200,
+      "plannedQuantityStatus": "unverified: derived from completed + pending unless explicit planned field exists",
+      "completionCount": 2,
+      "completedQtySum": 3075
+    }
+  ],
+  "bingo1530Completions": [
+    {
+      "id": 4506,
+      "workDate": "2026-09-28T00:00:00.000Z",
+      "completedQty": 1530,
+      "actualMachineId": 11,
+      "operator": "",
+      "remarks": "",
+      "machineName": "BOBST DIE CUTTING"
+    }
+  ],
+  "conflictingLearnedRules": [],
+  "conflictingLegacyAliases": [],
+  "conflictingWorkspaceAliases": []
+}

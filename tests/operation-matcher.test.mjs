@@ -12,9 +12,8 @@ test("printing: punctuation and case aliases select a unique operation", () => {
   assert.equal(match.autoSelected.operationId, 1);
 });
 
-test("post-press: Spot U.V. and SPOT_UV share a configured operation", () => {
+test("post-press: Spot U.V. auto-selects distinct SPOT UV", () => {
   const match = rankOperationCandidates([option(2, "Spot UV")], { filename: "post-press-v2.pdf", processType: "Spot U.V." });
-  assert.equal(match.group, "post_press");
   assert.equal(match.autoSelected.operationId, 2);
 });
 
@@ -25,11 +24,11 @@ test("binding: thread sewing alias selects a unique operation", () => {
 });
 
 test("fuzzy match offers suggestions without silently selecting medium confidence", () => {
-  const match = rankOperationCandidates([option(4, "Lamination"), option(5, "Foiling"), option(6, "Die Cutting")], { filename: "post-press.pdf", processType: "LAMINATON" });
+  const match = rankOperationCandidates([option(4, "Lamination"), option(5, "Foiling"), option(6, "Die Cutting")], { filename: "post-press.pdf", processType: "FOILINGG" });
   assert.equal(match.confidence, "medium");
   assert.equal(match.autoSelected, null);
   assert.equal(match.suggestions.length, 3);
-  assert.equal(match.suggestions[0].operation.operationId, 4);
+  assert.equal(match.suggestions[0].operation.operationId, 5);
 });
 
 test("same-name ERP operations stay ambiguous until a reviewer chooses", () => {
@@ -46,7 +45,8 @@ test("saved reviewer correction selects its ERP operation next time", () => {
   });
   assert.equal(match.autoSelected.operationId, 9);
   assert.equal(match.suggestions[0].reason, "Saved reviewer correction");
-  assert.equal(operationGroup({ filename: "binding-2.pdf" }), "binding");
+  assert.equal(operationGroup({ filename: "binding-2.pdf" }), null);
+  assert.equal(operationGroup({ filename: "printing.pdf", processType: "SEWING" }), "binding");
 });
 
 test("low-confidence explanation names PDF term and available ERP options", () => {

@@ -1,4 +1,4 @@
-export const EXTRACTION_VERSION = "source-v12-printing-header-section";
+export const EXTRACTION_VERSION = "source-v13-operation-header-policy";
 
 export const EXTRACTION_PROMPT = `You transcribe physical production rows from handwritten Paras Offset register PDFs for ERP review.
 
@@ -56,6 +56,7 @@ PASS 4 — RECONCILIATION
 FIELD AND QUANTITY RULES
 - workDate: inspect printed boxes and later block dates. Normalize a calendar-valid D/M/YY, DD/MM/YYYY, D-M-YY, or DD-MM-YYYY to YYYY-MM-DD. If a clearly written day/month has year 026, 26, or '26 and 2026 is plausible, suggest 2026-... and flag the year for human confirmation; keep the exact printed year in rawText. Never treat times as dates or use neighbouring pages to guess an unclear day/month.
 - sourceMachineName: use only an explicitly written machine/model. Preserve its source spelling. An operation heading is not automatically a machine ID.
+- operationExplicit: true only when an operation heading is explicitly written at the top/active section of the register page; false when it is missing or only inferred from machine/row context. Preserve inferred process text as evidence, never as a confirmed heading.
 - processType: return the most specific source-visible normalized operation suitable for ERP matching. Examples: PRINTING, PRIMER COATING, PERFECT BINDING, PACKING, SHRINK PACKING, BOXING, THREAD SEWING, SADDLE STITCHING, FOLDING, DIE CUTTING, FOILING, CORRUGATION, FOLDER GLUING, LAMINATION, SPOT UV, FITTING. If only the broad category is visible, use BINDING or POST PRESS. If no operation is supported, use null. Do not default every file to PRINTING.
 - Printing quantity: the leading row production count is normally quantity. Never multiply it by colour, set, ups, form, volume, front/back, or any other number.
 - Perfect Binding quantity: normally the rightmost production count on each title line.

@@ -1,3 +1,4 @@
+import { safeUserName } from "./saved-user-display.mjs";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 export const JWT_ISSUER = "paras-production-desk";
@@ -26,7 +27,7 @@ function assertSecret(secret) {
   }
 }
 
-export function createSessionJwt({ userId, phone }, secret, options = {}) {
+export function createSessionJwt({ userId, phone, displayName }, secret, options = {}) {
   assertSecret(secret);
   const now = Math.floor((options.nowMs ?? Date.now()) / 1000);
   const maxAge = options.maxAgeSeconds ?? JWT_MAX_AGE_SECONDS;
@@ -44,6 +45,7 @@ export function createSessionJwt({ userId, phone }, secret, options = {}) {
     aud: JWT_AUDIENCE,
     sub: subject,
     phone: String(phone),
+    ...(safeUserName(displayName) ? { displayName: safeUserName(displayName) } : {}),
     iat: now,
     nbf: now - CLOCK_SKEW_SECONDS,
     exp: now + maxAge,
@@ -82,7 +84,7 @@ export function verifySessionJwt(token, secret, options = {}) {
     if (payload.exp - payload.iat > JWT_MAX_AGE_SECONDS) return null;
 
     return {
-      user: { userId: String(payload.sub), phone: String(payload.phone) },
+      user: { userId: String(payload.sub), phone: String(payload.phone), ...(safeUserName(payload.displayName) ? { displayName: safeUserName(payload.displayName) } : {}) },
       sessionId: String(payload.jti || ""),
       verifiedAt: new Date(payload.iat * 1000).toISOString(),
       expiresAt: payload.exp * 1000,

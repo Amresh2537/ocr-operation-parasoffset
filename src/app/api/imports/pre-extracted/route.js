@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { prepareSuppliedImport, commitSuppliedImport, suppliedImportReport } from "@/lib/supplied-import.mjs";
 import bundledData from "@/data/pre-extracted-production.json";
 import { database } from "@/lib/mongodb";
 import { errorResponse } from "@/lib/http";
@@ -6,19 +8,14 @@ import { sourceFingerprint, sourceSignature } from "@/lib/duplicate-detection";
 import { repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
 import { hasErpSession } from "@/lib/erp";
 import { propagateProductionDates } from "@/lib/production-date.mjs";
+import { propagatePageOperations } from "@/lib/source-operation.mjs";
 import { rowIdentity } from "@/lib/row-identity.mjs";
+import { suggestLearnedRules } from "@/lib/learned-rules.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-const IMPORT_VERSION = "supplied-json-2026-09-20-v1";
-const FILE_ALIASES = new Map([
-  ["printing(1).pdf", "printing-v2.pdf"],
-  ["binding.pdf", "binding-v2.pdf"],
-  ["binding (1).pdf", "binding-2-v2.pdf"],
-  ["post press.pdf", "post-press-v2.pdf"],
-]);
-const PROTECTED_STATUSES = ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED", "TRIAL_SAVED"];
+const IMPORT_VERSION = "supplied-json-2026-10-02-v2";
 
 function normalizeEntry(entry) {
   const combinedJobs = Array.isArray(entry.jobNumber) ? entry.jobNumber.filter(Number.isSafeInteger) : [];
@@ -37,117 +34,47 @@ function normalizeEntry(entry) {
 }
 
 function parsedDocument(document) {
+  const propagated = propagatePageOperations(document);
   const parsed = extractionResultSchema.parse({
     complete: document.complete,
     warnings: document.warnings || [],
-    entries: (document.entries || []).map(normalizeEntry),
+    entries: propagated.map(normalizeEntry),
   });
-  return { ...parsed, entries: propagateProductionDates(parsed.entries) };
+  return { ...parsed, entries: propagateProductionDates(parsed.entries).map((entry, index) => ({ ...entry, sourceOperationMissing: !propagated[index].processType, processSource: propagated[index].processSource })) };
 }
 
-export async function POST() {
+export async function POST(request) {
   try {
     if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
+    const input = z.object({
+      fileIds: z.record(z.string(), z.string()),
+      sourceChecks: z.record(z.string(), z.object({ pageCount: z.number().int().positive(), rowCount: z.number().int().positive(), confirmed: z.boolean() })),
+      preserveProtectedIds: z.record(z.string(), z.array(z.string())).optional(),
+      preflight: z.boolean().optional(),
+      sourceDocuments: z.array(z.enum(["printing__1_.pdf", "post_press__1_.pdf", "binding__2_.pdf"])).min(1).optional(),
+    }).parse(await request.json());
     const db = await database();
+    const documents = bundledData.documents.filter(document => !input.sourceDocuments || input.sourceDocuments.includes(document.fileName)).map(document => ({ ...document, ...parsedDocument(document) }));
+    const plans = await prepareSuppliedImport(db, documents, input);
+    if (input.preflight) return Response.json({ results: plans.map(plan => suppliedImportReport(plan)), message: "Preflight complete. No rows changed." });
+    const ruleGroups = { 'printing__1_.pdf': 'printing', 'post_press__1_.pdf': 'post-press', 'binding__2_.pdf': 'binding' };
+    const storedRules = await db.collection('learned_rules').find({ active: true, group: { $in: Object.values(ruleGroups) } }).limit(2000).toArray();
     const results = [];
-    let importedRows = 0;
-
-    for (const document of bundledData.documents || []) {
-      const targetName = FILE_ALIASES.get(document.fileName) || document.fileName;
-      const file = await db.collection("files").findOne({ name: targetName }, { sort: { updatedAt: -1 } });
-      if (!file) {
-        results.push({ fileName: targetName, status: "MISSING", rows: 0 });
-        continue;
-      }
-
-      const protectedCount = await db.collection("entries").countDocuments({
-        fileId: file._id,
-        status: { $in: PROTECTED_STATUSES },
-      });
-      if (protectedCount) {
-        results.push({ fileName: targetName, status: "SKIPPED_PROTECTED", rows: 0 });
-        continue;
-      }
-
-      const parsed = parsedDocument(document);
-      const fingerprints = parsed.entries.map((entry, rowIndex) => sourceFingerprint({ ...entry, rowIndex }));
-      const signature = sourceSignature(fingerprints);
-      const now = new Date();
-
-      await db.collection("entries").deleteMany({ fileId: file._id });
-      if (parsed.entries.length) {
-        await db.collection("entries").insertMany(parsed.entries.map((entry, rowIndex) => ({
-          ...entry,
-          fileId: file._id,
-          rowId: rowIdentity({ ...entry, fileId: file._id, rowIndex }),
-          driveFileId: file.driveFileId,
-          fileName: targetName,
-          rowIndex,
-          extractorVersion: IMPORT_VERSION,
-          documentComplete: parsed.complete,
-          documentWarnings: parsed.warnings,
-          originalSource: entry,
-          sourceFingerprint: fingerprints[rowIndex],
-          status: "PENDING_REVIEW",
-          reviewed: false,
-          createdAt: now,
-          updatedAt: now,
-        })));
-      }
-
-      await db.collection("files").updateOne({ _id: file._id }, { $set: {
-        status: "EXTRACTED",
-        error: null,
-        entryCount: parsed.entries.length,
-        duplicateCount: 0,
-        warnings: parsed.warnings,
-        documentComplete: parsed.complete,
-        sourceSignature: signature,
-        extractorVersion: IMPORT_VERSION,
-        preExtractedImportedAt: now,
-        updatedAt: now,
-      } });
-
-      // A renamed Drive file keeps its Drive ID. Remove only non-ERP rows from
-      // an older failed/duplicate copy so the dashboard does not show it twice.
-      const superseded = await db.collection("files").find({
-        _id: { $ne: file._id },
-        driveFileId: file.driveFileId,
-        status: { $in: ["QUEUED", "FAILED", "DUPLICATE", "EXTRACTED"] },
-      }).toArray();
-      for (const prior of superseded) {
-        const priorProtected = await db.collection("entries").countDocuments({
-          fileId: prior._id,
-          status: { $in: PROTECTED_STATUSES },
-        });
-        if (!priorProtected) {
-          await db.collection("entries").deleteMany({ fileId: prior._id });
-          await db.collection("files").updateOne({ _id: prior._id }, { $set: {
-            status: "DUPLICATE",
-            entryCount: 0,
-            error: `Superseded by ${targetName} supplied JSON import.`,
-            duplicateOfFileId: file._id,
-            updatedAt: now,
-          } });
-        }
-      }
-
-      importedRows += parsed.entries.length;
-      results.push({ fileName: targetName, status: "IMPORTED", rows: parsed.entries.length });
+    for (const plan of plans) {
+      results.push(await commitSuppliedImport(db, plan, (entry, rowIndex, now) => ({
+        ...entry, fileId: plan.file._id, driveFileId: plan.file.driveFileId, fileName: plan.file.name,
+        sourceGroup: ruleGroups[plan.document.fileName], sourceParty: entry.clientName,
+        learnedRuleSuggestions: suggestLearnedRules({ ...entry, sourceGroup: ruleGroups[plan.document.fileName], sourceParty: entry.clientName }, storedRules).suggestions,
+        appliedRules: suggestLearnedRules({ ...entry, sourceGroup: ruleGroups[plan.document.fileName], sourceParty: entry.clientName }, storedRules).applied,
+        rowId: rowIdentity({ ...entry, fileId: plan.file._id, rowIndex }), rowIndex,
+        extractorVersion: IMPORT_VERSION, sourceDocument: plan.document.fileName,
+        documentComplete: plan.document.complete, documentWarnings: plan.document.warnings,
+        originalSource: entry, extractedQuantity: entry.quantity, sourceFingerprint: sourceFingerprint({ ...entry, rowIndex }),
+        status: "PENDING_REVIEW", reviewed: false, createdAt: now, updatedAt: now,
+      }), IMPORT_VERSION, loaded => sourceSignature(loaded.map(sourceFingerprint))));
     }
-
-    const missing = results.filter((result) => result.status === "MISSING").map((result) => result.fileName);
-    const protectedFiles = results.filter((result) => result.status === "SKIPPED_PROTECTED").map((result) => result.fileName);
-    const details = [
-      missing.length ? `Scan Drive first for: ${missing.join(", ")}.` : "",
-      protectedFiles.length ? `Existing ERP-progress rows were protected for: ${protectedFiles.join(", ")}.` : "",
-    ].filter(Boolean).join(" ");
-
-    return Response.json({
-      importedRows,
-      results,
-      message: `${importedRows} supplied rows imported without an OpenAI call.${details ? ` ${details}` : ""}`,
-    });
+    const importedRows = results.reduce((sum, result) => sum + (result.rows || 0), 0);
+    return Response.json({ importedRows, results, message: `${importedRows} JSON rows imported; protected rows preserved. No AI extraction used.` });
   } catch (error) {
     return errorResponse(error, 400);
   }

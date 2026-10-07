@@ -1,0 +1,91 @@
+{
+  "database": "paras_pdf_trial_phase10",
+  "integrationRunId": "78c22671-2db9-4dc0-9d36-bdd8cd8a4c4a",
+  "records": [
+    {
+      "id": "16fd76a1-754e-4a9d-b198-d6ec501d5354",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "SAVED",
+      "writeAttempted": true,
+      "reasonCode": null,
+      "completionId": 901
+    },
+    {
+      "id": "f64f732e-72fb-4c97-a466-c21899373fc2",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "ERP_REJECTED",
+      "writeAttempted": true,
+      "reasonCode": "erp_rejected"
+    },
+    {
+      "id": "58bfc023-9520-4bdf-a11c-690ed52b9290",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "VERIFICATION_REQUIRED",
+      "writeAttempted": true,
+      "reasonCode": "needs_verification"
+    },
+    {
+      "id": "306fe16a-14e6-4b9a-97ab-e5c40e8317ab",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "VERIFICATION_REQUIRED",
+      "writeAttempted": true,
+      "reasonCode": "needs_verification"
+    },
+    {
+      "id": "6a2a8ebc-b255-48de-901a-4fbaac301a2d",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "VERIFICATION_REQUIRED",
+      "writeAttempted": true,
+      "reasonCode": "needs_verification"
+    },
+    {
+      "id": "ed29e003-21a3-4925-b932-5e606e348677",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "VERIFICATION_REQUIRED",
+      "writeAttempted": true,
+      "reasonCode": "needs_verification"
+    },
+    {
+      "id": "b2328c74-b4eb-414b-95c6-d7d477527b6c",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "BLOCKED",
+      "writeAttempted": false,
+      "reasonCode": "duplicate_same_operation_qty"
+    },
+    {
+      "id": "451a59e5-9399-4109-8d19-2ce50d2e2ca1",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "TRIAL_SAVED",
+      "writeAttempted": false,
+      "reasonCode": null
+    },
+    {
+      "id": "008366d5-75ca-4cca-940a-e30fe76c0a53",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "SKIPPED",
+      "writeAttempted": false,
+      "reasonCode": "already_saved_in_trial"
+    },
+    {
+      "id": "2d0eb9ce-e331-4755-bab0-b46fddfcb9b1",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "BLOCKED",
+      "writeAttempted": false,
+      "reasonCode": "missing_job_name"
+    },
+    {
+      "id": "29ab15e4-e5ac-4945-9ad4-adeabd14096d",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "VERIFICATION_REQUIRED",
+      "writeAttempted": true,
+      "reasonCode": "needs_verification"
+    },
+    {
+      "id": "0b9830ac-8f00-4cd5-86fe-09799b85c1ea",
+      "sourceEntryId": "507f1f77bcf86cd799439011",
+      "outcome": "BLOCKED",
+      "writeAttempted": false,
+      "reasonCode": "needs_verification"
+    }
+  ]
+}

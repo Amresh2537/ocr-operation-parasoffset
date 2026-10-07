@@ -1,3 +1,4 @@
+import { jsonOnlySource } from "@/lib/production-view.mjs";
 import { requireAiConnection } from "@/lib/ai-settings";
 import { ObjectId } from "mongodb";
 import { database } from "@/lib/mongodb";
@@ -40,6 +41,7 @@ export async function POST(request, { params }) {
     await recoverStaleExtractions(db);
     const existingFile = await db.collection("files").findOne({ _id: objectId });
     if (!existingFile) return Response.json({ error: "PDF queue item not found." }, { status: 404 });
+    if (jsonOnlySource(existingFile)) return Response.json({ error: "This source PDF uses supplied JSON only. AI extraction, retry and re-extraction are disabled." }, { status: 409 });
     previousStatus = existingFile.status;
     const allowedStatuses = reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED"];
     if (!allowedStatuses.includes(previousStatus)) {
@@ -93,6 +95,7 @@ export async function POST(request, { params }) {
         // Keep the specific visible operation (Folding, Foiling, Perfect Binding,
         // etc.). The filename is only a fallback when the page has no process.
         processType: entry.processType,
+        sourceOperationMissing: sourceEntry.operationExplicit === false || !entry.processType,
         processHint: entry.processType ? null : filenameProcess,
       };
     })), printingHeaders).filter(looksLikePrintingProductionRow).map((entry, rowIndex) => ({ ...entry, rowIndex }));
@@ -141,7 +144,7 @@ export async function POST(request, { params }) {
         fileId: objectId, driveFileId: file.driveFileId, fileName: file.name,
         rowId: rowIdentity({ ...entry, fileId: objectId }),
         rowIndex, extractorVersion: EXTRACTION_VERSION, documentComplete: result.complete,
-        documentWarnings: result.warnings, originalSource: entry, sourceFingerprint: fingerprint,
+        documentWarnings: result.warnings, originalSource: entry, extractedQuantity: entry.quantity, sourceFingerprint: fingerprint,
         status: duplicateReason ? "DUPLICATE" : "PENDING_REVIEW",
         duplicateReason, duplicateOfEntryId: duplicate?._id || null, duplicateOfFileId: duplicate?.fileId || duplicateSourceFile?._id || null,
         reviewed: false, createdAt: now, updatedAt: now,

@@ -19,6 +19,7 @@ globalThis.__phase8Readiness={
   requireErpSession:async()=>({user:{userId:'local-test'}}),
   erpError:result=>new Error(`ERP read failed ${result.code}`),
   getWorkspaceSkills:async()=>({}),
+  matchingSkills:async (_entry, skills)=>skills,
   errorResponse:error=>Response.json({error:error.message},{status:400}),
   pdfErpMasterRequest:async path=>{
     calls.push({method:'GET',path});
@@ -29,7 +30,7 @@ globalThis.__phase8Readiness={
 };
 let source=readFileSync(new URL('../src/app/api/entries/readiness/route.js',import.meta.url),'utf8');
 source=source.replace(/import \{ ([^}]+) \} from "@\/lib\/([^"\n]+)";/g,(_,names,path)=>{
-  if(['mongodb','erp','workspace-skills','http','pdf-erp-cache'].includes(path))return `const { ${names} } = globalThis.__phase8Readiness;`;
+  if(['mongodb','erp','workspace-skills','http','pdf-erp-cache','learned-rules-store'].includes(path))return `const { ${names} } = globalThis.__phase8Readiness;`;
   return `import { ${names} } from "${path==='erp-mapping'?mappingUrl:new URL(path.endsWith('.mjs')?path:`${path}.js`,lib)}";`;
 });
 const {POST}=await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
@@ -65,4 +66,19 @@ test('A header machine remains suggested even when no Job Card exists',async()=>
   assert.equal(readiness.suggestedJobCardNumber,null);
   assert.equal(readiness.suggestedMachineId,45);
   assert.equal(readiness.state,'REVIEW_REQUIRED');
+});
+
+test('blank source identity never becomes ready through search alias or JC 269',async()=>{
+ rows=[{...A,_id:'missing',jobNumber:null,jobName:null,jobNameSearch:'VPKO 4612',jobCardNumber:269}];updates.length=0;calls.length=0;
+ assert.equal((await POST()).status,200);
+ const readiness=updates[0].update.$set.autoReadiness;
+ assert.equal(readiness.state,'REVIEW_REQUIRED');assert.equal(readiness.matchReason,'missing_source_identity');assert.equal(readiness.suggestedJobCardNumber,null);
+ assert.equal(calls.some(call=>call.path.startsWith('/api/job-cards')),false);
+});
+
+
+test('missing operation cannot use the single-operation readiness fallback, including an old guessed FITTING row', async () => {
+ noCandidates=false;rows=[{...A,_id:'operation-missing',fileName:'post press (2).pdf',page:2,processType:'FITTING'}];updates.length=0;
+ assert.equal((await POST()).status,200);const readiness=updates[0].update.$set.autoReadiness;
+ assert.equal(readiness.suggestedOperationId,null);assert.deepEqual(readiness.operationSuggestions,[]);assert.equal(readiness.state,'REVIEW_REQUIRED');assert.ok(readiness.remarks.some(remark=>remark.includes('Operation missing')));
 });

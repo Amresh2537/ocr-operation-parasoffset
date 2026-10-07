@@ -1,0 +1,49 @@
+{
+  "environment": "in-process mock ERP and mock Mongo collections; same injected delays as baseline",
+  "baselineMs": 20009,
+  "live": "unverified",
+  "ui": "unverified",
+  "totalMs": 16505,
+  "stages": [
+    {
+      "step": "api-auth",
+      "ms": 0
+    },
+    {
+      "step": "load-entry",
+      "ms": 0
+    },
+    {
+      "step": "erp-master-validation",
+      "ms": 4501
+    },
+    {
+      "step": "duplicate-check",
+      "ms": 2001
+    },
+    {
+      "step": "write-intent",
+      "ms": 0
+    },
+    {
+      "step": "erp-write",
+      "ms": 6501
+    },
+    {
+      "step": "database-response-status",
+      "ms": 0
+    },
+    {
+      "step": "erp-readback",
+      "ms": 3500
+    },
+    {
+      "step": "database-final-status",
+      "ms": 1
+    },
+    {
+      "step": "database-audit-finalize",
+      "ms": 0
+    }
+  ]
+}

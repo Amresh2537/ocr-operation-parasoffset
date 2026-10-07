@@ -1,3 +1,4 @@
+import { productionShift } from "./production-policy.mjs";
 import { normalizeProductionDate, suggestedProductionDate } from "./production-date.mjs";
 
 const SECTION = /\bsection\s*[:#-]?\s*([A-D])\b/i;
@@ -50,7 +51,7 @@ export function applyPrintingPageHeaders(entries, headers, dateContext = {}) {
       sectionLabel: location.section || null,
       circledNumber: location.circledNumber,
       sourceMachineName: machine || null,
-      shift: header?.shift || entry.shift,
+      shift: productionShift({ ...entry, shift: header?.shift || entry.shift, rawHeaderText }),
       workDate: date?.value || currentDate,
       dateSource: date ? "header-crop" : entry.dateSource,
       dateNeedsConfirmation: Boolean(date ? date.confirm : entry.dateNeedsConfirmation),

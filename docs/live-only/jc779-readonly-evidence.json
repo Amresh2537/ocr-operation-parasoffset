@@ -1,0 +1,147 @@
+{
+  "checkedAt": "2026-10-03T14:37:54.099Z",
+  "scope": "Read-only Mongo find and ERP GET; no writes",
+  "rows": [
+    {
+      "id": "6abf5083503f91ca7184d8a4",
+      "fileName": "post press (2).pdf",
+      "page": 8,
+      "sourceRow": "Page 8 Night Row 5",
+      "jobName": "Alyna - Ankit toy - Ludo box",
+      "jobNumber": 779,
+      "jobCardNumber": 779,
+      "selectedOperationId": 13732,
+      "actualMachineId": 11,
+      "sourceMachineName": "Bobst",
+      "quantity": 1530,
+      "status": "MATCHED",
+      "reviewed": true,
+      "acceptedWarnings": [
+        "Completed quantity 1530 exceeds ERP pending quantity 120.",
+        "PDF machine \u201cBobst\u201d has no verified ERP ID alias. Confirm ERP machine \u201cBOBST DIE CUTTING\u201d (#11) against the PDF header; this correction will be saved."
+      ],
+      "updatedAt": "2026-10-02T13:01:32.767Z",
+      "warningAcceptedAt": "2026-10-02T13:01:32.767Z"
+    }
+  ],
+  "operations": [
+    {
+      "operationKey": 13732,
+      "operationName": "DIE CUTTING",
+      "jobName": null,
+      "component": "1716 2 IN 1 KIDS LUDO BOX (TOP+BOTTOM)",
+      "machineId": 11,
+      "machineName": "BOBST DIE CUTTING",
+      "unit": "sheets",
+      "status": "Pending",
+      "totalQty": 3200,
+      "workedQty": 3080,
+      "pendingQty": 120
+    },
+    {
+      "operationKey": 13735,
+      "operationName": "DIE CUTTING",
+      "jobName": null,
+      "component": "BINGO GAME BOX (TOP+BOTTOM)",
+      "machineId": 11,
+      "machineName": "BOBST DIE CUTTING",
+      "unit": "sheets",
+      "status": "Pending",
+      "totalQty": 3200,
+      "workedQty": 3075,
+      "pendingQty": 125
+    }
+  ],
+  "details": [
+    {
+      "operationId": 13732,
+      "detailKeys": [
+        "operationKey",
+        "operationId",
+        "loadId",
+        "jobNumber",
+        "operationName",
+        "component",
+        "type",
+        "clientName",
+        "jobName",
+        "machineName",
+        "machineId",
+        "componentId",
+        "totalQty",
+        "workedQty",
+        "pendingQty",
+        "status",
+        "completionDate",
+        "updatedAt",
+        "unit",
+        "schedulingAttributes",
+        "completions"
+      ],
+      "totalQty": 3200,
+      "workedQty": 3080,
+      "pendingQty": 120,
+      "completionCount": 2,
+      "completedQtySum": 3080,
+      "completions": [
+        {
+          "id": 3621,
+          "completedQty": 1450,
+          "workDate": "2026-09-05T00:00:00.000Z",
+          "actualMachineId": 11
+        },
+        {
+          "id": 3622,
+          "completedQty": 1630,
+          "workDate": "2026-09-05T00:00:00.000Z",
+          "actualMachineId": 11
+        }
+      ]
+    },
+    {
+      "operationId": 13735,
+      "detailKeys": [
+        "operationKey",
+        "operationId",
+        "loadId",
+        "jobNumber",
+        "operationName",
+        "component",
+        "type",
+        "clientName",
+        "jobName",
+        "machineName",
+        "machineId",
+        "componentId",
+        "totalQty",
+        "workedQty",
+        "pendingQty",
+        "status",
+        "completionDate",
+        "updatedAt",
+        "unit",
+        "schedulingAttributes",
+        "completions"
+      ],
+      "totalQty": 3200,
+      "workedQty": 3075,
+      "pendingQty": 125,
+      "completionCount": 2,
+      "completedQtySum": 3075,
+      "completions": [
+        {
+          "id": 3623,
+          "completedQty": 1545,
+          "workDate": "2026-09-05T00:00:00.000Z",
+          "actualMachineId": 11
+        },
+        {
+          "id": 4506,
+          "completedQty": 1530,
+          "workDate": "2026-09-28T00:00:00.000Z",
+          "actualMachineId": 11
+        }
+      ]
+    }
+  ]
+}

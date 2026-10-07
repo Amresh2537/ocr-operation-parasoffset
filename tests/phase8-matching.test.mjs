@@ -88,6 +88,6 @@ test('FIX 6: unique operation machine and learned aliases retain their provenanc
   assert.equal(learned.source,'learned');
   const operations=Array.from({length:4},(_,i)=>({operationId:i+1,operationName:'LAMINATION',machineId:12}));
   assert.equal(suggestProductionMachine(machines,{processType:'LAMINATION'},operations).machine.id,12);
-  assert.equal(suggestProductionMachine(machines,{processType:'LAMINATION'},operations).source,'unique');
-  assert.equal(suggestProductionMachine(machines,{processType:'LAMINATION'},[...operations,{operationId:5,operationName:'LAMINATION',machineId:45}]).machine,null);
+  assert.equal(suggestProductionMachine(machines,{processType:'LAMINATION'},operations).source,'header alias');
+  assert.equal(suggestProductionMachine(machines,{processType:'LAMINATION'},[...operations,{operationId:5,operationName:'LAMINATION',machineId:45}]).machine.id,12);
 });

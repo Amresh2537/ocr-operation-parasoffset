@@ -1,0 +1,16 @@
+# Live ERP checklist — user-run only
+
+These checks have not been run on live ERP. Automated verification used mock ERP; durable audit checks wrote only to `paras_pdf_trial_phase10`. The configured primary database was read without modification.
+
+1. Deploy the reviewed build. Check the source PDFs page by page before selecting renamed source files in Import JSON. Current DB filenames are `binding (4).pdf`, `post press (2).pdf`, `printing (6).pdf`; fixture filenames differ. Confirm they are the same physical documents. Existing matched/saved/write-attempt files are protected from replacement.
+2. Start in trial mode. Import the supplied JSON into an isolated trial application DB and confirm 41 binding, 50 post press, 45 printing rows; clear filters to see “Showing 136 of 136”. Source PDF dropdown must contain all three sources. Page 8, Day Row 2 must show “B P Bharat 2 Kind”, qty 3960, with missing PDF Job No. clearly marked.
+3. Approve one source-verified row and save to trial. Confirm its trial ID, ledger record and `TRIAL_SAVED` state. After refresh, “Save all approved (0)” must exclude it. A direct resave must return `already_saved_in_trial` and create no second trial completion.
+4. Try a row with both source Job No. and Job Name blank and JC 269 selected. Readiness must remain review/blocked; approval and save must fail. A search alias alone is insufficient.
+5. When you choose to enable live mode, use one legitimate, unsaved completion. Before saving, note Job Card/FY, operation ID, date, quantity, machine ID and existing ERP Daily Log entries. Check warnings and approve against the original PDF.
+6. Save once. Locate the `production_save_attempts` ledger record and the source entry's attempt UUID/payload. HTTP 2xx alone must not show “Saved in ERP”. Verify one ERP operation completion with the attempt UUID in remarks and exact date, quantity, actual machine and valid completion ID. Confirm `SAVED`, completion ID, audit outcome and the ERP Daily Log agree.
+7. For an ERP validation rejection, inspect HTTP status, response excerpt and submission error in the entry/attempt ledger. Expect `ERP_REJECTED`, never “Saved in ERP”. Do not reset the attempt or resend automatically.
+8. For network timeout, HTTP 5xx, malformed response or failed/missing readback, expect “Needs Verify”; the attempt stays recorded and resend is blocked. Use Verify ERP after checking Daily Log. If no completion is found, keep it unresolved and investigate with the ERP administrator.
+9. Reopen the saved row and attempt a duplicate. Expect zero new ERP completions and an explicit skip reason. Also check simultaneous requests cannot create a second completion.
+10. Capture browser `pdf_workflow_timing` logs for `ui-save` (API roundtrip and refresh) and server `save` logs for the same row IDs: API auth, entry load, ERP validation, duplicate lookup, write intent, ERP write, response DB status, readback, final DB status and audit finalization. Compare server timing returned in each bulk result with browser total. Network/UI refresh time is not ERP write time.
+
+Record date, build identifier, row/attempt IDs, observed result, ERP completion ID and screenshots/logs for each check. This checklist authorizes no automated live writes by the agent.

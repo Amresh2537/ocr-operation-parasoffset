@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-10-04T04:49:44.341Z",
+  "mapping": "unverified",
+  "operations": [
+    {
+      "operationKey": 13732,
+      "operationId": 7,
+      "operationName": "DIE CUTTING",
+      "jobName": null,
+      "component": "1716 2 IN 1 KIDS LUDO BOX (TOP+BOTTOM)",
+      "machineId": 11,
+      "machineName": "BOBST DIE CUTTING",
+      "unit": "sheets",
+      "status": "Pending",
+      "workedQty": 3080,
+      "pendingQty": 120,
+      "totalQty": 3200
+    },
+    {
+      "operationKey": 13735,
+      "operationId": 7,
+      "operationName": "DIE CUTTING",
+      "jobName": null,
+      "component": "BINGO GAME BOX (TOP+BOTTOM)",
+      "machineId": 11,
+      "machineName": "BOBST DIE CUTTING",
+      "unit": "sheets",
+      "status": "Pending",
+      "workedQty": 3075,
+      "pendingQty": 125,
+      "totalQty": 3200
+    }
+  ]
+}

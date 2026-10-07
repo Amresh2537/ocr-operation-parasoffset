@@ -1,0 +1,99 @@
+{
+  "environment": "mock ERP delays; stable master cache warm, selected pending and duplicate detail fresh",
+  "baselineMs": 16505,
+  "live": "unverified",
+  "ui": "unverified",
+  "totalMs": 12010,
+  "stages": [
+    {
+      "step": "api-auth",
+      "ms": 0
+    },
+    {
+      "step": "load-entry",
+      "ms": 0
+    },
+    {
+      "step": "erp-master-validation",
+      "ms": 2005
+    },
+    {
+      "step": "duplicate-check",
+      "ms": 0
+    },
+    {
+      "step": "write-intent",
+      "ms": 0
+    },
+    {
+      "step": "erp-write",
+      "ms": 6501
+    },
+    {
+      "step": "erp-readback",
+      "ms": 3502
+    },
+    {
+      "step": "database-final-status",
+      "ms": 0
+    },
+    {
+      "step": "database-audit-finalize",
+      "ms": 0
+    }
+  ],
+  "calls": [
+    {
+      "step": "db-audit-start",
+      "ms": 0
+    },
+    {
+      "step": "db-load-entry",
+      "ms": 0
+    },
+    {
+      "step": "erp-operation-context",
+      "ms": 0
+    },
+    {
+      "step": "erp-machine-master",
+      "ms": 0
+    },
+    {
+      "step": "db-date-duplicate",
+      "ms": 0
+    },
+    {
+      "step": "erp-jobcard-master",
+      "ms": 0
+    },
+    {
+      "step": "db-matching-rules",
+      "ms": 0
+    },
+    {
+      "step": "erp-duplicate-detail",
+      "ms": 2005
+    },
+    {
+      "step": "matching-logic",
+      "ms": 0
+    },
+    {
+      "step": "erp-canonical-validation",
+      "ms": 2005
+    },
+    {
+      "step": "erp-completion-write",
+      "ms": 6501
+    },
+    {
+      "step": "erp-readback",
+      "ms": 3502
+    },
+    {
+      "step": "db-verified-save",
+      "ms": 0
+    }
+  ]
+}

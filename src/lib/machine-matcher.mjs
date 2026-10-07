@@ -1,3 +1,4 @@
+import { eligibleMachines, isLamination, isAutoLamination, explicitShift, matchingMachineName } from "./production-policy.mjs";
 import { machineAliases as configuredAliases } from "../config/machine-aliases.mjs";
 import { rankOperationCandidates } from "./operation-matcher.mjs";
 
@@ -38,9 +39,10 @@ function aliasesFor(machine, workspaceAliases, learnedAliases) {
 }
 
 export function rankMachineCandidates(machines, sourceName, { machineAliases = "", learnedMachineAliases = [] } = {}) {
-  const term = normalizeMachine(sourceName);
-  const suggestions = (machines || []).map((machine) => {
+  const term = normalizeMachine(isLamination(sourceName) ? "AUTO LAMINATION" : sourceName);
+  const suggestions = eligibleMachines(machines, { sourceMachineName: sourceName }).map((machine) => {
     const names = aliasesFor(machine, machineAliases, learnedMachineAliases);
+    if (isAutoLamination(machine.name)) names.push(normalizeMachine("AUTO LAMINATION"));
     const exact = term && names.includes(term);
     const score = exact ? 1 : Math.max(0, ...names.map((name) => similarity(term, name)));
     const learned = (learnedMachineAliases || []).some(item => Number(item.machineId) === Number(machine.id) && normalizeMachine(item.sourceName) === term);
@@ -64,13 +66,11 @@ export function machineMismatchMessage(sourceName, machine, machines, skills = {
 }
 
 export function headerShift(rawText) {
-  const header = String(rawText || "").split(/\|\s*(?:Section|Row):/i)[0];
-  const match = header.match(/\b(Night|Day)\b/i);
-  return match ? match[1].toLowerCase() === "night" ? "Night" : "Day" : null;
+  return explicitShift(rawText) || 'Day';
 }
 
 export function suggestProductionMachine(machines, source, operations = [], skills = {}) {
-  const header = rankMachineCandidates(machines, source.sourceMachineName, skills);
+  const header = rankMachineCandidates(eligibleMachines(machines, source), matchingMachineName(source), skills);
   if (header.autoSelected) return { machine: header.autoSelected, source: header.suggestions[0]?.reason === "Saved reviewer correction" ? "learned" : "header alias" };
   if (source.sourceMachineName) return { machine: null, source: null };
   const matching = rankOperationCandidates(operations, { ...source, ...skills }).matchedOperations;

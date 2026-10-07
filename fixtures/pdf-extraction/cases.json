@@ -58,7 +58,7 @@
     "group": "post_press",
     "name": "post-spotuv",
     "process": "SPOT_UV",
-    "erpOperation": "Spot U.V.",
+    "erpOperation": "SPOT UV",
     "machine": "SAKURAI",
     "erpMachine": "SAKURAI",
     "date": "20/09/2026",

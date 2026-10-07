@@ -1,109 +1,181 @@
+import { rowIssues, unresolvedIssues, stampResolutions } from './review-issues.mjs';
 import "server-only";
+import { userNameForAudit } from "./saved-user-display.mjs";
+import { acquireSaveLock, releaseSaveLock, operationLockKey } from "./save-lock.mjs";
+import { pendingQuantityBlock } from "./quantity-guard.mjs";
+import { liveModeEnabled, LIVE_MODE_OFF } from "./write-mode.mjs";
+import { warningsForSave } from "./save-warnings.mjs";
+import { saveBlock, saveError, saveFailure } from "./save-eligibility.mjs";
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
-import { database, trialDatabase } from "./mongodb";
+import { database } from "./mongodb";
 import { erpRequest, requireErpSession } from "./erp";
-import { validatedCanonicalEntry, findSavedCompletion } from "./erp-entry";
+import { assessCanonicalEntry, findSavedCompletion } from "./erp-entry";
 import { completionPayload, semanticKey } from "./erp-mapping";
-import { duplicateMessage, findErpDuplicate, productionDuplicateKey } from "./production-duplicate.mjs";
+import { duplicateMessage, findMongoDuplicate, findErpDuplicate, productionDuplicateKey } from "./production-duplicate.mjs";
 import { invalidatePdfErpMasterCache } from "./pdf-erp-cache";
-import { createStepTimer } from "./step-timing.mjs";
+import { createStepTimer, saveStageTimings } from "./step-timing.mjs";
 import { productionSubmissionFailure } from "./production-submit-error.mjs";
 
 export function pdfWriteMode() {
-  const mode = String(process.env.PDF_ERP_WRITE_MODE || "live").trim().toLowerCase();
-  if (!["live", "trial", "dry-run"].includes(mode)) throw new Error("PDF_ERP_WRITE_MODE must be live, trial, or dry-run.");
-  return mode;
+  return String(process.env.PDF_ERP_WRITE_MODE || "").trim().toLowerCase();
 }
 
-export async function saveApprovedEntry(id, { batchKeys } = {}) {
-  const session = await requireErpSession();
+export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToken, overQuantityOverride = false, resolutionRemark, resolutionInputs = [], directSave = false, queueJobId, authenticatedSession } = {}) {
+  if (!liveModeEnabled(pdfWriteMode())) throw saveError("live_mode_off", LIVE_MODE_OFF);
+  const timer = createStepTimer("save", id);
+  const session = authenticatedSession || await requireErpSession();
+  timer.mark("api-auth");
   if (!ObjectId.isValid(id)) throw new Error("Invalid extracted entry.");
   const mode = pdfWriteMode();
   const objectId = new ObjectId(id);
-  const timer = createStepTimer("save", id);
   let db;
   let attemptId;
+  let claimed = false;
+  const requestId = randomUUID();
+  let outcome = "BLOCKED";
+  let reasonCode;
+  let result;
+  let overQuantity;
+  let operationLock;
   try {
     db = await database();
-    const entry = await db.collection("entries").findOne({ _id: objectId, status: "MATCHED", reviewed: true, attemptId: { $exists: false } });
-    if (!entry) throw new Error("Entry must be reviewed and freshly matched before saving.");
+    const actorDisplayName = await userNameForAudit(db, session.user);
+    const [, entry] = await Promise.all([
+      timer.measure("db-audit-start", () => db.collection("production_save_attempts").insertOne({ _id: requestId, sourceEntryId: id, mode, actor: String(session.user.userId), actorDisplayName, outcome: "REQUESTED", writeAttempted: false, timings: { validationMs: 0, duplicateLookupMs: 0, writeMs: 0, readbackMs: 0, totalMs: 0, measurementStatus: "unverified: attempt in progress" }, createdAt: new Date() })),
+      timer.measure("db-load-entry", () => db.collection("entries").findOne({ _id: objectId })),
+    ]);
+    if (queueJobId && entry?.saveQueue?.jobId !== queueJobId) throw saveError('queue_state_changed', 'Queue ownership changed; save was blocked.');
+    const blocked = saveBlock(entry, { queueJobId });
+    if (blocked) throw saveError(blocked.reasonCode, blocked.reason);
+    // Shared mapping approval never grants a fresh quantity or caution override.
+    if (entry.groupConfirmation) directSave = false;
+    operationLock = await acquireSaveLock(db, operationLockKey(entry));
+    if (!operationLock) throw saveError('operation_busy', 'Another row for this JC and operation is saving. Try again after its readback.');
     timer.mark("load-entry");
-    const canonical = await validatedCanonicalEntry(entry);
+    // Only reads overlap. Claim, durable intent, ERP POST and verified readback stay ordered.
+    const detailRead = timer.measure("erp-duplicate-detail", () => erpRequest("GET", `/api/schedule/operations/${entry.selectedOperationId}`));
+    const [assessment, [existingRows, detail]] = await Promise.all([
+      timer.measure("erp-canonical-validation", () => assessCanonicalEntry(entry, { freshOperations: true, operationDetail: detailRead, measure: timer.measure })),
+      Promise.all([
+        timer.measure("db-date-duplicate", () => db.collection("entries").find({ _id: { $ne: objectId }, jobCardNumber: entry.jobCardNumber, selectedOperationId: entry.selectedOperationId, quantity: entry.quantity, workDate: entry.workDate, status: { $in: ["SENDING", "VERIFICATION_REQUIRED", "SAVED", "ERP_REJECTED"] } }).toArray()),
+        detailRead,
+      ]),
+    ]);
+    const canonical = assessment.canonical;
+    if (detail.code !== 200 || detail.body?.pendingQty == null || detail.body.pendingQty === '' || !Number.isFinite(Number(detail.body.pendingQty)) || Number(detail.body.pendingQty) < 0) throw saveError('pending_unverified', 'Fresh ERP pending quantity could not be verified. Save is blocked.');
+    const excess = pendingQuantityBlock(canonical.quantity, detail.body.pendingQty);
+    if (excess) directSave = false;
+    overQuantity = { override: false, completedQty: canonical.quantity, pendingQty: detail.body?.pendingQty ?? 'unverified', erpCompletedQty: detail.body?.workedQty ?? 'unverified', excessQty: excess?.excessQty || 0 };
+    assessment.overQuantity = excess ? { ...excess, erpCompletedQty: overQuantity.erpCompletedQty } : null;
+    if (excess && !assessment.warnings.includes(excess.reason)) assessment.warnings.push(excess.reason);
+    const caution = warningsForSave(entry, assessment, String(session.user.userId));
+    if (directSave) {
+      resolutionRemark = entry.reviewNote || "Direct Save to ERP requested by reviewer.";
+    }
+    if (!directSave && warningConfirmationToken && warningConfirmationToken !== caution.token && !caution.fresh.length) throw saveError("stale_save_confirmation", "ERP state changed; review the fresh quantity before saving again.");
+    if (caution.fresh.length && !directSave) {
+      if (warningConfirmationToken !== caution.token || entry.pendingSaveWarningToken !== caution.token
+        || (excess && (overQuantityOverride !== true || !entry.pendingSaveWarningIssuedAt || Date.now() - new Date(entry.pendingSaveWarningIssuedAt).getTime() >= 5 * 60 * 1000))) {
+        // Do not change updatedAt: the token is bound to this review snapshot.
+        await db.collection("entries").updateOne({ _id: objectId, status: "MATCHED", attemptId: { $exists: false } }, { $set: { pendingSaveWarnings: caution.fresh, pendingSaveWarningToken: caution.token, pendingSaveWarningIssuedAt: new Date(), overQuantity } });
+        throw Object.assign(saveError("save_warning_confirmation_required", "New save-time warnings require reviewer confirmation."), { status: 409, requiresConfirmation: true, warnings: caution.fresh, warningConfirmationToken: caution.token, overQuantity: excess ? overQuantity : null });
+      }
+    }
+    if (excess && (overQuantityOverride !== true || String(resolutionRemark || '').trim().length < 8)) throw saveError('over_quantity_confirmation_required', 'Explicit excess override and a remark of at least 8 characters are required.');
+    overQuantity.override = Boolean(excess && overQuantityOverride === true);
     timer.mark("erp-master-validation");
     const submissionKey = productionDuplicateKey(canonical);
-    if (!submissionKey) throw new Error("Job Card, operation, date, quantity and machine are required for duplicate protection.");
+    if (!submissionKey) throw saveError("incomplete_duplicate_key", "Job Card, operation and quantity are required for duplicate protection.");
     if (batchKeys?.has(submissionKey)) throw new Error(`Already entered in this batch on ${canonical.workDate} by this reviewer.`);
-    const [existing, legacy, detail] = await Promise.all([
-      db.collection("entries").findOne({ _id: { $ne: objectId }, submissionKey }),
-      db.collection("entries").findOne({ _id: { $ne: objectId }, jobCardNumber: canonical.jobCardNumber, selectedOperationId: canonical.selectedOperationId, workDate: canonical.workDate, quantity: canonical.quantity, actualMachineId: canonical.actualMachineId, status: { $in: ["SENDING", "VERIFICATION_REQUIRED", "SAVED", "TRIAL_SAVED"] } }),
-      erpRequest("GET", `/api/schedule/operations/${canonical.selectedOperationId}`),
-    ]);
-    if (existing || legacy) throw new Error(duplicateMessage({ workDate: (existing || legacy).workDate, recordedBy: (existing || legacy).savedBy || (existing || legacy).reviewedBy || "unknown user" }));
-    if (detail.code !== 200 || !Array.isArray(detail.body?.completions)) throw new Error("ERP duplicate check is unavailable; save was blocked.");
+    const existing = findMongoDuplicate(existingRows, canonical);
+    if (existing) throw saveError("duplicate_same_operation_qty", duplicateMessage(existing, canonical));
+    if (detail.code !== 200 || !Array.isArray(detail.body?.completions)) throw saveError("duplicate_check_unavailable", "ERP duplicate check is unavailable; save was blocked.");
     const erpDuplicate = findErpDuplicate(detail.body.completions, canonical);
-    if (erpDuplicate) throw new Error(duplicateMessage(erpDuplicate));
+    if (erpDuplicate) throw saveError(erpDuplicate.duplicateShiftUnverified ? "duplicate_shift_unverified" : "duplicate_same_operation_qty", duplicateMessage(erpDuplicate, canonical));
+    const saveProblems = rowIssues({ ...entry, ...canonical }, { card: assessment.selectedCard, pendingQty: detail.body?.pendingQty, warnings: caution.warnings });
+    let saveResolutions = [];
+    const outstanding = unresolvedIssues({ ...entry, ...canonical }, saveProblems);
+    if (outstanding.length) {
+      // Quantity and new cautions need BOTH the fresh server challenge and a remark.
+      const canConfirm = outstanding.every(problem => problem.code === 'qty_over_pending' || problem.code.startsWith('erp_warning_'));
+      if (!canConfirm || (!directSave && (warningConfirmationToken !== caution.token || entry.pendingSaveWarningToken !== caution.token || !entry.pendingSaveWarningIssuedAt || Date.now() - new Date(entry.pendingSaveWarningIssuedAt).getTime() >= 5 * 60 * 1000))) {
+        await db.collection('entries').updateOne({ _id: objectId, status: 'MATCHED', attemptId: { $exists: false } }, { $set: { pendingSaveWarningToken: caution.token, pendingSaveWarningIssuedAt: new Date(), pendingSaveWarnings: outstanding.map(p => p.reason) } });
+        throw Object.assign(saveError(outstanding[0].code, outstanding[0].reason), { issues: outstanding, requiresConfirmation: canConfirm, warnings: outstanding.map(p => p.reason), warningConfirmationToken: caution.token, overQuantity: excess ? overQuantity : null });
+      }
+      saveResolutions = stampResolutions(outstanding, outstanding.map(problem => resolutionInputs.find(value => value.code === problem.code) || ({ code: problem.code, confirmed: true, override: overQuantityOverride, remark: resolutionRemark })), canonical, { id: session.user.userId, name: actorDisplayName });
+    }
     timer.mark("duplicate-check");
     attemptId = randomUUID();
     const payload = completionPayload(canonical, attemptId);
-    if (mode === "dry-run") {
-      timer.finish();
-      return { mode, payload, message: "Dry-run complete. Intended ERP payload generated; no ERP or trial database write was made." };
-    }
-    if (mode === "trial") {
-      const trialDb = await trialDatabase();
-      const now = new Date();
-      let trialRecord;
-      try {
-        trialRecord = await trialDb.collection("trial_completions").insertOne({
-          submissionKey, sourceEntryId: id, payload, jobCardNumber: canonical.jobCardNumber,
-          workDate: canonical.workDate, savedBy: String(session.user.userId), createdAt: now,
-        });
-      } catch (error) {
-        if (error.code === 11000) throw new Error(`Already entered on ${canonical.workDate} by a trial reviewer.`);
-        throw error;
-      }
-      const updated = await db.collection("entries").updateOne({ _id: objectId, status: "MATCHED", attemptId: { $exists: false } }, {
-        $set: { trialCompletionId: String(trialRecord.insertedId), submissionKey, status: "TRIAL_SAVED", savedBy: String(session.user.userId), updatedAt: now },
-        $push: { events: { at: now, status: "TRIAL_SAVED", message: "Saved to trial database only; live ERP was not called." } },
-      });
-      if (!updated.modifiedCount) throw new Error("Trial record was saved, but the source row changed. Inspect the trial ledger before retrying.");
-      batchKeys?.add(submissionKey);
-      timer.mark("trial-database-save");
-      timer.finish();
-      return { mode, trialCompletionId: String(trialRecord.insertedId), message: `Saved in trial database. ID: ${trialRecord.insertedId}. No live ERP write.` };
-    }
     const now = new Date();
-    const claimed = await db.collection("entries").updateOne({ _id: objectId, status: "MATCHED", attemptId: { $exists: false } }, {
-      $set: { attemptId, payload, submissionKey, semanticKey: semanticKey(canonical), status: "SENDING", savedBy: String(session.user.userId), updatedAt: now },
-      $push: { events: { at: now, status: "SENDING", message: "ERP write intent saved; automatic retry blocked." } },
+    const claimResult = await db.collection("entries").updateOne({ _id: objectId, status: "MATCHED", updatedAt: entry.updatedAt, attemptId: { $exists: false } }, {
+      $set: { issueResolutions: [...(entry.issueResolutions || []), ...saveResolutions], attemptId, payload, submissionKey, semanticKey: semanticKey(canonical), status: "SENDING", saveMode: "live", savedBy: String(session.user.userId), savedByDisplayName: actorDisplayName, savedByNameStatus: actorDisplayName ? "resolved" : "unverified", overQuantity, acceptedSaveWarnings: caution.warnings, saveWarningConfirmedAt: caution.fresh.length ? now : null, saveWarningConfirmedBy: caution.fresh.length ? String(session.user.userId) : null, saveWarningConfirmationMode: directSave ? "direct_save_click" : "warning_challenge", updatedAt: now },
+      $unset: { pendingSaveWarnings: "", pendingSaveWarningToken: "", pendingSaveWarningIssuedAt: "" },
+      $push: { resolutionHistory: { $each: saveResolutions }, events: { at: now, status: "SENDING", message: "ERP write intent saved; automatic retry blocked." } },
     });
-    if (!claimed.modifiedCount) throw new Error("Another request already claimed this entry.");
+    if (!claimResult.modifiedCount) throw saveError("concurrent_save", "Another request already claimed this entry.");
+    claimed = true;
+    await db.collection("production_save_attempts").updateOne({ _id: requestId }, { $set: { attemptId, payload, submissionKey, outcome: "SENDING", writeAttempted: true, attemptedAt: new Date() } });
     batchKeys?.add(submissionKey);
     timer.mark("write-intent");
-    const response = await erpRequest("POST", "/api/schedule/completions", payload);
+    let response;
+    try { response = await timer.measure("erp-completion-write", () => erpRequest("POST", "/api/schedule/completions", payload)); }
+    finally { timer.mark("erp-write"); }
+    const recordResponse = () => db.collection("production_save_attempts").updateOne({ _id: requestId }, { $set: { httpCode: response.code, response: response.excerpt, responseTruncated: response.truncated } });
     if (response.code < 200 || response.code >= 300) {
+      await recordResponse();
       const failure = productionSubmissionFailure(payload, response);
       await db.collection("entries").updateOne({ _id: objectId, attemptId }, { $set: { httpCode: response.code, response: response.excerpt, submissionError: failure.record, updatedAt: new Date() } });
       console.error("[production-completion-validation]", JSON.stringify({ entryId: id, ...failure.record, httpCode: response.code }));
-      throw new Error(failure.message);
+      outcome = response.code >= 400 && response.code < 500 && ![408, 499].includes(response.code) ? "ERP_REJECTED" : "VERIFICATION_REQUIRED";
+      reasonCode = outcome === "ERP_REJECTED" ? failure.reasonCode : "needs_verification";
+      throw saveError(reasonCode, failure.message);
     }
     invalidatePdfErpMasterCache(`/api/schedule/operations?status=all&jobCardNumber=${canonical.jobCardNumber}`);
-    timer.mark("erp-post");
-    await db.collection("entries").updateOne({ _id: objectId }, { $set: { httpCode: response.code, response: response.excerpt, responseTruncated: response.truncated, status: "VERIFICATION_REQUIRED", updatedAt: new Date() } });
-    const current = await db.collection("entries").findOne({ _id: objectId });
-    const completion = await findSavedCompletion(current);
-    timer.mark("erp-verification-get");
+    const current = { ...entry, payload, attemptId };
+    let completion;
+    try {
+      [,, completion] = await Promise.all([
+        recordResponse(),
+        db.collection("entries").updateOne({ _id: objectId, attemptId }, { $set: { httpCode: response.code, response: response.excerpt, responseTruncated: response.truncated, status: "VERIFICATION_REQUIRED", updatedAt: new Date() } }),
+        timer.measure("erp-readback", () => findSavedCompletion(current)),
+      ]);
+    } finally { timer.mark("erp-readback"); }
     if (!completion) {
-      timer.finish();
-      return { mode, status: "VERIFICATION_REQUIRED", message: `ERP HTTP ${response.code}. Entry verification required; duplicate resend is blocked.` };
+      outcome = "VERIFICATION_REQUIRED";
+      return result = { mode, status: "VERIFICATION_REQUIRED", reasonCode: "needs_verification", message: `ERP HTTP ${response.code}. Entry verification required; duplicate resend is blocked.` };
     }
-    await db.collection("entries").updateOne({ _id: objectId }, { $set: { completionId: completion.id, status: "SAVED", updatedAt: new Date() }, $push: { events: { at: new Date(), status: "SAVED", message: "ERP completion and attempt tag verified." } } });
-    timer.finish();
-    return { mode, status: "SAVED", completionId: completion.id, message: `Saved and verified in ERP. Completion ID: ${completion.id}` };
+    await timer.measure("db-verified-save", () => db.collection("entries").updateOne({ _id: objectId, attemptId }, { $set: { completionId: completion.id, status: "SAVED", savedAt: new Date(), savedBy: String(session.user.userId), savedByDisplayName: actorDisplayName, savedByNameStatus: actorDisplayName ? "resolved" : "unverified", updatedAt: new Date() }, $push: { events: { at: new Date(), status: "SAVED", message: "ERP completion and attempt tag verified." } } }));
+    outcome = "SAVED";
+    timer.mark("database-final-status");
+    return result = { mode, status: "SAVED", completionId: completion.id, message: `Saved and verified in ERP. Completion ID: ${completion.id}` };
   } catch (error) {
-    if (db && attemptId && mode === "live") await db.collection("entries").updateOne({ _id: objectId, attemptId }, { $set: { status: "VERIFICATION_REQUIRED", error: String(error.message || error).slice(0, 500), updatedAt: new Date() } });
-    timer.finish();
-    throw error;
+    const failure = saveFailure(error);
+    reasonCode ||= failure.reasonCode;
+    if (!claimed && db && reasonCode === "quantity_exceeds_pending") await db.collection("entries").updateOne({ _id: objectId, status: "MATCHED", attemptId: { $exists: false } }, { $set: { lastValidationError: failure.reason, lastValidationReasonCode: reasonCode, lastValidationAt: new Date(), updatedAt: new Date() } });
+    if (!claimed && db && reasonCode === "duplicate_same_operation_qty") await db.collection("entries").updateOne({ _id: objectId, attemptId: { $exists: false } }, { $set: { duplicateBlockedReason: failure.reason.slice(0, 500), duplicateBlockedAt: new Date() } });
+    if (claimed && mode === "live") {
+      if (outcome !== "ERP_REJECTED") outcome = "VERIFICATION_REQUIRED";
+      if (outcome === "VERIFICATION_REQUIRED") reasonCode = "needs_verification";
+      await db.collection("entries").updateOne({ _id: objectId, attemptId }, { $set: { status: outcome, error: failure.reason.slice(0, 500), updatedAt: new Date() } });
+      timer.mark("database-error-status");
+      return result = { mode, status: outcome, ...failure, reasonCode: outcome === "VERIFICATION_REQUIRED" ? "needs_verification" : reasonCode, message: outcome === "VERIFICATION_REQUIRED" ? "Needs Verify: ERP write result is uncertain. Do not resend." : failure.reason };
+    }
+    throw Object.assign(error, { reasonCode });
+  } finally {
+    await releaseSaveLock(db, operationLock);
+    const attemptTimings = saveStageTimings(timer.finish());
+    if (db) await db.collection("production_save_attempts").updateOne({ _id: requestId }, { $set: { timings: attemptTimings, outcome, reasonCode: reasonCode || (outcome === "VERIFICATION_REQUIRED" ? "needs_verification" : null), finishedAt: new Date(), ...(overQuantity ? { overQuantity } : {}), ...(result?.completionId ? { completionId: result.completionId } : {}) } });
+    timer.mark("database-audit-finalize");
+    const timings = timer.finish();
+    if (result) result.timings = timings;
   }
+}
+
+export async function recordSkippedSave(db, id, failure) {
+  await db.collection("production_save_attempts").insertOne({
+    _id: randomUUID(), sourceEntryId: id, mode: pdfWriteMode(), outcome: "SKIPPED", writeAttempted: false,
+    timings: { validationMs: 0, duplicateLookupMs: 0, writeMs: 0, readbackMs: 0, totalMs: 0, scope: "Skipped before save execution." }, ...failure, createdAt: new Date(), finishedAt: new Date(),
+  });
 }

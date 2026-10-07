@@ -1,0 +1,62 @@
+{
+  "checkedAt": "2026-10-02T17:35:08.466Z",
+  "database": "paras_pdf_extraction",
+  "envWriteMode": "trial",
+  "files": [
+    {
+      "name": "printing (6).pdf",
+      "expected": 45,
+      "stored": 45,
+      "status": "IMPORTED",
+      "sourcePageCount": 8,
+      "pageEvidence": "reviewer-confirmed",
+      "protectedCount": 0,
+      "protectedUnchanged": true,
+      "backupRows": 50,
+      "processes": {
+        "PRINTING": 40,
+        "VARNISH": 5
+      }
+    },
+    {
+      "name": "post press (2).pdf",
+      "expected": 49,
+      "stored": 49,
+      "status": "SKIPPED_AS_REQUESTED",
+      "sourcePageCount": null,
+      "pageEvidence": "reviewer-confirmed; skipped file unchanged",
+      "protectedCount": 3,
+      "protectedUnchanged": true,
+      "backupRows": null,
+      "processes": {
+        "UV COATING": 1,
+        "SPOT UV": 1,
+        "FITTING": 1,
+        "LAMINATION": 33,
+        "DIE CUTTING": 10,
+        "FOILING": 3
+      }
+    },
+    {
+      "name": "binding (4).pdf",
+      "expected": 41,
+      "stored": 41,
+      "status": "IMPORTED",
+      "sourcePageCount": 7,
+      "pageEvidence": "reviewer-confirmed",
+      "protectedCount": 0,
+      "protectedUnchanged": true,
+      "backupRows": 0,
+      "processes": {
+        "PERFECT BINDING": 7,
+        "Operation missing": 4,
+        "SEWING": 4,
+        "FOLDING": 22,
+        "SADDLE STITCHING": 4
+      }
+    }
+  ],
+  "aiCalls": 0,
+  "erpCalls": 0,
+  "driveCalls": 0
+}

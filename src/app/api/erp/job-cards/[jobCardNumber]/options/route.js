@@ -1,3 +1,4 @@
+import { eligibleMachines, isManualLamination } from "@/lib/production-policy.mjs";
 import { uniqueJobCards, selectCardVersion, scopeCardOperations, publicJobCard } from "@/lib/job-card-match.mjs";
 import { erpError } from "@/lib/erp";
 import { mapCandidates, validId } from "@/lib/erp-mapping";
@@ -23,6 +24,6 @@ export async function GET(request, { params }) {
     const versions = uniqueJobCards(cards.body).filter(card => card.jobCardNumber === jc);
     const card = selectCardVersion(versions, { jobCardNumber: jc, jobCardKey: new URL(request.url).searchParams.get("cardKey") });
     const mapped = mapCandidates(scopeCardOperations(operations.body, card, versions), machines.body);
-    return Response.json({ ...mapped, card: publicJobCard(card) });
+    return Response.json({ ...mapped, machines: eligibleMachines(mapped.machines), operations: mapped.operations.filter(operation => !isManualLamination(operation.operationName) && !isManualLamination(operation.machineName)), card: publicJobCard(card) });
   } catch (error) { return errorResponse(error, 400); }
 }

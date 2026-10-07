@@ -7,10 +7,11 @@ export const operationAliases = {
     "UV COATING": ["uv coating", "uv coat"],
   },
   post_press: {
-    "DIE CUTTING": ["die cutting", "die cut", "die-cutting", "punching"],
+    "DIE CUTTING": ["die cutting", "die cut", "die-cutting", "punching", "die ct", "die cuting", "d/c"],
     FOILING: ["foiling", "foil stamping", "hot foil"],
     "FOLDER GLUING": ["folder gluing", "folder gluer", "folder-gluer"],
-    LAMINATION: ["lamination", "laminating"],
+    "AUTO LAMINATION": ["lamination", "laminating", "auto lamination", "automatic lamination", "manual lamination", "thermal lamination"],
+    SCODIX: ["scodix", "scodix uv", "scodix u.v.", "scodixuv", "scodex uv"],
     "SPOT UV": ["spot uv", "spot u.v.", "spot ultraviolet"],
     CORRUGATION: ["corrugation", "corrugated"],
     FITTING: ["fitting"],

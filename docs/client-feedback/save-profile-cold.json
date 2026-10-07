@@ -1,0 +1,100 @@
+{
+  "environment": "in-process mock ERP and mock Mongo collections; same injected delays as baseline",
+  "baselineMs": 16505,
+  "earliestBaselineMs": 20009,
+  "live": "unverified",
+  "ui": "unverified",
+  "totalMs": 14510,
+  "stages": [
+    {
+      "step": "api-auth",
+      "ms": 0
+    },
+    {
+      "step": "load-entry",
+      "ms": 0
+    },
+    {
+      "step": "erp-master-validation",
+      "ms": 4505
+    },
+    {
+      "step": "duplicate-check",
+      "ms": 0
+    },
+    {
+      "step": "write-intent",
+      "ms": 0
+    },
+    {
+      "step": "erp-write",
+      "ms": 6502
+    },
+    {
+      "step": "erp-readback",
+      "ms": 3502
+    },
+    {
+      "step": "database-final-status",
+      "ms": 0
+    },
+    {
+      "step": "database-audit-finalize",
+      "ms": 0
+    }
+  ],
+  "calls": [
+    {
+      "step": "db-audit-start",
+      "ms": 0
+    },
+    {
+      "step": "db-load-entry",
+      "ms": 0
+    },
+    {
+      "step": "db-date-duplicate",
+      "ms": 0
+    },
+    {
+      "step": "db-matching-rules",
+      "ms": 0
+    },
+    {
+      "step": "erp-duplicate-detail",
+      "ms": 2002
+    },
+    {
+      "step": "erp-jobcard-master",
+      "ms": 3502
+    },
+    {
+      "step": "erp-operation-context",
+      "ms": 4502
+    },
+    {
+      "step": "erp-machine-master",
+      "ms": 4502
+    },
+    {
+      "step": "matching-logic",
+      "ms": 1
+    },
+    {
+      "step": "erp-canonical-validation",
+      "ms": 4504
+    },
+    {
+      "step": "erp-completion-write",
+      "ms": 6502
+    },
+    {
+      "step": "erp-readback",
+      "ms": 3501
+    },
+    {
+      "step": "db-verified-save",
+      "ms": 0
+    }
+  ]
+}

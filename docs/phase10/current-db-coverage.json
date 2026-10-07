@@ -1,0 +1,2147 @@
+{
+  "checkedAt": "2026-10-02T14:27:59.855Z",
+  "mode": "read-only; no ERP calls or database writes",
+  "database": "paras_pdf_extraction",
+  "fileInventory": [
+    {
+      "id": "6abf4cd59fe5feba3318a037",
+      "name": "printing (6).pdf",
+      "status": "FAILED"
+    },
+    {
+      "id": "6abf4cd59fe5feba3318a038",
+      "name": "post press (2).pdf",
+      "status": "EXTRACTED",
+      "entryCount": 49
+    },
+    {
+      "id": "6abf4cd59fe5feba3318a039",
+      "name": "binding (4).pdf",
+      "status": "QUEUED"
+    }
+  ],
+  "coverage": [
+    {
+      "fileName": "binding (2).pdf",
+      "expected": 41,
+      "loaded": 0,
+      "missing": [
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 1",
+          "jobName": "Dinosaur World",
+          "quantity": 3105
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 2",
+          "jobName": "Under the Sea",
+          "quantity": 1395
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 3",
+          "jobName": "Colour my Numbers in the jungle",
+          "quantity": 112
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 4",
+          "jobName": "Colour my Numbers unicorn magic",
+          "quantity": 126
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 5",
+          "jobName": "Colour my Numbers Under the Sea",
+          "quantity": 1711
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 6",
+          "jobName": "Colour by numbers Unicorn Magic",
+          "quantity": 2970
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 7",
+          "jobName": "Mandala Colouring for kids",
+          "quantity": 560
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 1",
+          "jobName": "Jumbo Pictorial Wordsearch Book",
+          "quantity": 3562
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 2",
+          "jobName": "Colour By Numbers Dinosaurworld",
+          "quantity": 3600
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 3",
+          "jobName": "Green Mandala Colouring for Kids",
+          "quantity": 550
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 4",
+          "jobName": "Colour By Numbers Under the Sea",
+          "quantity": 1500
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section A Row 1",
+          "jobName": "Third Grade Vocabulary",
+          "quantity": 500
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section A Row 1",
+          "jobName": "Under the Sea",
+          "quantity": 2100
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section B Row 1",
+          "jobName": "Unicorn Magic Colourbook",
+          "quantity": 3100
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section C Row 1",
+          "jobName": "Third Grade Vocabulary",
+          "quantity": 1460
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 1",
+          "jobName": "smart scholars first Grade",
+          "quantity": 2996
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 2",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3102
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 3",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3100
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 4",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3094
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 5",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3100
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 6",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3072
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 7",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3094
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 8",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3095
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 1",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 2",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 3",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 4",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 5",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3090
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 6",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 7",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3095
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 8",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3090
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 9",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 10",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 11",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section B Row 1",
+          "jobName": "Kite eye view",
+          "quantity": 2090
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section B Row 2",
+          "jobName": "Kite eye view",
+          "quantity": 2020
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section B Row 3",
+          "jobName": "Kite eye view",
+          "quantity": 2090
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 1",
+          "jobName": "I can Colour Animals",
+          "quantity": 3000
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 2",
+          "jobName": "I Can Colour Unicorn",
+          "quantity": 3000
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 3",
+          "jobName": "I Can Colour Princess",
+          "quantity": 3000
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 4",
+          "jobName": "I Can Colour Dinosaurs",
+          "quantity": 3000
+        }
+      ],
+      "extra": [],
+      "fileRecords": 0
+    },
+    {
+      "fileName": "post press (1).pdf",
+      "expected": 50,
+      "loaded": 0,
+      "missing": [
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section I Row 1",
+          "jobName": "VPKO 4612",
+          "quantity": 500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section II Row 1",
+          "jobName": "VPKO",
+          "quantity": 4850
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 1",
+          "jobName": "Bellavita Ocean. man offline",
+          "quantity": 2370
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 1",
+          "jobName": "Joy Art Glow",
+          "quantity": 1550
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 2",
+          "jobName": "I Can Colour Princess",
+          "quantity": 850
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 3",
+          "jobName": "Toy",
+          "quantity": 1330
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 4",
+          "jobName": "Innovative",
+          "quantity": 1615
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 5",
+          "jobName": "Innovative",
+          "quantity": 1775
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 6",
+          "jobName": "Innovative",
+          "quantity": 1740
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 7",
+          "jobName": "Innovative",
+          "quantity": 1775
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 8",
+          "jobName": "Innovative",
+          "quantity": 1615
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 9",
+          "jobName": "Innovative",
+          "quantity": 1740
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 10",
+          "jobName": "Innovative",
+          "quantity": 3570
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 1",
+          "jobName": "PENGUINE BOOK. A.B.C+NUMBER",
+          "quantity": 1770
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 2",
+          "jobName": "PENGUINE NEPAL (NUMBER)(Blue)",
+          "quantity": null
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 3",
+          "jobName": "PENGUINE NEPAL (NUMBER+1,2,3)",
+          "quantity": 2500
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 4",
+          "jobName": "PENGUINE NEPAL (Fruits)",
+          "quantity": 2090
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 5",
+          "jobName": "PENGUINE NEPAL (YANGUAN)",
+          "quantity": 2460
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 6",
+          "jobName": "PENGUINE NEPAL (color+AT HOME)",
+          "quantity": 8300
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 7",
+          "jobName": "PENGUINE NEPAL (ANIMAL BUS)",
+          "quantity": 4985
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Day Row 11",
+          "jobName": "Innovative",
+          "quantity": 3513
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Day Row 12",
+          "jobName": "Innovative",
+          "quantity": null
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Day Row 13",
+          "jobName": "Innovative",
+          "quantity": 1860
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 1",
+          "jobName": "Innovative",
+          "quantity": 1680
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 2",
+          "jobName": "Innovative",
+          "quantity": 2050
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 3",
+          "jobName": "Innovative",
+          "quantity": 3530
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 4",
+          "jobName": "Golden Mines.(Flower) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 5",
+          "jobName": "Golden Mines.(vegetable) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 6",
+          "jobName": "Golden Mines. नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 7",
+          "jobName": "Golden Mines.(Fruits) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 8",
+          "jobName": "Golden Mines.(Alphabets) नेपाल",
+          "quantity": null
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 9",
+          "jobName": "Golden Mines.(ANIMAL) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Night Row 10",
+          "jobName": "Dreamland TOV",
+          "quantity": 1600
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Night Row 11",
+          "jobName": "Dreamland cover",
+          "quantity": 1550
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Night Row 12",
+          "jobName": "PENGUINE BOOK (NUM)",
+          "quantity": 4750
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Night Row 13",
+          "jobName": "PENGUINE BOOK (YUANJAN)",
+          "quantity": 5125
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 1",
+          "jobName": "Alyna",
+          "quantity": 2000
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 2",
+          "jobName": "B P Bharat 2 Kind",
+          "quantity": 3960
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 3",
+          "jobName": "penguine Book",
+          "quantity": 2500
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 1",
+          "jobName": "Penguine Book color - Things At Home",
+          "quantity": 8030
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 2",
+          "jobName": "Penguine - Fruits Nepal Numbers",
+          "quantity": 5680
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 3",
+          "jobName": "Penguine - Transport + Animals",
+          "quantity": 4980
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 4",
+          "jobName": "Penguine - A.B.C + Numbers",
+          "quantity": 2230
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 5",
+          "jobName": "Alyna - Ankit toy - Ludo box",
+          "quantity": 1530
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Section A Row 1",
+          "jobName": "dreamland Lovely BOARD BOOK Animals",
+          "quantity": 1600
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Section B Row 1",
+          "jobName": "H.N.B.T.",
+          "quantity": 25
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Section B Row 2",
+          "jobName": "H.N.B.T.",
+          "quantity": 25
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Section C Row 1",
+          "jobName": "dreamland. B.Book Animals Book",
+          "quantity": null
+        },
+        {
+          "page": 10,
+          "sourceRow": "Page 10 Section A Row 1",
+          "jobName": "Bellavita C.C.O man",
+          "quantity": 1125
+        },
+        {
+          "page": 10,
+          "sourceRow": "Page 10 Section B Row 1",
+          "jobName": "File. Gray.Board",
+          "quantity": 1810
+        }
+      ],
+      "extra": [],
+      "fileRecords": 0
+    },
+    {
+      "fileName": "printing (1).pdf",
+      "expected": 45,
+      "loaded": 0,
+      "missing": [
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 1",
+          "jobName": "VPKO-4071+4072",
+          "quantity": 4970
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 2",
+          "jobName": "VPKO-4071+4072",
+          "quantity": 4950
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section B Row 1",
+          "jobName": "margdarshani - Jacket",
+          "quantity": 450
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section B Row 2",
+          "jobName": "margdarshani - Jacket",
+          "quantity": 450
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section B Row 3",
+          "jobName": "margdarshani - Jacket",
+          "quantity": 650
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 1",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 2",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 3",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 4",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 5",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4485
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 6",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4482
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 1",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4480
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 2",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4482
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 3",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 4",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 5",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 6",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 7",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 2320
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 8",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4480
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 9",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4483
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 10",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4485
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 11",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": null
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section A Row 1",
+          "jobName": "Cover Greenlam-2025-27",
+          "quantity": 5354
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section B Row 1",
+          "jobName": "Human Body",
+          "quantity": 10150
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section B Row 2",
+          "jobName": "Human Body",
+          "quantity": 6300
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section B Row 3",
+          "jobName": "Human Body",
+          "quantity": null
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section A Row 1",
+          "jobName": "FIRST ENCYCLOPEDIA LIFE ON EARH HUMAN BODY ANIMALS",
+          "quantity": 10140
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section A Row 2",
+          "jobName": "FIRST ENCYCLOPEDIA LIFE ON EARH HUMAN BODY ANIMALS",
+          "quantity": null
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section B Row 1",
+          "jobName": null,
+          "quantity": 3150
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section B Row 2",
+          "jobName": null,
+          "quantity": 3150
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section C Row 1",
+          "jobName": "Margdarshan Diary",
+          "quantity": null
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 1",
+          "jobName": "PENGUIN-MY-FIRST-Board-BOOK-BACK फोल्ड",
+          "quantity": 6200
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section B Row 1",
+          "jobName": "VEEPEE-BHART-Card-ओवर-प्रिंट",
+          "quantity": 5875
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 1",
+          "jobName": "Roli Book Varnish",
+          "quantity": 12884
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section B Row 1",
+          "jobName": "Go-24 - pexpo - Teg",
+          "quantity": 4162
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section C Row 1",
+          "jobName": "Greenlam",
+          "quantity": 5177
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section C Row 2",
+          "jobName": "Greenlam",
+          "quantity": 5318
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section C Row 3",
+          "jobName": "Greenlam",
+          "quantity": 5340
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 1",
+          "jobName": null,
+          "quantity": null
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section B Row 1",
+          "jobName": null,
+          "quantity": 1800
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section C Row 1",
+          "jobName": null,
+          "quantity": null
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 1",
+          "jobName": "Mustard 25 Cavity",
+          "quantity": 5350
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 2",
+          "jobName": null,
+          "quantity": 1000
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 3",
+          "jobName": null,
+          "quantity": 7000
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 4",
+          "jobName": null,
+          "quantity": 3700
+        }
+      ],
+      "extra": [],
+      "fileRecords": 0
+    }
+  ],
+  "candidateComparisons": [
+    {
+      "fileName": "binding (2).pdf",
+      "expected": 41,
+      "loaded": 0,
+      "missing": [
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 1",
+          "jobName": "Dinosaur World",
+          "quantity": 3105
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 2",
+          "jobName": "Under the Sea",
+          "quantity": 1395
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 3",
+          "jobName": "Colour my Numbers in the jungle",
+          "quantity": 112
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 4",
+          "jobName": "Colour my Numbers unicorn magic",
+          "quantity": 126
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 5",
+          "jobName": "Colour my Numbers Under the Sea",
+          "quantity": 1711
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 6",
+          "jobName": "Colour by numbers Unicorn Magic",
+          "quantity": 2970
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 7",
+          "jobName": "Mandala Colouring for kids",
+          "quantity": 560
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 1",
+          "jobName": "Jumbo Pictorial Wordsearch Book",
+          "quantity": 3562
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 2",
+          "jobName": "Colour By Numbers Dinosaurworld",
+          "quantity": 3600
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 3",
+          "jobName": "Green Mandala Colouring for Kids",
+          "quantity": 550
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 4",
+          "jobName": "Colour By Numbers Under the Sea",
+          "quantity": 1500
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section A Row 1",
+          "jobName": "Third Grade Vocabulary",
+          "quantity": 500
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section A Row 1",
+          "jobName": "Under the Sea",
+          "quantity": 2100
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section B Row 1",
+          "jobName": "Unicorn Magic Colourbook",
+          "quantity": 3100
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section C Row 1",
+          "jobName": "Third Grade Vocabulary",
+          "quantity": 1460
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 1",
+          "jobName": "smart scholars first Grade",
+          "quantity": 2996
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 2",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3102
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 3",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3100
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 4",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3094
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 5",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3100
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 6",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3072
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 7",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3094
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 8",
+          "jobName": "smart scholars first Grade",
+          "quantity": 3095
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 1",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 2",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 3",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 4",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 5",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3090
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 6",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 7",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3095
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 8",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3090
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 9",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 10",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 11",
+          "jobName": "Smart Scholars first Grade binder",
+          "quantity": 3100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section B Row 1",
+          "jobName": "Kite eye view",
+          "quantity": 2090
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section B Row 2",
+          "jobName": "Kite eye view",
+          "quantity": 2020
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section B Row 3",
+          "jobName": "Kite eye view",
+          "quantity": 2090
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 1",
+          "jobName": "I can Colour Animals",
+          "quantity": 3000
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 2",
+          "jobName": "I Can Colour Unicorn",
+          "quantity": 3000
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 3",
+          "jobName": "I Can Colour Princess",
+          "quantity": 3000
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 4",
+          "jobName": "I Can Colour Dinosaurs",
+          "quantity": 3000
+        }
+      ],
+      "extra": [],
+      "actualFileName": "binding (4).pdf",
+      "contentDifferences": [],
+      "comparison": "candidate by filename family; document identity unverified",
+      "pageCoverage": [
+        {
+          "page": 1,
+          "expected": 7,
+          "loaded": 0
+        },
+        {
+          "page": 2,
+          "expected": 4,
+          "loaded": 0
+        },
+        {
+          "page": 3,
+          "expected": 1,
+          "loaded": 0
+        },
+        {
+          "page": 4,
+          "expected": 3,
+          "loaded": 0
+        },
+        {
+          "page": 5,
+          "expected": 8,
+          "loaded": 0
+        },
+        {
+          "page": 6,
+          "expected": 14,
+          "loaded": 0
+        },
+        {
+          "page": 7,
+          "expected": 4,
+          "loaded": 0
+        }
+      ]
+    },
+    {
+      "fileName": "post press (1).pdf",
+      "expected": 50,
+      "loaded": 49,
+      "missing": [
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section I Row 1",
+          "jobName": "VPKO 4612",
+          "quantity": 500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section II Row 1",
+          "jobName": "VPKO",
+          "quantity": 4850
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 1",
+          "jobName": "Bellavita Ocean. man offline",
+          "quantity": 2370
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 1",
+          "jobName": "Joy Art Glow",
+          "quantity": 1550
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 2",
+          "jobName": "I Can Colour Princess",
+          "quantity": 850
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 3",
+          "jobName": "Toy",
+          "quantity": 1330
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 4",
+          "jobName": "Innovative",
+          "quantity": 1615
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 5",
+          "jobName": "Innovative",
+          "quantity": 1775
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 6",
+          "jobName": "Innovative",
+          "quantity": 1740
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 7",
+          "jobName": "Innovative",
+          "quantity": 1775
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 8",
+          "jobName": "Innovative",
+          "quantity": 1615
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 9",
+          "jobName": "Innovative",
+          "quantity": 1740
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Day Row 10",
+          "jobName": "Innovative",
+          "quantity": 3570
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 1",
+          "jobName": "PENGUINE BOOK. A.B.C+NUMBER",
+          "quantity": 1770
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 2",
+          "jobName": "PENGUINE NEPAL (NUMBER)(Blue)",
+          "quantity": null
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 3",
+          "jobName": "PENGUINE NEPAL (NUMBER+1,2,3)",
+          "quantity": 2500
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 4",
+          "jobName": "PENGUINE NEPAL (Fruits)",
+          "quantity": 2090
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 5",
+          "jobName": "PENGUINE NEPAL (YANGUAN)",
+          "quantity": 2460
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 6",
+          "jobName": "PENGUINE NEPAL (color+AT HOME)",
+          "quantity": 8300
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Day Row 7",
+          "jobName": "PENGUINE NEPAL (ANIMAL BUS)",
+          "quantity": 4985
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Day Row 11",
+          "jobName": "Innovative",
+          "quantity": 3513
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Day Row 12",
+          "jobName": "Innovative",
+          "quantity": null
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Day Row 13",
+          "jobName": "Innovative",
+          "quantity": 1860
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 1",
+          "jobName": "Innovative",
+          "quantity": 1680
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 2",
+          "jobName": "Innovative",
+          "quantity": 2050
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 3",
+          "jobName": "Innovative",
+          "quantity": 3530
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 4",
+          "jobName": "Golden Mines.(Flower) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 5",
+          "jobName": "Golden Mines.(vegetable) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 6",
+          "jobName": "Golden Mines. नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 7",
+          "jobName": "Golden Mines.(Fruits) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 8",
+          "jobName": "Golden Mines.(Alphabets) नेपाल",
+          "quantity": null
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Night Row 9",
+          "jobName": "Golden Mines.(ANIMAL) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Night Row 10",
+          "jobName": "Dreamland TOV",
+          "quantity": 1600
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Night Row 11",
+          "jobName": "Dreamland cover",
+          "quantity": 1550
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Night Row 12",
+          "jobName": "PENGUINE BOOK (NUM)",
+          "quantity": 4750
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Night Row 13",
+          "jobName": "PENGUINE BOOK (YUANJAN)",
+          "quantity": 5125
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 1",
+          "jobName": "Alyna",
+          "quantity": 2000
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 2",
+          "jobName": "B P Bharat 2 Kind",
+          "quantity": 3960
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 3",
+          "jobName": "penguine Book",
+          "quantity": 2500
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 1",
+          "jobName": "Penguine Book color - Things At Home",
+          "quantity": 8030
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 2",
+          "jobName": "Penguine - Fruits Nepal Numbers",
+          "quantity": 5680
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 3",
+          "jobName": "Penguine - Transport + Animals",
+          "quantity": 4980
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 4",
+          "jobName": "Penguine - A.B.C + Numbers",
+          "quantity": 2230
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Section A Row 1",
+          "jobName": "dreamland Lovely BOARD BOOK Animals",
+          "quantity": 1600
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Section B Row 1",
+          "jobName": "H.N.B.T.",
+          "quantity": 25
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Section B Row 2",
+          "jobName": "H.N.B.T.",
+          "quantity": 25
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Section C Row 1",
+          "jobName": "dreamland. B.Book Animals Book",
+          "quantity": null
+        },
+        {
+          "page": 10,
+          "sourceRow": "Page 10 Section A Row 1",
+          "jobName": "Bellavita C.C.O man",
+          "quantity": 1125
+        },
+        {
+          "page": 10,
+          "sourceRow": "Page 10 Section B Row 1",
+          "jobName": "File. Gray.Board",
+          "quantity": 1810
+        }
+      ],
+      "extra": [
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Row 1",
+          "jobName": "VPKO 4612",
+          "quantity": 500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Row 2",
+          "jobName": null,
+          "quantity": 4850
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Row 1",
+          "jobName": "Bellavita Ocean man",
+          "quantity": 2370
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 1",
+          "jobName": "3 Feet (Joy lit Glow)",
+          "quantity": 1550
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 2",
+          "jobName": "Pinwheel Book (I Can Colour Princess)",
+          "quantity": 850
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 3",
+          "jobName": "Elegante Toy",
+          "quantity": 1330
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 4",
+          "jobName": "Innovative",
+          "quantity": 1615
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 5",
+          "jobName": "Innovative",
+          "quantity": 1775
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 6",
+          "jobName": "Innovative",
+          "quantity": 1740
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 7",
+          "jobName": "Innovative",
+          "quantity": 1775
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 8",
+          "jobName": "Innovative",
+          "quantity": 1615
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 9",
+          "jobName": "Innovative",
+          "quantity": 1740
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Table Row 10",
+          "jobName": "Innovative",
+          "quantity": 3570
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Table Row 1",
+          "jobName": "PENGUINE BOOK A.B.C + NUMBER",
+          "quantity": 1770
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Table Row 2",
+          "jobName": "PENGUINE NEPAL (NUMBER) (Blue)",
+          "quantity": null
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Table Row 3",
+          "jobName": "PENGUINE NEPAL (NUMBER + 1,2,3) (Yellow)",
+          "quantity": 2500
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Table Row 4",
+          "jobName": "PENGUINE NEPAL (Fruits)",
+          "quantity": 2090
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Table Row 5",
+          "jobName": "PENGUINE NEPAL (YANGUAN)",
+          "quantity": 2460
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Table Row 6",
+          "jobName": "PENGUINE NEPAL (color + AT HOME)",
+          "quantity": 8300
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Table Row 7",
+          "jobName": "PENGUINE NEPAL (ANIMAL, BUS)",
+          "quantity": 4985
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Table Row 11",
+          "jobName": "Innovative",
+          "quantity": 3513
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Table Row 12",
+          "jobName": "Innovative",
+          "quantity": null
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Table Row 13",
+          "jobName": "Innovative",
+          "quantity": 1860
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 1",
+          "jobName": "Innovative",
+          "quantity": 1680
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 2",
+          "jobName": "Innovative",
+          "quantity": 2050
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 3",
+          "jobName": "Innovative",
+          "quantity": 3530
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 4",
+          "jobName": "Golden Mines (Flower) (नेपाल)",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 5",
+          "jobName": "Golden Mines (Vegetable) (नेपाल)",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 6",
+          "jobName": "Golden Mines (Helper) (नेपाल)",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 7",
+          "jobName": "Golden Mines (Fruits) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 8",
+          "jobName": "Golden Mines (Alphabets) नेपाल",
+          "quantity": null
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Table Row 9",
+          "jobName": "Golden Mines (ANIMAL) नेपाल",
+          "quantity": 1100
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Table Row 10",
+          "jobName": "Dreamland TOY",
+          "quantity": 1600
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Table Row 11",
+          "jobName": "Dreamland cover",
+          "quantity": 1550
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Table Row 12",
+          "jobName": "PENGUINE BOOK (Num)",
+          "quantity": 4750
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Table Row 13",
+          "jobName": "PENGUINE BOOK (VIYANJAN)",
+          "quantity": 5125
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 1",
+          "jobName": "Alyna",
+          "quantity": 2000
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 2",
+          "jobName": "B P Bharat 2 Kind",
+          "quantity": 3960
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 3",
+          "jobName": "Penguine Book",
+          "quantity": null
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 1",
+          "jobName": "Penguine Book color - Things At Home",
+          "quantity": 8030
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 2",
+          "jobName": "Penguine - Fruits Nepal Numbers",
+          "quantity": 5680
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 3",
+          "jobName": "Penguine - Transport + Animals",
+          "quantity": 4980
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 4",
+          "jobName": "Penguine - A.B.C + Numbers",
+          "quantity": 2230
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 Production Block 1",
+          "jobName": "Dreamland Lovely Board Book Animals",
+          "quantity": 1600
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 H.N.B.T Sample Row 1",
+          "jobName": "H.N.B.T.",
+          "quantity": null
+        },
+        {
+          "page": 9,
+          "sourceRow": "Page 9 H.N.B.T Sample Row 2",
+          "jobName": "H.N.B.T.",
+          "quantity": null
+        },
+        {
+          "page": 10,
+          "sourceRow": "Page 10 Production Block 1",
+          "jobName": "Bellavita C.E.O man DIBBA Lock 4 pcs",
+          "quantity": 1125
+        },
+        {
+          "page": 10,
+          "sourceRow": "Page 10 Production Block 2",
+          "jobName": "File Gray Board",
+          "quantity": 1810
+        }
+      ],
+      "actualFileName": "post press (2).pdf",
+      "contentDifferences": [
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Day Row 3",
+          "expected": {
+            "jobName": "penguine Book",
+            "quantity": 2500
+          },
+          "actual": {
+            "jobName": "Penguine Book",
+            "quantity": null
+          }
+        }
+      ],
+      "comparison": "candidate by filename family; document identity unverified",
+      "pageCoverage": [
+        {
+          "page": 1,
+          "expected": 2,
+          "loaded": 2
+        },
+        {
+          "page": 2,
+          "expected": 1,
+          "loaded": 1
+        },
+        {
+          "page": 3,
+          "expected": 10,
+          "loaded": 10
+        },
+        {
+          "page": 4,
+          "expected": 7,
+          "loaded": 7
+        },
+        {
+          "page": 5,
+          "expected": 3,
+          "loaded": 3
+        },
+        {
+          "page": 6,
+          "expected": 9,
+          "loaded": 9
+        },
+        {
+          "page": 7,
+          "expected": 4,
+          "loaded": 4
+        },
+        {
+          "page": 8,
+          "expected": 8,
+          "loaded": 8
+        },
+        {
+          "page": 9,
+          "expected": 4,
+          "loaded": 3
+        },
+        {
+          "page": 10,
+          "expected": 2,
+          "loaded": 2
+        }
+      ]
+    },
+    {
+      "fileName": "printing (1).pdf",
+      "expected": 45,
+      "loaded": 0,
+      "missing": [
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 1",
+          "jobName": "VPKO-4071+4072",
+          "quantity": 4970
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section A Row 2",
+          "jobName": "VPKO-4071+4072",
+          "quantity": 4950
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section B Row 1",
+          "jobName": "margdarshani - Jacket",
+          "quantity": 450
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section B Row 2",
+          "jobName": "margdarshani - Jacket",
+          "quantity": 450
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section B Row 3",
+          "jobName": "margdarshani - Jacket",
+          "quantity": 650
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 1",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 2",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 3",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 4",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 5",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4485
+        },
+        {
+          "page": 1,
+          "sourceRow": "Page 1 Section C Row 6",
+          "jobName": "clinical case Discussions in Biochemistry",
+          "quantity": 4482
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 1",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4480
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 2",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4482
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 3",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 4",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 5",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 6",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4500
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 7",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 2320
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 8",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4480
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 9",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4483
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 10",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": 4485
+        },
+        {
+          "page": 2,
+          "sourceRow": "Page 2 Section A Row 11",
+          "jobName": "Clinical Case Discussions in Biochemistry",
+          "quantity": null
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section A Row 1",
+          "jobName": "Cover Greenlam-2025-27",
+          "quantity": 5354
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section B Row 1",
+          "jobName": "Human Body",
+          "quantity": 10150
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section B Row 2",
+          "jobName": "Human Body",
+          "quantity": 6300
+        },
+        {
+          "page": 3,
+          "sourceRow": "Page 3 Section B Row 3",
+          "jobName": "Human Body",
+          "quantity": null
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section A Row 1",
+          "jobName": "FIRST ENCYCLOPEDIA LIFE ON EARH HUMAN BODY ANIMALS",
+          "quantity": 10140
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section A Row 2",
+          "jobName": "FIRST ENCYCLOPEDIA LIFE ON EARH HUMAN BODY ANIMALS",
+          "quantity": null
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section B Row 1",
+          "jobName": null,
+          "quantity": 3150
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section B Row 2",
+          "jobName": null,
+          "quantity": 3150
+        },
+        {
+          "page": 4,
+          "sourceRow": "Page 4 Section C Row 1",
+          "jobName": "Margdarshan Diary",
+          "quantity": null
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section A Row 1",
+          "jobName": "PENGUIN-MY-FIRST-Board-BOOK-BACK फोल्ड",
+          "quantity": 6200
+        },
+        {
+          "page": 5,
+          "sourceRow": "Page 5 Section B Row 1",
+          "jobName": "VEEPEE-BHART-Card-ओवर-प्रिंट",
+          "quantity": 5875
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section A Row 1",
+          "jobName": "Roli Book Varnish",
+          "quantity": 12884
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section B Row 1",
+          "jobName": "Go-24 - pexpo - Teg",
+          "quantity": 4162
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section C Row 1",
+          "jobName": "Greenlam",
+          "quantity": 5177
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section C Row 2",
+          "jobName": "Greenlam",
+          "quantity": 5318
+        },
+        {
+          "page": 6,
+          "sourceRow": "Page 6 Section C Row 3",
+          "jobName": "Greenlam",
+          "quantity": 5340
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section A Row 1",
+          "jobName": null,
+          "quantity": null
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section B Row 1",
+          "jobName": null,
+          "quantity": 1800
+        },
+        {
+          "page": 7,
+          "sourceRow": "Page 7 Section C Row 1",
+          "jobName": null,
+          "quantity": null
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 1",
+          "jobName": "Mustard 25 Cavity",
+          "quantity": 5350
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 2",
+          "jobName": null,
+          "quantity": 1000
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 3",
+          "jobName": null,
+          "quantity": 7000
+        },
+        {
+          "page": 8,
+          "sourceRow": "Page 8 Night Row 4",
+          "jobName": null,
+          "quantity": 3700
+        }
+      ],
+      "extra": [],
+      "actualFileName": "printing (6).pdf",
+      "contentDifferences": [],
+      "comparison": "candidate by filename family; document identity unverified",
+      "pageCoverage": [
+        {
+          "page": 1,
+          "expected": 11,
+          "loaded": 0
+        },
+        {
+          "page": 2,
+          "expected": 11,
+          "loaded": 0
+        },
+        {
+          "page": 3,
+          "expected": 4,
+          "loaded": 0
+        },
+        {
+          "page": 4,
+          "expected": 5,
+          "loaded": 0
+        },
+        {
+          "page": 5,
+          "expected": 2,
+          "loaded": 0
+        },
+        {
+          "page": 6,
+          "expected": 5,
+          "loaded": 0
+        },
+        {
+          "page": 7,
+          "expected": 3,
+          "loaded": 0
+        },
+        {
+          "page": 8,
+          "expected": 4,
+          "loaded": 0
+        }
+      ]
+    }
+  ],
+  "jc269": []
+}

@@ -1,0 +1,733 @@
+{
+  "checkedAt": "2026-10-03T02:39:55.704Z",
+  "action": "apply",
+  "protectedRows": [
+    {
+      "id": "6abf5083503f91ca7184d87f",
+      "page": 3,
+      "sourceRow": "Page 3 Table Row 4",
+      "jobName": "Innovative",
+      "quantity": 1615,
+      "status": "TRIAL_SAVED",
+      "completionId": null,
+      "trialCompletionId": "6abfe28a95436906541f3237"
+    },
+    {
+      "id": "6abf5083503f91ca7184d89e",
+      "page": 8,
+      "sourceRow": "Page 8 Day Row 2",
+      "jobName": "B P Bharat 2 Kind",
+      "quantity": 3960,
+      "status": "TRIAL_SAVED",
+      "completionId": null,
+      "trialCompletionId": "6abfab68503f91ca7184d8aa"
+    },
+    {
+      "id": "6abf5083503f91ca7184d8a4",
+      "page": 8,
+      "sourceRow": "Page 8 Night Row 5",
+      "jobName": "Alyna - Ankit toy - Ludo box",
+      "quantity": 1530,
+      "status": "MATCHED",
+      "completionId": null,
+      "trialCompletionId": null
+    }
+  ],
+  "pages": "10 reviewer-confirmed; independent PDF measurement unverified",
+  "preflight": {
+    "results": [
+      {
+        "fileName": "post press (2).pdf",
+        "expected": 49,
+        "loaded": 49,
+        "missing": [
+          {
+            "page": 1,
+            "sourceRow": "Page 1 Row 2",
+            "jobName": "VPKO 7341,42",
+            "quantity": 4850
+          },
+          {
+            "page": 2,
+            "sourceRow": "Page 2 Row 1",
+            "jobName": "Bellavita Ocean - man offline",
+            "quantity": 2370
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 1",
+            "jobName": "Last 3 Feet (Joy Cut Glow)",
+            "quantity": 1550
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 2",
+            "jobName": "Pinwheel Book (I Can Colour Princess 4 UPS)",
+            "quantity": 850
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 3",
+            "jobName": "(Elegante) Toy",
+            "quantity": 1330
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 5",
+            "jobName": "Innovative pg. 73, 75, 71, 69, 64, 67 (F-Side)",
+            "quantity": 1775
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 6",
+            "jobName": "Innovative pg. 17, 19, 21, 27, 33 (F-Side)",
+            "quantity": 1740
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 7",
+            "jobName": "Innovative pg. 73, 75, 71, 69, 64, 67 (B-Side)",
+            "quantity": 1775
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 8",
+            "jobName": "Innovative pg. 101, 99, 51, 49, 47, 44 (B-Side)",
+            "quantity": 1615
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 9",
+            "jobName": "Innovative pg. 17, 19, 21, 27, 33 (B-Side)",
+            "quantity": 1740
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 10",
+            "jobName": "Innovative pg. 17, 19, 21, 27, 33 (F-Side)",
+            "quantity": 3570
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 1",
+            "jobName": "PENGUINE BOOK. A.B.C+NUMBER",
+            "quantity": 1770
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 2",
+            "jobName": "PENGUINE NEPAL (NUMBER)(Blue)",
+            "quantity": 3680
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 3",
+            "jobName": "PENGUINE NEPAL (NUMBER+123)(Tomoco?)",
+            "quantity": 2500
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 4",
+            "jobName": "PENGUINE NEPAL (Fruits)",
+            "quantity": 2090
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 5",
+            "jobName": "PENGUINE NEPAL (YANGUAN?)",
+            "quantity": 2460
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 6",
+            "jobName": "PENGUINE NEPAL (color+ADD HOME?)",
+            "quantity": 8300
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 7",
+            "jobName": "PENGUINE NEPAL (ANIMAL, BUS)",
+            "quantity": 4985
+          },
+          {
+            "page": 5,
+            "sourceRow": "Page 5 Table Row 1",
+            "jobName": "Innovetive Pg.. 73,75 71, 69, 64 67 (F-Side)",
+            "quantity": 3513
+          },
+          {
+            "page": 5,
+            "sourceRow": "Page 5 Table Row 2",
+            "jobName": "Innovetive Pg... 101, 99, 51 49, 47, 44 (F-Side)",
+            "quantity": 3574
+          },
+          {
+            "page": 5,
+            "sourceRow": "Page 5 Table Row 3",
+            "jobName": "Innovetive Pg (17,19,21,27,33) (B-Side)",
+            "quantity": 1860
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 1",
+            "jobName": "Innovative Pg.(B.) (76,32,18,20) (B.Side)",
+            "quantity": 1680
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 2",
+            "jobName": "Innovative (Pg.) (98,100,45,50) (B Side)",
+            "quantity": 2050
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 3",
+            "jobName": "Innovative (Pg): (72,74,68,67) (B.Side)",
+            "quantity": 3530
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 4",
+            "jobName": "Golden Mines (Flower) नेपाल",
+            "quantity": 1100
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 5",
+            "jobName": "Golden Mines (Vegetable?) नेपाल",
+            "quantity": 1100
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 6",
+            "jobName": "Golden Mines (Helpers?) नेपाल",
+            "quantity": 1100
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 7",
+            "jobName": "Golden Mines (Fruits & ?) नेपाल",
+            "quantity": 1100
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 8",
+            "jobName": "Golden Mines (Alphabets) नेपाल",
+            "quantity": 620
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 9",
+            "jobName": "Golden Mines (ANIMAL) नेपाल",
+            "quantity": 1100
+          },
+          {
+            "page": 7,
+            "sourceRow": "Page 7 Table Row 1",
+            "jobName": "Dreamland TOY. (S... 18) P.g.",
+            "quantity": 1600
+          },
+          {
+            "page": 7,
+            "sourceRow": "Page 7 Table Row 2",
+            "jobName": "Dreamland. Cover.",
+            "quantity": 1550
+          },
+          {
+            "page": 7,
+            "sourceRow": "Page 7 Table Row 3",
+            "jobName": "PENGUINE BOOK. (NIGM?)",
+            "quantity": 4750
+          },
+          {
+            "page": 7,
+            "sourceRow": "Page 7 Table Row 4",
+            "jobName": "PENGUINE BOOK. (NIYANJAN?)",
+            "quantity": 5125
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Day Row 1",
+            "jobName": "Alyna Corrugation",
+            "quantity": 2000
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Day Row 3",
+            "jobName": "Penguine Book",
+            "quantity": 2510
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 1",
+            "jobName": "Penguine Book - color - Things At Home",
+            "quantity": 8030
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 2",
+            "jobName": "Fruits Nepal Numbers",
+            "quantity": 5680
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 3",
+            "jobName": "Transport + Animals",
+            "quantity": 4980
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 4",
+            "jobName": "A.B.C + Numbers",
+            "quantity": 2230
+          },
+          {
+            "page": 9,
+            "sourceRow": "Page 9 Row 1",
+            "jobName": "Lovely BOARD Book Animals",
+            "quantity": 1600
+          },
+          {
+            "page": 9,
+            "sourceRow": "Page 9 Row 2",
+            "jobName": "H.N.B.T 3 Block 2 Farma P.I.C patti",
+            "quantity": 25
+          },
+          {
+            "page": 9,
+            "sourceRow": "Page 9 Row 3",
+            "jobName": "H.N.B.T 3 Block 2 Farma P.I.C patti",
+            "quantity": 25
+          },
+          {
+            "page": 10,
+            "sourceRow": "Page 10 Row 1",
+            "jobName": "Bellavita C.C.O MAN DIBBA LOCK 4 pcs",
+            "quantity": 1125
+          },
+          {
+            "page": 10,
+            "sourceRow": "Page 10 Row 2",
+            "jobName": "2 ups File GRAY BOARD",
+            "quantity": 1810
+          }
+        ],
+        "extra": [
+          {
+            "page": 1,
+            "sourceRow": "Page 1 Row 2",
+            "jobName": null,
+            "quantity": 4850
+          },
+          {
+            "page": 2,
+            "sourceRow": "Page 2 Row 1",
+            "jobName": "Bellavita Ocean man",
+            "quantity": 2370
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 1",
+            "jobName": "3 Feet (Joy lit Glow)",
+            "quantity": 1550
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 2",
+            "jobName": "Pinwheel Book (I Can Colour Princess)",
+            "quantity": 850
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 3",
+            "jobName": "Elegante Toy",
+            "quantity": 1330
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 5",
+            "jobName": "Innovative",
+            "quantity": 1775
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 6",
+            "jobName": "Innovative",
+            "quantity": 1740
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 7",
+            "jobName": "Innovative",
+            "quantity": 1775
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 8",
+            "jobName": "Innovative",
+            "quantity": 1615
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 9",
+            "jobName": "Innovative",
+            "quantity": 1740
+          },
+          {
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 10",
+            "jobName": "Innovative",
+            "quantity": 3570
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 1",
+            "jobName": "PENGUINE BOOK A.B.C + NUMBER",
+            "quantity": 1770
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 2",
+            "jobName": "PENGUINE NEPAL (NUMBER) (Blue)",
+            "quantity": null
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 3",
+            "jobName": "PENGUINE NEPAL (NUMBER + 1,2,3) (Yellow)",
+            "quantity": 2500
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 4",
+            "jobName": "PENGUINE NEPAL (Fruits)",
+            "quantity": 2090
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 5",
+            "jobName": "PENGUINE NEPAL (YANGUAN)",
+            "quantity": 2460
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 6",
+            "jobName": "PENGUINE NEPAL (color + AT HOME)",
+            "quantity": 8300
+          },
+          {
+            "page": 4,
+            "sourceRow": "Page 4 Table Row 7",
+            "jobName": "PENGUINE NEPAL (ANIMAL, BUS)",
+            "quantity": 4985
+          },
+          {
+            "page": 5,
+            "sourceRow": "Page 5 Table Row 11",
+            "jobName": "Innovative",
+            "quantity": 3513
+          },
+          {
+            "page": 5,
+            "sourceRow": "Page 5 Table Row 12",
+            "jobName": "Innovative",
+            "quantity": null
+          },
+          {
+            "page": 5,
+            "sourceRow": "Page 5 Table Row 13",
+            "jobName": "Innovative",
+            "quantity": 1860
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 1",
+            "jobName": "Innovative",
+            "quantity": 1680
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 2",
+            "jobName": "Innovative",
+            "quantity": 2050
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 3",
+            "jobName": "Innovative",
+            "quantity": 3530
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 4",
+            "jobName": "Golden Mines (Flower) (नेपाल)",
+            "quantity": 1100
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 5",
+            "jobName": "Golden Mines (Vegetable) (नेपाल)",
+            "quantity": 1100
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 6",
+            "jobName": "Golden Mines (Helper) (नेपाल)",
+            "quantity": 1100
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 7",
+            "jobName": "Golden Mines (Fruits) नेपाल",
+            "quantity": 1100
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 8",
+            "jobName": "Golden Mines (Alphabets) नेपाल",
+            "quantity": null
+          },
+          {
+            "page": 6,
+            "sourceRow": "Page 6 Table Row 9",
+            "jobName": "Golden Mines (ANIMAL) नेपाल",
+            "quantity": 1100
+          },
+          {
+            "page": 7,
+            "sourceRow": "Page 7 Table Row 10",
+            "jobName": "Dreamland TOY",
+            "quantity": 1600
+          },
+          {
+            "page": 7,
+            "sourceRow": "Page 7 Table Row 11",
+            "jobName": "Dreamland cover",
+            "quantity": 1550
+          },
+          {
+            "page": 7,
+            "sourceRow": "Page 7 Table Row 12",
+            "jobName": "PENGUINE BOOK (Num)",
+            "quantity": 4750
+          },
+          {
+            "page": 7,
+            "sourceRow": "Page 7 Table Row 13",
+            "jobName": "PENGUINE BOOK (VIYANJAN)",
+            "quantity": 5125
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Day Row 1",
+            "jobName": "Alyna",
+            "quantity": 2000
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Day Row 3",
+            "jobName": "Penguine Book",
+            "quantity": null
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 1",
+            "jobName": "Penguine Book color - Things At Home",
+            "quantity": 8030
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 2",
+            "jobName": "Penguine - Fruits Nepal Numbers",
+            "quantity": 5680
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 3",
+            "jobName": "Penguine - Transport + Animals",
+            "quantity": 4980
+          },
+          {
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 4",
+            "jobName": "Penguine - A.B.C + Numbers",
+            "quantity": 2230
+          },
+          {
+            "page": 9,
+            "sourceRow": "Page 9 Production Block 1",
+            "jobName": "Dreamland Lovely Board Book Animals",
+            "quantity": 1600
+          },
+          {
+            "page": 9,
+            "sourceRow": "Page 9 H.N.B.T Sample Row 1",
+            "jobName": "H.N.B.T.",
+            "quantity": null
+          },
+          {
+            "page": 9,
+            "sourceRow": "Page 9 H.N.B.T Sample Row 2",
+            "jobName": "H.N.B.T.",
+            "quantity": null
+          },
+          {
+            "page": 10,
+            "sourceRow": "Page 10 Production Block 1",
+            "jobName": "Bellavita C.E.O man DIBBA Lock 4 pcs",
+            "quantity": 1125
+          },
+          {
+            "page": 10,
+            "sourceRow": "Page 10 Production Block 2",
+            "jobName": "File Gray Board",
+            "quantity": 1810
+          }
+        ],
+        "sourceDocument": "post_press__1_.pdf",
+        "fileId": "6abf4cd59fe5feba3318a038",
+        "expectedPages": 10,
+        "pageCountEvidence": "reviewer-confirmed",
+        "expectedProcesses": {
+          "Scodex U.V.": 1,
+          "Spot U.V.": 1,
+          "Operation missing": 1,
+          "LAMINATION": 33,
+          "DIE CUTTING": 10,
+          "FOILING": 3
+        },
+        "storedProcesses": {
+          "UV COATING": 1,
+          "SPOT UV": 1,
+          "FITTING": 1,
+          "LAMINATION": 33,
+          "DIE CUTTING": 10,
+          "FOILING": 3
+        },
+        "protectedRows": [
+          {
+            "id": "6abf5083503f91ca7184d87f",
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 4",
+            "jobName": "Innovative",
+            "quantity": 1615,
+            "status": "TRIAL_SAVED",
+            "completionId": null,
+            "trialCompletionId": "6abfe28a95436906541f3237"
+          },
+          {
+            "id": "6abf5083503f91ca7184d89e",
+            "page": 8,
+            "sourceRow": "Page 8 Day Row 2",
+            "jobName": "B P Bharat 2 Kind",
+            "quantity": 3960,
+            "status": "TRIAL_SAVED",
+            "completionId": null,
+            "trialCompletionId": "6abfab68503f91ca7184d8aa"
+          },
+          {
+            "id": "6abf5083503f91ca7184d8a4",
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 5",
+            "jobName": "Alyna - Ankit toy - Ludo box",
+            "quantity": 1530,
+            "status": "MATCHED",
+            "completionId": null,
+            "trialCompletionId": null
+          }
+        ],
+        "conflicts": [],
+        "status": "READY"
+      }
+    ],
+    "message": "Preflight complete. No rows changed."
+  },
+  "backupExport": "backups/post-press-before-1790995195704.ejson",
+  "import": {
+    "importedRows": 46,
+    "results": [
+      {
+        "fileName": "post press (2).pdf",
+        "expected": 49,
+        "loaded": 49,
+        "missing": [],
+        "extra": [],
+        "sourceDocument": "post_press__1_.pdf",
+        "fileId": "6abf4cd59fe5feba3318a038",
+        "expectedPages": 10,
+        "pageCountEvidence": "reviewer-confirmed",
+        "expectedProcesses": {
+          "Scodex U.V.": 1,
+          "Spot U.V.": 1,
+          "Operation missing": 1,
+          "LAMINATION": 33,
+          "DIE CUTTING": 10,
+          "FOILING": 3
+        },
+        "storedProcesses": {
+          "Scodex U.V.": 1,
+          "Spot U.V.": 1,
+          "Operation missing": 1,
+          "LAMINATION": 33,
+          "DIE CUTTING": 10,
+          "FOILING": 3
+        },
+        "protectedRows": [
+          {
+            "id": "6abf5083503f91ca7184d87f",
+            "page": 3,
+            "sourceRow": "Page 3 Table Row 4",
+            "jobName": "Innovative",
+            "quantity": 1615,
+            "status": "TRIAL_SAVED",
+            "completionId": null,
+            "trialCompletionId": "6abfe28a95436906541f3237"
+          },
+          {
+            "id": "6abf5083503f91ca7184d89e",
+            "page": 8,
+            "sourceRow": "Page 8 Day Row 2",
+            "jobName": "B P Bharat 2 Kind",
+            "quantity": 3960,
+            "status": "TRIAL_SAVED",
+            "completionId": null,
+            "trialCompletionId": "6abfab68503f91ca7184d8aa"
+          },
+          {
+            "id": "6abf5083503f91ca7184d8a4",
+            "page": 8,
+            "sourceRow": "Page 8 Night Row 5",
+            "jobName": "Alyna - Ankit toy - Ludo box",
+            "quantity": 1530,
+            "status": "MATCHED",
+            "completionId": null,
+            "trialCompletionId": null
+          }
+        ],
+        "conflicts": [],
+        "status": "IMPORTED",
+        "rows": 46,
+        "preserved": 3,
+        "backupId": "6ac06afe9baa7f917b4bcfb9"
+      }
+    ],
+    "message": "46 JSON rows imported; protected rows preserved. No AI extraction used."
+  },
+  "readback": {
+    "stored": 49,
+    "replacements": 46,
+    "protectedUnchanged": true,
+    "printingBindingUnchanged": true,
+    "mongoBackupRows": 49,
+    "missingOperation": [
+      {
+        "page": 2,
+        "sourceRow": "Page 2 Row 1",
+        "processType": null
+      }
+    ],
+    "liveErpWrites": 0,
+    "aiExtractions": 0
+  },
+  "envUnchanged": true
+}

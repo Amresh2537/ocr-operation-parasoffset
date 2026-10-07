@@ -15,6 +15,7 @@ let completions=[];
 globalThis.__phase8Services = {
   erpError: result => new Error(`ERP read failed ${result.code}`),
   getWorkspaceSkills: async () => ({}),
+  matchingSkills: async (_entry, skills) => skills,
   pdfErpMasterRequest: async path => {
     calls.push({method:'GET',path});
     return {code:200,body:path.startsWith('/api/job-cards') ? cards : path.includes('/operations') ? operations : [{id:7,name:'CD-6LX'}]};
@@ -26,7 +27,8 @@ globalThis.__phase8Services = {
   },
 };
 let server = readFileSync(new URL('erp-entry.js',lib),'utf8');
-server = server.replace(/import \{ erpError, erpRequest \} from "\.\/erp";/,'const { erpError, erpRequest } = globalThis.__phase8Services;')
+server = server.replace(/import \{ matchingSkills \} from "\.\/learned-rules-store";/, 'const { matchingSkills } = globalThis.__phase8Services;')
+  .replace(/import \{ erpError, erpRequest \} from "\.\/erp";/,'const { erpError, erpRequest } = globalThis.__phase8Services;')
   .replace(/import \{ getWorkspaceSkills \} from "\.\/workspace-skills";/,'const { getWorkspaceSkills } = globalThis.__phase8Services;')
   .replace(/import \{ pdfErpMasterRequest \} from "\.\/pdf-erp-cache";/,'const { pdfErpMasterRequest } = globalThis.__phase8Services;')
   .replace('from "./erp-mapping"',`from "${mappingUrl}"`);
@@ -43,7 +45,7 @@ test('FIX 2: real final verifier accepts JC identity without separate jobNumber,
 test('FIX 5: real canonical validator blocks wrong PRINTING even when warnings were accepted', async () => {
   cards=fixture;
   operations=[{operationKey:8268,operationName:'PRINTING',machineName:'CD-6LX',pendingQty:50,unit:'sheets',status:'Pending'}];
-  await assert.rejects(api.assessCanonicalEntry({...B,warningAccepted:true}),/LAMINATION operation nahi hai.*PRINTING \(pending 50 sheets\)/);
+  await assert.rejects(api.assessCanonicalEntry({...B,warningAccepted:true}, {confirmJobNumberMatch:true, conflictResolutionNote:'Mock source identity checked'}), error => error.reasonCode === 'operation_not_in_erp');
 });
 test('FIX 3: real canonical verifier requires selected FY and scopes operations by load ID', async () => {
   cards=[{id:1,jobCardNumber:397,date:'2025-06-01',title:B.jobName,operationMachineLoads:[{loadId:'old'}]},{id:2,jobCardNumber:397,date:'2026-06-01',title:B.jobName,operationMachineLoads:[{loadId:'new'}]}];
@@ -66,4 +68,16 @@ test('Verify ERP still requires one exact completion with attempt ID, date, quan
   completions=[completion,{...completion,id:100}];
   assert.equal(await api.findSavedCompletion(entry),null);
   assert.ok(calls.every(call=>call.method==='GET'));
+});
+
+
+test('canonical conflict note removes only identity cautions and retains pending warning', async () => {
+  cards=[{id:306, jobCardNumber:306, date:'2026-06-01', title:'Dinosaur World', clientName:'ERP Publisher'}];
+  operations=[{operationKey:5405, operationName:'PRINTING', machineName:'CD-6LX', pendingQty:5, unit:'sheets', status:'Pending'}];
+  const source={jobNumber:306, jobCardNumber:306, jobName:'Completely different title', clientName:'Source Publisher', processType:'PRINTING', selectedOperationId:5405, actualMachineId:7, sourceMachineName:'CD-6LX', quantity:10, unit:'sheets', workDate:'2026-09-28', createdAt:'2026-10-02'};
+  await assert.rejects(api.assessCanonicalEntry(source, {confirmJobNumberMatch:true}), error => error.reasonCode === 'job_identity_needs_resolution');
+  const result=await api.assessCanonicalEntry(source, {confirmJobNumberMatch:true, conflictResolutionNote:'Source and ERP title difference checked'});
+  assert.ok(result.canonical.jobIdentityConflict);
+  assert.ok(result.warnings.some(note => /pending|excess/i.test(note)));
+  assert.ok(result.warnings.every(note => !/naam match nahi|party/i.test(note)), JSON.stringify(result.warnings));
 });

@@ -1,0 +1,10 @@
+{
+  "verifiedAt": "2026-10-03T15:15:36.476Z",
+  "method": "GET",
+  "exactOperationNames": [
+    "SCODIX",
+    "SPOT UV"
+  ],
+  "scodixExact": true,
+  "spotUvIdentity": "unverified: name inventory does not establish whether Spot U.V. is the same process"
+}
