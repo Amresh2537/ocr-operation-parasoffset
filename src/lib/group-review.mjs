@@ -21,7 +21,7 @@ export function groupConfirmationValid(row) {
 export function groupReviewGroups(rows) {
   const groups = new Map();
   for (const row of rows) {
-    if (row.status !== 'PENDING_REVIEW' || row.attemptId || ['QUEUED', 'RUNNING'].includes(row.saveQueue?.status)) continue;
+    if (row.status !== 'PENDING_REVIEW' || groupConfirmationValid(row) || row.attemptId || ['QUEUED', 'RUNNING'].includes(row.saveQueue?.status)) continue;
     const key = groupReviewKey(row);
     if (key === null) continue;
     if (!groups.has(key)) groups.set(key, []);

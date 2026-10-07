@@ -1,3 +1,4 @@
+import { isCompletedWork, completedLabel } from "./completed-work.mjs";
 import { rejectionReason, definiteRejection } from './erp-rejection.mjs';
 import { saveBlock } from './save-eligibility.mjs';
 import { storedQuantityBlock } from './quantity-guard.mjs';
@@ -15,7 +16,8 @@ const state = (key, detail, next, action) => ({ ...workflowGroups.find(group => 
 
 export function mappingWorkflow(entry) {
   // Durable outcomes outrank old warnings or queue history.
-  if (entry.status === 'SAVED') return state('saved', `ERP completion ${entry.completionId || 'verified'}`, 'Completed', null);
+  if (isCompletedWork(entry)) return state('saved', `${completedLabel(entry)} · Completion ${entry.completionId || entry.existingCompletion?.completionId}`, 'View in Save Report', null);
+  if (entry.status === 'SAVED' || entry.status === 'ALREADY_SAVED') return state('verify', 'Existing completion evidence is incomplete.', 'Verify ERP history before continuing.', 'verify');
   if (definiteRejection(entry)) return state('blocked', rejectionReason(entry.submissionError?.reasonCode, entry.submissionError?.validatorReason).message, 'Correct this row and confirm before resubmitting.', 'fix-rejection');
   if (entry.status === 'VERIFICATION_REQUIRED' || entry.status === 'ERP_REJECTED') return state('verify', entry.error || 'An ERP write was attempted; its outcome needs checking.', 'Verify the existing attempt before retrying.', 'verify');
   if (['PREPARING', 'QUEUED', 'RUNNING'].includes(entry.saveQueue?.status)) return state('saving', entry.saveQueue.status === 'RUNNING' ? 'ERP save is running. The result is checked automatically.' : 'This row is queued for saving.', 'Wait; you can review another row.', null);

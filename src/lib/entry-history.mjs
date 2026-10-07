@@ -1,7 +1,9 @@
+import { isCompletedWork } from "./completed-work.mjs";
 import { savedUserLabel } from "./saved-user-display.mjs";
 export const entryStatusFilters = [['all', 'All'], ['pending', 'Pending'], ['saved', 'Saved'], ['needs_verify', 'Needs Verify'], ['rejected', 'Rejected']];
 export function entryStatusBucket(entry) {
-  if (entry.status === 'SAVED') return 'saved';
+  if (isCompletedWork(entry)) return 'saved';
+  if (entry.status === 'SAVED' || entry.status === 'ALREADY_SAVED') return 'needs_verify';
   if (['SENDING', 'VERIFICATION_REQUIRED'].includes(entry.status)) return 'needs_verify';
   if (['REJECTED', 'ERP_REJECTED'].includes(entry.status)) return 'rejected';
   if (entry.status === 'TRIAL_SAVED') return 'trial';

@@ -17,8 +17,8 @@ for (const [name, changes, blocked] of [['same date', {}, true], ['different shi
  test(`review duplicate: ${name}`, async () => {
   rows = [{ ...base }, { ...base, _id: new ObjectId(), status: 'SAVED', completionId: 77, savedBy: 'earlier-reviewer', ...changes }]; warnings = [];
   const response = await call({}); const result = await response.json();
-  assert.equal(response.status, blocked ? 400 : 200);
-  if (blocked) assert.match(result.error, /Completion ID: 77/);
+  assert.equal(response.status, 200);
+  if (blocked) { assert.equal(result.status,"ALREADY_SAVED"); assert.equal(result.completionId,77); assert.match(result.message,/earlier-reviewer/); }
  });
 }
 

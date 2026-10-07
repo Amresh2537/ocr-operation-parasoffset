@@ -1,5 +1,7 @@
 "use client";
 
+import { completedSummary, isCompletedWork, needsWork } from "@/lib/completed-work.mjs";
+
 import { selectReviewCard, reviewSelectionIssue } from "@/lib/erp-review-selection.mjs";
 import { reviewerCardSuggestion } from "@/lib/reviewer-card-suggestion.mjs";
 import ErpRejectionPopup from "@/components/ErpRejectionPopup";
@@ -82,26 +84,23 @@ function matchesConfidence(entry, filter) {
 }
 
 async function requestJson(url, options) {
-  const { timeoutMs, ...fetchOptions } = options || {};
+  const { timeoutMs = options?.method === 'POST' ? 310000 : 30000, ...fetchOptions } = options || {};
   const controller = new AbortController();
-  const timeout = timeoutMs ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
-  let response;
+  const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  const signal = fetchOptions.signal ? AbortSignal.any([fetchOptions.signal, controller.signal]) : controller.signal;
   try {
-    response = await fetch(url, { ...fetchOptions, signal: fetchOptions.signal || controller.signal });
+    const response = await fetch(url, { ...fetchOptions, signal });
+    const body = await response.json();
+    if (!response.ok) {
+      const error = new Error(body.error || "Request failed.");
+      error.status = response.status; error.details = body;
+      throw error;
+    }
+    return body;
   } catch (error) {
-    if (error.name === "AbortError") throw new Error("Request timed out. Check the Google Drive connection and try again.");
+    if (controller.signal.aborted && !fetchOptions.signal?.aborted) throw new Error("Request timed out. Refresh to check the latest status.");
     throw error;
-  } finally {
-    if (timeout) window.clearTimeout(timeout);
-  }
-  const body = await response.json();
-  if (!response.ok) {
-    const error = new Error(body.error || "Request failed.");
-    error.status = response.status;
-    error.details = body;
-    throw error;
-  }
-  return body;
+  } finally { globalThis.clearTimeout(timeout); }
 }
 
 function saveWarningDialog(row) {
@@ -126,11 +125,13 @@ export default function Dashboard({ session }) {
   const warningOpen = useRef(false);
   const shownSaveWarnings = useRef(new Set());
   const queueSnapshotSeen = useRef(false);
+  const [queueRevision, setQueueRevision] = useState(0);
   const [selectedFileId, setSelectedFileId] = useState("");
   const [selectedBulkIds, setSelectedBulkIds] = useState([]);
   const [bulkReviewNote, setBulkReviewNote] = useState("");
   const [saveResults, setSaveResults] = useState([]);
   const [statusFilter, setStatusFilter] = useState("all");
+  const loadSequence = useRef(0);
   const [importFileIds, setImportFileIds] = useState({});
   const [importPages, setImportPages] = useState({});
   const [importReport, setImportReport] = useState([]);
@@ -164,6 +165,7 @@ export default function Dashboard({ session }) {
   const [cards, setCards] = useState([]);
   const [options, setOptions] = useState({ card: null, operations: [], machines: [] });
   const [skillsDraft, setSkillsDraft] = useState(null);
+  const [workspaceRevision, setWorkspaceRevision] = useState(0);
 
   const jsonCall = useCallback(async (url, options) => {
     try {
@@ -178,14 +180,18 @@ export default function Dashboard({ session }) {
     }
   }, []);
 
-  const refresh = useCallback(async () => {
-    setQueueLoading(true);
+  const workspaceUrl = activeView === "by-group" ? "/api/imports?entries=none" : activeView === "mapping" ? "/api/imports?entries=work" : "/api/imports";
+  const currentWorkspaceUrl = useRef(workspaceUrl);
+  const refresh = useCallback(async ({ silent = false } = {}) => {
+    if (currentWorkspaceUrl.current !== workspaceUrl) return;
+    const ticket = ++loadSequence.current;
+    if (!silent) setQueueLoading(true);
     try {
-      const body = await jsonCall(activeView === "by-group" ? "/api/imports?entries=none" : "/api/imports", { cache: "no-store" });
-      setData(body);
+      const body = await jsonCall(workspaceUrl, { cache: "no-store", timeoutMs: 30000 });
+      if (ticket === loadSequence.current && currentWorkspaceUrl.current === workspaceUrl) setData(body);
       return body;
-    } finally { setQueueLoading(false); }
-  }, [jsonCall, activeView]);
+    } finally { if (ticket === loadSequence.current) setQueueLoading(false); }
+  }, [jsonCall, workspaceUrl]);
 
   const runReadiness = useCallback(async (silent = false) => {
     if (readinessRunning.current) return;
@@ -204,7 +210,7 @@ export default function Dashboard({ session }) {
         if (!silent || totals.checked) setMessage(`ERP readiness: ${totals.checked} checked in this run, ${remaining} remaining…`);
         if (!remaining || !body.checked) break;
       }
-      await refresh();
+      await refresh({ silent: true });
       if (!silent || totals.checked) setMessage(`ERP readiness complete: ${totals.checked} checked · ${totals.ready} ready · ${totals.warning} warnings · ${totals.review} review required${remaining ? ` · ${remaining} remaining` : ""}.`);
     } catch (error) {
       setMessage(`ERP readiness failed: ${error.message}`);
@@ -233,6 +239,10 @@ export default function Dashboard({ session }) {
 
   useEffect(() => {
     let active = true;
+    currentWorkspaceUrl.current = workspaceUrl;
+    const controller = new AbortController();
+    const ticket = ++loadSequence.current;
+    queueMicrotask(() => { if (active) { setQueueLoading(true); setMessage(""); } });
     const googleResult = new URLSearchParams(window.location.search).get("google");
     const googleMessages = {
       connected: "Google Drive is now connected for every device.", denied: "Google Drive permission was not granted.",
@@ -244,18 +254,18 @@ export default function Dashboard({ session }) {
       queueMicrotask(() => { if (active) setMessage(googleMessages[googleResult]); });
       window.history.replaceState({}, "", window.location.pathname);
     }
-    requestJson(activeView === "by-group" ? "/api/imports?entries=none" : "/api/imports", { cache: "no-store" })
-      .then((body) => { if (active) setData(body); })
+    requestJson(workspaceUrl, { cache: "no-store", signal: controller.signal, timeoutMs: 30000 })
+      .then((body) => { if (active && ticket === loadSequence.current) setData(body); })
       .catch((error) => {
-        if (!active) return;
+        if (!active || error.name === "AbortError") return;
         if (error.status === 401) {
           setSessionExpired(true);
           setData(initial);
           window.location.replace("/");
         } else setMessage(error.message);
-      }).finally(() => { if (active) setQueueLoading(false); });
-    return () => { active = false; };
-  }, [activeView]);
+      }).finally(() => { if (active && ticket === loadSequence.current) setQueueLoading(false); });
+    return () => { active = false; controller.abort(); };
+  }, [workspaceUrl]);
 
   useEffect(() => {
     const unchecked = data.entries.some((entry) => entry.status === "PENDING_REVIEW" && entry.autoReadiness?.version !== READINESS_VERSION);
@@ -269,7 +279,8 @@ export default function Dashboard({ session }) {
       try {
         const body = await jsonCall(url, options);
         setMessage(body.message || "Done.");
-        await refresh();
+        await refresh({ silent: true });
+        setWorkspaceRevision(value => value + 1);
         if (closeReview) setSelected(null);
         return body;
       } catch (error) {
@@ -292,6 +303,7 @@ export default function Dashboard({ session }) {
       const detail = await jsonCall(`/api/entries/groups?rowId=${id}`, { cache: 'no-store' });
       warningOpen.current = true; setIssueDialog(saveWarningDialog(detail.row)); return;
     }
+    if (row && isCompletedWork(row)) { await refresh({ silent: true }); return; }
     const blocked = saveBlock(row);
     if (blocked) { openReview(row); setReviewError(blocked.reason); return; }
     return enqueueSave(id);
@@ -302,6 +314,7 @@ export default function Dashboard({ session }) {
     try {
       const result = await jsonCall("/api/entries/save-queue", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [id], directSave: true }) });
       setSaveResults(previous => latestSaveResults([...result.results, ...previous]));
+      if (result.queued) setQueueRevision(value => value + 1);
       setMessage(saveQueueMessage(result.results));
       setData(current => ({ ...current, entries: current.entries.map(entry => entry.id === id && result.queued ? { ...entry, saveQueue: { status: "QUEUED", jobId: result.results[0].jobId } } : entry) }));
       await refresh();
@@ -315,8 +328,10 @@ export default function Dashboard({ session }) {
     if (!session || !data.configured?.erpLoggedIn || !liveModeEnabled(data.configured?.pdfWriteMode)) return;
     let stopped = false;
     let polling = false;
+    let hasActiveQueue = true;
+    let hadActiveQueue = false;
     const poll = async () => {
-      if (polling || stopped) return;
+      if (polling || stopped || !hasActiveQueue) return;
       polling = true;
       try {
         const snapshot = await jsonCall("/api/entries/save-queue", { cache: "no-store" });
@@ -348,6 +363,9 @@ export default function Dashboard({ session }) {
             if (!stopped && !detail.row.attemptId && detail.row.pendingSaveWarningToken) { warningOpen.current = true; setIssueDialog(saveWarningDialog(detail.row)); }
           }
         }
+        const finishedQueue = hadActiveQueue && snapshot.active === 0;
+        hadActiveQueue = snapshot.active > 0;
+        hasActiveQueue = snapshot.active > 0;
         setSaveResults(latestResults);
         const feedback = saveQueueMessage(latestResults);
         setMessage(current => latestResults.some(row => row.status === "CONFIRMATION_REQUIRED") || /^(Save queue recorded|Save queue:)/.test(current) ? feedback : current);
@@ -357,6 +375,7 @@ export default function Dashboard({ session }) {
           const persisted = snapshot.entries.find(row => row.id === entry.id);
           return persisted ? { ...entry, ...persisted } : entry;
         }) }));
+        if (finishedQueue) await refresh({ silent: true });
         if (snapshot.active) await jsonCall("/api/entries/save-queue", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "resume" }) });
       } catch (error) { if (!stopped) setMessage(`Save queue status unavailable: ${error.message}`); }
       finally { polling = false; }
@@ -364,7 +383,13 @@ export default function Dashboard({ session }) {
     poll();
     const interval = setInterval(poll, 2500);
     return () => { stopped = true; clearInterval(interval); };
-  }, [session, data.configured?.erpLoggedIn, data.configured?.pdfWriteMode, jsonCall, activeView]);
+  }, [session, data.configured?.erpLoggedIn, data.configured?.pdfWriteMode, jsonCall, activeView, queueRevision, refresh]);
+
+  useEffect(() => {
+    if (!/^(Already entered|Already saved|Saved and verified)/.test(message)) return;
+    const timer = window.setTimeout(() => setMessage(""), 8000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   async function importSuppliedJson() {
     if (!window.confirm("I checked each selected source PDF and confirm the entered page counts. Protected rows will be listed and skipped; existing rows are backed up before replacement.")) return;
@@ -433,6 +458,7 @@ export default function Dashboard({ session }) {
   }
 
   function openReview(sourceEntry) {
+    if (sourceEntry && isCompletedWork(sourceEntry)) { setMessage("Already saved. Open Save Report for history."); return; }
     reviewSequence.current += 1;
     cardSearchSequence.current += 1;
     // Repair older imported rows at review time too, so users do not need to
@@ -595,9 +621,9 @@ export default function Dashboard({ session }) {
       actualMachineId: Number(draft.actualMachineId), remarks: draft.remarks || "", reviewNote: draft.reviewNote || resolutions[0]?.remark || "", resolutions, warningAccepted, deferSaveWarnings: true, conflictResolutionNote: conflictNote, jobNumberMatchConfirmed: confirmedNumber,
     };
     try {
-      await run(`/api/entries/${selected.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, true);
+      const reviewed = await run(`/api/entries/${selected.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, true);
       setIssueDialog(null);
-      if (liveModeEnabled(configured.pdfWriteMode)) await enqueueSave(selected.id);
+      if (reviewed?.status !== "ALREADY_SAVED" && liveModeEnabled(configured.pdfWriteMode)) await enqueueSave(selected.id);
     } catch (error) {
       setReviewError(error.message || 'Check the current values and retry.');
       await refresh().catch(() => {});
@@ -639,13 +665,15 @@ export default function Dashboard({ session }) {
   const configured = data.configured || {};
   const displayedSkills = skillsDraft || data.skills || emptySkills;
   const maxExtractionAttempts = Number(configured.maxExtractionAttempts) || 3;
+  const workEntries = data.entries.filter(needsWork);
+  const completed = data.completed || completedSummary(data.entries);
   const entryStats = {
-    review: data.entries.filter((entry) => !entry.status || entry.status === "PENDING_REVIEW").length,
+    review: data.entryStats?.review ?? workEntries.filter((entry) => !entry.status || entry.status === "PENDING_REVIEW").length,
     matched: approvedSaveRows(data.entries).length,
-    saved: data.entries.filter((entry) => entry.status === "SAVED").length,
+    saved: completed.count,
     verify: data.entries.filter((entry) => ["SENDING", "VERIFICATION_REQUIRED"].includes(entry.status)).length,
   };
-  const workflowStats = workflowCounts(data.entries);
+  const workflowStats = workflowCounts(workEntries);
   const jobCardOptions = [...new Set(data.entries.map(effectiveJobCard).filter(Boolean).map(String))]
     .sort((left, right) => Number(left) - Number(right));
   const machineOptions = [...new Set(data.entries.map(effectiveMachine).filter(Boolean).map(String))]
@@ -654,8 +682,8 @@ export default function Dashboard({ session }) {
     .sort((left, right) => left.localeCompare(right));
   const fileOptions = sourcePdfOptions(data.files, data.entries);
   const normalizedSearch = normalizedText(entrySearch);
-  const pendingGroups = groupReviewGroups(data.entries);
-  const filteredEntries = data.entries.filter((entry) => {
+  const pendingGroups = groupReviewGroups(workEntries);
+  const filteredEntries = workEntries.filter((entry) => {
     const searchable = [entry.jobNumber, effectiveJobCard(entry), entry.clientName, entry.jobName, entry.jobNameSearch, entry.reference, entry.fileName, entry.operator, entry.rawText]
       .map(normalizedText).join(" ");
     return (workflowFilter === "all" || mappingWorkflow(entry).key === workflowFilter) && entryMatchesStatus(entry, statusFilter)
@@ -766,7 +794,7 @@ export default function Dashboard({ session }) {
         <WorkflowFeedback activity={activity} queueLoading={queueLoading} progress={bulkProgress} />
         <div className="write-mode-header" aria-label="Current PDF ERP write mode"><span>PDF save mode</span><strong className={`write-mode-badge ${liveModeEnabled(configured.pdfWriteMode) ? 'live' : 'off'}`}>{writeModeBadge(configured.pdfWriteMode).label}</strong><small>{writeModeBadge(configured.pdfWriteMode).description}</small></div>
         {message && !(activeView === "mapping" && /^Save queue/.test(message)) ? <div className="notice" role="status" aria-live="polite"><span className="notice-icon">i</span><span>{message}</span></div> : null}
-        {activeView === "save-report" ? <SaveReport entries={data.entries} files={data.files} /> : null}
+        {activeView === "save-report" ? <SaveReport entries={data.entries} files={data.files} loading={queueLoading} onRefresh={refresh} /> : null}
         {activeView === "learned-rules" ? <LearnedRules active /> : null}
         {activeView === "overview" ? <><section className="overview-hero"><div><p className="section-kicker">Production operations</p><h1>Your production workspace</h1><p>Convert Drive PDFs into structured production rows, validate them against live ERP data, and save audited completion records.</p><div className="hero-actions"><button className="btn" onClick={() => navigateView("queue")}>Open documents</button><button className="btn secondary" onClick={() => navigateView("mapping")}>Review ERP mapping</button></div></div></section><section className="workflow-stats">
           <div><span>Needs review</span><b>{entryStats.review}</b><small>Awaiting confirmation</small></div><div><span>Matched</span><b>{entryStats.matched}</b><small>Ready for ERP</small></div>
@@ -826,14 +854,17 @@ export default function Dashboard({ session }) {
             {importReport.length ? <div role="status">{importReport.map(result => <div key={result.sourceDocument}><b>{result.fileName}: {result.status}</b><p>Expected {result.expected} / stored {result.loaded} rows · {result.expectedPages} pages ({result.pageCountEvidence})</p><p>Processes: {Object.entries(result.storedProcesses).map(([name, count]) => `${name}: ${count}`).join(", ")}</p>{result.protectedRows.length ? <><p>Protected rows preserved; this file requires explicit approval before replacement.</p><ul>{result.protectedRows.map(row => <li key={row.id}>{row.id} · Page {row.page} · {row.sourceRow} · {row.jobName} · qty {row.quantity} · {row.status}</li>)}</ul></> : null}</div>)}</div> : null}
           </section> : null}
 
-        {activeView === "by-group" ? <ErpGroups configured={configured} onReview={openReview} revision={data.files} /> : null}
-        {activeView === "mapping" ? <section className="card entries view-panel"><div className="card-head"><div><h2>Extracted rows → ERP mapping</h2><p>Follow the status below. Review once, save directly, and track the ERP result here.</p></div><div className="readiness-controls"><span className="pill EXTRACTED">REVIEW → SAVE</span><button className="btn secondary compact-btn" disabled={readinessBusy || !configured.erpLoggedIn} onClick={() => runReadiness()}>{readinessBusy ? "Checking…" : "Run ERP readiness"}</button></div></div>
-          <div className="workflow-overview" aria-label="Row status overview">{workflowGroups.map(group => <button type="button" key={group.key} className={`workflow-total ${group.tone} ${workflowFilter === group.key ? 'active' : ''}`} aria-pressed={workflowFilter === group.key} onClick={() => { setWorkflowFilter(value => value === group.key ? 'all' : group.key); setStatusFilter('all'); setEntrySort('priority'); }}><span>{group.label}</span><b>{workflowStats[group.key]}</b><small>{group.hint}</small></button>)}</div>
+        {activeView === "by-group" ? <ErpGroups configured={configured} onReview={openReview} revision={workspaceRevision} onChanged={async () => { setQueueRevision(value => value + 1); await refresh({ silent: true }); }} /> : null}
+        {activeView === "mapping" ? <section className="card entries view-panel">
+          {completed.count > 0 ? <details className="completed-work-summary"><summary>Already saved by {completed.authors.join(', ')} · {completed.count} ERP completions · history in Save Report</summary><ul>{completed.records.map(row => <li key={`${row.id}:${row.completionId}`}>JC {row.jobCardNumber || '—'} · {row.fileName} · Qty {row.quantity} · Already saved by {row.savedBy} · Completion {row.completionId}</li>)}</ul><button className="row-secondary-action" onClick={() => navigateView('save-report')}>Open Save Report</button></details> : null}
+          {queueLoading ? <p className="workspace-loading" role="status">Loading pending ERP rows…</p> : null}
+<div className="card-head"><div><h2>Extracted rows → ERP mapping</h2><p>Follow the status below. Review once, save directly, and track the ERP result here.</p></div><div className="readiness-controls"><span className="pill EXTRACTED">REVIEW → SAVE</span><button className="btn secondary compact-btn" disabled={readinessBusy || !configured.erpLoggedIn} onClick={() => runReadiness()}>{readinessBusy ? "Checking…" : "Run ERP readiness"}</button></div></div>
+          <div className="workflow-overview" aria-label="Row status overview">{workflowGroups.filter(group => !["saved", "closed"].includes(group.key)).map(group => <button type="button" key={group.key} className={`workflow-total ${group.tone} ${workflowFilter === group.key ? 'active' : ''}`} aria-pressed={workflowFilter === group.key} onClick={() => { setWorkflowFilter(value => value === group.key ? 'all' : group.key); setStatusFilter('all'); setEntrySort('priority'); }}><span>{group.label}</span><b>{workflowStats[group.key]}</b><small>{group.hint}</small></button>)}</div>
           <div className="mapping-filter-panel">
-            <div className="workflow-toolbar"><label>Search rows<input className="input" type="search" value={entrySearch} onChange={event => setEntrySearch(event.target.value)} placeholder="Job, client, PDF…" /></label><label>Show<select className="input" value={workflowFilter} onChange={event => { setWorkflowFilter(event.target.value); setStatusFilter('all'); }}><option value="all">All rows ({data.entries.length})</option>{workflowGroups.map(group => <option key={group.key} value={group.key}>{group.label} ({workflowStats[group.key]})</option>)}</select></label><label>Order<select className="input" value={entrySort} onChange={event => setEntrySort(event.target.value)}><option value="priority">Status → PDF → page</option><option value="file-page">PDF → page order</option><option value="confidence-asc">Lowest confidence first</option><option value="confidence-desc">Highest confidence first</option><option value="job">Job number</option><option value="machine">Machine</option></select></label></div>
+            <div className="workflow-toolbar"><label>Search rows<input className="input" type="search" value={entrySearch} onChange={event => setEntrySearch(event.target.value)} placeholder="Job, client, PDF…" /></label><label>Show<select className="input" value={workflowFilter} onChange={event => { setWorkflowFilter(event.target.value); setStatusFilter('all'); }}><option value="all">Pending work ({workEntries.length})</option>{workflowGroups.filter(group => !["saved", "closed"].includes(group.key)).map(group => <option key={group.key} value={group.key}>{group.label} ({workflowStats[group.key]})</option>)}</select></label><label>Order<select className="input" value={entrySort} onChange={event => setEntrySort(event.target.value)}><option value="priority">Status → PDF → page</option><option value="file-page">PDF → page order</option><option value="confidence-asc">Lowest confidence first</option><option value="confidence-desc">Highest confidence first</option><option value="job">Job number</option><option value="machine">Machine</option></select></label></div>
             <details className="workflow-extra-filters"><summary>More filters</summary><div className="mapping-filters">
 
-              <label>Status<select className="input" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); }}>{entryStatusFilters.map(([value, label]) => <option key={value} value={value}>{label} ({value === "all" ? data.entries.length : data.entries.filter(entry => entryMatchesStatus(entry, value)).length})</option>)}</select></label>
+              <label>Status<select className="input" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); }}>{entryStatusFilters.filter(([value]) => value !== "saved").map(([value, label]) => <option key={value} value={value}>{label} ({value === "all" ? workEntries.length : workEntries.filter(entry => entryMatchesStatus(entry, value)).length})</option>)}</select></label>
 
               <label>Machine<select className="input" value={machineFilter} onChange={(event) => setMachineFilter(event.target.value)}><option value="">All machines</option>{machineOptions.map((machine) => <option key={machine} value={machine}>{machine}</option>)}<option value="__missing__">Machine not captured</option></select></label>
               <label>Process<select className="input" value={processFilter} onChange={(event) => setProcessFilter(event.target.value)}><option value="">All processes</option>{processOptions.map((process) => <option key={process} value={process}>{process}</option>)}</select></label>
@@ -843,12 +874,12 @@ export default function Dashboard({ session }) {
 
             </div></details>
             <div className="filter-footer">
-              <div className="filter-result">Showing <b>{filteredEntries.length}</b> of {data.entries.length} rows</div>
+              <div className="filter-result">Showing <b>{filteredEntries.length}</b> of {workEntries.length} pending rows</div>
               <div className="filtered-insights" aria-label="Filtered row insights"><span><b>{entryStats.saved}</b> done in ERP</span><span><b>{Math.round((entryStats.saved / Math.max(data.entries.length, 1)) * 100)}%</b> complete</span><span><b>{filteredInsights.machines}</b> machines</span><span><b>{filteredInsights.jobCards}</b> Job Cards</span><span className={filteredInsights.lowConfidence ? "needs-attention" : ""}><b>{filteredInsights.lowConfidence}</b> low confidence</span></div>
               {filtersActive ? <button type="button" className="btn secondary compact-btn" onClick={clearFilters}>Clear all filters</button> : null}
             </div>
           </div>
-          {saveResults.length ? <details className="save-activity"><summary>Recent save activity · {saveResults.length} rows</summary><ul className="save-result-list">{saveResults.slice(0, 8).map(result => { const row = data.entries.find(entry => entry.id === result.id); const status = row ? mappingWorkflow(row) : null; return <li className="save-result-item" key={result.id}><div className="save-result-content"><strong>{row?.fileName || result.id} · Page {row?.page || '?'}</strong><p>{status?.detail || result.reason || result.message}</p></div><span className={`save-result-status ${status?.key || result.status.toLowerCase()}`}>{status?.label || result.status.replaceAll('_', ' ')}</span></li>; })}</ul></details> : null}
+          {saveResults.some(result => !["SAVED", "ALREADY_SAVED"].includes(result.status)) ? <details className="save-activity"><summary>Recent save activity · {saveResults.length} rows</summary><ul className="save-result-list">{saveResults.filter(result => !["SAVED", "ALREADY_SAVED"].includes(result.status)).slice(0, 8).map(result => { const row = data.entries.find(entry => entry.id === result.id); const status = row ? mappingWorkflow(row) : null; return <li className="save-result-item" key={result.id}><div className="save-result-content"><strong>{row?.fileName || result.id} · Page {row?.page || '?'}</strong><p>{status?.detail || result.reason || result.message}</p></div><span className={`save-result-status ${status?.key || result.status.toLowerCase()}`}>{status?.label || result.status.replaceAll('_', ' ')}</span></li>; })}</ul></details> : null}
           <details className="workflow-bulk"><summary>Bulk actions · {selectedBulkIds.length} selected</summary><div className="bulk-workflow"><div><strong>Bulk review</strong><small>Select high-confidence ready rows, inspect each source PDF, then approve with one note.</small></div><button className="btn secondary compact-btn" type="button" disabled={busy} onClick={() => setSelectedBulkIds(filteredEntries.filter((entry) => !bulkReviewEligibility(entry)).slice(0, 20).map((entry) => entry.id))}>Select ready rows</button><input className="input" value={bulkReviewNote} onChange={(event) => setBulkReviewNote(event.target.value)} placeholder="Source verification note (8+ characters)" aria-label="Bulk source verification note" /><button className="btn compact-btn" type="button" disabled={busy || !selectedBulkIds.length || bulkReviewNote.trim().length < 8} onClick={approveSelectedRows}>Approve selected ({selectedBulkIds.length})</button><button className="btn secondary compact-btn" type="button" disabled={busy || !configured.erpLoggedIn || !liveModeEnabled(configured.pdfWriteMode) || !entryStats.matched} onClick={saveAllApproved}>Save all approved ({entryStats.matched})</button><span className="bulk-mode">{writeModeBadge(configured.pdfWriteMode).label} MODE</span></div></details>
           {filteredEntries.length ? <div className="mapping-list">
             <div className="mapping-columns" aria-hidden="true"><span /><span>Extracted row</span><span>Status & next step</span><span>History</span><span>Actions</span></div>

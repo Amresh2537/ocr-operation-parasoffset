@@ -1,7 +1,7 @@
 import { sourceFingerprint } from './duplicate-detection.js';
 import { rowIdentity } from './row-identity.mjs';
 
-const PROTECTED_STATUSES = new Set(['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'TRIAL_SAVED']);
+const PROTECTED_STATUSES = new Set(['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'ALREADY_SAVED', 'TRIAL_SAVED']);
 const protectedRow = row => PROTECTED_STATUSES.has(row.status) || row.attemptId || row.trialCompletionId
   || ['PREPARING', 'QUEUED', 'RUNNING'].includes(row.saveQueue?.status);
 

@@ -68,7 +68,7 @@ export default function GroupReview({ rows, disabled, onConfirm, initialSelectio
       <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> I checked the JC, PDF job-number match, operation, machine and party for these {eligibleRows.length} eligible rows.</label>
       <button type="button" className="btn compact-btn" disabled={disabled || !eligibleRows.length || !options?.card?.cardKey || Boolean(selectionIssue) || !confirmed || (missingNumber && !byName) || remark.trim().length < 8 || (conflictNote.trim().length > 0 && conflictNote.trim().length < 8)} onClick={confirm}>Confirm group</button>
       {error ? <p role="alert">{error}</p> : null}
-      {results.filter(result => result.status !== 'MATCHED').map(result => <p key={result.id}>Page {rows.find(row => row.id === result.id)?.page} · {result.holds.map(hold => hold.reason).join(' · ')}</p>)}
+      {results.filter(result => result.holds?.length).map(result => <p key={result.id}>Page {rows.find(row => row.id === result.id)?.page} · {result.holds.map(hold => hold.reason).join(' · ')}</p>)}
     </div> : null}
   </section>;
 }

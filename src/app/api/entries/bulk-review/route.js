@@ -1,3 +1,4 @@
+import { recordAlreadySaved } from "@/lib/completed-work.mjs";
 import { createPrevalidation } from "@/lib/save-prevalidation.mjs";
 import { productionDuplicateKey, duplicateMessage, findMongoDuplicate } from "@/lib/production-duplicate.mjs";
 import { ObjectId } from "mongodb";
@@ -34,7 +35,11 @@ export async function POST(request) {
         if (warnings.length) throw new Error(warnings.join("; "));
         const key = productionDuplicateKey(canonical);
         const duplicate = findMongoDuplicate(await db.collection("entries").find({ _id: { $ne: row._id }, jobCardNumber: canonical.jobCardNumber, selectedOperationId: canonical.selectedOperationId, quantity: canonical.quantity, workDate: canonical.workDate, status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED", "ERP_REJECTED"] } }).toArray(), canonical);
-        if (duplicate) throw new Error(duplicateMessage(duplicate, canonical));
+        if (duplicate) {
+          const already = await recordAlreadySaved(db, row, canonical, duplicate);
+          if (already) { results.push({ id, ...already }); continue; }
+          throw new Error(duplicateMessage(duplicate, canonical));
+        }
         if (acceptedKeys.has(key) || await db.collection("entries").findOne({ _id: { $ne: row._id }, semanticKey: semanticKey(canonical), status: { $nin: ["REJECTED", "SUPERSEDED", "TRIAL_SAVED"] } })) throw new Error("Duplicate production row already exists in this batch or queue.");
         const now = new Date();
         const updated = await db.collection("entries").updateOne({ _id: row._id, status: "PENDING_REVIEW", attemptId: { $exists: false } }, {

@@ -98,10 +98,11 @@ for(const [kind,status] of [['success','SAVED'],['reject','ERP_REJECTED'],['time
  else assert.equal(result.reasonCode,status==='ERP_REJECTED'?'qty_over_pending':'needs_verification');
  });
 }
-test('ERP duplicate is blocked, ledger persists, and no write is attempted',async()=>{
+test('verified ERP duplicate is already saved, ledger persists, and no new write is attempted',async()=>{
  reset();state.completions.push({id:77,workDate:base.workDate,completedQty:100,actualMachineId:7,remarks:'Shift: Day'});
- await assert.rejects(saveApprovedEntry(id),e=>e.reasonCode==='duplicate_same_operation_qty');
- assert.equal(calls.some(c=>c.method==='POST'),false);assert.equal(state.production_save_attempts.length,1);assert.equal(state.production_save_attempts[0].outcome,'BLOCKED');assert.equal(state.production_save_attempts[0].writeAttempted,false);
+ assert.equal((await saveApprovedEntry(id)).status,'ALREADY_SAVED');
+ assert.equal(state.entries[0].existingCompletion.completionId,77);
+ assert.equal(calls.some(c=>c.method==='POST'),false);assert.equal(state.production_save_attempts.length,1);assert.equal(state.production_save_attempts[0].outcome,'ALREADY_SAVED');assert.equal(state.production_save_attempts[0].writeAttempted,false);
 });
 for (const mode of ['trial', 'dry-run', '', 'bad']) {
  test(`non-live ${mode || 'unset'} blocks single/bulk save without any I/O`, async () => {
@@ -145,7 +146,7 @@ for (const [name, changes, blocked] of [['same date', {}, true], ['different shi
  test(`Mongo duplicate rule: ${name}`, async () => {
   reset(); state.entries.push({ ...base, _id: new ObjectId(), status: 'SAVED', completionId: 77, savedBy: 'earlier-reviewer', ...changes });
   if (blocked) {
-   await assert.rejects(saveApprovedEntry(id), error => error.reasonCode === 'duplicate_same_operation_qty' && /earlier-reviewer/.test(error.message) && /Completion ID: 77/.test(error.message));
+   const existing = await saveApprovedEntry(id); assert.equal(existing.status,'ALREADY_SAVED'); assert.equal(existing.completionId,77); assert.match(existing.message,/earlier-reviewer/);
    assert.equal(calls.some(call => call.method === 'POST'), false);
   } else { assert.equal((await saveApprovedEntry(id)).status, 'SAVED'); }
  });
@@ -479,8 +480,8 @@ for(const [label,change,blocked] of [['same date',{},true],['different date',{wo
  test(`review duplicate scope: ${label} shows prior saver/completion evidence`,async()=>{
   bobstRow();state.entries.push({...base,_id:new ObjectId(),status:'SAVED',reviewed:true,savedAt:'2026-09-28T10:00:00Z',savedBy:'prior-reviewer',completionId:778,...change});
   const response=await bobstApproval(true);
-  assert.equal(response.status,blocked?400:200);
-  if(blocked)assert.match((await response.json()).error,/prior-reviewer.*Completion ID: 778/);
+  assert.equal(response.status,200);
+  if(blocked) { const existing=await response.json(); assert.equal(existing.status,"ALREADY_SAVED"); assert.equal(existing.completionId,778); assert.match(existing.message,/prior-reviewer/); }
   assert.equal(calls.some(c=>c.method==='POST'),false);
  });
 }
@@ -518,7 +519,8 @@ test('expired or edited pre-validation never skips master validation',async()=>{
 for (const [shift, expected] of [['Day', 'duplicate_same_operation_qty'], ['Night', null], [null, 'duplicate_shift_unverified']]) {
  test(`save ERP same-date history shift ${shift || 'unknown'} preserves no-write safeguard`, async () => {
   reset(); state.completions.push({ id: 77, workDate: base.workDate, completedQty: 100, actualMachineId: 7, ...(shift ? { remarks: `Shift: ${shift}` } : {}) });
-  if (expected) {
+  if (shift === 'Day') { assert.equal((await saveApprovedEntry(id)).status,'ALREADY_SAVED'); assert.equal(calls.some(call => call.method === 'POST'),false); }
+  else if (expected) {
    await assert.rejects(saveApprovedEntry(id), error => error.reasonCode === expected && (Boolean(shift) || /shift unverified/.test(error.message)));
    assert.equal(calls.some(call => call.method === 'POST'), false);
   } else assert.equal((await saveApprovedEntry(id)).status, 'SAVED');

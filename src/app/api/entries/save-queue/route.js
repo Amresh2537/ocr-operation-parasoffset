@@ -1,5 +1,4 @@
 import { resolveSavedUserRows } from "@/lib/saved-user-display.mjs";
-import { pdfErpMasterRequest } from "@/lib/pdf-erp-cache";
 import { after } from 'next/server';
 import { z } from 'zod';
 import { ObjectId } from 'mongodb';
@@ -25,7 +24,7 @@ async function queueForSession() {
   const session = await requireErpSession();
   const db = await database();
   return createSaveQueue({ db, actor: session.user.userId,
-    resolveNames: rows => resolveSavedUserRows(rows, { db, sessionUser: session.user, readOperation: pdfErpMasterRequest }),
+    resolveNames: rows => resolveSavedUserRows(rows, { db, sessionUser: session.user }),
     save: (id, options) => saveApprovedEntry(id, { ...options, authenticatedSession: session }),
     recordSkipped: (id, failure) => recordSkippedSave(db, id, { ...failure, actor: String(session.user.userId) }),
   });

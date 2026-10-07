@@ -1,9 +1,12 @@
+import { isAlreadySaved } from "./completed-work.mjs";
 import { resolutionLines } from './review-issues.mjs';
 import { savedUserLabel } from "./saved-user-display.mjs";
 export const reportStatuses = ['all', 'saved', 'trial_saved', 'pending', 'needs_verify', 'rejected', 'duplicate_blocked', 'operation_not_in_erp'];
 
 export function reportStatus(entry) {
   if (entry.status === 'TRIAL_SAVED') return 'trial_saved';
+  if (isAlreadySaved(entry)) return 'saved';
+  if (entry.status === 'ALREADY_SAVED') return 'needs_verify';
   if (entry.status === 'SAVED') return entry.completionId ? 'saved' : 'needs_verify';
   if (['SENDING', 'VERIFICATION_REQUIRED'].includes(entry.status)) return 'needs_verify';
   if (['REJECTED', 'ERP_REJECTED'].includes(entry.status)) return 'rejected';
@@ -14,7 +17,7 @@ export function reportStatus(entry) {
 
 export function reportMode(entry) {
   if (entry.saveMode === 'trial' || entry.status === 'TRIAL_SAVED') return 'trial';
-  if (entry.saveMode === 'live' || entry.status === 'SAVED' || entry.attemptId) return 'live';
+  if (entry.saveMode === 'live' || entry.status === 'SAVED' || isAlreadySaved(entry) || entry.attemptId) return 'live';
   return 'unverified';
 }
 
@@ -29,11 +32,31 @@ export function reportRecords(entries) {
 }
 
 export function liveReportRecords(entries) {
-  return entries.filter(entry => reportMode(entry) !== 'trial').map(entry => {
+  return uniqueLiveRecords(entries.filter(entry => reportMode(entry) !== 'trial').map(entry => {
     const { trialSaveHistory, trialCompletionId, ...current } = entry;
     void trialSaveHistory; void trialCompletionId;
     return current;
-  });
+  }));
+}
+
+// One ERP completion in the report, with every matching PDF source retained.
+export function uniqueLiveRecords(entries) {
+  const records = new Map();
+  for (const [index, original] of entries.entries()) {
+    const entry = isAlreadySaved(original) ? { ...original, completionId: original.existingCompletion.completionId,
+      savedAt: original.existingCompletion.savedAt, savedBy: original.existingCompletion.savedBy,
+      savedByDisplayName: original.existingCompletion.savedByDisplayName } : { ...original };
+    const key = reportStatus(entry) === 'saved' ? JSON.stringify(['erp', entry.jobCardNumber || '', entry.selectedOperationId || '', entry.completionId]) : JSON.stringify(['row', entry.id || (entry._id ? String(entry._id) : index)]);
+    const source = { id: entry.id || String(entry._id), fileName: entry.fileName, page: entry.page, sourceRow: entry.sourceRow };
+    const previous = records.get(key);
+    if (!previous) records.set(key, { ...entry, linkedSources: entry.linkedSources || [source] });
+    else {
+      const sources = [...previous.linkedSources, ...(entry.linkedSources || [source])];
+      const unique = [...new Map(sources.map(row => [JSON.stringify([row.id, row.fileName, row.page, row.sourceRow]), row])).values()];
+      records.set(key, { ...(entry.status === 'SAVED' ? entry : previous), linkedSources: unique });
+    }
+  }
+  return [...records.values()];
 }
 
 export function reportSummary(entries) {
@@ -43,7 +66,7 @@ export function reportSummary(entries) {
 }
 
 export function reportRows(entries, { file = '', status = 'all', mode = 'all', date = '' } = {}) {
-  return reportRecords(entries).filter(entry => (!file || entry.fileName === file)
+  return reportRecords(entries).filter(entry => (!file || entry.fileName === file || entry.linkedSources?.some(source => source.fileName === file))
     && (status === 'all' || reportStatus(entry) === status)
     && (mode === 'all' || reportMode(entry) === mode)
     && (!date || reportDate(entry.savedAt || entry.updatedAt) === date));

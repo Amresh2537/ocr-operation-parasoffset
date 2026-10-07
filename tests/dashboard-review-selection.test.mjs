@@ -97,7 +97,7 @@ for (const pathname of ['/pdf/by-group', '/pdf/erp-mapping']) test(`refresh on $
  const waiting = { ...row, jobCardNumber: 306, selectedOperationId: 3183, actualMachineId: 12, reviewed: true, status: 'MATCHED', jobName: 'Penguine Book', processType: 'LAMINATION', fileName: 'post press (2).pdf', saveQueue: { status: 'CONFIRMATION_REQUIRED', jobId: 'old-job' }, pendingSaveWarningToken: 'fresh-bound-token', pendingSaveWarnings: ['Quantity exceeds pending'], overQuantity: { completedQty: 4750, pendingQty: 20, excessQty: 4730 } };
  const snapshot = { results: [{ id: row.id, jobId: 'old-job', status: 'CONFIRMATION_REQUIRED' }], entries: [waiting], batches: [], active: 0 };
  const calls = [];
- globalThis.fetch = async (url, options) => { calls.push({ url, method: options?.method }); return Response.json(url === '/api/entries/save-queue' ? snapshot : { row: waiting }); };
+ globalThis.fetch = async (url, options) => { calls.push({ url, method: options?.method }); return Response.json(url === '/api/entries/save-queue' ? snapshot : url.startsWith('/api/imports') ? { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, entries: [waiting], files: [], skills: {}, stats: {} } : { row: waiting }); };
  try {
   // Two independent mounts model a browser reload, with all notification refs reset.
   for (let reload = 0; reload < 2; reload++) {
@@ -130,19 +130,19 @@ test('a new warning during an active session still opens confirmation without sa
  let poll;
  globalThis.setInterval = callback => { poll = callback; return 1; };
  globalThis.clearInterval = () => {};
- let snapshot = { results: [], entries: [], batches: [], active: 0 };
+ let snapshot = { results: [], entries: [], batches: [], active: 1 };
  const waiting = { ...row, pendingSaveWarningToken: 'token', pendingSaveWarnings: ['Check ERP pending'] };
  const calls = [];
- globalThis.fetch = async (url, options) => { calls.push({ url, method: options?.method }); return Response.json(url === '/api/entries/save-queue' ? snapshot : { row: waiting }); };
+ globalThis.fetch = async (url, options) => { calls.push({ url, method: options?.method }); return Response.json(url === '/api/entries/save-queue' ? snapshot : url.startsWith('/api/imports') ? { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, entries: [waiting], files: [], skills: {}, stats: {} } : { row: waiting }); };
  try {
   const h = harness(); h.render();
   h.state[0] = { ...h.state[0], configured: { erpLoggedIn: true, pdfWriteMode: 'live' } };
   h.render();
   const cleanup = h.effects.find(value => value.deps?.[2] === 'live').callback(); await flush();
-  snapshot = { ...snapshot, results: [{ id: row.id, jobId: 'new-job', status: 'CONFIRMATION_REQUIRED' }] };
+  snapshot = { ...snapshot, active: 0, results: [{ id: row.id, jobId: 'new-job', status: 'CONFIRMATION_REQUIRED' }] };
   await poll();
   assert.ok(nodes(h.render()).some(node => node.type === 'IssuePopup' && node.props.sharedConfirmation));
-  assert.equal(calls.filter(call => call.method === 'POST').length, 0);
+  assert.ok(calls.filter(call => call.method === 'POST').every(call => call.url === '/api/entries/save-queue'));
   cleanup();
  } finally { globalThis.setInterval = originalInterval; globalThis.clearInterval = originalClear; }
 });

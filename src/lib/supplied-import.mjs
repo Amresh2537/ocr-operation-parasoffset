@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { importCoverage } from './production-view.mjs';
 
-export const protectedImportStatuses = ['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'TRIAL_SAVED', 'ERP_REJECTED'];
+export const protectedImportStatuses = ['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'ALREADY_SAVED', 'TRIAL_SAVED', 'ERP_REJECTED'];
 export const isProtectedImportRow = row => protectedImportStatuses.includes(row.status) || Boolean(row.attemptId || row.completionId || row.trialCompletionId);
 export const processCounts = rows => rows.reduce((counts, row) => {
   const process = row.processType || 'Operation missing';

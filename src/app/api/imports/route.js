@@ -1,5 +1,5 @@
+import { completedSummary, completionProjection, resolveCompletedRows, needsWork } from "@/lib/completed-work.mjs";
 import { resolveSavedUserRows } from "@/lib/saved-user-display.mjs";
-import { pdfErpMasterRequest } from "@/lib/pdf-erp-cache";
 import { withLearnedSuggestions } from "@/lib/learned-rules.mjs";
 import { getAiPublicState } from "@/lib/ai-settings";
 import { database } from "@/lib/mongodb";
@@ -15,7 +15,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
-  const includeEntries = !request || new URL(request.url).searchParams.get("entries") !== "none";
+  const entryMode = request ? new URL(request.url).searchParams.get("entries") : null;
+  const includeEntries = entryMode !== "none";
   const session = await erpSession();
   if (!session) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
   const configured = publicConfig();
@@ -36,18 +37,25 @@ export async function GET(request) {
       db.collection("files").find({}).sort({ updatedAt: -1 }).toArray(),
       // A supplied multi-process register set can contain 150+ physical rows.
       // Return the complete review batch so readiness progress and filters are accurate.
-      includeEntries ? db.collection("entries").find({}).sort({ createdAt: -1 }).toArray() : Promise.resolve([]),
+      db.collection("entries").find({}, includeEntries ? {} : { projection: completionProjection }).sort({ createdAt: -1 }).toArray(),
       db.collection("files").aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]).toArray(),
       getWorkspaceSkills(),
       db.collection("learned_rules").find({ active: true }).toArray(),
     ]);
-    const namedEntries = await resolveSavedUserRows(entries, { db, sessionUser: session.user, readOperation: pdfErpMasterRequest });
+    // Stored saver evidence is enough for the listing. Do not fan out ERP
+    // history reads on every navigation or refresh.
+    const namedEntries = await resolveSavedUserRows(entries, { db, sessionUser: session.user });
+    const resolved = resolveCompletedRows(namedEntries);
+    const visibleEntries = includeEntries ? (entryMode === "work" ? resolved.filter(needsWork) : resolved) : [];
+    const entryStats = { review: resolved.filter(row => needsWork(row) && (!row.status || row.status === "PENDING_REVIEW")).length,
+      saved: completedSummary(resolved).count, total: resolved.length };
     const counts = Object.fromEntries(grouped.map((row) => [row._id, row.count]));
     return Response.json({
       configured: { ...configured, maxExtractionAttempts: MAX_EXTRACTION_ATTEMPTS },
       skills,
       files: files.map(({ _id, ...file }) => ({ id: _id.toString(), ...file })),
-      entries: namedEntries.map(entry => withLearnedSuggestions(entry, rules)).map(({ _id, fileId, ...entry }) => ({ id: _id.toString(), fileId: fileId.toString(), ...entry, rowId: entry.rowId || rowIdentity({ ...entry, fileId }) })),
+      entryStats, completed: completedSummary(resolved),
+      entries: visibleEntries.map(entry => withLearnedSuggestions(entry, rules)).map(({ _id, fileId, ...entry }) => ({ id: _id.toString(), fileId: fileId.toString(), ...entry, rowId: entry.rowId || rowIdentity({ ...entry, fileId }) })),
       stats: { queued: counts.QUEUED || 0, extracting: counts.EXTRACTING || 0, extracted: counts.EXTRACTED || 0, duplicate: counts.DUPLICATE || 0, failed: counts.FAILED || 0 },
     });
   } catch (error) { return errorResponse(error); }

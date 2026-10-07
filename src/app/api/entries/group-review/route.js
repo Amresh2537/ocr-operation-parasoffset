@@ -1,3 +1,4 @@
+import { recordAlreadySaved } from "@/lib/completed-work.mjs";
 import { groupReviewToken } from '@/lib/erp-groups.mjs';
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
@@ -78,6 +79,9 @@ export async function POST(request) {
         else if (Number(candidate.quantity) > pending && !holds.some(hold => hold.code === 'qty_over_pending')) holds.push({ code: 'qty_over_pending', reason: `Qty ${candidate.quantity}, pending ${pending}, excess ${Number(candidate.quantity) - pending}` });
         const erpDuplicate = findErpDuplicate(detail.body.completions, candidate);
         const localDuplicate = findMongoDuplicate(await entries.find({ _id: { $ne: row._id }, jobCardNumber: candidate.jobCardNumber, selectedOperationId: candidate.selectedOperationId, quantity: candidate.quantity, workDate: candidate.workDate, status: { $in: ['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'ERP_REJECTED'] } }).toArray(), candidate);
+        const already = await recordAlreadySaved(db, row, candidate, localDuplicate)
+          || await recordAlreadySaved(db, row, candidate, erpDuplicate);
+        if (already) { results.push({ id: String(row._id), ...already }); continue; }
         const key = productionDuplicateKey(candidate);
         if (erpDuplicate || localDuplicate) holds.push({ code: 'duplicate', reason: duplicateMessage(erpDuplicate || localDuplicate, candidate) });
         const priorRow = accepted.get(key) || await entries.findOne({ _id: { $ne: row._id }, semanticKey: semanticKey(candidate), status: { $nin: ['REJECTED', 'SUPERSEDED', 'TRIAL_SAVED'] } });
@@ -96,6 +100,6 @@ export async function POST(request) {
         results.push({ id: submitted.id, status: 'HELD', holds });
       }
     }
-    return Response.json({ results, message: `${results.filter(row => row.status === 'MATCHED').length} ready; ${results.filter(row => row.status !== 'MATCHED').length} need individual checks. No rows saved to ERP.` });
+    return Response.json({ results, message: `${results.filter(row => row.status === 'MATCHED').length} ready; ${results.filter(row => row.status === 'ALREADY_SAVED').length} already saved; ${results.filter(row => !['MATCHED', 'ALREADY_SAVED'].includes(row.status)).length} need individual checks. No rows saved to ERP.` });
   } catch (error) { return errorResponse(error, 400); }
 }

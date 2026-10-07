@@ -43,7 +43,7 @@ test('excluded rows do not offer ERP writes', () => {
 });
 
 test('every row is counted once and sorts into the same status group shown on screen', () => {
- const rows=[{...approved,status:'SAVED'},approved,{...approved,status:'DUPLICATE'},{...approved,saveQueue:{status:'RUNNING'}},{...approved,status:'VERIFICATION_REQUIRED'},{...approved,lastValidationError:'Machine missing'},{...approved,status:'PENDING_REVIEW'}];
+ const rows=[{...approved,status:'SAVED',completionId:4731},approved,{...approved,status:'DUPLICATE'},{...approved,saveQueue:{status:'RUNNING'}},{...approved,status:'VERIFICATION_REQUIRED'},{...approved,lastValidationError:'Machine missing'},{...approved,status:'PENDING_REVIEW'}];
  const counts=workflowCounts(rows);
  assert.equal(Object.values(counts).reduce((sum,count)=>sum+count,0),rows.length);
  for (const group of workflowGroups) assert.equal(counts[group.key],1);

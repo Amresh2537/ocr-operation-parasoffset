@@ -1,3 +1,4 @@
+import { completedSummary, completionProjection, resolveCompletedRows, needsWork } from "@/lib/completed-work.mjs";
 import { ObjectId } from 'mongodb';
 import { database } from '@/lib/mongodb';
 import { requireErpSession } from '@/lib/erp';
@@ -14,15 +15,22 @@ export async function GET(request) {
       if (!ObjectId.isValid(rowId)) throw new Error('Invalid row ID.');
       const row = await db.collection('entries').findOne({ _id: new ObjectId(rowId) });
       if (!row) return Response.json({ error: 'Row not found.' }, { status: 404 });
-      return Response.json({ row: { ...row, id: String(row._id), fileId: String(row.fileId || '') } });
+      const known = row.jobCardNumber && row.selectedOperationId ? await db.collection('entries').find({
+        jobCardNumber: row.jobCardNumber, selectedOperationId: row.selectedOperationId,
+        status: { $in: ['SAVED', 'ALREADY_SAVED'] },
+      }, { projection: completionProjection }).toArray() : [];
+      const resolved = resolveCompletedRows([row], known)[0];
+      return Response.json({ row: { ...resolved, id: String(row._id), fileId: String(row.fileId || '') } });
     }
     const key = params.get('key');
     if (key) {
       const parsed = JSON.parse(key);
       const file = String(parsed[0] || '');
       const query = ObjectId.isValid(file) ? { fileId: new ObjectId(file) } : { fileName: file };
-      const rows = (await db.collection('entries').find(query).toArray()).filter(row => erpGroupKey(row) === key && !['REJECTED', 'SUPERSEDED'].includes(row.status));
-      return Response.json({ rows: rows.sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(groupRowView) });
+      const local = await db.collection('entries').find(query).toArray();
+      const saved = await db.collection('entries').find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] } }, { projection: completionProjection }).toArray();
+      const rows = resolveCompletedRows(local, saved).filter(row => erpGroupKey(row) === key && !['REJECTED', 'SUPERSEDED'].includes(row.status));
+      return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(groupRowView) });
     }
     return Response.json({ groups: erpGroupList(await db.collection('entries').find({}, { projection: groupListProjection }).toArray()) });
   } catch (error) { return errorResponse(error, 400); }

@@ -1,3 +1,4 @@
+import { recordAlreadySaved } from "./completed-work.mjs";
 import { rowIssues, unresolvedIssues, stampResolutions } from './review-issues.mjs';
 import "server-only";
 import { userNameForAudit } from "./saved-user-display.mjs";
@@ -64,6 +65,22 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
     ]);
     const canonical = assessment.canonical;
     if (detail.code !== 200 || detail.body?.pendingQty == null || detail.body.pendingQty === '' || !Number.isFinite(Number(detail.body.pendingQty)) || Number(detail.body.pendingQty) < 0) throw saveError('pending_unverified', 'Fresh ERP pending quantity could not be verified. Save is blocked.');
+    const submissionKey = productionDuplicateKey(canonical);
+    if (!submissionKey) throw saveError("incomplete_duplicate_key", "Job Card, operation and quantity are required for duplicate protection.");
+    if (batchKeys?.has(submissionKey)) throw new Error(`Already entered in this batch on ${canonical.workDate} by this reviewer.`);
+    const existing = findMongoDuplicate(existingRows, canonical);
+    if (existing) {
+      const already = await recordAlreadySaved(db, entry, canonical, existing);
+      if (already) { outcome = "ALREADY_SAVED"; return result = { mode, ...already }; }
+      throw saveError("duplicate_same_operation_qty", duplicateMessage(existing, canonical));
+    }
+    if (detail.code !== 200 || !Array.isArray(detail.body?.completions)) throw saveError("duplicate_check_unavailable", "ERP duplicate check is unavailable; save was blocked.");
+    const erpDuplicate = findErpDuplicate(detail.body.completions, canonical);
+    if (erpDuplicate) {
+      const already = await recordAlreadySaved(db, entry, canonical, erpDuplicate);
+      if (already) { outcome = "ALREADY_SAVED"; return result = { mode, ...already }; }
+      throw saveError(erpDuplicate.duplicateShiftUnverified || erpDuplicate.duplicateDateUnverified ? "duplicate_shift_unverified" : "duplicate_same_operation_qty", duplicateMessage(erpDuplicate, canonical));
+    }
     const excess = pendingQuantityBlock(canonical.quantity, detail.body.pendingQty);
     if (excess) directSave = false;
     overQuantity = { override: false, completedQty: canonical.quantity, pendingQty: detail.body?.pendingQty ?? 'unverified', erpCompletedQty: detail.body?.workedQty ?? 'unverified', excessQty: excess?.excessQty || 0 };
@@ -85,14 +102,6 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
     if (excess && (overQuantityOverride !== true || String(resolutionRemark || '').trim().length < 8)) throw saveError('over_quantity_confirmation_required', 'Explicit excess override and a remark of at least 8 characters are required.');
     overQuantity.override = Boolean(excess && overQuantityOverride === true);
     timer.mark("erp-master-validation");
-    const submissionKey = productionDuplicateKey(canonical);
-    if (!submissionKey) throw saveError("incomplete_duplicate_key", "Job Card, operation and quantity are required for duplicate protection.");
-    if (batchKeys?.has(submissionKey)) throw new Error(`Already entered in this batch on ${canonical.workDate} by this reviewer.`);
-    const existing = findMongoDuplicate(existingRows, canonical);
-    if (existing) throw saveError("duplicate_same_operation_qty", duplicateMessage(existing, canonical));
-    if (detail.code !== 200 || !Array.isArray(detail.body?.completions)) throw saveError("duplicate_check_unavailable", "ERP duplicate check is unavailable; save was blocked.");
-    const erpDuplicate = findErpDuplicate(detail.body.completions, canonical);
-    if (erpDuplicate) throw saveError(erpDuplicate.duplicateShiftUnverified ? "duplicate_shift_unverified" : "duplicate_same_operation_qty", duplicateMessage(erpDuplicate, canonical));
     const saveProblems = rowIssues({ ...entry, ...canonical }, { card: assessment.selectedCard, pendingQty: detail.body?.pendingQty, warnings: caution.warnings });
     let saveResolutions = [];
     const outstanding = unresolvedIssues({ ...entry, ...canonical }, saveProblems);

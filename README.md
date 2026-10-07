@@ -291,3 +291,11 @@ Set `MONGODB_URI`, `MONGODB_DB`, `ERP_AUTH_SERVICE_KEY`, `ERP_SCHEDULE_API_KEY`,
 Use Fluid Compute and allow the existing route `maxDuration=300` settings for extraction, save workers and bridge ingestion. Confirm the duration allowed by your plan in [Vercel's function-duration documentation](https://vercel.com/docs/functions/configuring-functions/duration). Configure MongoDB network access for your deployment and run the production preflight with those same values before cutover. Keep preview deployments on a separate database with PDF and dispatch writes disabled. Run the local Windows Tally bridge on the Tally computer, not on Vercel.
 
 Start the production cutover with PDF writes disabled. After a staging extraction/review and verified ERP readback, explicitly set `PDF_ERP_WRITE_MODE=live` for the production environment and redeploy. Keep dispatch report-only until its separate ERP/Tally validation is complete.
+
+## Pending work and save history
+
+ERP mapping and By group show actionable pending work. Verified saved rows and exact duplicate copies of an existing completion leave those lists; completed groups disappear. A compact “Already saved by” summary links to Save Report. Individual approval and valid group approval are reused across both views; fresh quantity/ERP warnings still require their own resolution.
+
+An exact match to a verified completion is recorded as `ALREADY_SAVED`, with the original completion ID, saver evidence, timestamp and source reference in `existingCompletion`. It creates no new ERP write intent. Historical blocked copies are also resolved from stored verified evidence when listed. In-flight writes, missing date/shift evidence and incomplete completions remain visible for verification. Audit rows and source evidence are retained.
+
+Save Report lists one record per scoped ERP completion and keeps matching PDF rows under its linked-source details. It contains save outcomes rather than another pending-review list. Loading requests ignore stale responses, switching groups cancels obsolete reads, clicking the selected group preserves its table, and idle save queues stop making polling requests. List refreshes use stored saver evidence instead of querying every ERP operation's history.

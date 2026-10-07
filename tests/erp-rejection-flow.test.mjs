@@ -1,4 +1,4 @@
-import { savedUserLabel } from '../src/lib/saved-user-display.mjs';
+import { savedUserLabel, savedUserName } from '../src/lib/saved-user-display.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
@@ -14,7 +14,7 @@ const oldMode = process.env.PDF_ERP_WRITE_MODE;
 after(() => { if (oldMode === undefined) delete process.env.PDF_ERP_WRITE_MODE; else process.env.PDF_ERP_WRITE_MODE = oldMode; });
 const card = { cardKey: 'jc269', jobCardNumber: 269, jobName: 'Example Book', names: ['Example Book'], references: [] };
 const services = {
-  savedUserLabel,
+  savedUserLabel, savedUserName,
   database: async () => db,
   requireErpSession: async () => ({ user: { userId: 'mock-reviewer', name: 'Mock reviewer' } }),
   userNameForAudit: async () => 'Mock reviewer',
@@ -76,15 +76,16 @@ test('reject -> friendly popup reason -> fix -> fresh resubmit preserves old rej
   assert.ok(calls.filter(call => call.method === 'GET').length >= 2);
 });
 
-test('duplicate fix/resubmit stays blocked and never posts a second completion', async () => {
+test('duplicate fix/resubmit resolves existing completion and never posts a second completion', async () => {
   const row = setup(); await saveApprovedEntry(String(row._id));
   const originalAttempt = row.attemptId;
   state.completions.push({ id: 777, completedQty: 5, workDate: row.workDate, remarks: 'Shift: Day' });
   responseCode = 201;
   const response = await submit(row, fixInput(row, { quantity: 5 }));
-  assert.equal(response.status, 400);
+  assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(body.reasonCode, 'duplicate_same_operation_qty', JSON.stringify(body));
+  assert.equal(body.status, 'ALREADY_SAVED', JSON.stringify(body));
+  assert.equal(body.completionId,777);
   assert.equal(calls.filter(call => call.method === 'POST').length, 1);
   assert.equal(row.rejectionHistory[0].attemptId, originalAttempt);
 });

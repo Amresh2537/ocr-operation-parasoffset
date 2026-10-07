@@ -21,6 +21,8 @@ export async function POST(request, context) {
     await reopenRejectedRow({ db, id: new ObjectId(id), attemptId: input.rejectionAttemptId, actor: session.user.userId, remark: input.review.reviewNote });
     const reviewed = await reviewRow(new Request(request.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...input.review, deferSaveWarnings: true }) }), context);
     if (!reviewed.ok) return reviewed;
+    const reviewOutcome = await reviewed.clone().json();
+    if (reviewOutcome.status === "ALREADY_SAVED") return reviewed;
     // Use the existing worker; this always rereads pending and duplicate history,
     // records a new write intent and requires exact readback before Saved.
     return Response.json(await saveApprovedEntry(id, { authenticatedSession: session, directSave: false }));

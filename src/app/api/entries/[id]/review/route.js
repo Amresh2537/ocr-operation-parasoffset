@@ -1,3 +1,4 @@
+import { recordAlreadySaved, isCompletedWork } from "@/lib/completed-work.mjs";
 import { sourceReviewIssue, reviewSourceProblems } from '@/lib/review-flow.mjs';
 import { applyProductionPolicy } from '@/lib/production-policy.mjs';
 import { rowIssues, stampResolutions, resolutionSnapshot } from '@/lib/review-issues.mjs';
@@ -94,7 +95,11 @@ export async function POST(request, { params }) {
       workDate: candidate.workDate,
       status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"] },
     }).toArray(), candidate);
-    if (sameSubmission) throw new Error(duplicateMessage(sameSubmission, candidate));
+    if (sameSubmission) {
+      const already = await recordAlreadySaved(db, entry, candidate, sameSubmission);
+      if (already) return Response.json(already);
+      throw new Error(duplicateMessage(sameSubmission, candidate));
+    }
     const duplicate = await db.collection("entries").findOne({
       _id: { $ne: objectId },
       status: { $nin: ["REJECTED", "SUPERSEDED", "TRIAL_SAVED"] },
@@ -132,7 +137,7 @@ export async function POST(request, { params }) {
     return Response.json({ message: `The PDF row was matched with ERP and is ready to save.${learningMessage}` });
   } catch (error) {
     timer?.finish();
-    if (db && objectId && entry && !entry.attemptId && entry.status !== "DUPLICATE") {
+    if (db && objectId && entry && !entry.attemptId && entry.status !== "DUPLICATE" && !isCompletedWork(entry)) {
       await db.collection("entries").updateOne(
         { _id: objectId, updatedAt: entry.updatedAt, "saveQueue.status": { $nin: ["QUEUED", "RUNNING"] }, attemptId: { $exists: false } },
         { $set: { lastValidationReasonCode: error.reasonCode || "validation_failed", lastValidationError: String(error.message || error).slice(0, 500), lastValidationAt: new Date(), updatedAt: new Date() } },

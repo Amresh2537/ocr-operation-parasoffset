@@ -1,3 +1,4 @@
+import { isAlreadySaved, resolveCompletedRows, completionProjection } from "./completed-work.mjs";
 import { randomUUID } from 'node:crypto';
 import { ObjectId } from 'mongodb';
 import { saveBlock, saveFailure } from './save-eligibility.mjs';
@@ -53,7 +54,9 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
         if (job.status === 'RUNNING' && new Date(job.leaseUntil) > now()) continue;
         if (job.status === 'PREPARING' && now() - new Date(job.createdAt) < SAVE_LEASE_MS) continue;
         const row = await entries.findOne({ _id: new ObjectId(job.entryId) });
-        if (row?.status === 'SAVED' && row.completionId) {
+        if (row && isAlreadySaved(row)) {
+          await finish(job, { id: job.entryId, status: 'ALREADY_SAVED', completionId: row.existingCompletion.completionId, message: 'Existing ERP completion verified.' });
+        } else if (row?.status === 'SAVED' && row.completionId) {
           await finish(job, { id: job.entryId, status: 'SAVED', completionId: row.completionId, message: 'ERP readback already verified.' });
         } else if (row?.attemptId || ['SENDING', 'VERIFICATION_REQUIRED'].includes(row?.status)) {
           await entries.updateOne({ _id: row._id, 'saveQueue.jobId': job._id, status: { $ne: 'SAVED' } }, { $set: { status: 'VERIFICATION_REQUIRED', error: 'Save worker interrupted. Needs Verify; automatic resend blocked.' } });
@@ -89,7 +92,8 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
       }
       const sourceRows = await entries.find({ _id: { $in: [...new Set(rows.map(job => job.entryId))].map(id => new ObjectId(id)) } }).toArray();
       const namedRows = await resolveNames(sourceRows);
-      const entryStates = namedRows.map(row => ({ id: String(row._id), status: row.status, saveQueue: row.saveQueue, savedAt: row.savedAt, savedBy: row.savedBy, savedByDisplayName: row.savedByDisplayName, savedByNameStatus: row.savedByNameStatus, completionId: row.completionId, overQuantity: row.overQuantity, error: row.error, duplicateBlockedReason: row.duplicateBlockedReason }));
+      const knownSaved = await entries.find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] } }, { projection: completionProjection }).toArray();
+      const entryStates = resolveCompletedRows(namedRows, knownSaved).map(row => ({ id: String(row._id), status: row.status, saveQueue: row.saveQueue, savedAt: row.savedAt, savedBy: row.savedBy, savedByDisplayName: row.savedByDisplayName, savedByNameStatus: row.savedByNameStatus, completionId: row.completionId, existingCompletion: row.existingCompletion, duplicateBlockedReason: row.duplicateBlockedReason, overQuantity: row.overQuantity, error: row.error, duplicateBlockedReason: row.duplicateBlockedReason }));
       return { active: rows.filter(job => queueActive(job.status)).length, batches: [...batches.values()], entries: entryStates, results: rows.map(job => ({ id: job.entryId, jobId: job._id, batchId: job.batchId, status: job.status, ...(job.result || {}) })) };
     },
     async drain() {

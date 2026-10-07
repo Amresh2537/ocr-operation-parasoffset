@@ -18,12 +18,12 @@ function row(changes = {}) {
 }
 
 test('group list is compact, largest first, and covers lifecycle badges', () => {
-  const rows = [row({ jobNumber: 1 }), row(), row({ jobName: 'Different name' }), row({ jobNumber: 2, status: 'SAVED' }), row({ jobNumber: 3, saveQueue: { status: 'RUNNING' } }), row({ jobNumber: 4, quantity: '?' }), row({ jobNumber: 5, status: 'PENDING_REVIEW', reviewed: false })];
+  const rows = [row({ jobNumber: 1 }), row(), row({ jobName: 'Different name' }), row({ jobNumber: 2, selectedOperationId: 12, status: 'SAVED', completionId: 4731 }), row({ jobNumber: 3, saveQueue: { status: 'RUNNING' } }), row({ jobNumber: 4, quantity: '?' }), row({ jobNumber: 5, status: 'PENDING_REVIEW', reviewed: false })];
   const groups = erpGroupList(rows);
   assert.equal(groups[0].total, 2);
   assert.equal(groups[0].status, 'Confirmed');
   assert.equal(groups[0].pending, 2);
-  assert.deepEqual(new Set(groups.map(group => group.status)), new Set(['Confirmed', 'Saved', 'Saving', 'Has issues', 'Needs decision']));
+  assert.deepEqual(new Set(groups.map(group => group.status)), new Set(['Confirmed', 'Saving', 'Has issues', 'Needs decision']));
   assert.ok(!JSON.stringify(groups).includes('Private long source evidence'));
   assert.ok(groups.every(group => !('rawText' in group) && !('warnings' in group) && !('rows' in group)));
 });
