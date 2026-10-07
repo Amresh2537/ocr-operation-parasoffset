@@ -15,8 +15,8 @@ The application:
 
 ## Requirements
 
-- Node.js and npm
-- MongoDB
+- Node.js 24 and npm
+- MongoDB Atlas, a replica set, or a sharded cluster (extraction replacement requires transactions)
 - An OpenAI or Anthropic API key (or manually supplied extraction JSON)
 - Paras Offset ERP service keys
 - Google Drive access through one of a shared Google OAuth connection, a Google service account, or a Google Drive API key for public content
@@ -265,3 +265,29 @@ npm run start    # Start the production server
 - Keep `.env.local` and service-account JSON out of source control.
 - Configure the production Google OAuth redirect URI to match the deployed hostname.
 - Use HTTPS in production so secure session cookies are enabled.
+
+## Release checks
+
+Use `npm ci`, then run `npm run lint`, `npm test`, `npm audit --omit=dev --audit-level=high`, and `npm run build`, followed by `npm run smoke:production`. The GitHub Actions workflow runs these checks on pushes and pull requests. Tests do not contact live ERP or AI services. Optional timing reports require `SAVE_SPEED_WRITE_REPORT=1`; ordinary tests do not modify tracked reports.
+
+Before deploying, run `npm run check:production` with the deployment environment. For a local check, use `node --env-file=.env.local scripts/check-production.mjs`. It validates required settings, an independent session secret, administrator access, HTTPS integration URLs, MongoDB connectivity, and transaction support. It never prints credentials or writes application records.
+
+Run `npm run test:mongo` with `TEST_MONGODB_URI` or `MONGODB_URI` to verify actual transaction rollback, unique indexes, protected-row preservation, stale extraction ownership, and concurrent OTP-send limits. For local settings, use `PRODUCTION_MONGO_TEST=1 node --env-file=.env.local --test tests/extraction-mongo.test.mjs`. Each run creates an isolated `paras_rt_...` database and deletes its test documents afterwards; empty collections/indexes remain when credentials cannot drop databases. Application databases and live ERP are never used by this test.
+
+Production requires `ERP_SESSION_SECRET` generated independently using `openssl rand -base64 48`, and an HTTPS `GOOGLE_REDIRECT_URI` matching the exact callback registered in Google Cloud (`https://YOUR_HOST/api/auth/google/callback`). Keep the session secret stable. Moving from the development fallback to a new production secret invalidates existing sessions and requires reconnecting AI credentials encrypted under the old secret. Do not overwrite an existing production secret during deployment.
+
+Extracted rows and their file metadata now commit in one MongoDB transaction. An incomplete extraction or failed transaction leaves the existing rows intact. Reviewed, queued, saved, and write-attempt rows are preserved; protected row indices remain stable when AI output order changes. Standalone MongoDB is unsupported for extraction, and the app never falls back to a destructive replacement.
+
+Back up the production database and verify restoration before cutover. Smoke-test login, Drive access, extraction, review, and ERP readback on staging. Keep `DISPATCH_WRITE_ENABLED=false` and the Tally bridge in report-only mode until the installation-specific live ERP/Tally contracts are checked. The automated tests establish local safeguards; they do not certify the external ERP write contract.
+
+The production dependency audit excludes development tools. The remaining unpatched `braces` advisory is confined to the ESLint/fast-glob development dependency chain; do not lint untrusted projects with this toolchain. Do not downgrade the Next.js ESLint configuration using `npm audit fix --force`.
+
+## Vercel deployment
+
+Import this repository as a Next.js project, with this directory as the project root. Use `npm ci` to install and `npm run build` to build; the release script explicitly selects webpack. The Node engine and CI use Node.js 24. Configure environment variables in Vercel instead of committing `.env.local`.
+
+Set `MONGODB_URI`, `MONGODB_DB`, `ERP_AUTH_SERVICE_KEY`, `ERP_SCHEDULE_API_KEY`, a stable independent `ERP_SESSION_SECRET`, and `ERP_ADMIN_PHONES` or `ERP_ADMIN_USER_IDS`. Supply the required AI/Drive credentials for the workflows you will use. After Vercel assigns your stable production hostname, set `GOOGLE_REDIRECT_URI=https://YOUR_PROJECT.vercel.app/api/auth/google/callback` (or the equivalent custom domain) and register that exact URI in Google Cloud. A localhost callback is only for local development.
+
+Use Fluid Compute and allow the existing route `maxDuration=300` settings for extraction, save workers and bridge ingestion. Confirm the duration allowed by your plan in [Vercel's function-duration documentation](https://vercel.com/docs/functions/configuring-functions/duration). Configure MongoDB network access for your deployment and run the production preflight with those same values before cutover. Keep preview deployments on a separate database with PDF and dispatch writes disabled. Run the local Windows Tally bridge on the Tally computer, not on Vercel.
+
+Start the production cutover with PDF writes disabled. After a staging extraction/review and verified ERP readback, explicitly set `PDF_ERP_WRITE_MODE=live` for the production environment and redeploy. Keep dispatch report-only until its separate ERP/Tally validation is complete.

@@ -1,0 +1,58 @@
+import { sourceFingerprint } from './duplicate-detection.js';
+import { rowIdentity } from './row-identity.mjs';
+
+const PROTECTED_STATUSES = new Set(['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'TRIAL_SAVED']);
+const protectedRow = row => PROTECTED_STATUSES.has(row.status) || row.attemptId || row.trialCompletionId
+  || ['PREPARING', 'QUEUED', 'RUNNING'].includes(row.saveQueue?.status);
+
+// No provider calls inside the transaction: MongoDB may retry this callback.
+// Replica-set/sharded MongoDB is required; never fall back to destructive writes.
+export async function persistExtraction(db, { fileId, claimId, preparedEntries, filePatch, duplicateFileId }) {
+  const session = db.client.startSession();
+  try {
+    return await session.withTransaction(async () => {
+      const options = { session };
+      const files = db.collection('files');
+      const entries = db.collection('entries');
+      const claim = { _id: fileId, status: 'EXTRACTING', extractionClaimId: claimId };
+      const file = await files.findOne(claim, options);
+      if (!file) throw Object.assign(new Error('Extraction ownership changed. Refresh before retrying.'), { status: 409 });
+      const oldRows = await entries.find({ fileId }, options).toArray();
+      const protectedRows = oldRows.filter(protectedRow);
+      const fingerprints = new Set(protectedRows.map(row => row.sourceFingerprint || sourceFingerprint(row)));
+      const locators = new Set(protectedRows.map(rowIdentity));
+      const replaceable = preparedEntries.filter(row => !fingerprints.has(row.fingerprint)
+        && !locators.has(rowIdentity({ ...row.entry, fileId })));
+      const reserved = new Set(protectedRows.map(row => row.rowIndex));
+      // A newly discovered row may occupy an old protected row's array position.
+      // Preserve saved identities and give that new row a free storage index.
+      const occupied = new Set([...reserved, ...replaceable.map(row => row.rowIndex)]);
+      let nextIndex = Math.max(-1, ...occupied) + 1;
+      const now = new Date();
+      const documents = replaceable.map(({ entry, rowIndex, fingerprint, duplicate, duplicateReason }) => ({
+        ...entry, fileId, driveFileId: file.driveFileId, fileName: file.name,
+        rowId: rowIdentity({ ...entry, fileId }),
+        rowIndex: reserved.has(rowIndex) ? nextIndex++ : rowIndex,
+        extractorVersion: filePatch.extractorVersion, documentComplete: filePatch.documentComplete,
+        documentWarnings: filePatch.warnings, originalSource: entry, extractedQuantity: entry.quantity,
+        sourceFingerprint: fingerprint, status: duplicateReason ? 'DUPLICATE' : 'PENDING_REVIEW',
+        duplicateReason, duplicateOfEntryId: duplicate?._id || null,
+        duplicateOfFileId: duplicate?.fileId || duplicateFileId || null,
+        reviewed: false, createdAt: now, updatedAt: now,
+      }));
+      await entries.deleteMany({ fileId, _id: { $nin: protectedRows.map(row => row._id) } }, options);
+      if (documents.length) await entries.insertMany(documents, options);
+      const duplicateCount = replaceable.filter(row => row.duplicateReason).length;
+      const allDuplicate = !protectedRows.length && documents.length > 0 && duplicateCount === documents.length;
+      const result = await files.updateOne(claim, {
+        $set: { ...filePatch, entryCount: protectedRows.length + documents.length, duplicateCount,
+          ...(allDuplicate ? { status: 'DUPLICATE', error: 'This machine register was already uploaded.' } : {}) },
+        $unset: { extractionClaimId: '' },
+      }, options);
+      if (!result.matchedCount) throw Object.assign(new Error('Extraction ownership changed.'), { status: 409 });
+      return { protectedCount: protectedRows.length, replacementCount: documents.length, duplicateCount, allDuplicate };
+    }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, maxCommitTimeMS: 10_000 });
+  } finally {
+    await session.endSession();
+  }
+}

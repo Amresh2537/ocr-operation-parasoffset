@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { persistExtraction } from "@/lib/extraction-store.mjs";
 import { jsonOnlySource } from "@/lib/production-view.mjs";
 import { requireAiConnection } from "@/lib/ai-settings";
 import { ObjectId } from "mongodb";
@@ -13,12 +15,11 @@ import { MAX_EXTRACTION_ATTEMPTS, recoverStaleExtractions } from "@/lib/extracti
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
 import { propagateProductionDates } from "@/lib/production-date.mjs";
 import { createStepTimer } from "@/lib/step-timing.mjs";
-import { rowIdentity } from "@/lib/row-identity.mjs";
 import { applyPrintingPageHeaders, looksLikePrintingProductionRow } from "@/lib/printing-page.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
-const PROTECTED_STATUSES = ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED", "TRIAL_SAVED"];
+
 
 export async function POST(request, { params }) {
   let db;
@@ -27,6 +28,7 @@ export async function POST(request, { params }) {
   let reextract = false;
   let timer;
   let extractionClaimed = false;
+  const claimId = randomUUID();
   try {
     if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
     const { id } = await params;
@@ -53,7 +55,7 @@ export async function POST(request, { params }) {
     const aiConnection = await requireAiConnection();
     const claimed = await db.collection("files").updateOne(
       { _id: objectId, status: previousStatus },
-      { $set: { status: "EXTRACTING", error: null, updatedAt: new Date() }, $inc: { attempts: 1 } },
+      { $set: { status: "EXTRACTING", extractionClaimId: claimId, error: null, updatedAt: new Date() }, $inc: { attempts: 1 } },
     );
     if (!claimed.modifiedCount) return Response.json({ error: "PDF status changed. Refresh and try again." }, { status: 409 });
     extractionClaimed = true;
@@ -69,13 +71,12 @@ export async function POST(request, { params }) {
     });
     if (duplicateFile && !reextract) {
       const duplicateReason = `Already uploaded as ${duplicateFile.name || duplicateFile.driveFileId}.`;
-      await Promise.all([
-        db.collection("entries").deleteMany({ fileId: objectId }),
-        db.collection("files").updateOne({ _id: objectId }, { $set: {
-          contentHash, status: "DUPLICATE", error: duplicateReason,
-          duplicateOfFileId: duplicateFile._id, updatedAt: new Date(),
-        } }),
-      ]);
+      // A retry can still have durable reviewed/write-progress rows. Keep them.
+      await db.collection("files").updateOne({ _id: objectId, status: "EXTRACTING", extractionClaimId: claimId }, {
+        $set: { contentHash, status: "DUPLICATE", error: duplicateReason,
+          duplicateOfFileId: duplicateFile._id, updatedAt: new Date() },
+        $unset: { extractionClaimId: "" },
+      });
       timer.finish();
       return Response.json({ message: duplicateReason });
     }
@@ -99,6 +100,9 @@ export async function POST(request, { params }) {
         processHint: entry.processType ? null : filenameProcess,
       };
     })), printingHeaders).filter(looksLikePrintingProductionRow).map((entry, rowIndex) => ({ ...entry, rowIndex }));
+    if (!result.complete || !extracted.length) {
+      throw new Error(`Incomplete extraction: ${result.warnings.join("; ") || "no production rows found"}`);
+    }
     const fingerprints = extracted.map(sourceFingerprint);
     const signature = sourceSignature(fingerprints);
     const priorFiles = await db.collection("files").find({
@@ -125,56 +129,32 @@ export async function POST(request, { params }) {
         : duplicateSourceFile ? `This machine register was already uploaded as ${duplicateSourceFile.name || duplicateSourceFile.driveFileId}.` : null;
       return { entry, rowIndex, fingerprint, duplicate, duplicateReason };
     });
-    const protectedRows = reextract ? await db.collection("entries").find({
-      fileId: objectId,
-      status: { $in: PROTECTED_STATUSES },
-    }).toArray() : [];
-    const protectedFingerprints = new Set(protectedRows.map((entry) => entry.sourceFingerprint || sourceFingerprint(entry)));
-    const protectedLocators = new Set(protectedRows.map(rowIdentity));
-    const replaceableEntries = preparedEntries.filter(({ fingerprint, entry }) =>
-      !protectedFingerprints.has(fingerprint) && !protectedLocators.has(rowIdentity({ ...entry, fileId: objectId })));
-    const duplicateCount = replaceableEntries.filter((item) => item.duplicateReason).length;
-    await db.collection("entries").deleteMany(reextract
-      ? { fileId: objectId, status: { $nin: PROTECTED_STATUSES } }
-      : { fileId: objectId });
-    if (replaceableEntries.length) {
-      const now = new Date();
-      await db.collection("entries").insertMany(replaceableEntries.map(({ entry, rowIndex, fingerprint, duplicate, duplicateReason }) => ({
-        ...entry,
-        fileId: objectId, driveFileId: file.driveFileId, fileName: file.name,
-        rowId: rowIdentity({ ...entry, fileId: objectId }),
-        rowIndex, extractorVersion: EXTRACTION_VERSION, documentComplete: result.complete,
-        documentWarnings: result.warnings, originalSource: entry, extractedQuantity: entry.quantity, sourceFingerprint: fingerprint,
-        status: duplicateReason ? "DUPLICATE" : "PENDING_REVIEW",
-        duplicateReason, duplicateOfEntryId: duplicate?._id || null, duplicateOfFileId: duplicate?.fileId || duplicateSourceFile?._id || null,
-        reviewed: false, createdAt: now, updatedAt: now,
-      })));
-    }
-    const totalRows = protectedRows.length + replaceableEntries.length;
-    const allDuplicate = !protectedRows.length && replaceableEntries.length > 0 && duplicateCount === replaceableEntries.length;
+    const duplicateCount = preparedEntries.filter(item => item.duplicateReason).length;
     const extractionWarnings = duplicateCount
       ? [...result.warnings, `${duplicateCount} row${duplicateCount === 1 ? "" : "s"} already uploaded.`]
       : result.warnings;
-    await db.collection("files").updateOne({ _id: objectId }, { $set: {
-      status: allDuplicate ? "DUPLICATE" : result.complete && result.entries.length ? "EXTRACTED" : "FAILED",
-      error: allDuplicate ? "This machine register was already uploaded." : result.complete && result.entries.length ? null : `Incomplete extraction: ${result.warnings.join("; ") || "no rows found"}`,
-      entryCount: totalRows, duplicateCount, warnings: extractionWarnings, documentComplete: result.complete, printingHeaders,
-      aiProvider: aiConnection.provider, aiModel: aiConnection.model,
-      contentHash, sourceSignature: signature, extractorVersion: EXTRACTION_VERSION, updatedAt: new Date(),
-    } });
+    const stored = await persistExtraction(db, {
+      fileId: objectId, claimId, preparedEntries, duplicateFileId: duplicateSourceFile?._id,
+      filePatch: {
+        status: "EXTRACTED", error: null, warnings: extractionWarnings,
+        documentComplete: true, printingHeaders,
+        aiProvider: aiConnection.provider, aiModel: aiConnection.model,
+        contentHash, sourceSignature: signature, extractorVersion: EXTRACTION_VERSION, updatedAt: new Date(),
+      },
+    });
     timer.mark("normalize-and-persist");
     timer.finish();
-    const protectedMessage = protectedRows.length ? ` ${protectedRows.length} ERP-progress row${protectedRows.length === 1 ? " was" : "s were"} preserved.` : "";
-    return Response.json({ message: allDuplicate
+    const protectedMessage = stored.protectedCount ? ` ${stored.protectedCount} ERP-progress row${stored.protectedCount === 1 ? " was" : "s were"} preserved.` : "";
+    return Response.json({ message: stored.allDuplicate
       ? `${file.name} was already uploaded; all ${duplicateCount} rows were flagged as duplicates.`
-      : `${replaceableEntries.length} production rows ${reextract ? "re-extracted" : "extracted"} from ${file.name}.${protectedMessage}${duplicateCount ? ` ${duplicateCount} already-uploaded row${duplicateCount === 1 ? " was" : "s were"} flagged.` : ""}` });
+      : `${stored.replacementCount} production rows ${reextract ? "re-extracted" : "extracted"} from ${file.name}.${protectedMessage}${duplicateCount ? ` ${duplicateCount} already-uploaded row${duplicateCount === 1 ? " was" : "s were"} flagged.` : ""}` });
   } catch (error) {
     timer?.finish();
-    if (db && objectId && extractionClaimed) await db.collection("files").updateOne({ _id: objectId }, { $set: {
+    if (db && objectId && extractionClaimed) await db.collection("files").updateOne({ _id: objectId, status: "EXTRACTING", extractionClaimId: claimId }, { $set: {
       status: reextract && previousStatus ? previousStatus : "FAILED",
       error: `${reextract ? "Re-extraction failed: " : ""}${String(error.message || error)}`.slice(0, 500),
       updatedAt: new Date(),
-    } });
+    }, $unset: { extractionClaimId: "" } }).catch(() => {});
     return errorResponse(error);
   }
 }

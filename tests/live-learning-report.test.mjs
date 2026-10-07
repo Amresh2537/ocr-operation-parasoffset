@@ -62,7 +62,8 @@ test('header and save controls disable non-live mode', () => {
   const source = readFileSync(new URL('../src/components/Dashboard.js', import.meta.url), 'utf8');
   assert.match(source, /aria-label="Current PDF ERP write mode"/);
   assert.doesNotMatch(source, /Trial mein save hoga|Save to trial|Dry-run save/);
-  assert.match(source, /Re-review for live/);
+  assert.match(source, /Prepare live review/);
+  assert.match(source, /re-review-live/);
   assert.ok((source.match(/!liveModeEnabled\(configured.pdfWriteMode\)/g) || []).length >= 3);
   assert.match(source, /async function saveRow[\s\S]*?!liveModeEnabled\(configured.pdfWriteMode\)/);
   assert.doesNotMatch(source, /configured.pdfWriteMode \|\| "live"/);

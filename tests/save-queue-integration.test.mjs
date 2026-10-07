@@ -87,7 +87,7 @@ test('queue preserves fresh quantity challenge; explicit bound override requeues
   assert.equal((await response.json()).queued, 1); await callbacks.shift()();
   assert.equal(state.entries[0].status, 'SAVED'); assert.equal(state.entries[0].overQuantity.override, true);
 });
-test('direct save completes a waiting quantity warning in one action and records the override', async () => {
+test('direct save cannot bypass a fresh excess challenge; explicit confirmation saves and records override', async () => {
   reset(); await review(); scenario = 'reduced-pending'; calls = [];
   await queueRequest({ ids: [rowId] }); await callbacks.shift()();
   assert.equal(state.entries[0].saveQueue.status, 'CONFIRMATION_REQUIRED');
@@ -95,9 +95,15 @@ test('direct save completes a waiting quantity warning in one action and records
   const response = await queueRequest({ ids: [rowId], directSave: true });
   assert.equal((await response.json()).queued, 1);
   await callbacks.shift()();
+  assert.equal(state.entries[0].saveQueue.status, 'CONFIRMATION_REQUIRED');
+  assert.equal(calls.some(call => call.method === 'POST'), false);
+  const challenge = state.entries[0].saveQueue.result;
+  await queueRequest({ ids: [rowId], warningConfirmationToken: challenge.warningConfirmationToken,
+    overQuantityOverride: true, resolutionRemark: 'Mock source checked carefully' });
+  await callbacks.shift()();
   assert.equal(state.entries[0].status, 'SAVED');
   assert.equal(state.entries[0].saveQueue.status, 'SAVED');
-  assert.equal(state.entries[0].saveWarningConfirmationMode, 'direct_save_click');
+  assert.equal(state.entries[0].saveWarningConfirmationMode, 'warning_challenge');
   assert.equal(state.entries[0].overQuantity.override, true);
   assert.equal(state.entries[0].overQuantity.excessQty, 50);
   assert.ok(state.entries[0].acceptedSaveWarnings.length);
@@ -114,7 +120,7 @@ test('direct save keeps uncertain write protection and never resends on a second
   await callbacks.shift()();
   assert.equal(calls.filter(call => call.method === 'POST').length, 1);
 });
-test('one source approval saves directly, including after its source evidence is older than five minutes', async () => {
+test('old source approval cannot authorize a fresh excess; a current bound confirmation is required', async () => {
   reset(); await review({ deferSaveWarnings: true });
   const entry = state.entries[0];
   const at = new Date(Date.now() - 3600000);
@@ -123,6 +129,13 @@ test('one source approval saves directly, including after its source evidence is
   calls = []; scenario = 'reduced-pending';
   const response = await queueRequest({ ids: [rowId], directSave: true });
   assert.equal((await response.json()).queued, 1);
+  await callbacks.shift()();
+  assert.equal(entry.status, 'MATCHED');
+  assert.equal(entry.saveQueue.status, 'CONFIRMATION_REQUIRED');
+  assert.equal(calls.filter(call => call.method === 'POST').length, 0);
+  const challenge = entry.saveQueue.result;
+  await queueRequest({ ids: [rowId], warningConfirmationToken: challenge.warningConfirmationToken,
+    overQuantityOverride: true, resolutionRemark: 'Rechecked source and current ERP quantity' });
   await callbacks.shift()();
   assert.equal(entry.status, 'SAVED');
   assert.equal(entry.saveQueue.status, 'SAVED');
@@ -140,7 +153,7 @@ test('durable route rejects non-live mode before DB, enforces session and valida
 });
 after(() => {
   if (originalMode === undefined) delete process.env.PDF_ERP_WRITE_MODE; else process.env.PDF_ERP_WRITE_MODE = originalMode;
-  writeFileSync(new URL(`../reports/save-speed-${slowMock ? 'slow-' : ''}mock-2026-10-03.json`, import.meta.url), JSON.stringify({ environment: 'In-memory Mongo and injected ERP only. No env file loaded, no network.', liveTiming: 'unverified', browserEndToEnd: 'unverified', stageNote: 'Parallel validation and duplicate detail durations overlap. Queue wait excluded from ERP attempt total.', profiles }, null, 2) + '\n');
+  if (process.env.SAVE_SPEED_WRITE_REPORT === '1') writeFileSync(new URL(`../reports/save-speed-${slowMock ? 'slow-' : ''}mock-2026-10-03.json`, import.meta.url), JSON.stringify({ environment: 'In-memory Mongo and injected ERP only. No env file loaded, no network.', liveTiming: 'unverified', browserEndToEnd: 'unverified', stageNote: 'Parallel validation and duplicate detail durations overlap. Queue wait excluded from ERP attempt total.', profiles }, null, 2) + '\n');
 });
 
 test('actual save worker stores saver UUID and ERP display name separately in row, audit and queue snapshot', async () => {

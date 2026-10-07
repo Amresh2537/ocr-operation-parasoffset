@@ -12,7 +12,7 @@ import { repairExtractedProcess } from '../src/lib/production-auto-match.js';
 import { findErpDuplicate } from '../src/lib/production-duplicate.mjs';
 
 const machines = [{id:1,name:'MANUAL LAMINATION'},{id:12,name:'AUTO LAMINATION'},{id:3,name:'BOBST DIE CUTTING'}];
-const numberRow = { reviewed:true,status:'MATCHED',jobNumber:779,jobCardNumber:779,jobCardKey:'card779',selectedOperationId:11,processType:'DIE CUTTING' };
+const numberRow = { reviewed:true,status:'MATCHED',jobNumber:779,jobCardNumber:779,jobCardKey:'card779',selectedOperationId:11,actualMachineId:3,processType:'DIE CUTTING' };
 const confirmed = {...numberRow,jobNumberMatchReview:{sourceJobNumber:779,jobCardNumber:779,jobCardKey:'card779',confirmedBy:'reviewer',confirmedAt:'2026-10-03'}};
 
 test('reviewed quantity above immutable PDF baseline is a warning; equal/lower is quiet', () => {
@@ -56,7 +56,7 @@ test('operation history requires three consistent scoped group/page/machine runs
  assert.equal(inferOperationFromHistory(source,histories.slice(0,2)),null);
  for(const change of [{sourceParty:'Other'},{sourceGroup:'binding'},{sourceMachineName:'Other press'},{sectionLabel:'B'}]) assert.equal(inferOperationFromHistory({...source,...change},histories),null);
  assert.equal(inferOperationFromHistory(source,[...histories,{...histories[0],_id:'conflict',operationName:'FOILING'}]),null);
- assert.equal(operationSelectionRequired({...source,selectedOperationId:11,processType:'DIE CUTTING'}),true);
+ assert.equal(operationSelectionRequired({...source,selectedOperationId:11,actualMachineId:3,processType:'DIE CUTTING'}),true);
  assert.equal(operationSelectionRequired({...source,selectedOperationId:11,operationConfirmedByReviewer:true}),false);
 });
 test('explicitly absent header remains missing despite inferred source process', () => {

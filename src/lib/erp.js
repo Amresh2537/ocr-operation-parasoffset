@@ -8,6 +8,7 @@ import { canonicalIndianPhone } from "./phone.mjs";
 import { sessionSecret } from "./session-secret.mjs";
 import { database } from "./mongodb";
 import { erpAuthFailureMessage } from "./auth-errors.mjs";
+import { claimOtpSend } from "./otp-send-limit.mjs";
 
 const SESSION_COOKIE = "paras_erp_session";
 const OTP_COOKIE = "paras_erp_otp";
@@ -74,6 +75,7 @@ async function authRequest(path, payload) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-service-key": key },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(20_000),
       redirect: "manual",
       cache: "no-store",
     });
@@ -101,6 +103,7 @@ export async function sendErpOtp(phone) {
   const sentAt = new Date();
   const recent = await db.collection("auth_challenges").findOne({ phone: normalized, sentAt: { $gt: new Date(sentAt.getTime() - 60_000) } });
   if (recent) throw new Error("Wait 60 seconds before requesting another OTP.");
+  await claimOtpSend(db, normalized, sentAt);
   const result = await authRequest("send-otp", { phone: normalized, appName: APP_NAME });
   if (result.success !== true) throw new Error("ERP auth service did not confirm OTP delivery.");
   const challengeId = randomUUID();
@@ -149,10 +152,11 @@ export async function verifyErpOtp(otp) {
   const displayName = erpUserName(result.user);
   if (displayName) await db.collection("erp_user_display_names").updateOne({ _id: String(result.user.userId) }, { $set: { displayName, updatedAt: new Date() } }, { upsert: true });
   const sessionJwt = createSessionJwt({ userId: result.user.userId, phone: returnedPhone, displayName }, sessionSecret(), { maxAgeSeconds: SESSION_MAX_AGE });
-  await db.collection("auth_challenges").updateOne(
+  const consumed = await db.collection("auth_challenges").updateOne(
     { _id: pending.challengeId, consumedAt: null },
     { $set: { consumedAt: new Date(), verifiedUserId: String(result.user.userId) } },
   );
+  if (!consumed.modifiedCount) throw new Error("This OTP challenge was already used. Send a new OTP.");
   cookieStore.set(SESSION_COOKIE, sessionJwt, { ...cookieOptions, maxAge: SESSION_MAX_AGE });
   cookieStore.delete(OTP_COOKIE);
 }

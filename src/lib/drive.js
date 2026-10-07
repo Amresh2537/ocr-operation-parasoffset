@@ -1,6 +1,7 @@
 import "server-only";
 import { google } from "googleapis";
 import { MAX_PDF_BYTES } from "./config";
+import { readPdfStream } from "./pdf-download.mjs";
 import { getGoogleOAuthClient, isGoogleOAuthConfigured } from "./google-oauth";
 
 const PDF_MIME = "application/pdf";
@@ -77,19 +78,28 @@ export async function listDrivePdfs(link) {
 
 export async function downloadDrivePdf(fileId) {
   const drive = await driveClient();
-  let buffer;
+  const signal = AbortSignal.timeout(30_000);
+  let body;
+  let contentLength;
   if (drive) {
-    const response = await drive.files.get({ fileId, alt: "media", supportsAllDrives: true }, { responseType: "arraybuffer" });
-    buffer = Buffer.from(response.data);
+    const response = await drive.files.get({ fileId, alt: "media", supportsAllDrives: true }, {
+      responseType: "stream", signal, timeout: 30_000, retry: false,
+    });
+    body = response.data;
+    contentLength = response.headers.get("content-length");
   } else {
-    const response = await fetch(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`, { redirect: "follow" });
-    if (!response.ok) throw new Error(`Public Drive download failed (HTTP ${response.status}).`);
+    const response = await fetch(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`, { redirect: "follow", signal });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`Public Drive download failed (HTTP ${response.status}).`);
+    }
     const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("pdf") && contentType.includes("text/html")) throw new Error("Drive file is private. Connect Google Drive, or share it as ‘Anyone with the link’.");
-    buffer = Buffer.from(await response.arrayBuffer());
+    if (!contentType.includes("pdf") && contentType.includes("text/html")) {
+      await response.body?.cancel();
+      throw new Error("Drive file is private. Connect Google Drive, or share it as ‘Anyone with the link’.");
+    }
+    body = response.body;
+    contentLength = response.headers.get("content-length");
   }
-  if (!buffer.length) throw new Error("Downloaded PDF is empty.");
-  if (buffer.length > MAX_PDF_BYTES) throw new Error("PDF exceeds the 15 MB extraction limit.");
-  if (buffer.subarray(0, 4).toString() !== "%PDF") throw new Error("Drive download did not return a valid PDF.");
-  return buffer;
+  return readPdfStream(body, { maxBytes: MAX_PDF_BYTES, contentLength, signal });
 }

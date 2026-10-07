@@ -177,7 +177,7 @@ test('qty above current ERP pending requires fresh confirmation before any ERP w
  assert.equal(calls.some(call => call.method === 'POST'), false);
 });
 test('bulk save returns actionable confirmation details instead of writing a warned row', async () => {
- reset('live','new-warning');const body=await (await bulkSave(new Request('http://mock/bulk',{method:'POST',body:JSON.stringify({ids:[id]})}))).json();
+ reset('live','high-qty');const body=await (await bulkSave(new Request('http://mock/bulk',{method:'POST',body:JSON.stringify({ids:[id]})}))).json();
  assert.equal(body.saved,0);assert.equal(body.results[0].status,'CONFIRMATION_REQUIRED');assert.ok(body.results[0].warningConfirmationToken);assert.equal(calls.some(call=>call.method==='POST'),false);
 });
 

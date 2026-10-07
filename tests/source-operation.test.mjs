@@ -14,7 +14,7 @@ test('the five missing source operations stay missing, including old guessed pos
   assert.equal(sourceOperationMissing({ fileName: 'post press (2).pdf', page: 2, processType: 'FITTING' }), true);
 });
 test('missing source operation cannot save until an ERP dropdown choice is explicitly reviewed', () => {
-  const row = { status: 'MATCHED', reviewed: true, jobNumber: 2, jobName: 'Book', jobCardNumber: 1, sourceOperationMissing: true, selectedOperationId: 12 };
+  const row = { status: 'MATCHED', reviewed: true, jobNumber: 2, jobName: 'Book', jobCardNumber: 1, sourceOperationMissing: true, selectedOperationId: 12, actualMachineId: 7 };
   assert.equal(saveBlock(row).reasonCode, 'operation_missing'); assert.equal(operationSelectionRequired(row), true);
   assert.equal(saveBlock({ ...row, operationConfirmedByReviewer: true }), null);
   assert.equal(saveBlock({ ...row, selectedOperationId: null, operationConfirmedByReviewer: true }).reasonCode, 'operation_missing');

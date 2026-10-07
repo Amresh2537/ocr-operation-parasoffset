@@ -8,8 +8,12 @@ const globalForMongo = globalThis;
 async function connectedClient() {
   const uri = requireEnv("MONGODB_URI");
   if (!globalForMongo.__parasMongoPromise) {
-    const client = new MongoClient(uri, { maxPoolSize: 10 });
-    globalForMongo.__parasMongoPromise = client.connect();
+    const client = new MongoClient(uri, { maxPoolSize: 10, serverSelectionTimeoutMS: 10_000, connectTimeoutMS: 10_000 });
+    globalForMongo.__parasMongoPromise = client.connect().catch(async (error) => {
+      globalForMongo.__parasMongoPromise = null;
+      await client.close().catch(() => {});
+      throw error;
+    });
   }
   return globalForMongo.__parasMongoPromise;
 }
@@ -39,6 +43,7 @@ export async function database() {
     db.collection("learned_rules").createIndex({ group: 1, party: 1, active: 1 }),
     db.collection("auth_challenges").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("auth_challenges").createIndex({ phone: 1, sentAt: -1 }),
+    db.collection("otp_send_limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("dispatch_documents").createIndex({ companyKey: 1, voucherGuid: 1 }, { unique: true }),
     db.collection("dispatch_documents").createIndex({ voucherDate: -1, voucherTypeName: 1 }),
     db.collection("dispatch_lines").createIndex({ companyKey: 1, voucherGuid: 1, lineIdentity: 1 }, { unique: true }),

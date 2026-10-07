@@ -21,31 +21,27 @@ test('AI recommendation can prefill a reviewed suggestion but cannot select clos
  assert.equal(reviewerCardSuggestion({...body,suggestedJobCardKey:'invented'}),null);
 });
 
-let recommendation, aiFailure, strong, aiCalls;
+let aiFailure, strong, aiCalls;
 const services={
  getWorkspaceSkills:async()=>({matchingInstructions:'Compare the source title'}),
  discoverJobCards:async()=>({cards:[candidate,{...candidate,cardKey:'307:2026-27',jobCardNumber:307,score:.72}],suggested:candidate,autoSelected:strong,needsReview:!strong,terms:['Innovative']}),
  publicJobCard:card=>card,cardConflictMessage:()=>'',pdfErpMasterRequest:async()=>{},
- aiMatchJobCard:async()=>{aiCalls++;if(aiFailure)throw Error('SECRET upstream credential');return recommendation;},
+ aiMatchJobCard:async()=>{aiCalls++;if(aiFailure)throw Error('SECRET upstream credential');return null;},
  errorResponse:error=>Response.json({error:error.message},{status:400}),
 };
 const {GET}=await applicationModule('src/app/api/erp/job-cards/route.js',services,new Set(['src/lib/workspace-skills.js','src/lib/job-card-match.mjs','src/lib/pdf-erp-cache.js','src/lib/ai-job-matcher.js','src/lib/http.js']));
-test('ambiguous ERP search invokes AI and returns its exact FY card key and reason',async()=>{
- strong=false;aiFailure=false;aiCalls=0;recommendation={cardKey:'307:2026-27',jobCardNumber:307,confidence:85,reason:'Title and page references agree'};
+test('ambiguous individual search returns text suggestions without a paid AI call', async () => {
+ strong=false;aiCalls=0;aiFailure=false;
  const response=await GET(new Request('http://mock/job-cards?search=Innovative'));
  const result=await response.json();
- assert.equal(response.status,200);assert.equal(aiCalls,1);
- assert.equal(result.matchMethod,'ai-recommendation');assert.equal(result.suggestedJobCardKey,recommendation.cardKey);
- assert.equal(result.cards[0].jobCardNumber,307);assert.equal(result.jobNameMatchScore,85);
- assert.equal(result.matchReason,recommendation.reason);
+ assert.equal(response.status,200);assert.equal(aiCalls,0);
+ assert.equal(result.matchMethod,'token-text-matching');assert.equal(result.suggestedJobCardKey,candidate.cardKey);
+ assert.equal(result.cards.length,2);assert.equal(result.autoSelected,false);assert.equal(result.needsReview,true);
 });
-test('strong text match avoids a paid AI call; AI failure still returns ranked ERP suggestions',async()=>{
- strong=true;aiCalls=0;aiFailure=false;
- let result=await (await GET(new Request('http://mock/job-cards?search=Innovative'))).json();
- assert.equal(aiCalls,0);assert.equal(result.matchMethod,'token-text-matching');
- strong=false;aiFailure=true;
- result=await (await GET(new Request('http://mock/job-cards?search=Innovative'))).json();
- assert.equal(result.cards.length,2);assert.match(result.aiNote,/unavailable/);
+test('strong individual search remains read-only even when AI is unavailable', async () => {
+ strong=true;aiCalls=0;aiFailure=true;
+ const result=await (await GET(new Request('http://mock/job-cards?search=Innovative'))).json();
+ assert.equal(aiCalls,0);assert.equal(result.matchMethod,'token-text-matching');assert.equal(result.autoSelected,true);
  assert.doesNotMatch(JSON.stringify(result),/SECRET/);
 });
 
