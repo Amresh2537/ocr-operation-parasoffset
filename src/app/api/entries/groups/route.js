@@ -32,6 +32,7 @@ export async function GET(request) {
       const rows = resolveCompletedRows(local, saved).filter(row => erpGroupKey(row) === key && !['REJECTED', 'SUPERSEDED'].includes(row.status));
       return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(groupRowView) });
     }
-    return Response.json({ groups: erpGroupList(await db.collection('entries').find({}, { projection: groupListProjection }).toArray()) });
+    const entries = resolveCompletedRows(await db.collection('entries').find({}, { projection: groupListProjection }).toArray());
+    return Response.json({ groups: erpGroupList(entries), completed: completedSummary(entries) });
   } catch (error) { return errorResponse(error, 400); }
 }

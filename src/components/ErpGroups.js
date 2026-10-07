@@ -21,6 +21,7 @@ const outcome = row => row.status === 'SAVED' ? 'Saved' : row.status === 'VERIFI
 
 export default function ErpGroups({ configured, onReview, revision, onChanged }) {
   const [groups, setGroups] = useState([]);
+  const [allCompleted, setAllCompleted] = useState({ count: 0, authors: [], records: [] });
   const [selected, setSelected] = useState('');
   const [rowsKey, setRowsKey] = useState('');
   const [rows, setRows] = useState([]);
@@ -49,6 +50,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     const body = await request('/api/entries/groups', { signal });
     if (ticket !== listSequence.current) return body;
     setGroups(body.groups);
+    setAllCompleted(body.completed || { count: 0, authors: [], records: [] });
     const next = body.groups.some(group => group.key === selection.current) ? selection.current : body.groups[0]?.key || '';
     selection.current = next;
     setSelected(next);
@@ -62,6 +64,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     request('/api/entries/groups', { signal: controller.signal }).then(body => {
       if (stopped || ticket !== listSequence.current) return;
       setGroups(body.groups);
+      setAllCompleted(body.completed || { count: 0, authors: [], records: [] });
       const next = body.groups.some(group => group.key === selection.current) ? selection.current : body.groups[0]?.key || '';
       selection.current = next; setSelected(next);
       if (!next) { setRows([]); setRowsKey(''); }
@@ -185,6 +188,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     <div className="erp-group-detail">
       <div className="card-head"><div><h2>Update pending by group</h2><p>{group ? `${group.individual ? 'Individual review' : `JC ${group.jobCardNumber || 'missing'}`} · ${group.fileName}` : 'Select an ERP group'}</p></div><button className="btn secondary" disabled={busy} onClick={async () => { setBusy(true); try { await reloadGroup(selected); } catch (error) { setError(error.message); } finally { setBusy(false); } }}>Refresh</button></div>
       {error ? <p role="alert">{error}</p> : null}
+      {allCompleted.count > 0 ? <details className="completed-work-summary"><summary>Already saved by {allCompleted.authors.join(', ')} · {allCompleted.count} ERP completions</summary><ul>{(allCompleted.records || []).map(row => <li key={`${row.id}:${row.completionId}`}>JC {row.jobCardNumber || '—'} · {row.fileName} · Qty {row.quantity} · Already saved by {row.savedBy} · Completion {row.completionId}</li>)}</ul><Link href="/pdf/save-report">Open Save Report</Link></details> : null}
       {group ? <>{[...new Set(currentRows.map(row => row.rejectionCode).filter(Boolean))].map(code => <button className="btn secondary" key={code} disabled={busy} onClick={() => fixReason(code)}>Fix all same reason: {code} ({currentRows.filter(row => row.rejectionCode === code).length})</button>)}<p role="status">{group.pending} pending · {blocked} need attention · {verify} Needs Verify</p>{saved > 0 ? <p className="group-completed-note">Already saved by {completedInfo.authors.join(", ")} · {saved} ERP completions · <Link href="/pdf/save-report">Save Report</Link></p> : null}
         {pendingReview.length > 0 ? <GroupAiSuggestions key={selected} groupKey={selected} editing={groupEditing} onSuggestions={body => setAiSuggestion({ ...body, key: selected })} /> : null}
         {pendingReview.length > 0 && !group.individual ? <GroupReview key={`${selected}:${aiSuggestion?.key === selected ? `${aiSuggestion.cacheKey}:${JSON.stringify(aiSuggestion.reviewSelection || {})}` : "manual"}`} initialSelection={aiSuggestion?.key === selected ? { ...aiSuggestion.autoSelection, ...aiSuggestion.reviewSelection } : {}} suggestions={aiSuggestion?.key === selected ? aiSuggestion : null} onEditingChange={setGroupEditing} rows={pendingReview} disabled={busy || !configured.erpLoggedIn} onConfirm={async body => { setBusy(true); try { const result = await request('/api/entries/group-review', post(body)); await reloadGroup(selected); return result; } finally { setBusy(false); } }} /> : null}

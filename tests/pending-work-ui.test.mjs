@@ -99,3 +99,28 @@ test('Save Report renders a completion once, names MIS, and excludes pending rev
   assert.doesNotMatch(text(tree), /Unreviewed job|Awaiting save/);
   assert.ok(!nodes(tree).some(node => node.type === 'button' && /Review row|Confirm group/.test(text(node))));
 });
+
+test('By group shows MIS completion history even after the last pending group disappears', async () => {
+  let finished = false;
+  globalThis.fetch = async url => {
+    if (url === '/api/entries/groups') return Response.json({
+      groups: finished ? [] : [{ key: 'a', jobCardNumber: 1182, pending: 1, fileName: 'printing (6).pdf' }],
+      completed: finished ? { count: 1, authors: ['MIS'], records: [{ id: 'saved', completionId: 4731, savedBy: 'MIS', fileName: 'printing (6).pdf', jobCardNumber: 1182, quantity: 4500 }] } : { count: 0, authors: [], records: [] },
+    });
+    return Response.json({ rows: [{ id: 'pending', status: 'MATCHED', sourceRow: 'Pending row' }], completed: { count: 0, authors: [] } });
+  };
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, revision: 0 });
+  try {
+    await h.settle();
+    assert.match(text(h.render()), /Pending row/);
+    finished = true;
+    await nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Refresh').props.onClick();
+    await h.settle();
+    const tree = h.render();
+    assert.match(text(tree), /No pending groups/);
+    assert.match(text(tree), /Already saved by MIS · 1 ERP completions/);
+    assert.match(text(tree), /Completion 4731/);
+    assert.doesNotMatch(text(tree), /Pending row/);
+    assert.ok(nodes(tree).some(node => node.type === 'Link' && node.props.href === '/pdf/save-report'));
+  } finally { h.dispose(); }
+});
