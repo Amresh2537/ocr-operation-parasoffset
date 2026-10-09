@@ -2,7 +2,7 @@ import { z } from "zod";
 import { hasErpSession } from "@/lib/erp";
 import { APP_MODES, canAccessDispatch, setSelectedMode } from "@/lib/mode";
 
-const bodySchema = z.object({ mode: z.enum([APP_MODES.PDF, APP_MODES.DISPATCH]) });
+const bodySchema = z.object({ mode: z.enum(Object.values(APP_MODES)) });
 
 export async function POST(request) {
   if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });

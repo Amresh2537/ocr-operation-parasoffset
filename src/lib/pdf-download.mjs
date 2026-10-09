@@ -1,5 +1,5 @@
 // Bound the bytes retained from both Google SDK and public-link downloads.
-export async function readPdfStream(body, { maxBytes, contentLength, signal }) {
+export async function readPdfStream(body, { maxBytes, contentLength, signal, validatePdf = true }) {
   const reader = body?.getReader?.();
   const iterator = reader ? null : body?.[Symbol.asyncIterator]?.();
   const cancel = () => {
@@ -27,7 +27,7 @@ export async function readPdfStream(body, { maxBytes, contentLength, signal }) {
     }
     const buffer = Buffer.concat(chunks, bytes);
     if (!bytes) throw new Error('Downloaded PDF is empty.');
-    if (buffer.subarray(0, 4).toString() !== '%PDF') throw new Error('Drive download did not return a valid PDF.');
+    if (validatePdf && buffer.subarray(0, 4).toString() !== '%PDF') throw new Error('Drive download did not return a valid PDF.');
     return buffer;
   } catch (error) {
     cancel();

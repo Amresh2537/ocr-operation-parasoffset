@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { erpSession, isErpAdminSession } from "@/lib/erp";
 
-export const APP_MODES = Object.freeze({ PDF: "pdf", DISPATCH: "dispatch" });
+export const APP_MODES = Object.freeze({ PDF: "pdf", DISPATCH: "dispatch", PLATES: "plates" });
 const MODE_COOKIE = "paras_app_mode";
 
 export async function selectedMode() {

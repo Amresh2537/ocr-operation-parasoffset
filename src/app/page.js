@@ -10,6 +10,7 @@ export default async function Home() {
   if (!session) return <LoginPage />;
   const mode = await selectedMode();
   if (!mode) redirect("/choose-mode");
+  if (mode === APP_MODES.PLATES) redirect("/plates");
   if (mode !== APP_MODES.PDF) redirect("/dispatch");
   redirect('/pdf/overview');
 }

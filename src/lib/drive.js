@@ -45,13 +45,15 @@ export function parseDriveLink(value) {
   throw new Error("Drive link does not contain a valid file or folder ID.");
 }
 
-export async function listDrivePdfs(link) {
+const PLATE_MIMES = [PDF_MIME, "image/jpeg", "image/png", "image/webp"];
+
+export async function listDrivePdfs(link, { plates = false } = {}) {
   const source = parseDriveLink(link);
   const drive = await driveClient();
   if (source.type === "file") {
-    if (!drive) return [{ id: source.id, name: `${source.id}.pdf`, mimeType: PDF_MIME, size: null, modifiedTime: "public-link" }];
+    if (!drive) return [{ id: source.id, name: plates ? source.id : `${source.id}.pdf`, mimeType: plates ? null : PDF_MIME, size: null, modifiedTime: "public-link" }];
     const { data } = await drive.files.get({ fileId: source.id, fields: "id,name,mimeType,size,modifiedTime", supportsAllDrives: true }, GOOGLE_REQUEST_OPTIONS);
-    if (data.mimeType !== PDF_MIME) throw new Error("The Drive file is not a PDF.");
+    if (!(plates ? PLATE_MIMES : [PDF_MIME]).includes(data.mimeType)) throw new Error(plates ? "Use a PDF, JPEG, PNG or WebP plate register." : "The Drive file is not a PDF.");
     return [data];
   }
   if (!drive) {
@@ -62,7 +64,7 @@ export async function listDrivePdfs(link) {
   let pageToken;
   do {
     const { data } = await drive.files.list({
-      q: `'${source.id}' in parents and mimeType='${PDF_MIME}' and trashed=false`,
+      q: `'${source.id}' in parents and (${(plates ? PLATE_MIMES : [PDF_MIME]).map(mime => `mimeType='${mime}'`).join(" or ")}) and trashed=false`,
       fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime)",
       pageSize: 100,
       pageToken,
@@ -76,7 +78,7 @@ export async function listDrivePdfs(link) {
   return files.slice(0, 500);
 }
 
-export async function downloadDrivePdf(fileId) {
+export async function downloadDrivePdf(fileId, { plates = false } = {}) {
   const drive = await driveClient();
   const signal = AbortSignal.timeout(30_000);
   let body;
@@ -101,5 +103,5 @@ export async function downloadDrivePdf(fileId) {
     body = response.body;
     contentLength = response.headers.get("content-length");
   }
-  return readPdfStream(body, { maxBytes: MAX_PDF_BYTES, contentLength, signal });
+  return readPdfStream(body, { maxBytes: MAX_PDF_BYTES, contentLength, signal, validatePdf: !plates });
 }

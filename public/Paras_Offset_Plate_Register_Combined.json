@@ -1,0 +1,2032 @@
+{
+  "schemaVersion": "1.0",
+  "module": "plate_processing",
+  "extractionStatus": "draft_requires_review",
+  "sourceType": "handwritten_register",
+  "registerDate": null,
+  "registerDateRaw": "30-09-2026 (tentative reading on image_1 only)",
+  "sources": [
+    {
+      "sourceId": "image_1",
+      "filename": "WhatsApp Image 2026-09-30 at 18.49.26 (1)(1).jpeg",
+      "duplicateOf": null,
+      "includedInExtraction": true
+    },
+    {
+      "sourceId": "image_2",
+      "filename": "WhatsApp Image 2026-09-30 at 18.49.26_2 (1)(1).jpeg",
+      "duplicateOf": null,
+      "includedInExtraction": true
+    },
+    {
+      "sourceId": "image_3",
+      "filename": "WhatsApp Image 2026-09-30 at 18.49.27_3(1).jpeg",
+      "duplicateOf": null,
+      "includedInExtraction": true
+    },
+    {
+      "sourceId": "image_4",
+      "filename": "WhatsApp Image 2026-09-30 at 18.49.26_2(1).jpeg",
+      "duplicateOf": "image_2",
+      "includedInExtraction": false
+    },
+    {
+      "sourceId": "image_5",
+      "filename": "WhatsApp Image 2026-09-30 at 18.49.27-4(1).jpeg",
+      "duplicateOf": null,
+      "includedInExtraction": true
+    },
+    {
+      "sourceId": "image_6",
+      "filename": "WhatsApp Image 2026-09-30 at 18.49.27-5(1).jpeg",
+      "duplicateOf": null,
+      "includedInExtraction": true
+    }
+  ],
+  "rules": {
+    "unknownValues": "null",
+    "jobReference": "JOBNO is stored as jobNumber; jobCardNumber remains null until ERP reference mapping is confirmed.",
+    "calculation": "Calculated quantity = explicit numeric sets x colours. Item/form references, page counts and header code multipliers are not set quantities.",
+    "dittoMarks": "Inherited values are provisional and listed in inheritedFields. Unreadable units and meanings are not invented.",
+    "ambiguousPlateNotes": "Unclear carried/cancellation notes are excluded from production totals pending review.",
+    "approval": "All records are pending review; no ERP job or item has been matched, and no job stage has been changed.",
+    "rawText": "Best-effort transcription of readable text, not a verified verbatim OCR transcript. Cropped and unclear text is identified explicitly.",
+    "plateDimensions": "Unit is not assumed. Komori height is unreadable between 845 and 945 and is null. Other handwritten dimension readings also require review."
+  },
+  "summary": {
+    "uploadedImages": 6,
+    "uniqueImages": 5,
+    "duplicateImages": 1,
+    "registerSections": 14,
+    "jobGroups": 19,
+    "plateEntries": 39,
+    "productionEntries": 37,
+    "unclearPlateNotes": 2,
+    "knownProductionPlateSubtotal": 72,
+    "totalProductionPlates": null,
+    "productionEntriesWithUnresolvedQuantity": 18,
+    "allRecordsRequireReview": true
+  },
+  "jobs": [
+    {
+      "jobNumber": "1205",
+      "jobCardNumber": null,
+      "sourceId": "image_1",
+      "registerSection": 1,
+      "jobDescription": "Innovative Acrylic Shade Card",
+      "rawJobHeader": "JOBNO 1205 Innovative Acrylic Shade Card",
+      "items": [
+        {
+          "itemId": "entry_001",
+          "itemReference": "18A",
+          "jobDescription": "Innovative Acrylic Shade Card",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD CP 26 mm 175# (right edge partly unclear)"
+          },
+          "entryType": "plate_production",
+          "rawText": "St. 18 A; 4 col; 790 x 1030; CD CP 26 mm; 175#",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "18A is an item/form reference, not 18 sets. No numeric set quantity is clearly written.",
+            "Plate size reading needs verification."
+          ]
+        },
+        {
+          "itemId": "entry_002",
+          "itemReference": "20A",
+          "jobDescription": "Innovative Acrylic Shade Card",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD CP 26 mm 175# (shared notation)"
+          },
+          "entryType": "plate_production",
+          "rawText": "20 A below St. 18 A",
+          "inheritedFields": [
+            "colours",
+            "plateSize",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Shared specification block applied provisionally; confirm that 20A is a separate plate item.",
+            "Set quantity is not explicitly written."
+          ]
+        },
+        {
+          "itemId": "entry_003",
+          "itemReference": "1A",
+          "jobDescription": "Innovative Acrylic Shade Card",
+          "component": "Pocket",
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD Lt CP 25 mm (remaining text unclear)"
+          },
+          "entryType": "plate_production",
+          "rawText": "Pocket 1A; 4 col; ditto size; CD Lt CP 25 mm",
+          "inheritedFields": [
+            "plateSize"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "No numeric set quantity clearly written."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Job name and plate specifications require handwriting review.",
+        "Total plate quantity is incomplete because one or more set quantities are not written."
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 0,
+        "totalProductionPlates": null,
+        "itemsWithUnresolvedQuantity": [
+          "entry_001",
+          "entry_002",
+          "entry_003"
+        ],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1254",
+      "jobCardNumber": null,
+      "sourceId": "image_1",
+      "registerSection": 2,
+      "jobDescription": "Kriti India",
+      "rawJobHeader": "St.16 Kriti India JOBNO 1254 ...; St.17 Kriti India JOBNO 1254 ...",
+      "items": [
+        {
+          "itemId": "entry_004",
+          "itemReference": "16",
+          "jobDescription": "Kriti India; Adidas, Nike, Puma (tentative)",
+          "component": null,
+          "sets": 1,
+          "colours": 3,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 3,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD Lt CP 36 mm; trailing value unclear"
+          },
+          "entryType": "plate_production",
+          "rawText": "St.16; 1 set 3 col; 790 x 1030 CD Lt CP 36 mm",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Verify brand names, item reference and size."
+          ]
+        },
+        {
+          "itemId": "entry_005",
+          "itemReference": "17",
+          "jobDescription": "Kriti India; Versace, [unclear], Tommy (tentative)",
+          "component": null,
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CP 36 mm; other specifications shown by ditto marks"
+          },
+          "entryType": "plate_production",
+          "rawText": "St.17; 1 set 4 col; CP 36 mm; shared specifications",
+          "inheritedFields": [
+            "plateSize"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Do not use uncertain brand names for automatic ERP matching."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Several brand names at the right edge are unclear or cut off."
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 7,
+        "totalProductionPlates": 7,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "85",
+      "jobCardNumber": null,
+      "sourceId": "image_1",
+      "registerSection": 3,
+      "jobDescription": "Elegant Home Kitchen [truncated]",
+      "rawJobHeader": "St.3 JOBNO 85 Elegant Home Kitchen ...; 19-4-26",
+      "items": [
+        {
+          "itemId": "entry_006",
+          "itemReference": "3",
+          "jobDescription": "Elegant Home Kitchen [truncated]",
+          "component": "BLK",
+          "sets": null,
+          "colours": null,
+          "writtenPlateQuantity": 1,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": null,
+            "height": null,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD Lt CP [unclear] mm; 175#"
+          },
+          "entryType": "unclear_plate_note",
+          "rawText": "1 Plate BLK [carried/cancel unclear] by P.T.S; CD Lt CP ...; 175#",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Verb is ambiguous: possible transfer/carried or cancellation note. Do not classify as new production automatically."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Verify the job name and the meaning of the handwritten plate note."
+      ],
+      "historicalDateRaw": "19-4-26",
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 0,
+        "totalProductionPlates": 0,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 1
+      }
+    },
+    {
+      "jobNumber": "1233",
+      "jobCardNumber": null,
+      "sourceId": "image_2",
+      "registerSection": 4,
+      "jobDescription": "Lot 144; VPKO 5841",
+      "rawJobHeader": "Lot-144 JOBNO 1233 St.3 VPKO 5841 = 24 + 28 (trailing symbols unclear)",
+      "items": [
+        {
+          "itemId": "entry_007",
+          "itemReference": "3",
+          "jobDescription": "Lot 144; VPKO 5841",
+          "component": null,
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 35 mm 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "1 set 4 col; 700 x [845/945 unclear]; Komori; CP 35 mm 175#",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [],
+      "lotNumber": "144",
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 4,
+        "totalProductionPlates": 4,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1236",
+      "jobCardNumber": null,
+      "sourceId": "image_2",
+      "registerSection": 4,
+      "jobDescription": "Lot 144; VPKO 6001 + 02 + 02 + 02",
+      "rawJobHeader": "Lot-144 JOBNO 1236 St.4 VPKO 6001 + 02 + 02 + 02 = [cropped]",
+      "items": [
+        {
+          "itemId": "entry_008",
+          "itemReference": "4",
+          "jobDescription": "Lot 144; VPKO 6001 + 02 + 02 + 02",
+          "component": "Front",
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD CP 32 mm 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "Front 4 col; 790 x 1030 CD CP 32 mm 175#",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "No explicit numeric set quantity on the front line; do not assume 1."
+          ]
+        },
+        {
+          "itemId": "entry_009",
+          "itemReference": "4",
+          "jobDescription": "Lot 144; VPKO 6001 + 02 + 02 + 02",
+          "component": "Back",
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD CP 32 mm 133#"
+          },
+          "entryType": "plate_production",
+          "rawText": "Back 4 col; ditto size/specifications; 133#",
+          "inheritedFields": [
+            "plateSize",
+            "specifications.CD",
+            "specifications.CP"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "No explicit numeric set quantity on the back line; verify inherited specifications."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Total plate quantity is incomplete because one or more set quantities are not written."
+      ],
+      "lotNumber": "144",
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 0,
+        "totalProductionPlates": null,
+        "itemsWithUnresolvedQuantity": [
+          "entry_008",
+          "entry_009"
+        ],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1237",
+      "jobCardNumber": null,
+      "sourceId": "image_2",
+      "registerSection": 4,
+      "jobDescription": "Lot 144; VPKO 6013 + 18 + 18 + 19",
+      "rawJobHeader": "Lot-144 JOBNO 1237 St.5 VPKO 6013 + 18 + 18 + 19 = [cropped]",
+      "items": [
+        {
+          "itemId": "entry_010",
+          "itemReference": "5",
+          "jobDescription": "Lot 144; VPKO 6013 + 18 + 18 + 19",
+          "component": null,
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "Ditto CD CP 32 mm; 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "1 set 4 col; ditto specifications; 175#",
+          "inheritedFields": [
+            "plateSize",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Specifications follow ditto marks from the previous job; verify before saving."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [],
+      "lotNumber": "144",
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 4,
+        "totalProductionPlates": 4,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1238",
+      "jobCardNumber": null,
+      "sourceId": "image_2",
+      "registerSection": 4,
+      "jobDescription": "Lot 144; VPKO 7062 + 7062",
+      "rawJobHeader": "Lot-144 JOBNO 1238 St.6 VPKO 7062 + 7062 = [cropped]",
+      "items": [
+        {
+          "itemId": "entry_011",
+          "itemReference": "6",
+          "jobDescription": "Lot 144; VPKO 7062 + 7062",
+          "component": null,
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "Ditto CD CP 32 mm; ditto 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "1 set 4 col; ditto specifications",
+          "inheritedFields": [
+            "plateSize",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Specifications inherited across job blocks from ditto marks; confirm."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [],
+      "lotNumber": "144",
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 4,
+        "totalProductionPlates": 4,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1239",
+      "jobCardNumber": null,
+      "sourceId": "image_2",
+      "registerSection": 4,
+      "jobDescription": "Lot 144; VPKO 5668 + 68 + 5661 + [cropped]",
+      "rawJobHeader": "Lot-144 JOBNO 1239 St.7 VPKO 5668 + 68 + 5661 + [cropped]",
+      "items": [
+        {
+          "itemId": "entry_012",
+          "itemReference": "7",
+          "jobDescription": "Lot 144; VPKO 5668 + 68 + 5661 + [cropped]",
+          "component": null,
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "Ditto CD CP 32 mm; ditto 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "1 set 4 col; ditto specifications",
+          "inheritedFields": [
+            "plateSize",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Part of the header is outside the photograph; verify ditto specifications."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [],
+      "lotNumber": "144",
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 4,
+        "totalProductionPlates": 4,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1240",
+      "jobCardNumber": null,
+      "sourceId": "image_2",
+      "registerSection": 4,
+      "jobDescription": "Lot 144; Nikunj 05 + 06 + 07; VPKO 5541 + 41 + 41 + 44 + 46",
+      "rawJobHeader": "Lot-144 JOBNO 1240 St.8 Nikunj 05 + 06 + 07; VPKO 5541 + 41 + 41 + 44 + 46 = [cropped]",
+      "items": [
+        {
+          "itemId": "entry_013",
+          "itemReference": "8",
+          "jobDescription": "Lot 144; Nikunj 05 + 06 + 07; VPKO 5541 + 41 + 41 + 44 + 46",
+          "component": "Card",
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "Ditto CD CP 32 mm; ditto 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "Card 1 set 4 col; ditto specifications",
+          "inheritedFields": [
+            "plateSize",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Verify ditto specifications and header codes."
+          ]
+        },
+        {
+          "itemId": "entry_014",
+          "itemReference": "8A",
+          "jobDescription": "Lot 144; Nikunj 05 + 06 + 07; VPKO 5541 + 41 + 41 + 44 + 46",
+          "component": "Int. + Env.",
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD CP 32 mm 133"
+          },
+          "entryType": "plate_production",
+          "rawText": "Int. + Env. St.8A Nikunj 05 + 07 + VPKO 5541 + 46; 1 set 4 col CD CP 32 mm 133",
+          "inheritedFields": [
+            "plateSize"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Confirm expansion of Int. + Env.; trailing 133 unit/symbol not clear."
+          ],
+          "referenceCodesRaw": "Nikunj 05 + 07 + VPKO 5541 + 46"
+        },
+        {
+          "itemId": "entry_015",
+          "itemReference": "8B",
+          "jobDescription": "Lot 144; Nikunj 05 + 06 + 07; VPKO 5541 + 41 + 41 + 44 + 46",
+          "component": "Int. + Env.",
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "Ditto CD CP 32 mm 133"
+          },
+          "entryType": "plate_production",
+          "rawText": "Int. + Env. St.8B Nikunj 06 + VPKO 5541 x 3; 1 set 4 col; ditto specifications",
+          "inheritedFields": [
+            "plateSize",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Header multiplier belongs to a reference code; not treated as the number of plate sets."
+          ],
+          "referenceCodesRaw": "Nikunj 06 + VPKO 5541 x 3"
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [],
+      "lotNumber": "144",
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 12,
+        "totalProductionPlates": 12,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1813",
+      "jobCardNumber": null,
+      "sourceId": "image_3",
+      "registerSection": 5,
+      "jobDescription": "OM Book Smart Scholars First Grade [unclear]",
+      "rawJobHeader": "JOBNO 1813 PO NO 4131 + 4132 OM BOOK Smart Scholars First Grade [unclear]",
+      "items": [
+        {
+          "itemId": "entry_016",
+          "itemReference": null,
+          "jobDescription": "OM Book Smart Scholars First Grade [unclear]",
+          "component": "Cover",
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD CP 25 mm 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "COVER; 1 set 4 col; 790 x 1030 CD CP 25 mm 175#",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Verify the handwritten width."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Job number and final word of title require verification."
+      ],
+      "purchaseOrderReferences": [
+        "4131",
+        "4132"
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 4,
+        "totalProductionPlates": 4,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1245",
+      "jobCardNumber": null,
+      "sourceId": "image_3",
+      "registerSection": 6,
+      "jobDescription": "Omnichannel brochures",
+      "rawJobHeader": "JOBNO 1245 Omnichannel Aerospace Engineering; Computer Science & Engineering; GEHU Brochure",
+      "items": [
+        {
+          "itemId": "entry_017",
+          "itemReference": "1-A",
+          "jobDescription": "Omnichannel Aerospace Engineering - 16 Pg (tentative)",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 28 mm 200# (right edge partly unclear)"
+          },
+          "entryType": "plate_production",
+          "rawText": "1-A; shared 4 col; 700 x [845/945 unclear] Komori; CP 28 mm 200#",
+          "inheritedFields": [
+            "shared specification block"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "No explicit numeric set quantity."
+          ]
+        },
+        {
+          "itemId": "entry_018",
+          "itemReference": "2-A",
+          "jobDescription": "Omnichannel Aerospace Engineering - 16 Pg (tentative)",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 28 mm 200# (right edge partly unclear)"
+          },
+          "entryType": "plate_production",
+          "rawText": "2-A; shared 4 col; 700 x [845/945 unclear] Komori; CP 28 mm 200#",
+          "inheritedFields": [
+            "shared specification block"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "No explicit numeric set quantity."
+          ]
+        },
+        {
+          "itemId": "entry_019",
+          "itemReference": "3-A",
+          "jobDescription": "Omnichannel Aerospace Engineering - 16 Pg (tentative)",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 28 mm 200# (right edge partly unclear)"
+          },
+          "entryType": "plate_production",
+          "rawText": "3-A; shared 4 col; 700 x [845/945 unclear] Komori; CP 28 mm 200#",
+          "inheritedFields": [
+            "shared specification block"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "No explicit numeric set quantity."
+          ]
+        },
+        {
+          "itemId": "entry_020",
+          "itemReference": "1-A/B unclear",
+          "jobDescription": "Omnichannel Computer Science & Engineering - 16 Pg",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 28 mm 200#"
+          },
+          "entryType": "plate_production",
+          "rawText": "1-A/B unclear; shared 4 col; 700 x [845/945 unclear] Komori; CP 28 mm 200#",
+          "inheritedFields": [
+            "shared specification block"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "No explicit numeric set quantity; verify item suffix."
+          ]
+        },
+        {
+          "itemId": "entry_021",
+          "itemReference": "2-A",
+          "jobDescription": "Omnichannel Computer Science & Engineering - 16 Pg",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 28 mm 200#"
+          },
+          "entryType": "plate_production",
+          "rawText": "2-A; shared 4 col; 700 x [845/945 unclear] Komori; CP 28 mm 200#",
+          "inheritedFields": [
+            "shared specification block"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "No explicit numeric set quantity; verify item suffix."
+          ]
+        },
+        {
+          "itemId": "entry_022",
+          "itemReference": "3-A",
+          "jobDescription": "Omnichannel Computer Science & Engineering - 16 Pg",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 28 mm 200#"
+          },
+          "entryType": "plate_production",
+          "rawText": "3-A; shared 4 col; 700 x [845/945 unclear] Komori; CP 28 mm 200#",
+          "inheritedFields": [
+            "shared specification block"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "No explicit numeric set quantity; verify item suffix."
+          ]
+        },
+        {
+          "itemId": "entry_023",
+          "itemReference": "1A",
+          "jobDescription": "Omnichannel GEHU Brochure",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "Ditto CP 28 mm 200#"
+          },
+          "entryType": "plate_production",
+          "rawText": "4 Pg 1A 4 col; ditto specifications",
+          "inheritedFields": [
+            "plateSize",
+            "machine",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "Page count is not a set quantity."
+          ],
+          "pageCount": 4
+        },
+        {
+          "itemId": "entry_024",
+          "itemReference": "1A",
+          "jobDescription": "Omnichannel GEHU Brochure",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "Ditto CP 28 mm 200#"
+          },
+          "entryType": "plate_production",
+          "rawText": "8 Pg 1A 4 col; ditto specifications",
+          "inheritedFields": [
+            "plateSize",
+            "machine",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "Page count is not a set quantity."
+          ],
+          "pageCount": 8
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "A/B suffixes and some words are unclear. Keep separate rows and confirm references.",
+        "Total plate quantity is incomplete because one or more set quantities are not written."
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 0,
+        "totalProductionPlates": null,
+        "itemsWithUnresolvedQuantity": [
+          "entry_017",
+          "entry_018",
+          "entry_019",
+          "entry_020",
+          "entry_021",
+          "entry_022",
+          "entry_023",
+          "entry_024"
+        ],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": null,
+      "jobCardNumber": null,
+      "sourceId": "image_3",
+      "registerSection": 7,
+      "jobDescription": "VAEUR & FASTER Reprint [truncated]",
+      "rawJobHeader": "JOBNO 801 TO 804 VAEUR & FASTER Reprint ...",
+      "items": [
+        {
+          "itemId": "entry_025",
+          "itemReference": null,
+          "jobDescription": "VAEUR & FASTER Reprint [truncated]",
+          "component": null,
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 18 mm; trailing value cropped"
+          },
+          "entryType": "plate_production",
+          "rawText": "1 set 4 col; 700 x [845/945 unclear] Komori; CP 18 mm ...",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "Allocation to individual job numbers is unresolved."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "A range is written. Confirm which job each plate entry belongs to; do not duplicate the quantity across four jobs."
+      ],
+      "jobNumberRange": {
+        "from": "801",
+        "to": "804"
+      },
+      "jobNumberCandidates": [
+        "801",
+        "802",
+        "803",
+        "804"
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 4,
+        "totalProductionPlates": 4,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1226",
+      "jobCardNumber": null,
+      "sourceId": "image_5",
+      "registerSection": 8,
+      "jobDescription": "Surbhi THF Assorted Kaju Katli",
+      "rawJobHeader": "JOBNO 1226 St.152 Surbhi THF 1 KG Assorted Kaju Katli; St.153 ...",
+      "items": [
+        {
+          "itemId": "entry_026",
+          "itemReference": "152",
+          "jobDescription": "Surbhi THF 1 kg Assorted Kaju Katli (tentative)",
+          "component": null,
+          "sets": 1,
+          "colours": 5,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 5,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD Lt CP 32 mm 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "St.152; 1 set 5 col; 790 x 1030 CD Lt CP 32 mm 175#",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Verify name, width and abbreviation readings."
+          ]
+        },
+        {
+          "itemId": "entry_027",
+          "itemReference": "153",
+          "jobDescription": "Surbhi THF [pack size unclear] kg Assorted Kaju Katli",
+          "component": null,
+          "sets": 1,
+          "colours": 5,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 5,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD Lt CP 35 mm 175#"
+          },
+          "entryType": "plate_production",
+          "rawText": "St.153; [pack size unclear] kg; 1 set 5 col; 790 x 1030 CD Lt CP 35 mm 175#",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Pack size handwriting could be fractional or 14; kept unresolved."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Brand/product spelling is tentative. Item 153 pack size is unclear; do not assume 14 kg."
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 10,
+        "totalProductionPlates": 10,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1022",
+      "jobCardNumber": null,
+      "sourceId": "image_5",
+      "registerSection": 9,
+      "jobDescription": "OM Book Learn to Write Numbers 1-20",
+      "rawJobHeader": "JOBNO 1022 PO 1785 OM Book Learn to Write Number 1-20",
+      "items": [
+        {
+          "itemId": "entry_028",
+          "itemReference": null,
+          "jobDescription": "OM Book Learn to Write Numbers 1-20",
+          "component": "Cover",
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD CP 25 mm; trailing value cropped"
+          },
+          "entryType": "plate_production",
+          "rawText": "COVER 1 set 4 col; 790 x 1030 CD CP 25 mm ...",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Right edge is cut off."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [],
+      "purchaseOrderReferences": [
+        "1785"
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 4,
+        "totalProductionPlates": 4,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1257",
+      "jobCardNumber": null,
+      "sourceId": "image_5",
+      "registerSection": 10,
+      "jobDescription": "Bella Vita Oud Absolute USA Rigid Box",
+      "rawJobHeader": "JOBNO 1257 Bella Vita Oud Absolute USA ... Rigid Box; USA (kniglev/unclear)",
+      "items": [
+        {
+          "itemId": "entry_029",
+          "itemReference": null,
+          "jobDescription": "Bella Vita Oud Absolute USA Rigid Box",
+          "component": "ASTAR PLC",
+          "sets": 1,
+          "colours": 3,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 3,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD Lt CP 36 mm 200#; C + K + P"
+          },
+          "entryType": "plate_production",
+          "rawText": "ASTAR PLC 1 set 3 col; 790 x 1030 CD Lt CP 36 mm 200#; C+K+P",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Preserve ASTAR PLC as written; do not expand without confirmation."
+          ]
+        },
+        {
+          "itemId": "entry_030",
+          "itemReference": null,
+          "jobDescription": "Bella Vita Oud Absolute USA Rigid Box",
+          "component": "TOP PLC Front",
+          "sets": null,
+          "colours": 3,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CP 8 mm; curve 7 June-22 (tentative)"
+          },
+          "entryType": "plate_production",
+          "rawText": "TOP PLC Front 3 col; ditto size; curve 7 June-22; CP 8 mm",
+          "inheritedFields": [
+            "plateSize"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "No numeric set quantity on this line. Confirm the curve note."
+          ]
+        },
+        {
+          "itemId": "entry_031",
+          "itemReference": null,
+          "jobDescription": "Bella Vita Oud Absolute USA Rigid Box",
+          "component": "TOP PLC Back",
+          "sets": null,
+          "colours": 5,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "Ditto CP 8 mm and curve note"
+          },
+          "entryType": "plate_production",
+          "rawText": "TOP PLC BACK 5 col; ditto specifications",
+          "inheritedFields": [
+            "component.TOP PLC",
+            "plateSize",
+            "specifications"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "No numeric set quantity on this line."
+          ]
+        },
+        {
+          "itemId": "entry_032",
+          "itemReference": null,
+          "jobDescription": "Bella Vita Oud Absolute USA Rigid Box",
+          "component": "Bottom PLC",
+          "sets": null,
+          "colours": 5,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CP 24 mm; other marks ditto"
+          },
+          "entryType": "plate_production",
+          "rawText": "Bottom PLC 5 col; ditto size; CP 24 mm",
+          "inheritedFields": [
+            "plateSize"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "No numeric set quantity on this line."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Quantity/volume and parenthetical name in header are not fully readable.",
+        "Total plate quantity is incomplete because one or more set quantities are not written."
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 3,
+        "totalProductionPlates": null,
+        "itemsWithUnresolvedQuantity": [
+          "entry_030",
+          "entry_031",
+          "entry_032"
+        ],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "183",
+      "jobCardNumber": null,
+      "sourceId": "image_5",
+      "registerSection": 11,
+      "jobDescription": "Bella Vita Honey Oud 100 ml [truncated]",
+      "rawJobHeader": "JOBNO 183 Bella Vita Honey Oud 100 ml ...",
+      "items": [
+        {
+          "itemId": "entry_033",
+          "itemReference": null,
+          "jobDescription": "Bella Vita Honey Oud 100 ml [truncated]",
+          "component": "BLK",
+          "sets": null,
+          "colours": null,
+          "writtenPlateQuantity": 1,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": null,
+            "height": null,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD Lt CP [cropped]; 200# (tentative)"
+          },
+          "entryType": "unclear_plate_note",
+          "rawText": "1 Plate BLK [carried/cancel unclear] by P.T.S; CD Lt CP ...; 13-5-26; 200#",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Do not count as new production or automatically move this job to Printing."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Verify whether the plate note means carried/transfer or cancellation."
+      ],
+      "historicalDateRaw": "13-5-26",
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 0,
+        "totalProductionPlates": 0,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 1
+      }
+    },
+    {
+      "jobNumber": "1258",
+      "jobCardNumber": null,
+      "sourceId": "image_6",
+      "registerSection": 12,
+      "jobDescription": "Bella Vita Honey Vanilla Rigid Box",
+      "rawJobHeader": "JOBNO 1258 Bella Vita Honey Vanilla ... Rigid Box",
+      "items": [
+        {
+          "itemId": "entry_034",
+          "itemReference": null,
+          "jobDescription": "Bella Vita Honey Vanilla Rigid Box",
+          "component": "ASTAR PLC",
+          "sets": 1,
+          "colours": 3,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 3,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CD Lt CP [cropped] mm; [cropped]#; curve 7 June [cropped]"
+          },
+          "entryType": "plate_production",
+          "rawText": "ASTAR PLC 1 set 3 col; 790 x 1030 CD Lt CP ...",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Specification and curve note are partly outside the photo."
+          ]
+        },
+        {
+          "itemId": "entry_035",
+          "itemReference": null,
+          "jobDescription": "Bella Vita Honey Vanilla Rigid Box",
+          "component": "Bottom PLC",
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CP 24 mm; remaining fields ditto"
+          },
+          "entryType": "plate_production",
+          "rawText": "Bottom PLC 1 set 4 col; ditto size; CP 24 mm",
+          "inheritedFields": [
+            "plateSize"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Confirm specification inheritance."
+          ]
+        },
+        {
+          "itemId": "entry_036",
+          "itemReference": null,
+          "jobDescription": "Bella Vita Honey Vanilla Rigid Box",
+          "component": "TOP PLC",
+          "sets": 1,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": 4,
+          "plateSize": {
+            "width": 790,
+            "height": 1030,
+            "unit": null
+          },
+          "machine": null,
+          "specifications": {
+            "rawText": "CP 8 mm; remaining fields ditto"
+          },
+          "entryType": "plate_production",
+          "rawText": "TOP PLC 1 set 4 col; ditto size; CP 8 mm",
+          "inheritedFields": [
+            "plateSize"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Confirm specification inheritance."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Volume/variant at the right edge is cut off."
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 11,
+        "totalProductionPlates": 11,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1183",
+      "jobCardNumber": null,
+      "sourceId": "image_6",
+      "registerSection": 13,
+      "jobDescription": "Innovative Letton Miker [unclear]",
+      "rawJobHeader": "JOBNO 1183 Innovative Letton Miker...",
+      "items": [
+        {
+          "itemId": "entry_037",
+          "itemReference": "1-A",
+          "jobDescription": "Innovative Letton Miker [unclear]",
+          "component": "BLK",
+          "sets": null,
+          "colours": null,
+          "writtenPlateQuantity": 1,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP [cropped]"
+          },
+          "entryType": "plate_production",
+          "rawText": "1-A 1 Plate BLK; 700 x [845/945 unclear] Komori; CP ...",
+          "inheritedFields": [],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "BLK likely denotes black but abbreviation has not been expanded."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "Job number and title spelling need confirmation."
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 1,
+        "totalProductionPlates": 1,
+        "itemsWithUnresolvedQuantity": [],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    },
+    {
+      "jobNumber": "1255",
+      "jobCardNumber": null,
+      "sourceId": "image_6",
+      "registerSection": 14,
+      "jobDescription": "OM Book Catalogue 2026",
+      "rawJobHeader": "JOBNO 1255 OM Book Catalogue-2026; 240 [cropped]",
+      "items": [
+        {
+          "itemId": "entry_038",
+          "itemReference": "10-A/B",
+          "jobDescription": "OM Book Catalogue 2026",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 28 mm; remainder cropped"
+          },
+          "entryType": "plate_production",
+          "rawText": "10-A/B; shared 4 col; 700 x [845/945 unclear] Komori; CP 28 mm",
+          "inheritedFields": [
+            "shared specification block"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "A/B is preserved as one written reference; confirm whether to split into separate forms.",
+            "No explicit numeric set quantity."
+          ]
+        },
+        {
+          "itemId": "entry_039",
+          "itemReference": "11-A/B",
+          "jobDescription": "OM Book Catalogue 2026",
+          "component": null,
+          "sets": null,
+          "colours": 4,
+          "writtenPlateQuantity": null,
+          "calculatedPlateQuantity": null,
+          "plateSize": {
+            "width": 700,
+            "height": null,
+            "unit": null
+          },
+          "machine": "Komori",
+          "specifications": {
+            "rawText": "CP 28 mm; remainder cropped"
+          },
+          "entryType": "plate_production",
+          "rawText": "11-A/B; shared 4 col; 700 x [845/945 unclear] Komori; CP 28 mm",
+          "inheritedFields": [
+            "shared specification block"
+          ],
+          "erpItemMatch": {
+            "status": "pending",
+            "matchedItemId": null
+          },
+          "reviewRequired": true,
+          "reviewReasons": [
+            "Komori size height looks like 845 or 945; left null pending review.",
+            "A/B is preserved as one written reference; confirm whether to split into separate forms.",
+            "No explicit numeric set quantity."
+          ]
+        }
+      ],
+      "erpMatch": {
+        "status": "pending",
+        "matchedJobId": null
+      },
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedAt": null
+      },
+      "workflow": {
+        "intendedFromStage": "artwork",
+        "intendedToStage": "printing",
+        "stageChangeStatus": "not_started",
+        "eligibleForStageChange": false
+      },
+      "reviewRequired": true,
+      "reviewReasons": [
+        "The meaning of 240 at the right edge is unclear; not used as a quantity.",
+        "Total plate quantity is incomplete because one or more set quantities are not written."
+      ],
+      "plateSummary": {
+        "knownProductionPlateSubtotal": 0,
+        "totalProductionPlates": null,
+        "itemsWithUnresolvedQuantity": [
+          "entry_038",
+          "entry_039"
+        ],
+        "unclearPlateNotesExcludedFromProduction": 0
+      }
+    }
+  ]
+}
