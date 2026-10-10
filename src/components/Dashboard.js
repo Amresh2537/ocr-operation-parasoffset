@@ -41,6 +41,7 @@ import { writeModeBadge, liveModeEnabled, LIVE_MODE_OFF } from "@/lib/write-mode
 import { uniqueErpOptions } from "@/lib/unique-erp-options.mjs";
 import SaveReport from "@/components/SaveReport";
 import LearnedRules from "@/components/LearnedRules";
+import { extractionAttemptKey, nextAutomaticExtraction, queuedExtractionFiles } from "@/lib/auto-extraction.mjs";
 
 const emptySkills = { readingInstructions: "", matchingInstructions: "", machineAliases: "", operationAliases: "" };
 const initial = { configured: {}, skills: emptySkills, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, duplicate: 0, failed: 0 } };
@@ -166,6 +167,11 @@ export default function Dashboard({ session }) {
   const [options, setOptions] = useState({ card: null, operations: [], machines: [] });
   const [skillsDraft, setSkillsDraft] = useState(null);
   const [workspaceRevision, setWorkspaceRevision] = useState(0);
+  const extractionRequest = useRef(false);
+  const automaticAttempts = useRef(new Set());
+  const automaticRetryAfter = useRef(0);
+  const [automaticFile, setAutomaticFile] = useState(null);
+  const [extractionError, setExtractionError] = useState("");
 
   const jsonCall = useCallback(async (url, options) => {
     try {
@@ -271,6 +277,59 @@ export default function Dashboard({ session }) {
     const unchecked = data.entries.some((entry) => entry.status === "PENDING_REVIEW" && entry.autoReadiness?.version !== READINESS_VERSION);
     if (data.configured?.erpLoggedIn && unchecked) queueMicrotask(() => runReadiness(true));
   }, [data.configured?.erpLoggedIn, data.entries, runReadiness]);
+
+  useEffect(() => {
+    if (sessionExpired || busy || extractionRequest.current || Date.now() < automaticRetryAfter.current) return;
+    const file = nextAutomaticExtraction(data.files, data.configured, automaticAttempts.current);
+    if (!file) return;
+    const key = extractionAttemptKey(file);
+    extractionRequest.current = true;
+    automaticAttempts.current.add(key);
+    // Keep automatic extraction independent of blocking workflow overlays.
+    Promise.resolve().then(async () => {
+      setAutomaticFile(file);
+      setExtractionError("");
+      try {
+        await jsonCall(`/api/imports/${file.id}/extract`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ automatic: true }),
+        });
+        setWorkspaceRevision(value => value + 1);
+      } catch (error) {
+        if (error.status === 409) {
+          automaticAttempts.current.delete(key);
+          automaticRetryAfter.current = Date.now() + 5000;
+        } else if (error.status !== 401) setExtractionError(`${file.name}: ${error.message}`);
+      } finally {
+        // Refresh before releasing the client guard: stale QUEUED state must
+        // never schedule a second request for a just-completed file.
+        await refresh({ silent: true }).catch(() => {});
+        extractionRequest.current = false;
+        setAutomaticFile(null);
+      }
+    });
+  }, [data.files, data.configured, busy, sessionExpired, jsonCall, refresh, automaticFile]);
+
+  useEffect(() => {
+    if (sessionExpired || !data.configured.erpLoggedIn) return;
+    let stopped = false;
+    let polling = false;
+    const poll = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const snapshot = await jsonCall("/api/imports?entries=none", { cache: "no-store" });
+        if (!stopped) {
+          setData(current => ({ ...current, configured: snapshot.configured, files: snapshot.files, stats: snapshot.stats }));
+          const finished = data.files.some(file => file.status === "EXTRACTING" && snapshot.files.some(next => next.id === file.id && next.status !== "EXTRACTING"));
+          if (finished) { await refresh({ silent: true }); setWorkspaceRevision(value => value + 1); }
+        }
+      } catch { /* A transient poll failure leaves the current queue visible. */ }
+      finally { polling = false; }
+    };
+    const interval = window.setInterval(poll, 5000);
+    return () => { stopped = true; window.clearInterval(interval); };
+  }, [sessionExpired, data.configured.erpLoggedIn, data.files, jsonCall, refresh]);
 
   async function run(url, options, closeReview = false) {
     setBusy(true);
@@ -663,6 +722,7 @@ export default function Dashboard({ session }) {
   }
 
   const configured = data.configured || {};
+  const extractionActive = Boolean(automaticFile || data.files.some(file => file.status === "EXTRACTING"));
   const displayedSkills = skillsDraft || data.skills || emptySkills;
   const maxExtractionAttempts = Number(configured.maxExtractionAttempts) || 3;
   const workEntries = data.entries.filter(needsWork);
@@ -791,6 +851,11 @@ export default function Dashboard({ session }) {
 
       <div className="workspace-shell">
       <main className="main">
+        {automaticFile || data.files.some(file => file.status === "EXTRACTING") || queuedExtractionFiles(data.files).length || extractionError ? <div className="extraction-progress" role="status" aria-live="polite">
+          <span className={`extraction-progress-dot ${automaticFile || data.stats.extracting ? "running" : ""}`} aria-hidden="true" />
+          <div><strong>{automaticFile || data.stats.extracting ? "Extraction in progress" : extractionError ? "Extraction needs attention" : "Automatic extraction queue"}</strong><span>{(data.files.find(file => file.status === "EXTRACTING") || automaticFile)?.name || (extractionError ? extractionError : configured.openai && (configured.driveAuth || configured.googleConnected) ? "Waiting to start automatically" : "Connect AI and Google Drive to start")}</span></div>
+          <small>{queuedExtractionFiles(data.files).filter(file => file.id !== automaticFile?.id).length} waiting · {data.stats.extracted} extracted</small>
+        </div> : null}
         <WorkflowFeedback activity={activity} queueLoading={queueLoading} progress={bulkProgress} />
         <div className="write-mode-header" aria-label="Current PDF ERP write mode"><span>PDF save mode</span><strong className={`write-mode-badge ${liveModeEnabled(configured.pdfWriteMode) ? 'live' : 'off'}`}>{writeModeBadge(configured.pdfWriteMode).label}</strong><small>{writeModeBadge(configured.pdfWriteMode).description}</small></div>
         {message && !(activeView === "mapping" && /^Save queue/.test(message)) ? <div className="notice" role="status" aria-live="polite"><span className="notice-icon">i</span><span>{message}</span></div> : null}
@@ -844,11 +909,11 @@ export default function Dashboard({ session }) {
           </form>
         </section> : null}
 
-        {activeView === "queue" ? <section className="card queue-card view-panel"><div className="card-head"><div><p className="section-kicker">Extraction</p><h2>PDF processing queue</h2><p>Select a document to inspect its data and available actions.</p></div><div className="toolbar"><button className="btn secondary" disabled={busy} onClick={() => refresh().catch((error) => setMessage(error.message))}>Refresh</button><button className="btn" disabled={busy || !configured.erpLoggedIn || !configured.mongodb || !configured.openai || !data.files.some(file => file.status === "QUEUED" && !jsonOnlySource(file))} onClick={processNext}>Process next</button></div></div>
+        {activeView === "queue" ? <section className="card queue-card view-panel"><div className="card-head"><div><p className="section-kicker">Extraction</p><h2>PDF processing queue</h2><p>Select a document to inspect its data and available actions.</p></div><div className="toolbar"><button className="btn secondary" disabled={busy} onClick={() => refresh().catch((error) => setMessage(error.message))}>Refresh</button><button className="btn" disabled={busy || extractionActive || !configured.erpLoggedIn || !configured.mongodb || !configured.openai || !data.files.some(file => file.status === "QUEUED" && !jsonOnlySource(file))} onClick={processNext}>Process next</button></div></div>
             <div className="stats"><div className="stat"><span>Queued</span><b>{data.stats.queued}</b></div><div className="stat"><span>Running</span><b>{data.stats.extracting}</b></div><div className="stat"><span>Extracted</span><b>{data.stats.extracted}</b></div><div className="stat"><span>Duplicate</span><b>{data.stats.duplicate || 0}</b></div><div className="stat"><span>Failed</span><b>{data.stats.failed}</b></div></div>
             {data.files.length ? <div className="queue-workspace">
               <aside className="queue-master" aria-label="PDF files"><div className="queue-master-head"><span>Source PDFs</span><b>{data.files.length}</b></div><div className="queue-file-list">{data.files.map((file) => <button type="button" key={file.id} className={`queue-file ${selectedQueueFile?.id === file.id ? "active" : ""}`} onClick={() => setSelectedFileId(file.id)}><span className="queue-file-icon">PDF</span><span className="queue-file-copy"><strong>{file.name}</strong><small>{file.entryCount ?? 0} rows · {file.status.toLowerCase().replaceAll("_", " ")}</small></span><span className={`queue-status-dot ${file.status}`} /></button>)}</div></aside>
-              <section className="queue-detail">{selectedQueueFile ? <><div className="queue-detail-head"><div><span className="detail-kicker">Selected document</span><h3>{selectedQueueFile.name}</h3><p>{selectedQueueFile.driveFileId}</p></div><span className={`pill ${selectedQueueFile.status}`}>{selectedQueueFile.status}</span></div><div className="document-facts"><div><span>Extracted rows</span><b>{selectedQueueFile.entryCount ?? 0}</b></div><div><span>File size</span><b>{selectedQueueFile.size ? `${(Number(selectedQueueFile.size) / 1024 / 1024).toFixed(1)} MB` : "—"}</b></div><div><span>Last updated</span><b>{selectedQueueFile.updatedAt ? new Date(selectedQueueFile.updatedAt).toLocaleDateString("en-IN") : "—"}</b></div></div>{selectedQueueFile.error ? <div className="document-alert">{selectedQueueFile.error}</div> : null}<div className="document-actions"><a className="btn secondary compact-btn" href={`/api/imports/${selectedQueueFile.id}/pdf`} target="_blank" rel="noreferrer">Open PDF ↗</a>{jsonOnlySource(selectedQueueFile) ? <><button className="btn compact-btn" disabled>Process PDF</button><button className="btn compact-btn" disabled>Retry PDF</button><button className="btn secondary compact-btn" disabled>Re-extract</button><span className="retry-limit-note">Supplied JSON only</span></> : null}{selectedQueueFile.status === "QUEUED" && !jsonOnlySource(selectedQueueFile) ? <button className="btn compact-btn" disabled={busy || !configured.erpLoggedIn || !configured.openai} onClick={() => run(`/api/imports/${selectedQueueFile.id}/extract`, { method: "POST" }).catch(() => {})}>Process this PDF</button> : null}{selectedQueueFile.status === "FAILED" && !jsonOnlySource(selectedQueueFile) && Number(selectedQueueFile.attempts || 0) < maxExtractionAttempts ? <button className="btn compact-btn" disabled={busy || !configured.erpLoggedIn || !configured.openai} onClick={() => run(`/api/imports/${selectedQueueFile.id}/extract`, { method: "POST" }).catch(() => {})}>Retry PDF ({Number(selectedQueueFile.attempts || 0)}/{maxExtractionAttempts})</button> : null}{selectedQueueFile.status === "FAILED" && !jsonOnlySource(selectedQueueFile) && Number(selectedQueueFile.attempts || 0) >= maxExtractionAttempts ? <span className="retry-limit-note">Retry limit reached · review the source PDF</span> : null}{selectedQueueFile.status === "EXTRACTED" && !jsonOnlySource(selectedQueueFile) ? <button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn || !configured.openai} onClick={() => reextractFile(selectedQueueFile)}>Re-extract</button> : null}</div><div className="document-rows-head"><span>Extracted data</span><b>{selectedQueueEntries.length} visible rows</b></div>{selectedQueueEntries.length ? <div className="document-row-list">{selectedQueueEntries.slice(0, 8).map((entry) => <button type="button" key={entry.id} onClick={() => openReview(entry)}><span><strong>{entry.jobName || `Job ${entry.jobNumber || "—"}`}</strong><small>{entry.clientName || "Client not captured"} · {sourceProcessLabel(entry)}</small></span><span>{entry.quantity ?? "—"} {entry.unit || ""}</span></button>)}</div> : <div className="detail-empty">No extracted rows available for this document yet.</div>}</> : null}</section>
+              <section className="queue-detail">{selectedQueueFile ? <><div className="queue-detail-head"><div><span className="detail-kicker">Selected document</span><h3>{selectedQueueFile.name}</h3><p>{selectedQueueFile.driveFileId}</p></div><span className={`pill ${selectedQueueFile.status}`}>{selectedQueueFile.status}</span></div><div className="document-facts"><div><span>Extracted rows</span><b>{selectedQueueFile.entryCount ?? 0}</b></div><div><span>File size</span><b>{selectedQueueFile.size ? `${(Number(selectedQueueFile.size) / 1024 / 1024).toFixed(1)} MB` : "—"}</b></div><div><span>Last updated</span><b>{selectedQueueFile.updatedAt ? new Date(selectedQueueFile.updatedAt).toLocaleDateString("en-IN") : "—"}</b></div></div>{selectedQueueFile.error ? <div className="document-alert">{selectedQueueFile.error}</div> : null}<div className="document-actions"><a className="btn secondary compact-btn" href={`/api/imports/${selectedQueueFile.id}/pdf`} target="_blank" rel="noreferrer">Open PDF ↗</a>{jsonOnlySource(selectedQueueFile) ? <><button className="btn compact-btn" disabled>Process PDF</button><button className="btn compact-btn" disabled>Retry PDF</button><button className="btn secondary compact-btn" disabled>Re-extract</button><span className="retry-limit-note">Supplied JSON only</span></> : null}{selectedQueueFile.status === "QUEUED" && !jsonOnlySource(selectedQueueFile) ? <button className="btn compact-btn" disabled={busy || extractionActive || !configured.erpLoggedIn || !configured.openai} onClick={() => run(`/api/imports/${selectedQueueFile.id}/extract`, { method: "POST" }).catch(() => {})}>Process this PDF</button> : null}{selectedQueueFile.status === "FAILED" && !jsonOnlySource(selectedQueueFile) && Number(selectedQueueFile.attempts || 0) < maxExtractionAttempts ? <button className="btn compact-btn" disabled={busy || extractionActive || !configured.erpLoggedIn || !configured.openai} onClick={() => run(`/api/imports/${selectedQueueFile.id}/extract`, { method: "POST" }).catch(() => {})}>Retry PDF ({Number(selectedQueueFile.attempts || 0)}/{maxExtractionAttempts})</button> : null}{selectedQueueFile.status === "FAILED" && !jsonOnlySource(selectedQueueFile) && Number(selectedQueueFile.attempts || 0) >= maxExtractionAttempts ? <span className="retry-limit-note">Retry limit reached · review the source PDF</span> : null}{selectedQueueFile.status === "EXTRACTED" && !jsonOnlySource(selectedQueueFile) ? <button className="btn secondary compact-btn" disabled={busy || extractionActive || !configured.erpLoggedIn || !configured.openai} onClick={() => reextractFile(selectedQueueFile)}>Re-extract</button> : null}</div><div className="document-rows-head"><span>Extracted data</span><b>{selectedQueueEntries.length} visible rows</b></div>{selectedQueueEntries.length ? <div className="document-row-list">{selectedQueueEntries.slice(0, 8).map((entry) => <button type="button" key={entry.id} onClick={() => openReview(entry)}><span><strong>{entry.jobName || `Job ${entry.jobNumber || "—"}`}</strong><small>{entry.clientName || "Client not captured"} · {sourceProcessLabel(entry)}</small></span><span>{entry.quantity ?? "—"} {entry.unit || ""}</span></button>)}</div> : <div className="detail-empty">No extracted rows available for this document yet.</div>}</> : null}</section>
             </div> : <div className="empty"><b>No PDFs in the queue</b>Paste a Drive link to add source documents.</div>}
             <div className="import-json-action"><div><strong>Import supplied JSON</strong><p className="sub">Select each source PDF explicitly and enter its page count after checking the original. AI extraction is disabled for these PDFs.</p>{suppliedSourceSpecs.map(spec => <label key={spec.document}>{spec.document} · {spec.rows} JSON rows<select className="input" aria-label={`Source PDF for ${spec.document}`} value={importFileIds[spec.document] || ""} onChange={event => setImportFileIds(current => ({ ...current, [spec.document]: event.target.value }))}><option value="">Select source PDF (required)</option>{data.files.map(file => <option key={file.id} value={file.id}>{file.name}</option>)}</select><input className="input" type="number" min="1" aria-label={`Confirmed page count for ${spec.document}`} placeholder="Original PDF page count" value={importPages[spec.document] || ""} onChange={event => setImportPages(current => ({ ...current, [spec.document]: event.target.value }))} />{importFileIds[spec.document] ? <a className="source-link" href={`/api/imports/${importFileIds[spec.document]}/pdf`} target="_blank" rel="noreferrer">Check selected Drive PDF ↗</a> : null}</label>)}</div><button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn || !configured.mongodb || suppliedProductionFiles.some(name => !importFileIds[name] || !importPages[name])} onClick={() => importSuppliedJson().catch(() => {})}>Import JSON</button></div>
             {importReport.length ? <div role="status">{importReport.map(result => <div key={result.sourceDocument}><b>{result.fileName}: {result.status}</b><p>Expected {result.expected} / stored {result.loaded} rows · {result.expectedPages} pages ({result.pageCountEvidence})</p><p>Processes: {Object.entries(result.storedProcesses).map(([name, count]) => `${name}: ${count}`).join(", ")}</p>{result.protectedRows.length ? <><p>Protected rows preserved; this file requires explicit approval before replacement.</p><ul>{result.protectedRows.map(row => <li key={row.id}>{row.id} · Page {row.page} · {row.sourceRow} · {row.jobName} · qty {row.quantity} · {row.status}</li>)}</ul></> : null}</div>)}</div> : null}

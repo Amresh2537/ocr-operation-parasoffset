@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { acquireExtractionLock, releaseExtractionLock } from "@/lib/auto-extraction.mjs";
 import { persistExtraction } from "@/lib/extraction-store.mjs";
 import { jsonOnlySource } from "@/lib/production-view.mjs";
 import { requireAiConnection } from "@/lib/ai-settings";
@@ -28,6 +29,8 @@ export async function POST(request, { params }) {
   let reextract = false;
   let timer;
   let extractionClaimed = false;
+  let queueLocked = false;
+  let automatic = false;
   const claimId = randomUUID();
   try {
     if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
@@ -37,6 +40,7 @@ export async function POST(request, { params }) {
     if (request.headers.get("content-type")?.includes("application/json")) {
       const body = await request.json();
       reextract = body?.reextract === true;
+      automatic = body?.automatic === true;
     }
     objectId = new ObjectId(id);
     db = await database();
@@ -45,7 +49,7 @@ export async function POST(request, { params }) {
     if (!existingFile) return Response.json({ error: "PDF queue item not found." }, { status: 404 });
     if (jsonOnlySource(existingFile)) return Response.json({ error: "This source PDF uses supplied JSON only. AI extraction, retry and re-extraction are disabled." }, { status: 409 });
     previousStatus = existingFile.status;
-    const allowedStatuses = reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED"];
+    const allowedStatuses = automatic ? ["QUEUED"] : reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED"];
     if (!allowedStatuses.includes(previousStatus)) {
       return Response.json({ error: reextract ? "Only an extracted PDF can be re-extracted." : "This PDF is already running or extracted." }, { status: 409 });
     }
@@ -53,6 +57,10 @@ export async function POST(request, { params }) {
       return Response.json({ error: `Retry limit reached after ${MAX_EXTRACTION_ATTEMPTS} extraction attempts. Review the source PDF before trying again.` }, { status: 409 });
     }
     const aiConnection = await requireAiConnection();
+    queueLocked = await acquireExtractionLock(db, claimId);
+    if (!queueLocked || await db.collection("files").findOne({ status: "EXTRACTING" }, { projection: { _id: 1 } })) {
+      return Response.json({ error: "Another PDF is extracting. This PDF will wait in the queue.", code: "EXTRACTION_BUSY" }, { status: 409 });
+    }
     const claimed = await db.collection("files").updateOne(
       { _id: objectId, status: previousStatus },
       { $set: { status: "EXTRACTING", extractionClaimId: claimId, error: null, updatedAt: new Date() }, $inc: { attempts: 1 } },
@@ -156,5 +164,7 @@ export async function POST(request, { params }) {
       updatedAt: new Date(),
     }, $unset: { extractionClaimId: "" } }).catch(() => {});
     return errorResponse(error);
+  } finally {
+    if (queueLocked) await releaseExtractionLock(db, claimId).catch(() => {});
   }
 }

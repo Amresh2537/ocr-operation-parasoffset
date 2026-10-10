@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+.extraction-progress { position:sticky; top:0; z-index:15; display:flex; align-items:center; gap:12px; margin-bottom:14px; padding:14px 18px; border:1px solid #a6c8d3; border-radius:12px; background:#eef8fb; color:#10485a; box-shadow:0 4px 14px #10485a12; }
+.extraction-progress > div { display:grid; gap:4px; min-width:0; flex:1; }
+.extraction-progress strong { font-size:14px; }
+.extraction-progress span:not(.extraction-progress-dot) { font-size:12px; overflow-wrap:anywhere; }
+.extraction-progress small { white-space:nowrap; font-size:12px; }
+.extraction-progress-dot { width:10px; height:10px; flex:0 0 10px; border-radius:50%; background:#c77b2a; }
+.extraction-progress-dot.running { background:#17667d; animation:extraction-pulse 1.4s ease-in-out infinite; }
+@keyframes extraction-pulse { 50% { box-shadow:0 0 0 5px #17667d22; } }
+@media (max-width:600px) { .extraction-progress { flex-wrap:wrap; } .extraction-progress small { width:100%; padding-left:22px; } }
+@media (prefers-reduced-motion:reduce) { .extraction-progress-dot.running { animation:none; } }
+
 :root { --ink:#17222d; --muted:#62707d; --line:#cfd7df; --green:#17667d; --green-dark:#10485a; --green-soft:#e3edf1; --cream:#e9edf1; --amber:#c77b2a; }
 * { box-sizing:border-box; }
 html { background:var(--cream); }
