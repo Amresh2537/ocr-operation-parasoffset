@@ -27,13 +27,19 @@ const schema = z.object({
   selectedOperationId: z.number().int().positive(), actualMachineId: z.number().int().positive(),
   confirmed: z.literal(true), jobNumberMatchConfirmed: z.literal(true),
   clientName: z.string().trim().min(1).max(1000).optional(),
-  conflictResolutionNote: z.string().trim().max(1000).refine(value => !value || value.length >= 8, 'Conflict resolution note must be at least 8 characters.').optional(),
-  confirmByName: z.boolean(), remark: z.string().trim().min(8).max(1000),
+  conflictResolutionNote: z.string().trim().max(1000).optional(),
+  confirmByName: z.boolean(), remark: z.string().trim().max(1000).optional(),
 });
 export async function POST(request) {
   try {
     const session = await requireErpSession();
     const input = schema.parse(await request.json());
+    const enteredRemark = input.remark || '';
+    const enteredConflictNote = input.conflictResolutionNote || '';
+    // Record the explicit checkbox confirmation even when the reviewer leaves
+    // optional text blank. These are system audit messages, not invented reasons.
+    input.remark = enteredRemark.length >= 8 ? enteredRemark : enteredRemark ? `Reviewer note: ${enteredRemark}` : 'Group mapping explicitly confirmed by reviewer.';
+    input.conflictResolutionNote = enteredConflictNote.length >= 8 ? enteredConflictNote : enteredConflictNote ? `Reviewer note: ${enteredConflictNote}` : 'Reviewer explicitly confirmed the PDF/ERP job name and party difference for this group.';
     if (new Set(input.rows.map(row => row.id)).size !== input.rows.length || input.rows.some(row => !ObjectId.isValid(row.id))) throw new Error('Choose distinct valid rows.');
     const db = await database();
     const entries = db.collection('entries');
@@ -48,7 +54,7 @@ export async function POST(request) {
         if (submitted.snapshot !== groupReviewSnapshot(row) && submitted.snapshot !== groupReviewToken(row)) throw new Error('Row edited since group opened. Refresh and confirm its current values.');
         const block = groupReviewBlock(row);
         if (block) throw new Error(block);
-        if (!Number(row.jobNumber) && (!input.confirmByName || !row.jobName?.trim())) throw new Error('Missing PDF Job No: Confirm by name and a remark are required.');
+        if (!Number(row.jobNumber) && (!input.confirmByName || !row.jobName?.trim())) throw new Error('Missing PDF Job No: Confirm by name is required.');
         const visibleNumber = jobNumberFromText(row.rawText);
         if (visibleNumber && Number(row.jobNumber) !== visibleNumber) throw new Error(`PDF row says Job No. ${visibleNumber}. Correct this row before group review.`);
         const now = new Date();
@@ -64,7 +70,7 @@ export async function POST(request) {
         const candidate = { ...row, ...canonical };
         const conflict = jobIdentityConflict(candidate, selectedCard);
         candidate.jobIdentityConflict = conflict;
-        candidate.jobIdentityResolution = conflict && input.conflictResolutionNote ? { conflict, note: input.conflictResolutionNote, resolvedBy: String(actor.id), reviewerName: actor.name, resolvedAt: now, snapshot: groupReviewSnapshot(candidate) } : null;
+        candidate.jobIdentityResolution = conflict && input.conflictResolutionNote ? { conflict, note: input.conflictResolutionNote, resolvedBy: String(actor.id), reviewerName: actor.name, resolvedAt: now, snapshot: groupReviewSnapshot(candidate), noteSource: enteredConflictNote ? 'reviewer' : 'group-confirmation' } : null;
         const resolvedConflict = Boolean(candidate.jobIdentityResolution);
         const identityWarnings = resolvedConflict ? [cardConflictMessage(candidate, selectedCard), partyWarning(candidate.clientName, selectedCard.clientName)].filter(Boolean) : [];
         const rowWarnings = [...new Set([...warnings, ...sourceWarnings(row)])].filter(reason => !identityWarnings.includes(reason));
@@ -89,7 +95,7 @@ export async function POST(request) {
         if (resolvedConflict) resolutions.push({ code: 'job_identity_conflict', confirmed: true, remark: input.conflictResolutionNote, action: 'confirm' });
         const issueResolutions = stampResolutions(problems.filter(problem => groupIssueCodes.has(problem.code) || (resolvedConflict && problem.code === 'job_identity_conflict')), resolutions, candidate, actor, now);
         const status = holds.length ? 'PENDING_REVIEW' : 'MATCHED';
-        const changes = { ...canonical, jobIdentityConflict: conflict, jobIdentityResolution: candidate.jobIdentityResolution, issueResolutions, sourceReviewApproval: null, groupConfirmation: { reviewer: String(actor.id), at: now, remark: input.remark, byName: !Number(source.jobNumber), snapshot: groupReviewSnapshot(candidate) }, groupReviewHolds: holds, reviewed: !holds.length, reviewedBy: String(actor.id), reviewNote: input.remark, machineSelectionReview: machineSelectionReview(candidate, actor.id, input.remark, now), jobNumberMatchReview: { sourceJobNumber: candidate.jobNumber, jobCardNumber: candidate.jobCardNumber, jobCardKey: candidate.jobCardKey, confirmedBy: String(actor.id), confirmedAt: now }, savePrevalidation: createPrevalidation(candidate, selectedCard, rowWarnings, actor.id, now), semanticKey: semanticKey(candidate), acceptedWarnings: [], status, updatedAt: now };
+        const changes = { ...canonical, jobIdentityConflict: conflict, jobIdentityResolution: candidate.jobIdentityResolution, issueResolutions, sourceReviewApproval: null, groupConfirmation: { reviewer: String(actor.id), at: now, remark: input.remark, enteredRemark, remarkSource: enteredRemark ? 'reviewer' : 'group-confirmation', byName: !Number(source.jobNumber), snapshot: groupReviewSnapshot(candidate) }, groupReviewHolds: holds, reviewed: !holds.length, reviewedBy: String(actor.id), reviewNote: input.remark, machineSelectionReview: machineSelectionReview(candidate, actor.id, input.remark, now), jobNumberMatchReview: { sourceJobNumber: candidate.jobNumber, jobCardNumber: candidate.jobCardNumber, jobCardKey: candidate.jobCardKey, confirmedBy: String(actor.id), confirmedAt: now }, savePrevalidation: createPrevalidation(candidate, selectedCard, rowWarnings, actor.id, now), semanticKey: semanticKey(candidate), acceptedWarnings: [], status, updatedAt: now };
         const updated = await entries.updateOne({ _id: row._id, updatedAt: row.updatedAt, status: 'PENDING_REVIEW', attemptId: { $exists: false }, 'saveQueue.status': { $nin: ['QUEUED', 'RUNNING'] } }, { $set: changes, $unset: { pendingWarnings: '', lastValidationError: '', lastValidationReasonCode: '' }, $push: { resolutionHistory: { $each: issueResolutions }, events: { at: now, status, message: 'Group mapping confirmed; row checks run separately.' } } });
         if (!updated.modifiedCount) throw new Error('Row changed during confirmation. Refresh and review this row again.');
         accepted.set(key, { ...candidate, _id: row._id });

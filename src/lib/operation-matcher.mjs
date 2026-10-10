@@ -121,4 +121,26 @@ export function operationMismatchMessage(source, operations, selected, result = 
   return `PDF process “${result.pdfTerm || "missing"}” could not be matched confidently. ERP options: ${options}. Reason: ${why}. Check the source page and choose the correct operation.`;
 }
 
+// Suggestions only: a missing source operation still needs reviewer confirmation.
+// The machine must come from a confident PDF-header match, not ERP defaults.
+export function suggestMissingSourceOperation(operations, source, headerMachine) {
+  if (source.processType) {
+    const operation = rankOperationCandidates(operations, source).autoSelected;
+    return operation ? { operation, reason: 'Page/history operation matches one ERP option; confirm against PDF' } : null;
+  }
+  if (!source.sourceMachineName || !headerMachine?.id || !source.jobCardNumber) return null;
+  const candidates = (operations || []).filter(operation =>
+    (!operation.jobCardNumber || Number(operation.jobCardNumber) === Number(source.jobCardNumber))
+    && !isManualLamination(operation.operationName) && !isManualLamination(operation.machineName)
+    && normalizeOperation(operation.operationName)
+    && (operation.machineId ? Number(operation.machineId) === Number(headerMachine.id)
+      : normalizeOperation(operation.machineName) === normalizeOperation(headerMachine.name)));
+  // A machine can support several processes (e.g. PRINTING and UV COATING).
+  if (!candidates.length || new Set(candidates.map(item => normalizeOperation(item.operationName))).size !== 1) return null;
+  const items = candidates.length > 1 ? rankOperationItems(candidates, source) : null;
+  if (items && !items.clear) return null;
+  const operation = items ? candidates[items.scores.indexOf(Math.max(...items.scores))] : candidates[0];
+  return { operation, reason: `PDF machine ${source.sourceMachineName} matches ${headerMachine.name}; ${items ? items.reason : 'one ERP operation on this Job Card'}; confirm against PDF` };
+}
+
 export const scodixAliasTarget = value => confirmedUvTarget(value) === 'SCODIX' ? 'SCODIX' : null;

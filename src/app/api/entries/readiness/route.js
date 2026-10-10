@@ -8,7 +8,7 @@ import { erpError, requireErpSession } from "@/lib/erp";
 import { mapCandidates, matchWarnings, validateMatch } from "@/lib/erp-mapping";
 import { missingSourceIdentity } from "@/lib/save-eligibility.mjs";
 import { chooseMachine, jobNumberFromText, processFamily } from "@/lib/production-auto-match";
-import { rankOperationCandidates } from "@/lib/operation-matcher.mjs";
+import { rankOperationCandidates, suggestMissingSourceOperation } from "@/lib/operation-matcher.mjs";
 import { headerShift, rankMachineCandidates, suggestProductionMachine } from "@/lib/machine-matcher.mjs";
 import { discoverJobCards, publicJobCard, cardConflictMessage, operationAvailability, scopeCardOperations } from "@/lib/job-card-match.mjs";
 import { productionDateNeedsConfirmation } from "@/lib/production-date.mjs";
@@ -59,7 +59,7 @@ export async function POST() {
     for (const storedEntry of entries) {
       let entry = applyProductionPolicy(sourceOperationMissing(storedEntry) ? { ...storedEntry, processType: null } : storedEntry);
       const skills = await matchingSkills(entry, baseSkills);
-      if (sourceOperationMissing(entry) && skills.inferredOperation) entry = { ...entry, processType: skills.inferredOperation.name };
+      if (sourceOperationMissing(entry)) entry = { ...entry, processType: storedEntry.pageOperationReview?.operationName || skills.inferredOperation?.name || null };
       let jobNumberMatchRequired = false;
       const remarks = [];
       let state = "REVIEW_REQUIRED";
@@ -111,7 +111,9 @@ export async function POST() {
           ...entry, machineId: machine?.id, filename: entry.fileName, operationAliases: skills.operationAliases,
           learnedOperationAliases: skills.learnedOperationAliases,
         });
-        operation = !entry.processType || availability.state === "operation_not_in_erp" ? null : operationMatch?.autoSelected || null;
+        const missingSuggestion = sourceOperationMissing(entry) ? suggestMissingSourceOperation(operations, { ...entry, ...skills, jobCardNumber }, machine) : null;
+        operation = availability.state === "operation_not_in_erp" ? null : missingSuggestion?.operation || operationMatch?.autoSelected || null;
+        if (missingSuggestion) remarks.push(`Auto operation suggestion: ${missingSuggestion.reason}. Reviewer confirmation required.`);
         if (sourceOperationMissing(entry)) remarks.push(skills.inferredOperation?.note || "Operation missing on source PDF. No reliable same-job/sequence history; reviewer must enter or select and confirm the ERP operation.");
         machine ||= suggestProductionMachine(machines, entry, operations, skills).machine;
         const sameProcess = operations.filter((item) => processFamily(item.operationName, skills.operationAliases) === processFamily(entry.processType, skills.operationAliases));

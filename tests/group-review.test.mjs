@@ -80,12 +80,13 @@ test('over-pending quantity, ambiguous date and duplicate remain separate holds'
   assert.ok(rows.every(row => saveBlock(row)));
 });
 
-test('missing number requires Confirm by name and an eight-character remark', async () => {
+test('missing number requires Confirm by name but allows an optional short remark', async () => {
   let rows = setup({ jobNumber: null });
   let response = await call(input(rows));
   assert.ok((await response.json()).results.every(row => row.status === 'HELD'));
   rows = setup({ jobNumber: null });
-  assert.equal((await call(input(rows, { confirmByName: true, remark: 'short' }))).status, 400);
+  assert.ok((await (await call(input(rows, { confirmByName: true, remark: 'ok' }))).json()).results.every(row => row.status === 'MATCHED'));
+  rows = setup({ jobNumber: null });
   response = await call(input(rows, { confirmByName: true }));
   assert.ok((await response.json()).results.every(row => row.status === 'MATCHED'));
   assert.ok(rows.every(row => confirmedByName(row, Date.now() + 10 * 60 * 1000)));
@@ -199,13 +200,24 @@ test('note is optional for matching rows and applies only to actual conflicts', 
   assert.deepEqual(rows.map(row => row.issueResolutions.some(value => value.code === 'job_identity_conflict')), [false, true, false]);
 });
 
-test('short group conflict note is rejected; absent note cannot resolve conflicts', async () => {
-  let rows = setup({ jobName: 'Completely different printed title' });
-  assert.equal((await call(input(rows, { conflictResolutionNote: 'short' }))).status, 400);
-  rows = setup({ jobName: 'Completely different printed title' });
-  const result = await (await call(input(rows))).json();
-  assert.ok(result.results.every(row => row.status === 'HELD'));
-  assert.ok(rows.every(row => !row.jobIdentityResolution));
+test('blank and short group remarks allow explicit confirmation with labelled audit evidence', async () => {
+  for (const note of ['', 'ok']) {
+    const rows = setup({ jobName: 'Completely different printed title' });
+    const response = await call(input(rows, { remark: note, conflictResolutionNote: note }));
+    assert.equal(response.status, 200);
+    assert.ok((await response.json()).results.every(row => row.status === 'MATCHED'));
+    assert.ok(rows.every(row => !identityResolutionBlock(row) && !saveBlock(row)));
+    assert.ok(rows.every(row => row.groupConfirmation.enteredRemark === note));
+    assert.ok(rows.every(row => row.jobIdentityResolution.noteSource === (note ? 'reviewer' : 'group-confirmation')));
+  }
+});
+
+test('omitted remarks stay optional but group confirmation is still required', async () => {
+  const rows = setup({ jobName: 'Completely different printed title' });
+  const body = input(rows); delete body.remark;
+  assert.equal((await call({ ...body, confirmed: false })).status, 400);
+  assert.equal((await call({ ...body, jobNumberMatchConfirmed: false })).status, 400);
+  assert.ok((await (await call(body)).json()).results.every(row => row.status === 'MATCHED'));
 });
 
 test('group note preserves quantity, date and duplicate holds with prior row reference', async () => {

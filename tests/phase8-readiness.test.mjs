@@ -82,3 +82,14 @@ test('missing operation cannot use the single-operation readiness fallback, incl
  assert.equal((await POST()).status,200);const readiness=updates[0].update.$set.autoReadiness;
  assert.equal(readiness.suggestedOperationId,null);assert.deepEqual(readiness.operationSuggestions,[]);assert.equal(readiness.state,'REVIEW_REQUIRED');assert.ok(readiness.remarks.some(remark=>remark.includes('Operation missing')));
 });
+
+test('missing operation with unique ERP operation on verified header machine is suggested but held for review', async () => {
+ noCandidates=false;rows=[{...A,_id:'unique-missing',sourceMachineName:'CD-6LX',processType:null,sourceOperationMissing:true}];updates.length=0;
+ assert.equal((await POST()).status,200);
+ const readiness=updates[0].update.$set.autoReadiness;
+ assert.equal(readiness.suggestedOperationId,8268);
+ assert.equal(readiness.state,'REVIEW_REQUIRED');
+ assert.ok(readiness.remarks.some(remark=>remark.includes('Auto operation suggestion')));
+ assert.ok(readiness.remarks.some(remark=>remark.includes('Operation missing')));
+ assert.equal(updates[0].update.$set.operationConfirmedByReviewer,undefined);
+});

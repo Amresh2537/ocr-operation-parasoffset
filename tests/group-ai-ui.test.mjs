@@ -56,7 +56,7 @@ test('every displayed suggestion has confidence/reason/AI label; use suggestion 
 test('auto-selected group fields are editable and never confirm themselves', async () => {
   let confirmation;
   const h = harness(Review, { rows: [{ id: 'row', jobNumber: 1182, jobName: 'Clinical Cases', quantity: 10, fileName: 'printing.pdf', reviewSnapshot: 'hash' }], initialSelection: { jobCardNumber: 1182, jobCardKey: 'jc1182', selectedOperationId: 10, actualMachineId: 7 }, suggestions: { jobCards: [{ autoSelected: true, jobCardNumber: 1182 }], operation: { autoSelected: true, operationId: 10 }, machine: { autoSelected: true, machineId: 7 } }, onConfirm: async body => { confirmation = body; return {}; } });
-  h.render(); h.state[0] = true; h.state[3] = { card: { cardKey: 'jc1182', jobCardNumber: 1182 }, operations: [{ operationId: 10, operationName: 'PRINTING' }, { operationId: 11, operationName: 'PRINTING COVER' }], machines: [{ id: 7, name: 'CD-6LX' }] };
+  h.render(); h.state[0] = true; h.state[3] = { card: { cardKey: 'jc1182', jobCardNumber: 1182, jobName: 'Clinical Cases' }, operations: [{ operationId: 10, operationName: 'PRINTING' }, { operationId: 11, operationName: 'PRINTING COVER' }], machines: [{ id: 7, name: 'CD-6LX' }] };
   let button = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Confirm group');
   assert.equal(button.props.disabled, true); assert.equal(confirmation, undefined);
   assert.ok(renderToStaticMarkup(h.render()).includes('auto-selected'));
@@ -78,4 +78,24 @@ test('group JC change resets operation and machine through the shared selection 
  assert.equal(nodes(tree).find(node => node.type === 'input' && node.props.type === 'number').props.value, '61');
  for (const select of nodes(tree).filter(node => node.type === 'select')) assert.equal(select.props.value, '');
  assert.equal(nodes(tree).find(node => node.type === 'button' && text(node) === 'Confirm group').props.disabled, true);
+});
+
+test('shared conflict note is optional and sent for every eligible group row', async () => {
+ let confirmation;
+ const rows = [1,2,3].map(page => ({ id: `row${page}`, page, jobNumber: 276, jobName: '151 Unicorn Tales', clientName: 'Raja Pocket', quantity: 2065, fileName: 'printing.pdf', reviewSnapshot: `hash${page}` }));
+ const h = harness(Review, { rows, initialSelection: { jobCardNumber: 276, jobCardKey: 'jc276', selectedOperationId: 5102, actualMachineId: 5 }, onConfirm: async body => { confirmation=body;return {}; } });
+ h.render();h.state[0]=true;h.state[3]={card:{cardKey:'jc276',jobCardNumber:276,jobName:'151 UNICORN TALES',clientName:'PINWHEEL PUBLICATIONS'},operations:[{operationId:5102,operationName:'PRINTING'}],machines:[{id:5,name:'CD-4C'}]};
+ h.state[7]='';h.state[8]=true;
+ assert.ok(renderToStaticMarkup(h.render()).includes('Resolve name/party conflict once for 3 rows'));
+ let submit=nodes(h.render()).find(node=>node.type==='button'&&text(node)==='Confirm group');
+ assert.equal(submit.props.disabled,false);
+ await submit.props.onClick();assert.equal(confirmation.conflictResolutionNote,'');
+ const note=nodes(h.render()).find(node=>node.type==='textarea');
+ assert.equal(note.props.required,undefined);
+ note.props.onChange({target:{value:'ERP card verified; register party differs'}});
+ h.state[8]=true;
+ submit=nodes(h.render()).find(node=>node.type==='button'&&text(node)==='Confirm group');
+ assert.equal(submit.props.disabled,false);await submit.props.onClick();
+ assert.equal(confirmation.rows.length,3);
+ assert.equal(confirmation.conflictResolutionNote,'ERP card verified; register party differs');
 });
