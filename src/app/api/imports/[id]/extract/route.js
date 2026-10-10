@@ -6,7 +6,7 @@ import { requireAiConnection } from "@/lib/ai-settings";
 import { ObjectId } from "mongodb";
 import { database } from "@/lib/mongodb";
 import { downloadDrivePdf } from "@/lib/drive";
-import { extractProductionPdf, extractPrintingHeaders } from "@/lib/extractor";
+import { extractNextProductionPage } from "@/lib/extractor";
 import { errorResponse } from "@/lib/http";
 import { EXTRACTION_VERSION } from "@/lib/prompt";
 import { jobNumberFromText, processFromFilename, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
@@ -16,7 +16,7 @@ import { MAX_EXTRACTION_ATTEMPTS, recoverStaleExtractions } from "@/lib/extracti
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
 import { propagateProductionDates } from "@/lib/production-date.mjs";
 import { createStepTimer } from "@/lib/step-timing.mjs";
-import { applyPrintingPageHeaders, looksLikePrintingProductionRow } from "@/lib/printing-page.mjs";
+import { applyPrintingPageHeaders } from "@/lib/printing-page.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -49,11 +49,11 @@ export async function POST(request, { params }) {
     if (!existingFile) return Response.json({ error: "PDF queue item not found." }, { status: 404 });
     if (jsonOnlySource(existingFile)) return Response.json({ error: "This source PDF uses supplied JSON only. AI extraction, retry and re-extraction are disabled." }, { status: 409 });
     previousStatus = existingFile.status;
-    const allowedStatuses = automatic ? ["QUEUED"] : reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED"];
+    const allowedStatuses = automatic ? ["QUEUED"] : reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED", "PARTIAL"];
     if (!allowedStatuses.includes(previousStatus)) {
       return Response.json({ error: reextract ? "Only an extracted PDF can be re-extracted." : "This PDF is already running or extracted." }, { status: 409 });
     }
-    if (!reextract && previousStatus === "FAILED" && Number(existingFile.attempts || 0) >= MAX_EXTRACTION_ATTEMPTS) {
+    if (!reextract && ["FAILED", "PARTIAL"].includes(previousStatus) && existingFile.extractionMode === "page-checkpoint-v1" && Number(existingFile.pageAttempts || 0) >= MAX_EXTRACTION_ATTEMPTS) {
       return Response.json({ error: `Retry limit reached after ${MAX_EXTRACTION_ATTEMPTS} extraction attempts. Review the source PDF before trying again.` }, { status: 409 });
     }
     const aiConnection = await requireAiConnection();
@@ -63,7 +63,7 @@ export async function POST(request, { params }) {
     }
     const claimed = await db.collection("files").updateOne(
       { _id: objectId, status: previousStatus },
-      { $set: { status: "EXTRACTING", extractionClaimId: claimId, error: null, updatedAt: new Date() }, $inc: { attempts: 1 } },
+      { $set: { status: "EXTRACTING", extractionClaimId: claimId, error: null, extractionMode: "page-checkpoint-v1", extractionRunId: reextract || !existingFile.extractionRunId ? claimId : existingFile.extractionRunId, updatedAt: new Date(), ...(reextract ? { completedPages: [], pageAttempts: 0 } : {}) }, $inc: { attempts: 1 } },
     );
     if (!claimed.modifiedCount) return Response.json({ error: "PDF status changed. Refresh and try again." }, { status: 409 });
     extractionClaimed = true;
@@ -89,9 +89,19 @@ export async function POST(request, { params }) {
       return Response.json({ message: duplicateReason });
     }
     const skills = await getWorkspaceSkills();
-    const aiContext = { connection: aiConnection, fileId: String(objectId), fileName: file.name };
-    const printingHeaders = /print/i.test(file.name) ? await extractPrintingHeaders(buffer, file.name, aiContext) : [];
-    const result = await extractProductionPdf(buffer, file.name, skills, aiContext);
+    let checkpointPage = 1;
+    while (!reextract && (file.completedPages || []).includes(checkpointPage)) checkpointPage++;
+    const checkpoint = !reextract ? await db.collection("pdf_extraction_pages").findOne({ fileId: objectId, runId: file.extractionRunId, contentHash, page: checkpointPage, "result.complete": true }) : null;
+    const backup = !checkpoint && !reextract ? await db.collection("ai_usage").findOne({ fileId: String(objectId), runId: file.extractionRunId, page: checkpointPage, stage: "production_page", "parsedResult.complete": true }) : null;
+    const aiContext = { connection: aiConnection, fileId: String(objectId), fileName: file.name, runId: file.extractionRunId, savedPageResult: checkpoint?.result || (backup ? { ...backup.parsedResult, page: checkpointPage } : null),
+      onPagePlan: (plan, totalPages) => db.collection("files").updateOne({ _id: objectId, extractionClaimId: claimId }, { $set: { currentPage: plan.page, completedPages: plan.completedPages, totalPages } }),
+    };
+    if (file.contentHash && file.contentHash !== contentHash && file.completedPages?.length) throw new Error('The Drive PDF changed after checkpointing. Review the source before continuing.');
+    await db.collection("files").updateOne({ _id: objectId, extractionClaimId: claimId }, { $set: { currentPage: checkpointPage }, $inc: { pageAttempts: 1 } });
+    const result = await extractNextProductionPage(buffer, file, skills, aiContext, reextract);
+    // Durable raw checkpoint before normalization or transactional row storage.
+    await db.collection("pdf_extraction_pages").updateOne({ fileId: objectId, runId: file.extractionRunId, contentHash, page: result.page }, { $set: { result, updatedAt: new Date() } }, { upsert: true });
+    const printingHeaders = []; // Header and rows are now read in the same page call.
     timer.mark("ai-extraction");
     const filenameProcess = processFromFilename(file.name);
     const extracted = applyPrintingPageHeaders(propagateProductionDates(result.entries.map((sourceEntry) => {
@@ -107,17 +117,16 @@ export async function POST(request, { params }) {
         sourceOperationMissing: sourceEntry.operationExplicit === false || !entry.processType,
         processHint: entry.processType ? null : filenameProcess,
       };
-    })), printingHeaders).filter(looksLikePrintingProductionRow).map((entry, rowIndex) => ({ ...entry, rowIndex }));
-    if (!result.complete || !extracted.length) {
-      throw new Error(`Incomplete extraction: ${result.warnings.join("; ") || "no production rows found"}`);
-    }
+    })), printingHeaders).map((entry, rowIndex) => ({ ...entry, rowIndex }));
+    const completedPages = result.complete ? [...new Set([...result.completedPages, result.page])].sort((a, b) => a - b) : result.completedPages;
+    const documentComplete = completedPages.length === result.totalPages;
     const fingerprints = extracted.map(sourceFingerprint);
     const signature = sourceSignature(fingerprints);
-    const priorFiles = await db.collection("files").find({
+    const priorFiles = documentComplete && result.totalPages === 1 ? await db.collection("files").find({
       _id: { $ne: objectId },
       sourceSignature: signature,
       status: { $in: ["EXTRACTED", "DUPLICATE"] },
-    }).limit(1).toArray();
+    }).limit(1).toArray() : [];
     const jobNumbers = [...new Set(extracted.map((entry) => entry.jobNumber).filter(Boolean))];
     const quantities = [...new Set(extracted.map((entry) => entry.quantity).filter((value) => Number.isFinite(value)))];
     const existingRows = fingerprints.length ? await db.collection("entries").find({
@@ -143,23 +152,28 @@ export async function POST(request, { params }) {
       : result.warnings;
     const stored = await persistExtraction(db, {
       fileId: objectId, claimId, preparedEntries, duplicateFileId: duplicateSourceFile?._id,
+      pageScope: result.page, partialPage: !result.complete,
       filePatch: {
-        status: "EXTRACTED", error: null, warnings: extractionWarnings,
-        documentComplete: true, printingHeaders,
+        status: documentComplete ? "EXTRACTED" : result.complete ? "QUEUED" : "PARTIAL",
+        error: result.complete ? null : `Page ${result.page} is incomplete. Valid rows saved. ${result.warnings.join("; ")}`.slice(0, 500), warnings: extractionWarnings,
+        documentComplete, printingHeaders, completedPages, totalPages: result.totalPages,
+        currentPage: result.page, pageAttempts: result.complete ? 0 : Number(file.pageAttempts || 0) + 1,
         aiProvider: aiConnection.provider, aiModel: aiConnection.model,
-        contentHash, sourceSignature: signature, extractorVersion: EXTRACTION_VERSION, updatedAt: new Date(),
+        contentHash, ...(result.totalPages === 1 ? { sourceSignature: signature } : {}), extractorVersion: EXTRACTION_VERSION, updatedAt: new Date(),
       },
     });
     timer.mark("normalize-and-persist");
     timer.finish();
     const protectedMessage = stored.protectedCount ? ` ${stored.protectedCount} ERP-progress row${stored.protectedCount === 1 ? " was" : "s were"} preserved.` : "";
+    if (!documentComplete) return Response.json({ message: `${stored.replacementCount} rows saved from page ${result.page}. ${completedPages.length}/${result.totalPages} pages complete. ${result.complete ? 'Next page will start automatically.' : 'Partial rows are available; resume this page after review.'}` });
     return Response.json({ message: stored.allDuplicate
       ? `${file.name} was already uploaded; all ${duplicateCount} rows were flagged as duplicates.`
       : `${stored.replacementCount} production rows ${reextract ? "re-extracted" : "extracted"} from ${file.name}.${protectedMessage}${duplicateCount ? ` ${duplicateCount} already-uploaded row${duplicateCount === 1 ? " was" : "s were"} flagged.` : ""}` });
   } catch (error) {
     timer?.finish();
+    const savedFile = db && objectId && extractionClaimed ? await db.collection("files").findOne({ _id: objectId }).catch(() => null) : null;
     if (db && objectId && extractionClaimed) await db.collection("files").updateOne({ _id: objectId, status: "EXTRACTING", extractionClaimId: claimId }, { $set: {
-      status: reextract && previousStatus ? previousStatus : "FAILED",
+      status: savedFile?.entryCount ? "PARTIAL" : reextract && previousStatus ? previousStatus : "FAILED",
       error: `${reextract ? "Re-extraction failed: " : ""}${String(error.message || error)}`.slice(0, 500),
       updatedAt: new Date(),
     }, $unset: { extractionClaimId: "" } }).catch(() => {});

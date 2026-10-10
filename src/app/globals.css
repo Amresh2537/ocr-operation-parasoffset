@@ -7,6 +7,8 @@
 .extraction-progress small { white-space:nowrap; font-size:12px; }
 .extraction-progress-dot { width:10px; height:10px; flex:0 0 10px; border-radius:50%; background:#c77b2a; }
 .extraction-progress-dot.running { background:#17667d; animation:extraction-pulse 1.4s ease-in-out infinite; }
+.queue-status-dot.PARTIAL { background:#c77b2a; }
+.pill.PARTIAL { color:#805318; background:#fff0d9; }
 @keyframes extraction-pulse { 50% { box-shadow:0 0 0 5px #17667d22; } }
 @media (max-width:600px) { .extraction-progress { flex-wrap:wrap; } .extraction-progress small { width:100%; padding-left:22px; } }
 @media (prefers-reduced-motion:reduce) { .extraction-progress-dot.running { animation:none; } }

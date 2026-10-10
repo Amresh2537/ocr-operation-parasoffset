@@ -7,7 +7,7 @@ const protectedRow = row => PROTECTED_STATUSES.has(row.status) || row.attemptId 
 
 // No provider calls inside the transaction: MongoDB may retry this callback.
 // Replica-set/sharded MongoDB is required; never fall back to destructive writes.
-export async function persistExtraction(db, { fileId, claimId, preparedEntries, filePatch, duplicateFileId }) {
+export async function persistExtraction(db, { fileId, claimId, preparedEntries, filePatch, duplicateFileId, pageScope, partialPage = false }) {
   const session = db.client.startSession();
   try {
     return await session.withTransaction(async () => {
@@ -18,7 +18,9 @@ export async function persistExtraction(db, { fileId, claimId, preparedEntries, 
       const file = await files.findOne(claim, options);
       if (!file) throw Object.assign(new Error('Extraction ownership changed. Refresh before retrying.'), { status: 409 });
       const oldRows = await entries.find({ fileId }, options).toArray();
-      const protectedRows = oldRows.filter(protectedRow);
+      // Checkpoints never replace other pages. An incomplete page is additive:
+      // retain all previous rows and deduplicate new rows by physical locator.
+      const protectedRows = oldRows.filter(row => protectedRow(row) || (pageScope != null && (Number(row.page) !== pageScope || partialPage)));
       const fingerprints = new Set(protectedRows.map(row => row.sourceFingerprint || sourceFingerprint(row)));
       const locators = new Set(protectedRows.map(rowIdentity));
       const replaceable = preparedEntries.filter(row => !fingerprints.has(row.fingerprint)
@@ -42,14 +44,17 @@ export async function persistExtraction(db, { fileId, claimId, preparedEntries, 
       }));
       await entries.deleteMany({ fileId, _id: { $nin: protectedRows.map(row => row._id) } }, options);
       if (documents.length) await entries.insertMany(documents, options);
-      const duplicateCount = replaceable.filter(row => row.duplicateReason).length;
-      const allDuplicate = !protectedRows.length && documents.length > 0 && duplicateCount === documents.length;
+      const duplicateCount = replaceable.filter(row => row.duplicateReason).length + protectedRows.filter(row => row.status === 'DUPLICATE').length;
+      const allDuplicate = pageScope == null && !protectedRows.length && documents.length > 0 && duplicateCount === documents.length;
       const result = await files.updateOne(claim, {
         $set: { ...filePatch, entryCount: protectedRows.length + documents.length, duplicateCount,
           ...(allDuplicate ? { status: 'DUPLICATE', error: 'This machine register was already uploaded.' } : {}) },
         $unset: { extractionClaimId: '' },
       }, options);
       if (!result.matchedCount) throw Object.assign(new Error('Extraction ownership changed.'), { status: 409 });
+      if (pageScope != null && filePatch.documentComplete) {
+        await entries.updateMany({ fileId }, { $set: { documentComplete: true, documentWarnings: filePatch.warnings } }, options);
+      }
       return { protectedCount: protectedRows.length, replacementCount: documents.length, duplicateCount, allDuplicate };
     }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, maxCommitTimeMS: 10_000 });
   } finally {

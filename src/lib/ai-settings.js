@@ -62,7 +62,7 @@ export async function updateAiSettings(input, session) {
 export async function aiUsageReport() {
   const db = await database();
   const [history, totals] = await Promise.all([
-    db.collection('ai_usage').find({}, { projection: { rawUsage: 0 } }).sort({ startedAt: -1 }).limit(50).toArray(),
+    db.collection('ai_usage').find({}, { projection: { rawUsage: 0, rawOutput: 0, parsedResult: 0 } }).sort({ startedAt: -1 }).limit(50).toArray(),
     db.collection('ai_usage').aggregate([{ $group: { _id: { provider: '$provider', model: '$model' }, calls: { $sum: 1 }, inputTokens: { $sum: '$inputTokens' }, outputTokens: { $sum: '$outputTokens' }, totalTokens: { $sum: '$totalTokens' }, cachedInputTokens: { $sum: '$cachedInputTokens' }, cacheWriteTokens: { $sum: '$cacheWriteTokens' }, unreportedCalls: { $sum: { $cond: [{ $eq: ['$usageKnown', true] }, 0, 1] } } } }]).toArray(),
   ]);
   return { history: history.map(({ _id, ...record }) => ({ id: String(_id), ...record })), totals, scope: 'Calls recorded by this app since tracking was enabled. Unreported usage is unknown, not zero.' };

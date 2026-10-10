@@ -131,6 +131,26 @@ test('extraction rejects a stale owner before replacing any rows', async () => {
   assert.deepEqual(state, before);
 });
 
+test('page checkpoints keep other pages and saved rows; partial-page retry deduplicates without losing earlier output', async () => {
+  const { db, state, input } = extractionFixture();
+  const original = cloneDocument(state.entries);
+  const pageRow = { entry: { page: 2, sourceRow: 'Page 2 Row 1', quantity: 7 }, rowIndex: 0, fingerprint: 'page-two' };
+  await persistExtraction(db, { ...input, preparedEntries: [pageRow], pageScope: 2, partialPage: true,
+    filePatch: { ...input.filePatch, status: 'PARTIAL', documentComplete: false } });
+  assert.equal(state.entries.length, 3);
+  assert.deepEqual(state.entries.slice(0, 2), original);
+  assert.equal(state.files[0].status, 'PARTIAL');
+  state.files[0].status = 'EXTRACTING'; state.files[0].extractionClaimId = 'owner';
+  await persistExtraction(db, { ...input, preparedEntries: [pageRow], pageScope: 2, partialPage: true,
+    filePatch: { ...input.filePatch, status: 'PARTIAL', documentComplete: false } });
+  assert.equal(state.entries.length, 3, 'same physical row must not be duplicated on resume');
+  state.files[0].status = 'EXTRACTING'; state.files[0].extractionClaimId = 'owner';
+  await persistExtraction(db, { ...input, preparedEntries: [pageRow], pageScope: 2 });
+  assert.equal(state.entries.length, 3);
+  assert.deepEqual(state.entries[0], { ...original[0], documentComplete: true, documentWarnings: [] });
+  assert.ok(state.entries.every(row => row.documentComplete));
+});
+
 test('memory helper returns detached documents and fails on unsupported updates', async () => {
   const state = { entries: [{ _id: 'row', nested: { value: 1 } }] };
   const entries = memorySaveDb(state).collection('entries');

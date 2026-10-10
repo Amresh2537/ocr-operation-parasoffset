@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ObjectId } from 'mongodb';
+import { applicationModule } from './helpers/phase10-module-loader.mjs';
+import { memorySaveDb } from './helpers/memory-save-db.mjs';
+
+test('route saves incomplete rows, resumes one page, keeps earlier pages, and completes empty pages', async () => {
+  const fileId = new ObjectId();
+  const state = { files: [{ _id: fileId, name: 'printing-new.pdf', driveFileId: 'drive-id', status: 'FAILED', attempts: 3 }], entries: [] };
+  const db = memorySaveDb(state);
+  db.client = { startSession: () => ({ withTransaction: callback => callback(), endSession: async () => {} }) };
+  let complete = false;
+  const services = {
+    database: async () => db, hasErpSession: async () => true,
+    requireAiConnection: async () => ({ provider: 'test', model: 'test' }),
+    acquireExtractionLock: async () => true, releaseExtractionLock: async () => {}, recoverStaleExtractions: async () => {}, MAX_EXTRACTION_ATTEMPTS: 3,
+    downloadDrivePdf: async () => Buffer.from('%PDF-test'), getWorkspaceSkills: async () => ({}),
+    createStepTimer: () => ({ mark() {}, finish() {} }),
+    errorResponse: error => Response.json({ error: error.message }, { status: 500 }),
+    async extractNextProductionPage(buffer, file) {
+      const page = file.completedPages?.includes(1) ? 2 : 1;
+      return { complete, page, totalPages: 2, completedPages: file.completedPages || [], warnings: complete ? [] : ['some rows remain'],
+        entries: page === 2 ? [] : [{ page: 1, sourceRow: 'Page 1 Section A Row 1', rawText: 'Header: SM102 Day | Section: Job No 961 | Row: 500', processType: 'PRINTING', quantity: 500 }] };
+    },
+  };
+  const overrides = new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/ai-settings.js', 'src/lib/auto-extraction.mjs', 'src/lib/extraction-policy.js', 'src/lib/drive.js', 'src/lib/workspace-skills.js', 'src/lib/extractor.js', 'src/lib/http.js', 'src/lib/step-timing.mjs']);
+  const { POST } = await applicationModule('src/app/api/imports/[id]/extract/route.js', services, overrides);
+  const call = () => POST(new Request('http://mock/extract', { method: 'POST' }), { params: Promise.resolve({ id: String(fileId) }) });
+  let response = await call();
+  assert.equal(response.status, 200, JSON.stringify(await response.json()));
+  assert.equal(state.files[0].status, 'PARTIAL');
+  assert.equal(state.entries.length, 1);
+  assert.deepEqual(state.files[0].completedPages, []);
+  complete = true;
+  response = await call();
+  assert.equal(response.status, 200, JSON.stringify(await response.json()));
+  assert.equal(state.files[0].status, 'QUEUED');
+  assert.deepEqual(state.files[0].completedPages, [1]);
+  assert.equal(state.entries.length, 1);
+  response = await call();
+  assert.equal(response.status, 200, JSON.stringify(await response.json()));
+  assert.equal(state.files[0].status, 'EXTRACTED');
+  assert.deepEqual(state.files[0].completedPages, [1, 2]);
+  assert.equal(state.entries.length, 1, 'blank page must not erase saved rows');
+  assert.equal(state.entries[0].documentComplete, true);
+});

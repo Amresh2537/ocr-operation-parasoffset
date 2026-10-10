@@ -2,7 +2,7 @@ export const EXTRACTION_STALE_AFTER_MS = 15 * 60 * 1000;
 export const MAX_EXTRACTION_ATTEMPTS = 3;
 
 export function canRetryExtraction(file) {
-  return file?.status === "FAILED" && Number(file.attempts || 0) < MAX_EXTRACTION_ATTEMPTS;
+  return ["FAILED", "PARTIAL"].includes(file?.status) && (file.extractionMode !== "page-checkpoint-v1" || Number(file.pageAttempts || 0) < MAX_EXTRACTION_ATTEMPTS);
 }
 
 export async function recoverStaleExtractions(db, now = new Date()) {
@@ -17,6 +17,10 @@ export async function recoverStaleExtractions(db, now = new Date()) {
         updatedAt: now,
       },
     },
+  );
+  await db.collection("files").updateMany(
+    { status: "FAILED", recoveredAt: now, entryCount: { $gt: 0 } },
+    { $set: { status: "PARTIAL", error: "Extraction was interrupted. Saved rows are preserved; resume the unfinished page." } },
   );
   return result.modifiedCount;
 }

@@ -5,7 +5,7 @@ import { requireAiConnection } from './ai-settings';
 import { normalizeAiUsage, claudeRequest, parseClaudeResponse } from './ai-provider.mjs';
 import { getTokenBudget, reserveTokens, settleTokens } from './ai-token-budget.mjs';
 
-export async function generateExtractionJson({ connection, context = {}, stage, schema, instructions, content, maxTokens, validate }) {
+export async function generateExtractionJson({ connection, context = {}, stage, schema, instructions, content, maxTokens, validate, recover }) {
   const current = await requireAiConnection();
   if (current.provider !== connection.provider || current.model !== connection.model || current.key !== connection.key) throw new Error('AI configuration changed. Extraction stopped before the next call.');
   const { provider, model, key, metadata } = connection;
@@ -38,17 +38,21 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
   }
   const reservation = await reserveTokens(db, inputTokens, provider === 'anthropic' ? payload.max_tokens : maxTokens);
   const startedAt = new Date();
-  const record = { provider, model, stage, fileId: context.fileId || null, fileName: context.fileName || null, page: context.page || null, startedAt, status: 'started', budgetReservationId: reservation.id, reservedTokens: reservation.tokens, maxOutputTokens: reservation.outputTokens, ...normalizeAiUsage(provider, null) };
+  const record = { provider, model, stage, fileId: context.fileId || null, fileName: context.fileName || null, runId: context.runId || null, page: context.page || null, startedAt, status: 'started', budgetReservationId: reservation.id, reservedTokens: reservation.tokens, maxOutputTokens: reservation.outputTokens, ...normalizeAiUsage(provider, null) };
   // Durable intent before a potentially billable call. No automatic paid retries.
-  let insertedId, response, status = 'failed', result, sent = false;
+  let insertedId, response, status = 'failed', result, sent = false, rawOutput = '';
   try {
     ({ insertedId } = await db.collection('ai_usage').insertOne(record));
     if (provider === 'openai') {
       sent = true;
       response = await client.responses.create({ ...payload, store: false, max_output_tokens: reservation.outputTokens });
-      if (response.status !== 'completed') { status = response.status === 'incomplete' ? 'incomplete' : 'failed'; throw new Error(`OpenAI extraction ended with status ${response.status}. Review output token limits before retrying.`); }
+      rawOutput = response.output_text || '';
+      if (response.status !== 'completed') {
+        status = response.status === 'incomplete' ? 'incomplete' : 'failed';
+        if (!recover || status !== 'incomplete' || !rawOutput) throw new Error(`OpenAI extraction ended with status ${response.status}. Review output token limits before retrying.`);
+      }
       if (!response.output_text) throw new Error('OpenAI returned no extraction text.');
-      result = JSON.parse(response.output_text);
+      try { result = JSON.parse(response.output_text); } catch (error) { if (!recover) throw error; result = recover(rawOutput); }
     } else {
       sent = true;
       const http = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(240000),
@@ -56,10 +60,15 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
       if (!http.ok) throw new Error(`Claude extraction request failed (HTTP ${http.status}). Check model access, PDF support and output limits.`);
       response = await http.json();
       if (response.stop_reason === 'max_tokens') status = 'incomplete';
-      result = parseClaudeResponse(response);
+      rawOutput = (response.content || []).filter(item => item.type === 'text').map(item => item.text).join('\n');
+      try { result = parseClaudeResponse(response); } catch (error) { if (!recover) throw error; result = recover(rawOutput); }
     }
-    if (validate) result = validate(result);
-    status = 'completed';
+    if (validate) {
+      try { result = validate(result); } catch (error) { if (!recover) throw error; result = validate(recover(rawOutput)); }
+    }
+    if (status === 'incomplete' && recover) result = { ...result, complete: false, warnings: [...(result.warnings || []), 'Provider output limit reached; saved rows are partial.'] };
+    status = status === 'incomplete' || result?.complete === false ? 'incomplete' : 'completed';
+    await db.collection('ai_usage').updateOne({ _id: insertedId }, { $set: { parsedResult: result } });
     return result;
   } catch (error) {
     // SDK errors may contain key/request details. Never forward/log those objects.
@@ -72,6 +81,7 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
     if (insertedId !== undefined) await db.collection('ai_usage').updateOne({ _id: insertedId }, { $set: {
       ...normalizeAiUsage(provider, response?.usage), status, finishedAt: new Date(), elapsedMs: Date.now() - startedAt.getTime(),
       requestId: response?.id || null, rawUsage: response?.usage || null,
+      rawOutput: rawOutput.slice(0, 1_000_000), rawOutputTruncated: rawOutput.length > 1_000_000,
     } });
   }
 }

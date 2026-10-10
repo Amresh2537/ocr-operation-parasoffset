@@ -56,7 +56,7 @@ export async function GET(request) {
       files: files.map(({ _id, ...file }) => ({ id: _id.toString(), ...file })),
       entryStats, completed: completedSummary(resolved),
       entries: visibleEntries.map(entry => withLearnedSuggestions(entry, rules)).map(({ _id, fileId, ...entry }) => ({ id: _id.toString(), fileId: fileId.toString(), ...entry, rowId: entry.rowId || rowIdentity({ ...entry, fileId }) })),
-      stats: { queued: counts.QUEUED || 0, extracting: counts.EXTRACTING || 0, extracted: counts.EXTRACTED || 0, duplicate: counts.DUPLICATE || 0, failed: counts.FAILED || 0 },
+      stats: { queued: counts.QUEUED || 0, extracting: counts.EXTRACTING || 0, extracted: counts.EXTRACTED || 0, duplicate: counts.DUPLICATE || 0, partial: counts.PARTIAL || 0, failed: counts.FAILED || 0 },
     });
   } catch (error) { return errorResponse(error); }
 }
