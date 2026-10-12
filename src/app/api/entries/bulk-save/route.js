@@ -1,3 +1,4 @@
+import { processingOutcome, processingSummary, logProcessing } from "@/lib/processing-outcome.mjs";
 import { runOperationSavePool } from "@/lib/operation-save-pool.mjs";
 import { liveModeEnabled, LIVE_MODE_OFF } from "@/lib/write-mode.mjs";
 import { ObjectId } from "mongodb";
@@ -16,7 +17,7 @@ const schema = z.object({ ids: z.array(z.string()).min(1).max(20) });
 export async function POST(request) {
   try {
     if (!liveModeEnabled(pdfWriteMode())) throw new Error(LIVE_MODE_OFF);
-    await requireErpSession();
+    const session = await requireErpSession();
     const { ids } = schema.parse(await request.json());
     if (ids.some((id) => !ObjectId.isValid(id)) || new Set(ids).size !== ids.length) throw new Error("Select up to 20 distinct approved rows.");
     const db = await database();
@@ -37,15 +38,17 @@ export async function POST(request) {
     }
     results.push(...await runOperationSavePool(queued.map(id => ({ ...byId.get(id), id })), async ({ id }) => {
       try {
-        const saved = await saveApprovedEntry(id);
+        const saved = await saveApprovedEntry(id, { authenticatedSession: session });
         return { id, status: saved.status || "VERIFICATION_REQUIRED", ...saved };
       } catch (error) { return { id, status: error.requiresConfirmation ? "CONFIRMATION_REQUIRED" : "SKIPPED", ...saveFailure(error) }; }
     }));
     for (const skipped of results.filter(result => result.status === "SKIPPED" && !queued.includes(result.id))) {
       await recordSkippedSave(db, skipped.id, { reasonCode: skipped.reasonCode, reason: skipped.reason });
     }
+    const outcomes = results.map(result => processingOutcome(byId.get(result.id), result, queued.includes(result.id) ? 'save' : 'validation'));
+    outcomes.forEach(logProcessing);
     const mode = pdfWriteMode();
     const saved = results.filter((result) => result.status === "SAVED").length;
-    return Response.json({ mode, saved, results, message: `${saved}/${ids.length} approved rows saved in ERP. ${results.filter((item) => item.status === "SKIPPED").length} skipped.` });
+    return Response.json({ mode, saved, results: outcomes, summary: processingSummary(outcomes), message: `${saved}/${ids.length} approved rows saved in ERP. ${results.filter((item) => item.status === "SKIPPED").length} skipped.` });
   } catch (error) { return errorResponse(error, 400); }
 }

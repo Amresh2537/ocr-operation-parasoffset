@@ -1,0 +1,14 @@
+{
+  "kind": "local_mock_not_production",
+  "documents": 60,
+  "simulatedSaveMs": 10,
+  "serialReferenceMs": 667,
+  "queueMs": 262,
+  "serialToQueueRatio": 2.55,
+  "peakConcurrency": 3,
+  "writes": 60,
+  "saved": 60,
+  "active": 0,
+  "duplicateRetryQueued": 0,
+  "note": "Three-worker concurrency predates this change. This measures retained throughput, not a claimed improvement over the old production queue. New automatic preparation tests separately measure two master lookups for three same-group documents."
+}

@@ -46,3 +46,24 @@ test('shared lock serializes competing tabs and only its owner can release it; e
   await releaseExtractionLock(db, 'recovered');
   assert.equal(record, null);
 });
+
+test('only explicitly transient failures automatically resume checkpointed OCR within retry limits', () => {
+  const failed = { ...queued('retry'), status: 'PARTIAL', extractionMode: 'page-checkpoint-v1', pageAttempts: 1, attempts: 1, extractionRetryable: true, automaticRetryAt: new Date(0) };
+  assert.equal(nextAutomaticExtraction([failed], ready).id, 'retry');
+  assert.equal(nextAutomaticExtraction([{ ...failed, pageAttempts: 3 }], ready), null);
+  assert.equal(nextAutomaticExtraction([{ ...failed, extractionRetryable: false }], ready), null);
+  assert.equal(nextAutomaticExtraction([{ ...failed, automaticRetryAt: new Date(Date.now() + 60000) }], ready), null);
+});
+
+import { recoverStaleExtractions } from '../src/lib/extraction-policy.js';
+import { memorySaveDb } from './helpers/memory-save-db.mjs';
+test('interrupted OCR recovers only stale claims and resumes an unfinished checkpoint within retry limits', async () => {
+  const now = new Date();
+  const files = [{ ...queued('stale'), status: 'EXTRACTING', updatedAt: new Date(now - 16 * 60000), entryCount: 2, extractionMode: 'page-checkpoint-v1', pageAttempts: 1 },
+    { ...queued('live'), status: 'EXTRACTING', updatedAt: now }];
+  const db = memorySaveDb({ files });
+  assert.equal(await recoverStaleExtractions(db, now), 1);
+  assert.equal(files[0].status, 'PARTIAL'); assert.equal(files[0].extractionRetryable, true);
+  assert.equal(files[1].status, 'EXTRACTING');
+  assert.equal(nextAutomaticExtraction([files[0]], ready).id, 'stale');
+});

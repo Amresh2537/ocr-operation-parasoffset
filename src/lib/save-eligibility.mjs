@@ -43,5 +43,7 @@ export function saveFailure(error) {
   const reason = String(error.message || error);
   const reasonCode = error.reasonCode || (error.code === 11000 || /already entered|duplicate/i.test(reason)
     ? 'duplicate_same_operation_qty' : /confirm|caution/i.test(reason) ? 'needs_confirmation' : 'save_failed');
-  return { reasonCode, reason, ...(error.issues ? { issues: error.issues } : {}), ...(error.requiresConfirmation ? { requiresConfirmation: true, warnings: error.warnings, warningConfirmationToken: error.warningConfirmationToken, overQuantity: error.overQuantity } : {}) };
+  return { reasonCode, reason, ...(error.httpCode ? { httpCode: error.httpCode } : {}),
+    ...(typeof error.code === 'string' || typeof error.code === 'number' ? { errorCode: error.code } : {}),
+    ...(error.issues ? { issues: error.issues } : {}), ...(error.requiresConfirmation ? { requiresConfirmation: true, warnings: error.warnings, warningConfirmationToken: error.warningConfirmationToken, overQuantity: error.overQuantity } : {}) };
 }

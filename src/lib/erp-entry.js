@@ -58,6 +58,7 @@ export async function assessCanonicalEntry(source, { manualMachineCorrection = f
     const [fresh, freshCard] = await Promise.all([operationDetail, measure("erp-jobcard-fresh-state", () => verifySelectedCard(source, { fresh: true }))]);
     const detail = fresh?.body;
     const cached = source.savePrevalidation;
+    if (fresh?.code !== 200) throw erpError(fresh || {}, 'ERP operation detail read');
     if (fresh?.code !== 200 || Number(detail?.operationKey || detail?.operationId) !== Number(source.selectedOperationId) || !detail?.operationName || !Object.hasOwn(detail, 'pendingQty')) throw saveError('duplicate_check_unavailable', 'Fresh ERP operation detail is incomplete; save was blocked.');
     if (detail.jobCardNumber != null && Number(detail.jobCardNumber) !== Number(source.jobCardNumber)) throw saveError('operation_missing', 'Fresh operation belongs to a different Job Card.');
     if (/closed|cancelled|canceled/i.test(String(detail.jobCardStatus || ''))) throw saveError('job_card_closed', 'The ERP Job Card is closed.');
@@ -90,6 +91,7 @@ export async function assessCanonicalEntry(source, { manualMachineCorrection = f
   ]);
   if (operationDetail) {
     const detail = freshDetail?.body;
+    if (freshDetail?.code !== 200) throw erpError(freshDetail || {}, 'ERP operation detail read');
     if (freshDetail?.code !== 200 || Number(detail?.operationKey || detail?.operationId) !== Number(source.selectedOperationId)
       || !detail?.operationName || !Object.hasOwn(detail, 'pendingQty')) {
       throw saveError('duplicate_check_unavailable', 'Fresh ERP operation detail is incomplete; save was blocked.');

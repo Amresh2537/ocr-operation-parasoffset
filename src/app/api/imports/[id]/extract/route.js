@@ -1,3 +1,5 @@
+import { temporaryFailure, processingOutcome, logProcessing } from '@/lib/processing-outcome.mjs';
+import { automaticExtractionEligible } from '@/lib/auto-extraction.mjs';
 import { randomUUID } from "node:crypto";
 import { acquireExtractionLock, releaseExtractionLock } from "@/lib/auto-extraction.mjs";
 import { persistExtraction } from "@/lib/extraction-store.mjs";
@@ -49,7 +51,7 @@ export async function POST(request, { params }) {
     if (!existingFile) return Response.json({ error: "PDF queue item not found." }, { status: 404 });
     if (jsonOnlySource(existingFile)) return Response.json({ error: "This source PDF uses supplied JSON only. AI extraction, retry and re-extraction are disabled." }, { status: 409 });
     previousStatus = existingFile.status;
-    const allowedStatuses = automatic ? ["QUEUED"] : reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED", "PARTIAL"];
+    const allowedStatuses = automatic ? (automaticExtractionEligible({ ...existingFile, name: existingFile.name }) ? [existingFile.status] : []) : reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED", "PARTIAL"];
     if (!allowedStatuses.includes(previousStatus)) {
       return Response.json({ error: reextract ? "Only an extracted PDF can be re-extracted." : "This PDF is already running or extracted." }, { status: 409 });
     }
@@ -63,10 +65,11 @@ export async function POST(request, { params }) {
     }
     const claimed = await db.collection("files").updateOne(
       { _id: objectId, status: previousStatus },
-      { $set: { status: "EXTRACTING", extractionClaimId: claimId, error: null, extractionMode: "page-checkpoint-v1", extractionRunId: reextract || !existingFile.extractionRunId ? claimId : existingFile.extractionRunId, updatedAt: new Date(), ...(reextract ? { completedPages: [], pageAttempts: 0 } : {}) }, $inc: { attempts: 1 } },
+      { $set: { status: "EXTRACTING", extractionClaimId: claimId, error: null, extractionRetryable: false, extractionMode: "page-checkpoint-v1", extractionRunId: reextract || !existingFile.extractionRunId ? claimId : existingFile.extractionRunId, updatedAt: new Date(), ...(reextract ? { completedPages: [], pageAttempts: 0 } : {}) }, $inc: { attempts: 1 } },
     );
     if (!claimed.modifiedCount) return Response.json({ error: "PDF status changed. Refresh and try again." }, { status: 409 });
     extractionClaimed = true;
+    logProcessing(processingOutcome({ fileName: existingFile.name }, { id: String(objectId), status: 'RUNNING' }, 'ocr', Number(existingFile.attempts || 0) + 1));
     const file = await db.collection("files").findOne({ _id: objectId });
     timer.mark("claim-and-load");
     const buffer = await downloadDrivePdf(file.driveFileId);
@@ -158,6 +161,7 @@ export async function POST(request, { params }) {
         error: result.complete ? null : `Page ${result.page} is incomplete. Valid rows saved. ${result.warnings.join("; ")}`.slice(0, 500), warnings: extractionWarnings,
         documentComplete, printingHeaders, completedPages, totalPages: result.totalPages,
         currentPage: result.page, pageAttempts: result.complete ? 0 : Number(file.pageAttempts || 0) + 1,
+        extractionRetryable: false, automaticRetryAt: null,
         aiProvider: aiConnection.provider, aiModel: aiConnection.model,
         contentHash, ...(result.totalPages === 1 ? { sourceSignature: signature } : {}), extractorVersion: EXTRACTION_VERSION, updatedAt: new Date(),
       },
@@ -171,10 +175,12 @@ export async function POST(request, { params }) {
       : `${stored.replacementCount} production rows ${reextract ? "re-extracted" : "extracted"} from ${file.name}.${protectedMessage}${duplicateCount ? ` ${duplicateCount} already-uploaded row${duplicateCount === 1 ? " was" : "s were"} flagged.` : ""}` });
   } catch (error) {
     timer?.finish();
+    logProcessing(processingOutcome({}, { id: String(objectId || ''), status: 'BLOCKED', reason: error.message, reasonCode: error.reasonCode || 'extraction_failed', retryable: temporaryFailure(error) }, 'ocr'));
     const savedFile = db && objectId && extractionClaimed ? await db.collection("files").findOne({ _id: objectId }).catch(() => null) : null;
     if (db && objectId && extractionClaimed) await db.collection("files").updateOne({ _id: objectId, status: "EXTRACTING", extractionClaimId: claimId }, { $set: {
       status: savedFile?.entryCount ? "PARTIAL" : reextract && previousStatus ? previousStatus : "FAILED",
       error: `${reextract ? "Re-extraction failed: " : ""}${String(error.message || error)}`.slice(0, 500),
+      extractionRetryable: temporaryFailure(error), automaticRetryAt: new Date(Date.now() + Math.min(30000, 2000 * 2 ** Number(savedFile?.pageAttempts || 0))),
       updatedAt: new Date(),
     }, $unset: { extractionClaimId: "" } }).catch(() => {});
     return errorResponse(error);

@@ -43,7 +43,9 @@ import { uniqueErpOptions } from "@/lib/unique-erp-options.mjs";
 import SaveReport from "@/components/SaveReport";
 import LearnedRules from "@/components/LearnedRules";
 import { canRetryExtraction } from "@/lib/extraction-policy";
-import { extractionAttemptKey, nextAutomaticExtraction, queuedExtractionFiles } from "@/lib/auto-extraction.mjs";
+import { driveFolderLink, scannedDriveFolders } from "@/lib/drive-folder-selection.mjs";
+import { extractionStatus } from "@/lib/extraction-status.mjs";
+import { extractionAttemptKey, nextAutomaticExtraction } from "@/lib/auto-extraction.mjs";
 
 const emptySkills = { readingInstructions: "", matchingInstructions: "", machineAliases: "", operationAliases: "" };
 const initial = { configured: {}, skills: emptySkills, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, duplicate: 0, failed: 0 } };
@@ -141,6 +143,7 @@ export default function Dashboard({ session }) {
   const [issueDialog, setIssueDialog] = useState(null);
   const [annotationDraft, setAnnotationDraft] = useState({});
   const [driveLink, setDriveLink] = useState("");
+  const [documentDriveLink, setDocumentDriveLink] = useState(null);
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState("");
   const [queueLoading, setQueueLoading] = useState(true);
@@ -479,6 +482,12 @@ export default function Dashboard({ session }) {
     run("/api/drive/scan", { timeoutMs: 30_000, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ driveLink }) }).catch(() => {});
   }
 
+  function fetchNewPdfs() {
+    const folder = driveFolderLink(documentFetchLink);
+    if (!folder) return setMessage("Enter a valid Google Drive folder link to fetch new PDFs.");
+    run("/api/drive/scan", { timeoutMs: 120_000, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ driveLink: folder }) }).catch(() => {});
+  }
+
   function processNext() {
     const next = data.files.find((file) => file.status === "QUEUED" && !jsonOnlySource(file));
     if (!next) return setMessage("No queued PDF is available for extraction.");
@@ -702,7 +711,10 @@ export default function Dashboard({ session }) {
       const result = await run("/api/entries/bulk-review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, reviewNote: bulkReviewNote.trim() }) });
       setSelectedBulkIds([]);
       const skipped = result.results?.filter((item) => item.status === "SKIPPED") || [];
-      if (skipped.length) setMessage(`${result.message} First skipped row: ${skipped[0].reason}`);
+      if (skipped.length) {
+        setSaveResults(latestSaveResults(skipped));
+        setMessage(`${result.message} ${skipped.length} documents need review; see each result below.`);
+      }
     } catch { /* run shows the request error */ }
   }
 
@@ -726,6 +738,7 @@ export default function Dashboard({ session }) {
   }
 
   const configured = data.configured || {};
+  const extractionBanner = extractionStatus(data.files, { activeFile: automaticFile, error: extractionError, configured });
   const extractionActive = Boolean(automaticFile || data.files.some(file => file.status === "EXTRACTING"));
   const displayedSkills = skillsDraft || data.skills || emptySkills;
   const maxExtractionAttempts = Number(configured.maxExtractionAttempts) || 3;
@@ -794,6 +807,8 @@ export default function Dashboard({ session }) {
     jobCards: new Set(filteredEntries.map(effectiveJobCard).filter(Boolean).map(String)).size,
     lowConfidence: filteredEntries.filter((entry) => (Number(entry.extractionConfidence) || 0) < 75).length,
   };
+  const driveFolders = scannedDriveFolders(data.files);
+  const documentFetchLink = documentDriveLink ?? driveFolderLink(driveLink) ?? driveFolders[0] ?? "";
   const selectedQueueFile = data.files.find((file) => file.id === selectedFileId) || data.files[0] || null;
   const selectedQueueEntries = selectedQueueFile
     ? data.entries.filter((entry) => entry.fileId === selectedQueueFile.id)
@@ -855,10 +870,13 @@ export default function Dashboard({ session }) {
 
       <div className="workspace-shell">
       <main className="main">
-        {automaticFile || data.files.some(file => file.status === "EXTRACTING") || queuedExtractionFiles(data.files).length || data.stats.partial || extractionError ? <div className="extraction-progress" role="status" aria-live="polite">
-          <span className={`extraction-progress-dot ${automaticFile || data.stats.extracting ? "running" : ""}`} aria-hidden="true" />
-          <div><strong>{automaticFile || data.stats.extracting ? "Extraction in progress" : extractionError || data.stats.partial ? "Partial extraction — saved rows available" : "Automatic extraction queue"}</strong><span>{(data.files.find(file => file.status === "EXTRACTING") || automaticFile)?.name || (extractionError ? extractionError : data.stats.partial ? "Resume unfinished pages from Documents; extracted rows are preserved" : configured.openai && (configured.driveAuth || configured.googleConnected) ? "Waiting to start automatically" : "Connect AI and Google Drive to start")}</span></div>
-          <small>{(data.files.find(file => file.status === "EXTRACTING") || automaticFile)?.totalPages ? `${(data.files.find(file => file.status === "EXTRACTING") || automaticFile).completedPages?.length || 0}/${(data.files.find(file => file.status === "EXTRACTING") || automaticFile).totalPages} pages saved · ` : ""}{queuedExtractionFiles(data.files).filter(file => file.id !== automaticFile?.id).length} waiting · {data.stats.extracted} extracted</small>
+        {activeView === "queue" && extractionBanner.visible ? <div className="extraction-progress" role="status" aria-live="polite">
+          <span className={`extraction-progress-dot ${extractionBanner.running ? "running" : ""}`} aria-hidden="true" />
+          <div><strong>{extractionBanner.title}</strong><span>{extractionBanner.detail}</span>
+            {extractionBanner.attention.length ? <ul>{extractionBanner.attention.map(file => <li key={file.id || file.name}><strong>{file.name}</strong> · {file.status} · {file.rows} saved rows{file.totalPages && file.completedPages != null ? ` · ${file.completedPages}/${file.totalPages} pages complete` : ''}. {file.error} {file.action}</li>)}</ul> : null}
+            {extractionBanner.attention.length ? <a href={pdfViewPaths.queue}>Open Documents</a> : null}
+          </div>
+          <small>{extractionBanner.waiting} waiting · {extractionBanner.extracted} extracted · {extractionBanner.attention.length} need attention</small>
         </div> : null}
         <WorkflowFeedback activity={activity} queueLoading={queueLoading} progress={bulkProgress} />
         <div className="write-mode-header" aria-label="Current PDF ERP write mode"><span>PDF save mode</span><strong className={`write-mode-badge ${liveModeEnabled(configured.pdfWriteMode) ? 'live' : 'off'}`}>{writeModeBadge(configured.pdfWriteMode).label}</strong><small>{writeModeBadge(configured.pdfWriteMode).description}</small></div>
@@ -914,7 +932,8 @@ export default function Dashboard({ session }) {
           </form>
         </section> : null}
 
-        {activeView === "queue" ? <section className="card queue-card view-panel"><div className="card-head"><div><p className="section-kicker">Extraction</p><h2>PDF processing queue</h2><p>Select a document to inspect its data and available actions.</p></div><div className="toolbar"><button className="btn secondary" disabled={busy} onClick={() => refresh().catch((error) => setMessage(error.message))}>Refresh</button><button className="btn" disabled={busy || extractionActive || !configured.erpLoggedIn || !configured.mongodb || !configured.openai || !data.files.some(file => file.status === "QUEUED" && !jsonOnlySource(file))} onClick={processNext}>Process next</button></div></div>
+        {activeView === "queue" ? <section className="card queue-card view-panel"><div className="card-head"><div><p className="section-kicker">Extraction</p><h2>PDF processing queue</h2><p>Select a document to inspect its data and available actions.</p></div><div className="toolbar"><button className="btn" type="button" disabled={busy || !configured.erpLoggedIn || !configured.mongodb || !(configured.googleConnected || configured.driveAuth) || !driveFolderLink(documentFetchLink)} onClick={fetchNewPdfs}>{activity === "Fetching new PDFs…" ? "Fetching…" : "Fetch new PDFs"}</button><button className="btn secondary" disabled={busy} onClick={() => refresh().catch((error) => setMessage(error.message))}>Refresh</button><button className="btn" disabled={busy || extractionActive || !configured.erpLoggedIn || !configured.mongodb || !configured.openai || !data.files.some(file => file.status === "QUEUED" && !jsonOnlySource(file))} onClick={processNext}>Process next</button></div></div>
+            <div className="source-form"><label className="label" htmlFor="documentsDriveFolder">Drive folder to fetch from</label><input id="documentsDriveFolder" className="input" type="url" list="documentsDriveFolders" value={documentFetchLink} onChange={event => setDocumentDriveLink(event.target.value)} placeholder="Paste your Google Drive folder link" disabled={busy || !configured.erpLoggedIn} /><datalist id="documentsDriveFolders">{driveFolders.map(link => <option key={link} value={link} />)}</datalist><p className="help">Fetch new PDFs scans this folder and adds new files to Documents. Existing files are preserved. Subfolders are excluded.</p></div>
             <div className="stats"><div className="stat"><span>Queued</span><b>{data.stats.queued}</b></div><div className="stat"><span>Running</span><b>{data.stats.extracting}</b></div><div className="stat"><span>Extracted</span><b>{data.stats.extracted}</b></div><div className="stat"><span>Duplicate</span><b>{data.stats.duplicate || 0}</b></div><div className="stat"><span>Partial</span><b>{data.stats.partial || 0}</b></div><div className="stat"><span>Failed</span><b>{data.stats.failed}</b></div></div>
             {data.files.length ? <div className="queue-workspace">
               <aside className="queue-master" aria-label="PDF files"><div className="queue-master-head"><span>Source PDFs</span><b>{data.files.length}</b></div><div className="queue-file-list">{data.files.map((file) => <button type="button" key={file.id} className={`queue-file ${selectedQueueFile?.id === file.id ? "active" : ""}`} onClick={() => setSelectedFileId(file.id)}><span className="queue-file-icon">PDF</span><span className="queue-file-copy"><strong>{file.name}</strong><small>{file.entryCount ?? 0} rows{file.totalPages ? ` · ${file.completedPages?.length || 0}/${file.totalPages} pages` : ""} · {file.status.toLowerCase().replaceAll("_", " ")}</small></span><span className={`queue-status-dot ${file.status}`} /></button>)}</div></aside>
@@ -949,7 +968,7 @@ export default function Dashboard({ session }) {
               {filtersActive ? <button type="button" className="btn secondary compact-btn" onClick={clearFilters}>Clear all filters</button> : null}
             </div>
           </div>
-          {saveResults.some(result => !["SAVED", "ALREADY_SAVED"].includes(result.status)) ? <details className="save-activity"><summary>Recent save activity · {saveResults.length} rows</summary><ul className="save-result-list">{saveResults.filter(result => !["SAVED", "ALREADY_SAVED"].includes(result.status)).slice(0, 8).map(result => { const row = data.entries.find(entry => entry.id === result.id); const status = row ? mappingWorkflow(row) : null; return <li className="save-result-item" key={result.id}><div className="save-result-content"><strong>{row?.fileName || result.id} · Page {row?.page || '?'}</strong><p>{status?.detail || result.reason || result.message}</p></div><span className={`save-result-status ${status?.key || result.status.toLowerCase()}`}>{status?.label || result.status.replaceAll('_', ' ')}</span></li>; })}</ul></details> : null}
+          {saveResults.some(result => !["SAVED", "ALREADY_SAVED"].includes(result.status)) ? <details className="save-activity"><summary>Recent save activity · {saveResults.length} rows</summary><ul className="save-result-list">{saveResults.filter(result => !["SAVED", "ALREADY_SAVED"].includes(result.status)).map(result => { const row = data.entries.find(entry => entry.id === result.id); const status = row ? mappingWorkflow(row) : null; return <li className="save-result-item" key={result.id}><div className="save-result-content"><strong>{row?.fileName || result.fileName || result.id} · Page {row?.page || result.page || '?'}</strong><p>{result.reason || result.message || status?.detail}{result.stage ? ` · ${result.stage}` : ''}{result.reasonCode ? ` (${result.reasonCode})` : ''}{result.recommendedAction ? ` — ${result.recommendedAction}` : ''}</p></div><span className={`save-result-status ${status?.key || result.status.toLowerCase()}`}>{status?.label || result.status.replaceAll('_', ' ')}</span></li>; })}</ul></details> : null}
           <details className="workflow-bulk"><summary>Bulk actions · {selectedBulkIds.length} selected</summary><div className="bulk-workflow"><div><strong>Bulk review</strong><small>Select high-confidence ready rows, inspect each source PDF, then approve with one note.</small></div><button className="btn secondary compact-btn" type="button" disabled={busy} onClick={() => setSelectedBulkIds(filteredEntries.filter((entry) => !bulkReviewEligibility(entry)).slice(0, 20).map((entry) => entry.id))}>Select ready rows</button><input className="input" value={bulkReviewNote} onChange={(event) => setBulkReviewNote(event.target.value)} placeholder="Source verification note (8+ characters)" aria-label="Bulk source verification note" /><button className="btn compact-btn" type="button" disabled={busy || !selectedBulkIds.length || bulkReviewNote.trim().length < 8} onClick={approveSelectedRows}>Approve selected ({selectedBulkIds.length})</button><button className="btn secondary compact-btn" type="button" disabled={busy || !configured.erpLoggedIn || !liveModeEnabled(configured.pdfWriteMode) || !entryStats.matched} onClick={saveAllApproved}>Save all approved ({entryStats.matched})</button><span className="bulk-mode">{writeModeBadge(configured.pdfWriteMode).label} MODE</span></div></details>
           {filteredEntries.length ? <div className="mapping-list">
             <div className="mapping-columns" aria-hidden="true"><span /><span>Extracted row</span><span>Status & next step</span><span>History</span><span>Actions</span></div>

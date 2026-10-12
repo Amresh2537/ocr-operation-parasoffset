@@ -46,8 +46,8 @@ test('interrupted durable ERP intent is Needs Verify and never resent; confirmed
   Object.assign(x.state.entries[0], { attemptId: 'durable-intent', status: 'SENDING' });
   Object.assign(x.state.entries[1], { attemptId: 'verified-intent', status: 'SAVED', completionId: 77 });
   await createSaveQueue(x.dependencies).drain();
-  assert.equal(x.calls.length, 0); assert.equal(x.state.entries[0].status, 'VERIFICATION_REQUIRED');
-  assert.deepEqual(x.state.production_save_queue.map(row => row.status), ['VERIFICATION_REQUIRED', 'SAVED', 'BLOCKED']);
+  assert.equal(x.calls.length, 1); assert.equal(x.calls[0], x.ids[2]); assert.equal(x.state.entries[0].status, 'VERIFICATION_REQUIRED');
+  assert.deepEqual(x.state.production_save_queue.map(row => row.status), ['VERIFICATION_REQUIRED', 'SAVED', 'VERIFICATION_REQUIRED']);
   assert.equal(x.state.entries[1].completionId, 77);
 });
 test('changed approval is blocked before write; new warning challenge is persisted and can be requeued explicitly', async () => {
@@ -95,4 +95,43 @@ test('a crash between durable queue outcome and row mirror repairs only the acti
   Object.assign(x.state.production_save_queue[0], { status: 'SAVED', result: { id: x.ids[0], status: 'SAVED', completionId: 77 }, finishedAt: new Date() });
   await createSaveQueue(x.dependencies).drain();
   assert.equal(x.calls.length, 0); assert.equal(x.state.entries[0].saveQueue.status, 'SAVED');
+});
+
+test('temporary pre-write failure retries twice at most and preserves document-level outcomes', async () => {
+  const x = setup(2); let firstCalls = 0;
+  x.dependencies.save = async id => {
+    if (id === x.ids[0] && ++firstCalls < 3) throw Object.assign(new Error('ERP read unavailable'), { httpCode: 503, reasonCode: 'erp_request_failed' });
+    return { status: 'SAVED', completionId: 99 };
+  };
+  await x.queue.enqueue(x.ids); await createSaveQueue(x.dependencies).drain();
+  const snapshot = await x.queue.snapshot();
+  assert.equal(snapshot.active, 0); assert.equal(snapshot.summary.successful, 2); assert.equal(snapshot.summary.retried, 1);
+  const retried = snapshot.results.find(row => row.id === x.ids[0]);
+  assert.equal(retried.attempts, 3); assert.equal(retried.stage, 'save');
+});
+
+test('exhausted transient failure does not stop other documents; uncertain POST never retries', async () => {
+  const x = setup(3); const counts = new Map();
+  x.dependencies.save = async id => {
+    counts.set(id, (counts.get(id) || 0) + 1);
+    if (id === x.ids[0]) throw Object.assign(new Error('Read timeout'), { retryable: true });
+    if (id === x.ids[1]) { x.state.entries[1].attemptId = 'durable-post'; throw Object.assign(new Error('Post timeout'), { retryable: true }); }
+    return { status: 'SAVED', completionId: 88 };
+  };
+  await x.queue.enqueue(x.ids); await createSaveQueue(x.dependencies).drain();
+  assert.equal(counts.get(x.ids[0]), 3); assert.equal(counts.get(x.ids[1]), 1); assert.equal(counts.get(x.ids[2]), 1);
+  const snapshot = await x.queue.snapshot();
+  assert.equal(snapshot.results.find(row => row.id === x.ids[1]).reason, 'Post timeout');
+  assert.equal(snapshot.results.find(row => row.id === x.ids[1]).status, 'VERIFICATION_REQUIRED');
+});
+
+test('one queue insert database failure returns its ID and allows remaining documents to enqueue', async () => {
+  const x = setup(3); const collection = x.db.collection.bind(x.db); let inserts = 0;
+  x.db.collection = name => { const target = collection(name); if (name === 'production_save_queue') {
+    const insert = target.insertOne;
+    target.insertOne = async document => { if (++inserts === 2) throw new Error('Database insert failed'); return insert(document); };
+  } return target; };
+  const result = await createSaveQueue(x.dependencies).enqueue(x.ids);
+  assert.equal(result.queued, 2); assert.equal(result.results[1].id, x.ids[1]);
+  assert.equal(result.results[1].reason, 'Database insert failed'); assert.equal(result.results[1].stage, 'queue');
 });

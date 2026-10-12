@@ -1,12 +1,27 @@
+import { automaticSourceIssues } from './automatic-source.mjs';
+import { processingOutcome, processingSummary } from './processing-outcome.mjs';
+import { ObjectId } from 'mongodb';
+import { completionProjection } from './completed-work.mjs';
 import { completedSummary, isCompletedWork, needsWork, resolveCompletedRows } from "./completed-work.mjs";
 import { rejectionReason } from './erp-rejection.mjs';
 import { createHash } from 'node:crypto';
 import { groupReviewKey, groupReviewBlock, groupReviewSnapshot, groupConfirmationValid } from './group-review.mjs';
 import { saveBlock } from './save-eligibility.mjs';
 
-export const groupListProjection = Object.fromEntries(['_id', 'fileId', 'fileName', 'jobNumber', 'jobName', 'jobCardNumber', 'quantity', 'status', 'reviewed', 'groupConfirmation.reviewer', 'autoReadiness.suggestedJobCardNumber', 'saveQueue.status', 'groupReviewHolds.code', 'duplicateBlockedReason', 'selectedOperationId', 'workDate', 'shift', 'completionId', 'existingCompletion', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'savedAt', 'attemptId', 'sourceRow', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
+export const groupListProjection = Object.fromEntries(['_id', 'fileId', 'fileName', 'jobNumber', 'jobName', 'page', 'jobCardNumber', 'quantity', 'status', 'reviewed', 'groupConfirmation.reviewer', 'autoReadiness.suggestedJobCardNumber', 'saveQueue.status', 'groupReviewHolds.code', 'duplicateBlockedReason', 'selectedOperationId', 'workDate', 'shift', 'completionId', 'existingCompletion', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'savedAt', 'attemptId', 'sourceRow', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
 export function erpGroupKey(row) {
   return groupReviewKey(row) || JSON.stringify([String(row.fileId || row.fileName || ''), ['individual'], null]);
+}
+export async function loadGroupRows(db, key) {
+  const parsed = JSON.parse(key);
+  if (!Array.isArray(parsed) || typeof parsed[0] !== 'string') throw new Error('Invalid group key.');
+  const file = parsed[0];
+  const query = file ? { $or: [{ fileName: file }, { fileId: file }, ...(ObjectId.isValid(file) ? [{ fileId: new ObjectId(file) }] : [])] } : {};
+  const [local, known] = await Promise.all([
+    db.collection('entries').find(query).toArray(),
+    db.collection('entries').find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] } }, { projection: completionProjection }).toArray(),
+  ]);
+  return resolveCompletedRows(local, known).filter(row => erpGroupKey(row) === key && !['REJECTED', 'SUPERSEDED'].includes(row.status));
 }
 const active = row => ['QUEUED', 'RUNNING'].includes(row.saveQueue?.status) || row.status === 'SENDING';
 const saved = isCompletedWork;
@@ -22,6 +37,7 @@ export function erpGroupList(rows) {
   }
   return [...groups].map(([key, items]) => ({
     key, fileName: items[0].fileName || '', jobCardNumber: Number(items[0].jobCardNumber || items[0].autoReadiness?.suggestedJobCardNumber) || null,
+    sourceJobLabel: Number(items[0].jobNumber) > 0 ? `PDF Job ${Number(items[0].jobNumber)}` : items[0].jobName ? `PDF job: ${items[0].jobName}` : 'PDF identity missing',
     individual: groupReviewKey(items[0]) === null, total: items.length,
     pending: items.filter(needsWork).length, saved: items.filter(saved).length, completed: completedSummary(items),
     status: items.some(active) ? 'Saving' : items.every(saved) ? 'Saved' : items.some(hasIssue) ? 'Has issues' : items.some(row => row.status === 'PENDING_REVIEW' || !row.reviewed) ? 'Needs decision' : 'Confirmed',
@@ -31,17 +47,19 @@ export const groupReviewToken = row => `sha256:${createHash('sha256').update(gro
 export function groupRowView(row) {
   const rejection = row.status === 'ERP_REJECTED' ? rejectionReason(row.submissionError?.reasonCode, row.submissionError?.validatorReason) : null;
   const approvalBlock = row.status === 'MATCHED' && row.reviewed ? saveBlock(row) : null;
-  const reason = rejection?.message || groupReviewBlock(row) || row.saveQueue?.result?.reason || row.saveQueue?.result?.message || row.duplicateBlockedReason || row.error || row.groupReviewHolds?.map(hold => hold.reason).join(' · ') || approvalBlock?.reason || '';
+  const reason = rejection?.message || groupReviewBlock(row) || row.saveQueue?.result?.reason || row.saveQueue?.result?.message || row.duplicateBlockedReason || row.error || row.groupReviewHolds?.map(hold => hold.reason).join(' · ') || row.automaticProcessing?.reason || approvalBlock?.reason || '';
   const fields = ['fileName', 'page', 'sourceRow', 'jobNumber', 'jobName', 'clientName', 'jobCardNumber', 'jobCardKey', 'selectedOperationId', 'actualMachineId', 'quantity', 'workDate', 'shift', 'status', 'reviewed', 'processType', 'sourceMachineName'];
   return { ...Object.fromEntries(fields.map(field => [field, row[field] ?? null])), id: String(row._id),
     autoReadiness: row.autoReadiness ? Object.fromEntries(['suggestedJobCardNumber', 'suggestedJobCardKey', 'suggestedOperationId', 'suggestedMachineId'].map(field => [field, row.autoReadiness[field]])) : {},
     reviewSnapshot: groupReviewToken(row), groupMappingConfirmed: mappingConfirmed(row),
     queueStatus: row.saveQueue?.status || null, completionId: row.completionId || null,
+    automaticIssues: row.status === 'PENDING_REVIEW' && !row.reviewed ? automaticSourceIssues(row) : [],
+    extractionConfidence: row.extractionConfidence ?? null, documentComplete: row.documentComplete ?? null,
     rejectionAttemptId: rejection ? row.attemptId : null, rejectionCode: rejection?.code || null, issue: reason, submitEligible: !groupReviewBlock(row) && mappingConfirmed(row) && !saveBlock(row),
   };
 }
 export async function enqueueConfirmedGroup({ db, queue, key }) {
-  const rows = resolveCompletedRows(await db.collection('entries').find({}).toArray()).filter(row => erpGroupKey(row) === key && !['REJECTED', 'SUPERSEDED'].includes(row.status));
+  const rows = await loadGroupRows(db, key);
   if (!rows.length) throw new Error('Group not found. Refresh the group list.');
   const eligible = [], excluded = [];
   for (const row of rows) {
@@ -54,5 +72,7 @@ export async function enqueueConfirmedGroup({ db, queue, key }) {
     else eligible.push(id);
   }
   const result = eligible.length ? await queue.enqueue(eligible, { directSave: false }) : { queued: 0, results: [] };
-  return { ...result, results: [...result.results, ...excluded], total: rows.length, blocked: excluded.filter(row => row.status === 'BLOCKED').length };
+  const byId = new Map(rows.map(row => [String(row._id), row]));
+  const outcomes = [...result.results, ...excluded].map(result => processingOutcome(byId.get(result.id), result, 'save'));
+  return { ...result, results: outcomes, summary: processingSummary(outcomes), total: rows.length, blocked: excluded.filter(row => row.status === 'BLOCKED').length };
 }

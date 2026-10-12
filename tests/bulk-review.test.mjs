@@ -32,3 +32,12 @@ test("bulk review cannot bypass row JSON warning confirmation", () => {
   assert.match(bulkReviewEligibility({ ...ready, uncertainties: ['Job name unclear'] }), /individual reviewer confirmation/);
   assert.equal(bulkReviewEligibility({ ...ready, documentWarnings: ['Header unclear'] }), null);
 });
+
+import { applyProductionPolicy } from '../src/lib/production-policy.mjs';
+
+test('bulk preparation preserves Night header and business context like individual review', () => {
+  const entry = { ...ready, rawHeaderText: 'Machine register Night', sourceGroup: 'printing', sourceParty: 'CBS', sourceOperationMissing: false, dateNeedsConfirmation: true };
+  const source = bulkReviewSource(entry);
+  assert.equal(applyProductionPolicy(source).shift, 'Night');
+  for (const field of ['rawHeaderText', 'sourceGroup', 'sourceParty', 'sourceOperationMissing', 'dateNeedsConfirmation']) assert.equal(source[field], entry[field]);
+});

@@ -111,13 +111,13 @@ export async function discoverJobCards(source, request) {
   const responses=[];
   // All searches deliberately omit FY/status constraints: preserve old and closed cards.
   for (let i=0;i<terms.length;i+=4) responses.push(...await Promise.all(terms.slice(i,i+4).map(term=>request(`/api/job-cards?${new URLSearchParams({search:term})}`))));
-  for (const result of responses) if (result.code!==200 || !Array.isArray(result.body)) throw new Error(`ERP Job Card read failed (HTTP ${result.code}).`);
+  for (const result of responses) if (result.code!==200 || !Array.isArray(result.body)) throw Object.assign(new Error(`ERP Job Card read failed (HTTP ${result.code}).`), { reasonCode: 'erp_lookup_failed', httpCode: result.code });
   let cards = uniqueJobCards(responses.flatMap(result=>result.body));
   // Some ERP search endpoints do not index nested titles / PO / item references.
   // Index the unfiltered inventory locally when search misses a strong name match.
   if (!cards.some(card=>candidateMatch(card,source).score>=.75)) {
     const inventory = await request('/api/job-cards');
-    if (inventory.code!==200 || !Array.isArray(inventory.body)) throw new Error(`ERP candidate inventory could not be verified (HTTP ${inventory.code}). Try manual search.`);
+    if (inventory.code!==200 || !Array.isArray(inventory.body)) throw Object.assign(new Error(`ERP candidate inventory could not be verified (HTTP ${inventory.code}). Try manual search.`), { reasonCode: 'erp_lookup_failed', httpCode: inventory.code });
     cards = uniqueJobCards([...cards.map(card=>card.raw),...inventory.body]);
   }
   return {...rankJobCandidates(cards,source),terms};

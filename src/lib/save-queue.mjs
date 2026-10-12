@@ -1,4 +1,6 @@
 import { isAlreadySaved, resolveCompletedRows, completionProjection } from "./completed-work.mjs";
+import { processingOutcome, processingSummary, temporaryFailure, logProcessing } from './processing-outcome.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { ObjectId } from 'mongodb';
 import { saveBlock, saveFailure } from './save-eligibility.mjs';
@@ -14,6 +16,9 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
   const entries = db.collection('entries');
   const user = String(actor);
   async function finish(job, result) {
+    const source = job.source || await entries.findOne({ _id: new ObjectId(job.entryId) });
+    result = processingOutcome(source, result, 'save', job.attempts || 1);
+    logProcessing(result);
     const finishedAt = now();
     // Persist queue outcome before its row mirror; recovery repairs the mirror.
     await jobs.updateOne({ _id: job._id, status: { $in: ['PREPARING', 'QUEUED', 'RUNNING'] } }, { $set: { status: result.status, result, finishedAt } });
@@ -24,29 +29,35 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
       const batchId = randomUUID();
       const results = [];
       for (const id of ids) {
-        const row = await entries.findOne({ _id: new ObjectId(id) });
-        const blocked = saveBlock(row);
-        if (blocked) {
-          await recordSkipped(id, blocked);
-          results.push({ id, status: 'SKIPPED', ...blocked });
-          continue;
+        let row;
+        try {
+          row = await entries.findOne({ _id: new ObjectId(id) });
+          const blocked = saveBlock(row);
+          if (blocked) {
+            await recordSkipped(id, blocked);
+            results.push(processingOutcome(row, { id, status: 'SKIPPED', ...blocked }, 'validation'));
+            continue;
+          }
+          const job = { _id: randomUUID(), batchId, entryId: id, actor: user, operationKey: operationLockKey(row), fingerprint: validationFingerprint(row), status: 'PREPARING', source: { fileName: row.fileName, fileId: row.fileId, page: row.page, sourceRow: row.sourceRow }, options, createdAt: now() };
+          await jobs.insertOne(job);
+          const claimed = await entries.updateOne({ _id: row._id, status: 'MATCHED', updatedAt: row.updatedAt, attemptId: { $exists: false }, 'saveQueue.status': { $nin: ['QUEUED', 'RUNNING'] } }, {
+            $set: { saveQueue: { jobId: job._id, batchId, status: 'QUEUED', queuedAt: job.createdAt, actor: user } },
+          });
+          if (!claimed.modifiedCount) {
+            const result = { id, status: 'SKIPPED', reasonCode: 'queue_state_changed', reason: 'Row changed or was queued by another request. Refresh before saving.' };
+            await finish(job, result);
+            await recordSkipped(id, result);
+            results.push(result);
+            continue;
+          }
+          await jobs.updateOne({ _id: job._id, status: 'PREPARING' }, { $set: { status: 'QUEUED' } });
+          results.push(processingOutcome(row, { id, jobId: job._id, status: 'QUEUED' }, 'queue'));
+        } catch (error) {
+          const result = processingOutcome(row, { id, status: 'BLOCKED', ...saveFailure(error), retryable: temporaryFailure(error) }, 'queue');
+          results.push(result); logProcessing(result);
         }
-        const job = { _id: randomUUID(), batchId, entryId: id, actor: user, operationKey: operationLockKey(row), fingerprint: validationFingerprint(row), status: 'PREPARING', options, createdAt: now() };
-        await jobs.insertOne(job);
-        const claimed = await entries.updateOne({ _id: row._id, status: 'MATCHED', updatedAt: row.updatedAt, attemptId: { $exists: false }, 'saveQueue.status': { $nin: ['QUEUED', 'RUNNING'] } }, {
-          $set: { saveQueue: { jobId: job._id, batchId, status: 'QUEUED', queuedAt: job.createdAt, actor: user } },
-        });
-        if (!claimed.modifiedCount) {
-          const result = { id, status: 'SKIPPED', reasonCode: 'queue_state_changed', reason: 'Row changed or was queued by another request. Refresh before saving.' };
-          await finish(job, result);
-          await recordSkipped(id, result);
-          results.push(result);
-          continue;
-        }
-        await jobs.updateOne({ _id: job._id, status: 'PREPARING' }, { $set: { status: 'QUEUED' } });
-        results.push({ id, jobId: job._id, status: 'QUEUED' });
       }
-      return { batchId, queued: results.filter(row => row.status === 'QUEUED').length, results, message: 'Save queue recorded. You can continue reviewing the next row.' };
+      return { batchId, summary: processingSummary(results), queued: results.filter(row => row.status === 'QUEUED').length, results, message: 'Save queue recorded. You can continue reviewing the next row.' };
     },
     async recover() {
       const rows = await jobs.find({ actor: user, status: { $in: ['PREPARING', 'RUNNING'] } }).toArray();
@@ -64,8 +75,12 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
           await db.collection('production_save_attempts').updateMany({ sourceEntryId: job.entryId, outcome: { $in: ['REQUESTED', 'SENDING'] } }, { $set: { outcome: 'VERIFICATION_REQUIRED', reasonCode: 'needs_verification', finishedAt: now(), timingStatus: 'unverified: worker interrupted' } });
         } else if (row?.saveQueue?.jobId === job._id && job.status === 'PREPARING') {
           await jobs.updateOne({ _id: job._id, status: 'PREPARING' }, { $set: { status: 'QUEUED' } });
+        } else if (row?.saveQueue?.jobId === job._id && validationFingerprint(row) === job.fingerprint
+          && !saveBlock(row, { queueJobId: job._id }) && !job.options?.warningConfirmationToken && !job.options?.overQuantityOverride) {
+          const resumed = await jobs.updateOne({ _id: job._id, status: 'RUNNING', leaseUntil: job.leaseUntil }, { $set: { status: 'QUEUED', recoveredAt: now() } });
+          if (resumed.modifiedCount) await entries.updateOne({ _id: row._id, 'saveQueue.jobId': job._id }, { $set: { 'saveQueue.status': 'QUEUED' } });
         } else {
-          // Even before a write, require an explicit new save after interruption.
+          // Changed approvals and expired override challenges require a new decision.
           await finish(job, { id: job.entryId, status: 'BLOCKED', reasonCode: 'worker_interrupted', reason: 'Save worker interrupted before durable ERP intent. Recheck and save again.' });
         }
       }
@@ -94,7 +109,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
       const namedRows = await resolveNames(sourceRows);
       const knownSaved = await entries.find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] } }, { projection: completionProjection }).toArray();
       const entryStates = resolveCompletedRows(namedRows, knownSaved).map(row => ({ id: String(row._id), status: row.status, saveQueue: row.saveQueue, savedAt: row.savedAt, savedBy: row.savedBy, savedByDisplayName: row.savedByDisplayName, savedByNameStatus: row.savedByNameStatus, completionId: row.completionId, existingCompletion: row.existingCompletion, duplicateBlockedReason: row.duplicateBlockedReason, overQuantity: row.overQuantity, error: row.error, duplicateBlockedReason: row.duplicateBlockedReason }));
-      return { active: rows.filter(job => queueActive(job.status)).length, batches: [...batches.values()], entries: entryStates, results: rows.map(job => ({ id: job.entryId, jobId: job._id, batchId: job.batchId, status: job.status, ...(job.result || {}) })) };
+      return { active: rows.filter(job => queueActive(job.status)).length, batches: [...batches.values()], entries: entryStates, summary: processingSummary(rows.map(job => ({ status: job.status, retried: job.attempts > 1 }))), results: rows.map(job => ({ id: job.entryId, jobId: job._id, batchId: job.batchId, status: job.status, attempts: job.attempts || 0, retried: job.attempts > 1, ...(job.result || {}) })) };
     },
     async drain() {
       await this.recover();
@@ -106,7 +121,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
         try {
           const deferredOperations = new Set();
           while (now() - started < 240000) {
-            const job = await jobs.findOneAndUpdate({ actor: user, status: 'QUEUED', operationKey: { $nin: [...deferredOperations] } }, { $set: { status: 'RUNNING', startedAt: now(), leaseUntil: new Date(now().getTime() + SAVE_LEASE_MS) } }, { sort: { createdAt: 1 }, returnDocument: 'after' });
+            const job = await jobs.findOneAndUpdate({ actor: user, status: 'QUEUED', operationKey: { $nin: [...deferredOperations] } }, { $set: { status: 'RUNNING', startedAt: now(), leaseUntil: new Date(now().getTime() + SAVE_LEASE_MS) }, $inc: { attempts: 1 } }, { sort: { createdAt: 1 }, returnDocument: 'after' });
             if (!job) break;
             await entries.updateOne({ _id: new ObjectId(job.entryId), 'saveQueue.jobId': job._id }, { $set: { 'saveQueue.status': 'RUNNING' } });
             let result;
@@ -119,15 +134,23 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
             } catch (error) {
               if (error.reasonCode === 'operation_busy') {
                 deferredOperations.add(job.operationKey);
-                await jobs.updateOne({ _id: job._id, status: 'RUNNING' }, { $set: { status: 'QUEUED' } });
+                await jobs.updateOne({ _id: job._id, status: 'RUNNING' }, { $set: { status: 'QUEUED' }, $inc: { attempts: -1 } });
                 await entries.updateOne({ _id: new ObjectId(job.entryId), 'saveQueue.jobId': job._id }, { $set: { 'saveQueue.status': 'QUEUED' } });
                 continue;
               }
               if (!executed) await recordSkipped(job.entryId, saveFailure(error));
               const durable = await entries.findOne({ _id: new ObjectId(job.entryId) });
               if (durable?.status === 'SAVED' && durable.completionId) result = { id: job.entryId, status: 'SAVED', completionId: durable.completionId, message: 'ERP readback verified; audit follow-up required.' };
-              else if (durable?.attemptId) result = { id: job.entryId, status: 'VERIFICATION_REQUIRED', reasonCode: 'needs_verification', message: 'Needs Verify: durable write intent exists; automatic resend blocked.' };
-              else result = { id: job.entryId, status: error.requiresConfirmation ? 'CONFIRMATION_REQUIRED' : 'BLOCKED', ...saveFailure(error) };
+              else if (durable?.attemptId) result = { id: job.entryId, status: 'VERIFICATION_REQUIRED', ...saveFailure(error), reasonCode: 'needs_verification', message: 'Needs Verify: durable write intent exists; automatic resend blocked.' };
+              else if (durable && durable.status === 'MATCHED' && !error.requiresConfirmation && temporaryFailure(error)
+                && job.attempts < 3 && validationFingerprint(durable) === job.fingerprint
+                && !job.options?.warningConfirmationToken && !job.options?.overQuantityOverride) {
+                logProcessing(processingOutcome(durable, { id: job.entryId, status: 'QUEUED', ...saveFailure(error), retryable: true }, 'save', job.attempts));
+                await delay(200 * 2 ** (job.attempts - 1));
+                await jobs.updateOne({ _id: job._id, status: 'RUNNING' }, { $set: { status: 'QUEUED', lastRetryCode: error.reasonCode || 'temporary_failure' } });
+                await entries.updateOne({ _id: durable._id, 'saveQueue.jobId': job._id }, { $set: { 'saveQueue.status': 'QUEUED' } });
+                continue;
+              } else result = { id: job.entryId, status: error.requiresConfirmation ? 'CONFIRMATION_REQUIRED' : 'BLOCKED', ...saveFailure(error), httpCode: error.httpCode, retryable: temporaryFailure(error) };
             }
             await finish(job, result);
           }

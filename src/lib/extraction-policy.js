@@ -12,7 +12,9 @@ export async function recoverStaleExtractions(db, now = new Date()) {
     {
       $set: {
         status: "FAILED",
-        error: "Extraction was interrupted or timed out. Review the document and retry it manually.",
+        error: "Extraction was interrupted or timed out. The unfinished page will resume within retry limits.",
+        extractionRetryable: true,
+        automaticRetryAt: now,
         recoveredAt: now,
         updatedAt: now,
       },

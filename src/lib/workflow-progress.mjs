@@ -1,4 +1,5 @@
 export function workflowActivity(url) {
+  if (url.endsWith('/drive/scan')) return 'Fetching new PDFs…';
   if (url.includes('/pre-extracted')) return 'Importing JSON…';
   if (url.endsWith('/bulk-save')) return 'Saving approved rows…';
   if (url.endsWith('/save')) return 'Saving and checking ERP readback…';

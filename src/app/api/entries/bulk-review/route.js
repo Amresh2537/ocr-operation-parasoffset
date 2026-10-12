@@ -1,6 +1,5 @@
-import { recordAlreadySaved } from "@/lib/completed-work.mjs";
-import { createPrevalidation } from "@/lib/save-prevalidation.mjs";
-import { productionDuplicateKey, duplicateMessage, findMongoDuplicate } from "@/lib/production-duplicate.mjs";
+import { approveBatchRow } from "@/lib/batch-approval.mjs";
+import { processingOutcome, logProcessing, processingSummary } from "@/lib/processing-outcome.mjs";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { database } from "@/lib/mongodb";
@@ -22,7 +21,6 @@ export async function POST(request) {
     const db = await database();
     const rows = await db.collection("entries").find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }).toArray();
     const byId = new Map(rows.map((row) => [String(row._id), row]));
-    const acceptedKeys = new Set();
     const results = [];
     for (const id of ids) {
       const row = byId.get(id);
@@ -30,30 +28,16 @@ export async function POST(request) {
       try {
         const reason = row ? bulkReviewEligibility(row) : "Row not found.";
         if (reason) throw new Error(reason);
-        const { canonical, warnings, selectedCard } = await assessCanonicalEntry(bulkReviewSource(row), { freshOperations: true });
-        timer.mark("erp-read-and-validate");
-        if (warnings.length) throw new Error(warnings.join("; "));
-        const key = productionDuplicateKey(canonical);
-        const duplicate = findMongoDuplicate(await db.collection("entries").find({ _id: { $ne: row._id }, jobCardNumber: canonical.jobCardNumber, selectedOperationId: canonical.selectedOperationId, quantity: canonical.quantity, workDate: canonical.workDate, status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED", "ERP_REJECTED"] } }).toArray(), canonical);
-        if (duplicate) {
-          const already = await recordAlreadySaved(db, row, canonical, duplicate);
-          if (already) { results.push({ id, ...already }); continue; }
-          throw new Error(duplicateMessage(duplicate, canonical));
-        }
-        if (acceptedKeys.has(key) || await db.collection("entries").findOne({ _id: { $ne: row._id }, semanticKey: semanticKey(canonical), status: { $nin: ["REJECTED", "SUPERSEDED", "TRIAL_SAVED"] } })) throw new Error("Duplicate production row already exists in this batch or queue.");
-        const now = new Date();
-        const updated = await db.collection("entries").updateOne({ _id: row._id, status: "PENDING_REVIEW", attemptId: { $exists: false } }, {
-          $set: { ...canonical, savePrevalidation: createPrevalidation(canonical, selectedCard, warnings, session.user.userId, now), semanticKey: semanticKey(canonical), reviewed: true, reviewedBy: String(session.user.userId), reviewNote, acceptedWarnings: [], status: "MATCHED", updatedAt: now },
-          $push: { events: { at: now, status: "MATCHED", message: "Reviewer approved source and live ERP mapping in bulk review." } },
-        });
-        if (!updated.modifiedCount) throw new Error("Row changed while being approved. Refresh and try again.");
-        acceptedKeys.add(key);
-        results.push({ id, status: "MATCHED" });
-        timer.mark("duplicate-check-and-match");
-      } catch (error) { results.push({ id, status: "SKIPPED", reason: String(error.message || error) }); }
+        const outcome = await approveBatchRow({ db, row, source: bulkReviewSource(row), actor: { id: session.user.userId, name: session.user.name || session.user.username }, reviewNote, assess: assessCanonicalEntry, semanticKey });
+        const result = processingOutcome(row, { id, ...outcome }, 'validation');
+        results.push(result); logProcessing(result);
+      } catch (error) {
+        const result = processingOutcome(row, { id, status: "SKIPPED", reason: error.message, reasonCode: error.reasonCode || 'validation_failed', issues: error.issues, warnings: error.warnings, statusCode: error.status }, 'validation');
+        results.push(result); logProcessing(result);
+      }
       timer.finish();
     }
     const approved = results.filter((item) => item.status === "MATCHED").length;
-    return Response.json({ approved, results, message: `${approved}/${ids.length} selected rows approved for ERP save.` });
+    return Response.json({ approved, results, summary: processingSummary(results), message: `${approved}/${ids.length} selected rows approved for ERP save.` });
   } catch (error) { return errorResponse(error, 400); }
 }

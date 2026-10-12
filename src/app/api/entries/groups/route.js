@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb';
 import { database } from '@/lib/mongodb';
 import { requireErpSession } from '@/lib/erp';
 import { errorResponse } from '@/lib/http';
-import { erpGroupList, erpGroupKey, groupListProjection, groupRowView } from '@/lib/erp-groups.mjs';
+import { erpGroupList, loadGroupRows, groupListProjection, groupRowView } from '@/lib/erp-groups.mjs';
 export const runtime = 'nodejs';
 export async function GET(request) {
   try {
@@ -24,12 +24,7 @@ export async function GET(request) {
     }
     const key = params.get('key');
     if (key) {
-      const parsed = JSON.parse(key);
-      const file = String(parsed[0] || '');
-      const query = ObjectId.isValid(file) ? { fileId: new ObjectId(file) } : { fileName: file };
-      const local = await db.collection('entries').find(query).toArray();
-      const saved = await db.collection('entries').find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] } }, { projection: completionProjection }).toArray();
-      const rows = resolveCompletedRows(local, saved).filter(row => erpGroupKey(row) === key && !['REJECTED', 'SUPERSEDED'].includes(row.status));
+      const rows = await loadGroupRows(db, key);
       return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(groupRowView) });
     }
     const entries = resolveCompletedRows(await db.collection('entries').find({}, { projection: groupListProjection }).toArray());

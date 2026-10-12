@@ -217,13 +217,13 @@ export async function erpRequest(method, path, payload) {
   }
   let response;
   try { response = await fetch(`${baseUrl()}${path}`, options); }
-  catch (error) { throw new Error(error.name === "TimeoutError" || error.name === "AbortError" ? "ERP request timed out; a write may have completed. Verify before retrying." : "Paras Offset ERP could not be reached."); }
+  catch (error) { throw Object.assign(new Error(error.name === "TimeoutError" || error.name === "AbortError" ? (method === 'GET' ? 'ERP read timed out.' : "ERP request timed out; a write may have completed. Verify before retrying.") : "Paras Offset ERP could not be reached."), { reasonCode: 'erp_transport_failed', retryable: method === 'GET' }); }
   return parseResponse(response);
 }
 
 export function erpError(result, context = "ERP request") {
   const upstream = result.body?.message || result.body?.error || result.excerpt;
-  return new Error(`${context} failed (HTTP ${result.code})${upstream ? `: ${redact(upstream)}` : "."}`);
+  return Object.assign(new Error(`${context} failed (HTTP ${result.code})${upstream ? `: ${redact(upstream)}` : "."}`), { httpCode: result.code, reasonCode: 'erp_request_failed', retryable: [408, 429, 502, 503, 504].includes(result.code) });
 }
 
 export function erpBaseUrl() {
