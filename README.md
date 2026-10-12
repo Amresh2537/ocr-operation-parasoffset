@@ -68,6 +68,12 @@ ANTHROPIC_MODEL=
 
 `AI_PROVIDER` accepts `openai` or `anthropic`. The Claude model can be selected from the account's model list after connecting. API keys are separate from ChatGPT/Claude website subscriptions.
 
+Documents automatically checks the selected Drive folder every five minutes while the app is open and signed in. New PDFs enter the shared queue and are processed with the selected AI provider/model. Existing file versions are preserved; subfolders are excluded. Select an AI model in Connections to enable processing. Closing the app stops this browser timer.
+
+After a page exhausts its three retry attempts, **Resume remaining pages · reset retries** allows a manual retry with the currently selected model. It resets the unfinished page's counter and preserves completed pages and stored rows. Automatic processing cannot reset exhausted retries.
+
+Retry actions put failed/partial PDFs back into the shared queue, including while another PDF is extracting. The worker rotates between waiting PDFs after each page. `EXTRACTING → QUEUED` means the completed page was saved and remaining pages are waiting; page counts show progress. Claude tool output is retained for diagnostics, and only validated complete rows can be recovered from malformed output.
+
 ERP administrators can connect/update either provider's key, test access, refresh the full account-visible Models API list, select the active provider/model, and disconnect. Non-PDF models remain visible but disabled; models whose PDF compatibility is unknown are labelled unverified. The test checks key/model-list access only and makes no generation call. Generation capability is established only by an explicitly requested extraction.
 
 Workspace API keys are encrypted in `app_settings` using a domain-specific AES-GCM key derived from `ERP_SESSION_SECRET` (the local session-secret fallback applies in development). Keep that secret stable; rotating it requires reconnecting saved AI keys. Credentials are never returned to the browser. Disconnect removes the saved credential and explicitly blocks environment-key fallback until Connect is chosen; it does not revoke a provider-side key. An in-flight request may finish, but subsequent stages recheck the current connection. No automatic paid retry or provider fallback occurs.

@@ -15,7 +15,7 @@ export function extractionStatus(files, { activeFile = null, error = '', configu
       action: jsonOnly ? 'Supplied JSON only: verify source coverage in Documents; automatic OCR is disabled.'
         : automatic ? 'Automatic recovery is ready; existing rows are preserved.'
         : retry ? 'Resume unfinished pages in Documents; existing rows are preserved.'
-        : 'Retry limit reached: review the source PDF in Documents.',
+        : 'Retry limit reached: use Resume remaining pages · reset retries in Documents; saved pages are preserved.',
     };
   });
   return { visible: Boolean(active || waiting || attention.length || error), running: Boolean(active), waiting,

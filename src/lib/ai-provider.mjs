@@ -81,9 +81,31 @@ export function claudeOutputSchema(schema) {
 }
 export function claudeRequest({ model, instructions, content, schema, maxTokens, metadata }) {
   const body = { model, max_tokens: Math.min(maxTokens, metadata?.maxOutputTokens || maxTokens), system: instructions, messages: [{ role: 'user', content }] };
-  if (metadata?.structuredOutputs) body.output_config = { format: { type: 'json_schema', schema: claudeOutputSchema(schema) } };
-  else { body.tools = [{ name: 'register_extraction', description: 'Return the extracted register data using the required schema.', input_schema: schema }]; body.tool_choice = { type: 'tool', name: 'register_extraction' }; }
+  // Strict output compilation rejects schemas with more than 16 union fields.
+  // Non-strict tool output retains nulls and is validated by the caller.
+  if (metadata?.structuredOutputs && claudeUnionCount(schema) <= 16) body.output_config = { format: { type: 'json_schema', schema: claudeOutputSchema(schema) } };
+  else {
+    body.tools = [{ name: 'register_extraction', description: 'Return the extracted register data using the required schema.', input_schema: schema }];
+    const autoOnly = /^claude-(?:(?:opus|sonnet)-5-5|(?:fable|mythos)-5-1)(?:-|$)/.test(model || '');
+    body.tool_choice = autoOnly ? { type: 'auto' } : { type: 'tool', name: 'register_extraction' };
+    body.system = `${instructions || ''}\n\nReturn the final extraction by calling register_extraction with all required fields. entries, warnings and uncertainties must be actual JSON arrays, never strings containing JSON. Do not return prose. Use null for missing values; never invent data.`;
+  }
   return body;
+}
+function claudeUnionCount(schema) {
+  if (!schema || typeof schema !== 'object') return 0;
+  if (Array.isArray(schema)) return schema.reduce((sum, item) => sum + claudeUnionCount(item), 0);
+  const own = (Array.isArray(schema.type) && schema.type.length > 1) || (Array.isArray(schema.anyOf) && schema.anyOf.length > 1) ? 1 : 0;
+  return own + Object.values(schema).reduce((sum, value) => sum + claudeUnionCount(value), 0);
+}
+export async function claudeHttpError(http, key) {
+  let detail = '';
+  try {
+    const body = await http.json();
+    if (typeof body.error?.message === 'string') detail = body.error.message;
+  } catch { /* Retain the HTTP status for non-JSON provider errors. */ }
+  detail = detail.replaceAll(key, '[redacted]').replace(/sk-ant-[\w-]+/g, '[redacted]').slice(0, 1500);
+  return new Error(`Claude extraction request failed (HTTP ${http.status}). ${detail || 'Check model access, PDF support and output limits.'}`);
 }
 export function parseClaudeResponse(response) {
   if (!['end_turn', 'tool_use'].includes(response.stop_reason)) throw new Error(`Claude extraction stopped (${response.stop_reason || 'unknown'}). Output is incomplete; review token limits.`);
@@ -91,4 +113,17 @@ export function parseClaudeResponse(response) {
   if (tool) return tool.input;
   const text = response.content?.filter(block => block.type === 'text').map(block => block.text).join('') || '';
   return JSON.parse(text);
+}
+// Some non-strict tool responses encode an array/object as JSON text. Decode
+// only those containers required by the schema; never coerce scalar evidence.
+export function decodeAiJsonContainers(schema, value) {
+  const types = Array.isArray(schema?.type) ? schema.type : [schema?.type];
+  if (typeof value === 'string' && types.some(type => type === 'array' || type === 'object')) {
+    try { value = JSON.parse(value); } catch { return value; }
+  }
+  if (types.includes('array') && Array.isArray(value)) return value.map(item => decodeAiJsonContainers(schema.items, item));
+  if (types.includes('object') && value && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decodeAiJsonContainers(schema.properties?.[key], item)]));
+  }
+  return value;
 }

@@ -9,10 +9,12 @@ export async function getAiSettings() {
   const db = await database();
   return await db.collection('app_settings').findOne({ _id: ID }) || {};
 }
-export async function getAiPublicState() {
+export async function getAiPublicState({ queueOnly = false } = {}) {
   const settings = process.env.MONGODB_URI ? await getAiSettings() : {};
   const provider = assertProvider(settings.activeProvider || process.env.AI_PROVIDER || 'openai');
   const connections = Object.fromEntries(['openai', 'anthropic'].map(name => [name, publicAiConnection(resolveAiConnection(settings, name, process.env, sessionSecret()))]));
+  if (queueOnly) return { activeProvider: provider, enabled: connections[provider].enabled, model: connections[provider].model,
+    connections: Object.fromEntries(Object.entries(connections).map(([name, connection]) => [name, { enabled: connection.enabled, model: connection.model, testStatus: connection.testStatus }])) };
   const tokenBudget = process.env.MONGODB_URI ? await getTokenBudget(await database()) : { limit: null, usedTokens: 0, reservedTokens: 0, remainingTokens: null, startedAt: null };
   return { activeProvider: provider, enabled: connections[provider].enabled, model: connections[provider].model, connections, tokenBudget };
 }

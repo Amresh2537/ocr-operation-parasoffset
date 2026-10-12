@@ -4,6 +4,11 @@ import { nextAutomaticExtraction, extractionAttemptKey, acquireExtractionLock, r
 
 const ready = { erpLoggedIn: true, mongodb: true, openai: true, googleConnected: true };
 const queued = id => ({ id, name: `${id}.pdf`, status: 'QUEUED' });
+test('page processing rotates fairly between waiting PDFs', () => {
+  const recent = { ...queued('recent'), updatedAt: new Date('2026-10-12T16:00:00Z') };
+  const waiting = { ...queued('waiting'), updatedAt: new Date('2026-10-12T15:00:00Z') };
+  assert.equal(nextAutomaticExtraction([recent, waiting], ready).id, 'waiting');
+});
 
 test('automatically starts only new queued PDFs; preserves supplied JSON, extracted, duplicate and failed sources', () => {
   const files = [

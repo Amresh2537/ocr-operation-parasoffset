@@ -15,25 +15,25 @@ export async function POST(request) {
     if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
     const { driveLink } = requestSchema.parse(await request.json());
     const [db, driveFiles] = await Promise.all([database(), listDrivePdfs(driveLink)]);
-    let added = 0;
     let skippedLarge = 0;
     const now = new Date();
-    for (const item of driveFiles) {
+    const updates = driveFiles.map(item => {
       const size = item.size == null ? null : Number(item.size);
       const tooLarge = size != null && size > MAX_PDF_BYTES;
-      const result = await db.collection("files").updateOne(
-        { driveFileId: item.id, modifiedTime: item.modifiedTime || "unknown" },
-        { $setOnInsert: {
+      if (tooLarge) skippedLarge += 1;
+      return { updateOne: {
+        filter: { driveFileId: item.id, modifiedTime: item.modifiedTime || "unknown" },
+        update: { $setOnInsert: {
           driveFileId: item.id, name: item.name || `${item.id}.pdf`, mimeType: item.mimeType,
           size, modifiedTime: item.modifiedTime || "unknown", sourceLink: driveLink,
           status: tooLarge ? "FAILED" : "QUEUED", error: tooLarge ? "PDF exceeds the 15 MB extraction limit." : null,
           extractorVersion: EXTRACTION_VERSION, createdAt: now, updatedAt: now,
         } },
-        { upsert: true },
-      );
-      if (result.upsertedCount) added += 1;
-      if (tooLarge) skippedLarge += 1;
-    }
-    return Response.json({ message: `${added} new PDF${added === 1 ? "" : "s"} queued. ${driveFiles.length - added} already known.${skippedLarge ? ` ${skippedLarge} oversized.` : ""}` });
+        upsert: true,
+      } };
+    });
+    const result = updates.length ? await db.collection("files").bulkWrite(updates, { ordered: false }) : { upsertedCount: 0 };
+    const added = result.upsertedCount;
+    return Response.json({ added, known: driveFiles.length - added, skippedLarge, checkedAt: now.toISOString(), message: `${added} new PDF${added === 1 ? "" : "s"} queued. ${driveFiles.length - added} already known.${skippedLarge ? ` ${skippedLarge} oversized.` : ""}` });
   } catch (error) { return errorResponse(error, 400); }
 }

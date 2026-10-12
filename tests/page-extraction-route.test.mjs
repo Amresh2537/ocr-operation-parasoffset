@@ -12,6 +12,7 @@ test('route saves incomplete rows, resumes one page, keeps earlier pages, and co
   let complete = false;
   const services = {
     database: async () => db, hasErpSession: async () => true,
+    automaticExtractionEligible: () => false,
     requireAiConnection: async () => ({ provider: 'test', model: 'test' }),
     acquireExtractionLock: async () => true, releaseExtractionLock: async () => {}, recoverStaleExtractions: async () => {}, MAX_EXTRACTION_ATTEMPTS: 3,
     downloadDrivePdf: async () => Buffer.from('%PDF-test'), getWorkspaceSkills: async () => ({}),
@@ -25,7 +26,7 @@ test('route saves incomplete rows, resumes one page, keeps earlier pages, and co
   };
   const overrides = new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/ai-settings.js', 'src/lib/auto-extraction.mjs', 'src/lib/extraction-policy.js', 'src/lib/drive.js', 'src/lib/workspace-skills.js', 'src/lib/extractor.js', 'src/lib/http.js', 'src/lib/step-timing.mjs']);
   const { POST } = await applicationModule('src/app/api/imports/[id]/extract/route.js', services, overrides);
-  const call = () => POST(new Request('http://mock/extract', { method: 'POST' }), { params: Promise.resolve({ id: String(fileId) }) });
+  const call = body => POST(new Request('http://mock/extract', { method: 'POST', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }), { params: Promise.resolve({ id: String(fileId) }) });
   let response = await call();
   assert.equal(response.status, 200, JSON.stringify(await response.json()));
   assert.equal(state.files[0].status, 'PARTIAL');
@@ -37,6 +38,22 @@ test('route saves incomplete rows, resumes one page, keeps earlier pages, and co
   assert.equal(state.files[0].status, 'QUEUED');
   assert.deepEqual(state.files[0].completedPages, [1]);
   assert.equal(state.entries.length, 1);
+  state.files[0].status = 'PARTIAL';
+  state.files[0].pageAttempts = 3;
+  response = await call();
+  assert.equal(response.status, 409);
+  assert.deepEqual(state.files[0].completedPages, [1]);
+  response = await call({ automatic: true, resetRetries: true });
+  assert.equal(response.status, 409);
+  assert.equal(state.files[0].pageAttempts, 3, 'automatic calls must not reset an exhausted retry budget');
+  state.files.push({ _id: new ObjectId(), status: 'EXTRACTING', name: 'another.pdf' });
+  response = await call({ queueRetry: true });
+  assert.equal(response.status, 200);
+  assert.equal(state.files[0].status, 'QUEUED');
+  assert.equal(state.files[0].pageAttempts, 0);
+  assert.deepEqual(state.files[0].completedPages, [1]);
+  assert.equal(state.entries.length, 1);
+  state.files.pop();
   response = await call();
   assert.equal(response.status, 200, JSON.stringify(await response.json()));
   assert.equal(state.files[0].status, 'EXTRACTED');

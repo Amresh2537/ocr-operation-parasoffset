@@ -2,7 +2,7 @@ import "server-only";
 import OpenAI from 'openai';
 import { database } from './mongodb';
 import { requireAiConnection } from './ai-settings';
-import { normalizeAiUsage, claudeRequest, parseClaudeResponse } from './ai-provider.mjs';
+import { normalizeAiUsage, claudeRequest, parseClaudeResponse, claudeHttpError, decodeAiJsonContainers } from './ai-provider.mjs';
 import { getTokenBudget, reserveTokens, settleTokens } from './ai-token-budget.mjs';
 
 export async function generateExtractionJson({ connection, context = {}, stage, schema, instructions, content, maxTokens, validate, recover }) {
@@ -40,7 +40,7 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
   const startedAt = new Date();
   const record = { provider, model, stage, fileId: context.fileId || null, fileName: context.fileName || null, runId: context.runId || null, page: context.page || null, startedAt, status: 'started', budgetReservationId: reservation.id, reservedTokens: reservation.tokens, maxOutputTokens: reservation.outputTokens, ...normalizeAiUsage(provider, null) };
   // Durable intent before a potentially billable call. No automatic paid retries.
-  let insertedId, response, status = 'failed', result, sent = false, rawOutput = '';
+  let insertedId, response, status = 'failed', result, sent = false, rawOutput = '', failureReason = null;
   try {
     ({ insertedId } = await db.collection('ai_usage').insertOne(record));
     if (provider === 'openai') {
@@ -57,20 +57,34 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
       sent = true;
       const http = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(240000),
         headers, body: JSON.stringify({ ...payload, max_tokens: reservation.outputTokens }) });
-      if (!http.ok) throw new Error(`Claude extraction request failed (HTTP ${http.status}). Check model access, PDF support and output limits.`);
+      if (!http.ok) throw await claudeHttpError(http, key);
       response = await http.json();
       if (response.stop_reason === 'max_tokens') status = 'incomplete';
-      rawOutput = (response.content || []).filter(item => item.type === 'text').map(item => item.text).join('\n');
+      const toolOutput = response.content?.find(item => item.type === 'tool_use' && item.name === 'register_extraction');
+      rawOutput = toolOutput ? JSON.stringify(toolOutput.input) : (response.content || []).filter(item => item.type === 'text').map(item => item.text).join('\n');
       try { result = parseClaudeResponse(response); } catch (error) { if (!recover) throw error; result = recover(rawOutput); }
     }
     if (validate) {
-      try { result = validate(result); } catch (error) { if (!recover) throw error; result = validate(recover(rawOutput)); }
+      if (provider === 'anthropic') result = decodeAiJsonContainers(schema, result);
+      const recoveryOutput = provider === 'anthropic' && typeof result?.entries === 'string' && schema.properties?.entries?.type === 'array'
+        ? `{"entries":${result.entries}`
+        : provider === 'anthropic' && result && typeof result === 'object' ? JSON.stringify(result) : rawOutput;
+      try { result = validate(result); } catch (error) {
+        if (!recover) throw error;
+        try { result = validate(recover(recoveryOutput)); }
+        catch {
+          const detail = error.issues?.slice(0, 5).map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+          throw new Error(`AI extraction output validation failed. ${detail || error.message}`);
+        }
+      }
     }
     if (status === 'incomplete' && recover) result = { ...result, complete: false, warnings: [...(result.warnings || []), 'Provider output limit reached; saved rows are partial.'] };
     status = status === 'incomplete' || result?.complete === false ? 'incomplete' : 'completed';
     await db.collection('ai_usage').updateOne({ _id: insertedId }, { $set: { parsedResult: result } });
     return result;
   } catch (error) {
+    failureReason = String(error?.message || 'AI request failed.').replaceAll(key, '[redacted]').replace(/sk-ant-[\w-]+/g, '[redacted]').slice(0, 1500);
+    if (error?.status) failureReason = `Provider request failed (HTTP ${Number(error.status)}).`;
     // SDK errors may contain key/request details. Never forward/log those objects.
     if (error instanceof SyntaxError) throw new Error(`${provider === 'openai' ? 'OpenAI' : 'Claude'} returned invalid extraction JSON.`);
     if (error?.status) throw new Error(`OpenAI extraction request failed (HTTP ${Number(error.status)}). Check API key, model access and account limits.`);
@@ -81,6 +95,7 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
     if (insertedId !== undefined) await db.collection('ai_usage').updateOne({ _id: insertedId }, { $set: {
       ...normalizeAiUsage(provider, response?.usage), status, finishedAt: new Date(), elapsedMs: Date.now() - startedAt.getTime(),
       requestId: response?.id || null, rawUsage: response?.usage || null,
+      error: failureReason,
       rawOutput: rawOutput.slice(0, 1_000_000), rawOutputTruncated: rawOutput.length > 1_000_000,
     } });
   }

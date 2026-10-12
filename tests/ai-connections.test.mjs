@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sealAiKey, unsealAiKey, resolveAiConnection, publicAiConnection, normalizeAiUsage, listAiModels, claudeRequest, parseClaudeResponse } from '../src/lib/ai-provider.mjs';
+import { extractionJsonSchema, extractionResultSchema } from '../src/lib/extraction-schema.js';
+import { recoverExtractionRows } from '../src/lib/extraction-progress.mjs';
 const secret = 'local-test-secret-with-at-least-32-characters';
 test('encrypted keys are authenticated; public settings never return a credential; disconnect overrides env', () => {
   const key = 'test-provider-private-key'; const encrypted = sealAiKey(key, secret);
@@ -45,6 +47,20 @@ test('Claude formats PDF/image extraction as schema output or forced tool and re
 });
 
 // Exercise the real generation wrapper with an in-memory ledger and stub providers.
+test('production schema avoids Claude strict union limit without dropping nullable fields', () => {
+  const body = claudeRequest({ model: 'claude-test', content: [], schema: extractionJsonSchema, maxTokens: 12000, metadata: { structuredOutputs: true } });
+  assert.equal(body.output_config, undefined);
+  assert.equal(body.tool_choice.name, 'register_extraction');
+  assert.deepEqual(body.tools[0].input_schema, extractionJsonSchema);
+  const boundary = count => ({ type: 'object', properties: Object.fromEntries(Array.from({ length: count }, (_, index) => [`field${index}`, { anyOf: [{ type: 'string' }, { type: 'null' }] }])) });
+  assert.ok(claudeRequest({ schema: boundary(16), maxTokens: 100, metadata: { structuredOutputs: true } }).output_config);
+  assert.ok(claudeRequest({ schema: boundary(17), maxTokens: 100, metadata: { structuredOutputs: true } }).tools);
+  for (const model of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-1', 'claude-mythos-5-1']) {
+    const modern = claudeRequest({ model, schema: extractionJsonSchema, maxTokens: 12000, metadata: { structuredOutputs: true } });
+    assert.deepEqual(modern.tool_choice, { type: 'auto' });
+    assert.match(modern.system, /calling register_extraction/);
+  }
+});
 const ledger = [];
 let connection = { provider: 'openai', model: 'gpt-test', key: 'test-key' }, nextResponse, apiCalls = 0, providerError;
 globalThis.__aiTest = {
@@ -82,6 +98,44 @@ test('real Claude generation converts PDF content and records exact usage', asyn
 });
 
 let settings = {}, settingsWrites = 0;
+test('Claude tool output is saved and valid rows survive a validation failure', async () => {
+  const prior = connection, savedFetch = globalThis.fetch;
+  connection = { provider: 'anthropic', model: 'claude-test', key: 'test-key' };
+  const row = Object.fromEntries(Object.keys(extractionJsonSchema.properties.entries.items.properties).map(key => [key, null]));
+  Object.assign(row, { page: 18, sourceRow: 'Page 18 Row 1', rawText: 'Visible production row', extractionConfidence: 80, uncertainties: [] });
+  const output = { complete: true, warnings: [], entries: [row, { ...row, sourceRow: '', extractionConfidence: -1 }] };
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'register_extraction', input: output }] }) });
+  try {
+    const result = await generateExtractionJson({ connection, stage: 'production_page', content: [], schema: extractionJsonSchema, maxTokens: 12000,
+      validate: value => extractionResultSchema.parse(value), recover: text => recoverExtractionRows(text, value => extractionResultSchema.shape.entries.element.parse(value)) });
+    assert.equal(result.complete, false);
+    assert.equal(result.entries.length, 1);
+    assert.deepEqual(JSON.parse(ledger.at(-1).rawOutput), output);
+    assert.equal(ledger.at(-1).status, 'incomplete');
+    output.entries = JSON.stringify([row]);
+    let decoded = await generateExtractionJson({ connection, stage: 'production_page', content: [], schema: extractionJsonSchema, maxTokens: 12000,
+      validate: value => extractionResultSchema.parse(value), recover: text => recoverExtractionRows(text, value => extractionResultSchema.shape.entries.element.parse(value)) });
+    assert.equal(decoded.complete, true);
+    assert.equal(decoded.entries.length, 1);
+    // Truncated JSON inside a tool string must recover only complete valid rows.
+    output.entries = `[${JSON.stringify(row)},{"page":18`;
+    decoded = await generateExtractionJson({ connection, stage: 'production_page', content: [], schema: extractionJsonSchema, maxTokens: 12000,
+      validate: value => extractionResultSchema.parse(value), recover: text => recoverExtractionRows(text, value => extractionResultSchema.shape.entries.element.parse(value)) });
+    assert.equal(decoded.complete, false);
+    assert.equal(decoded.entries.length, 1);
+  } finally { connection = prior; globalThis.fetch = savedFetch; }
+});
+test('Claude HTTP validation details survive in the error and ledger with keys redacted', async () => {
+  const savedFetch = globalThis.fetch, prior = connection;
+  connection = { provider: 'anthropic', model: 'claude-test', key: 'test-key' };
+  globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'Schema union limit exceeded test-key sk-ant-other-secret' } }) });
+  try {
+    await assert.rejects(request(), /HTTP 400.*Schema union limit exceeded \[redacted\] \[redacted\]/);
+    assert.match(ledger.at(-1).error, /Schema union limit exceeded/);
+    assert.equal(JSON.stringify(ledger).includes('sk-ant-other-secret'), false);
+    assert.equal(JSON.stringify(ledger).includes('test-key'), false);
+  } finally { globalThis.fetch = savedFetch; connection = prior; }
+});
 const savedEnv = { key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL, mongo: process.env.MONGODB_URI, provider: process.env.AI_PROVIDER };
 process.env.MONGODB_URI = 'mock-only'; process.env.AI_PROVIDER = 'openai';
 process.env.OPENAI_API_KEY = 'environment-test-key'; process.env.OPENAI_MODEL = 'gpt-test';
@@ -121,6 +175,20 @@ test('failed replacement connection keeps the previous credential and does not l
 test('environment key rotation invalidates cached verification/model access', () => {
   const original = resolveAiConnection({ connections: { openai: { enabled: true, keyFingerprint: 'old-fingerprint', testStatus: 'verified', models: [{ id: 'gpt-test' }] } } }, 'openai', { OPENAI_API_KEY: 'new-key' }, secret);
   assert.equal(original.testStatus, 'untested'); assert.deepEqual(original.models, []);
+});
+test('Connections switches models within a provider and selects only one active provider', async () => {
+  settings = { activeProvider: 'openai', connections: {
+    openai: { enabled: true, model: 'gpt-a', models: [{ id: 'gpt-a', selectable: true }, { id: 'gpt-b', selectable: true }] },
+    anthropic: { enabled: true, encryptedKey: sealAiKey('claude-test-key', secret), model: 'claude-a', models: [{ id: 'claude-a', selectable: true }] },
+  } };
+  const admin = { user: { userId: 'admin' } };
+  let state = await settingsModule.updateAiSettings({ action: 'select', provider: 'openai', model: 'gpt-b' }, admin);
+  assert.equal(state.model, 'gpt-b');
+  state = await settingsModule.updateAiSettings({ action: 'select', provider: 'anthropic', model: 'claude-a' }, admin);
+  assert.equal(state.activeProvider, 'anthropic');
+  assert.equal(state.model, 'claude-a');
+  assert.equal(state.connections.openai.model, 'gpt-b');
+  assert.equal((await settingsModule.requireAiConnection()).provider, 'anthropic');
 });
 let session = null, mutationCalls = 0, usageReads = 0, budgetWrites = 0;
 globalThis.__aiRouteTest = {

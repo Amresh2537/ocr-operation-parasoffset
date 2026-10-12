@@ -7,6 +7,9 @@ export function workflowActivity(url) {
   if (url.endsWith('/extract')) return 'Processing PDF…';
   return 'Working…';
 }
+export function documentWorkflow(url) {
+  return url.endsWith('/drive/scan') || url.endsWith('/extract');
+}
 export async function withWorkflowActivity(label, action, onActivity) {
   onActivity(label);
   try { return await action(); }

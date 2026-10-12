@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createReadRequestDeduper, mergeQueueSnapshot, workspaceUrlForView, queueRowsChanged } from '../src/lib/workspace-refresh.mjs';
+
+test('concurrent reads share only a pending request; completion, rejection and mutations stay fresh', async () => {
+  let release, calls = 0;
+  const read = createReadRequestDeduper(() => { calls++; return new Promise(resolve => { release = resolve; }); });
+  const first = read('/workspace'), second = read('/workspace');
+  assert.equal(first, second);
+  await Promise.resolve(); assert.equal(calls, 1);
+  release({ version: 1 }); await first;
+  const third = read('/workspace'); await Promise.resolve(); assert.equal(calls, 2);
+  release({ version: 2 }); assert.deepEqual(await third, { version: 2 });
+  let failures = 0;
+  const fail = createReadRequestDeduper(async () => { failures++; throw Error('Unavailable'); });
+  await Promise.allSettled([fail('/workspace'), fail('/workspace')]);
+  assert.equal(failures, 1);
+  await assert.rejects(fail('/workspace')); assert.equal(failures, 2);
+  let writes = 0;
+  const write = createReadRequestDeduper(async () => ++writes);
+  await Promise.all([write('/save', { method: 'POST' }), write('/save', { method: 'POST' })]);
+  assert.equal(writes, 2);
+});
+
+test('cancellable reads keep separate lifetimes and request options keep separate reads', async () => {
+  let calls = 0;
+  const read = createReadRequestDeduper(async () => ++calls);
+  const controller = new AbortController();
+  await Promise.all([read('/workspace'), read('/workspace', { signal: controller.signal }), read('/workspace', { cache: 'no-store' })]);
+  assert.equal(calls, 3);
+});
+
+test('unchanged polls retain object identity and review state, changed polls merge selected provider and progress', () => {
+  const current = { configured: { erpLoggedIn: true, ai: { activeProvider: 'openai', connections: { openai: { enabled: true, model: 'a', models: [{ id: 'a' }] } } } },
+    files: [{ id: 'pdf', status: 'QUEUED', entryCount: 3 }], stats: { queued: 1 }, entries: [{ id: 'review' }], skills: { readingInstructions: 'custom' }, completed: { count: 32 } };
+  const snapshot = { configured: { erpLoggedIn: true, ai: { activeProvider: 'openai', connections: { openai: { enabled: true, model: 'a' } } } }, files: structuredClone(current.files), stats: { queued: 1 } };
+  assert.equal(mergeQueueSnapshot(current, snapshot), current);
+  snapshot.configured.ai.activeProvider = 'anthropic';
+  snapshot.configured.ai.connections.anthropic = { enabled: true, model: 'b' };
+  snapshot.files[0].entryCount = 4;
+  const next = mergeQueueSnapshot(current, snapshot);
+  assert.equal(next.configured.ai.activeProvider, 'anthropic');
+  assert.equal(next.files[0].entryCount, 4);
+  for (const key of ['entries', 'skills', 'completed']) assert.equal(next[key], current[key]);
+});
+
+test('queue detects page results completed between ticks even without observing EXTRACTING', () => {
+  const previous = [{ id: 'pdf', status: 'QUEUED', entryCount: 3, completedPages: [1] }];
+  assert.equal(queueRowsChanged(previous, structuredClone(previous)), false);
+  assert.equal(queueRowsChanged(previous, [{ ...previous[0], entryCount: 4 }]), true);
+  assert.equal(queueRowsChanged(previous, [{ ...previous[0], completedPages: [1, 2] }]), true);
+  assert.equal(queueRowsChanged([{ id: 'pdf', status: 'EXTRACTING' }], [{ id: 'pdf', status: 'FAILED' }]), true);
+  assert.equal(queueRowsChanged([], [{ id: 'new', status: 'QUEUED' }]), false);
+});
+
+test('row-heavy views keep full rows; settings and group views request summaries', () => {
+  for (const view of ['queue', 'overview', 'save-report']) assert.equal(workspaceUrlForView(view), '/api/imports');
+  assert.equal(workspaceUrlForView('mapping'), '/api/imports?entries=work');
+  for (const view of ['by-group', 'connections', 'skills', 'learned-rules']) assert.equal(workspaceUrlForView(view), '/api/imports?entries=none');
+});

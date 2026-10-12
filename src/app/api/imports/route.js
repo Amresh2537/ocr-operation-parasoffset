@@ -7,7 +7,7 @@ import { publicConfig } from "@/lib/config";
 import { errorResponse } from "@/lib/http";
 import { hasGoogleOAuthSession } from "@/lib/google-oauth";
 import { erpSession, isErpAdminConfigured, isErpAdminSession } from "@/lib/erp";
-import { MAX_EXTRACTION_ATTEMPTS, recoverStaleExtractions } from "@/lib/extraction-policy";
+import { MAX_EXTRACTION_ATTEMPTS, EXTRACTION_STALE_AFTER_MS, recoverStaleExtractions } from "@/lib/extraction-policy";
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
 import { rowIdentity } from "@/lib/row-identity.mjs";
 
@@ -16,7 +16,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   const entryMode = request ? new URL(request.url).searchParams.get("entries") : null;
-  const includeEntries = entryMode !== "none";
+  const queueOnly = entryMode === "queue";
+  const includeEntries = !queueOnly && entryMode !== "none";
   const session = await erpSession();
   if (!session) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
   const configured = publicConfig();
@@ -27,20 +28,39 @@ export async function GET(request) {
   configured.driveAuth ||= configured.googleConnected;
   if (!configured.mongodb) return Response.json({ configured, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, failed: 0 } });
   try {
-    const ai = await getAiPublicState();
+    const ai = await getAiPublicState({ queueOnly });
     configured.ai = ai;
     configured.openai = ai.enabled; // Legacy UI extraction gate, now provider-independent.
     configured.model = ai.model;
     const db = await database();
-    await recoverStaleExtractions(db);
+    if (!queueOnly) await recoverStaleExtractions(db);
+    const filesPromise = db.collection("files").find({}).sort({ updatedAt: -1 }).toArray();
+    // Queue ticks must not scan every production row or load review guidance.
+    if (queueOnly) {
+      let files = await filesPromise;
+      if (files.some(file => file.status === 'EXTRACTING' && new Date(file.updatedAt).getTime() < Date.now() - EXTRACTION_STALE_AFTER_MS)) {
+        await recoverStaleExtractions(db);
+        files = await db.collection('files').find({}).sort({ updatedAt: -1 }).toArray();
+      }
+      const counts = {};
+      for (const file of files) counts[file.status] = (counts[file.status] || 0) + 1;
+      return Response.json({ configured: { ...configured, maxExtractionAttempts: MAX_EXTRACTION_ATTEMPTS },
+        files: files.map(({ _id, ...file }) => ({ id: _id.toString(), ...file })),
+        stats: { queued: counts.QUEUED || 0, extracting: counts.EXTRACTING || 0, extracted: counts.EXTRACTED || 0, duplicate: counts.DUPLICATE || 0, partial: counts.PARTIAL || 0, failed: counts.FAILED || 0 },
+      });
+    }
     const [files, entries, grouped, skills, rules] = await Promise.all([
-      db.collection("files").find({}).sort({ updatedAt: -1 }).toArray(),
+      filesPromise,
       // A supplied multi-process register set can contain 150+ physical rows.
       // Return the complete review batch so readiness progress and filters are accurate.
       db.collection("entries").find({}, includeEntries ? {} : { projection: completionProjection }).sort({ createdAt: -1 }).toArray(),
-      db.collection("files").aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]).toArray(),
+      filesPromise.then(files => {
+        const counts = new Map();
+        for (const file of files) counts.set(file.status, (counts.get(file.status) || 0) + 1);
+        return [...counts].map(([_id, count]) => ({ _id, count }));
+      }),
       getWorkspaceSkills(),
-      db.collection("learned_rules").find({ active: true }).toArray(),
+      includeEntries ? db.collection("learned_rules").find({ active: true }).toArray() : [],
     ]);
     // Stored saver evidence is enough for the listing. Do not fan out ERP
     // history reads on every navigation or refresh.

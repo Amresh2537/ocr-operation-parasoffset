@@ -1016,12 +1016,16 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .ai-active, .ai-message { padding: 12px; background: #e9f1f4; border-radius: 10px; margin: 16px 0; }
 .ai-provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ai-provider { padding: 20px; border: 1px solid #d1dce4; border-radius: 14px; background: white; min-width: 0; }
+.ai-provider.ai-provider-active { border-color: #17667d; box-shadow: 0 0 0 1px #17667d; }
 .ai-provider .label { display: block; margin-top: 16px; }
 .ai-provider .input { width: 100%; margin-top: 8px; }
 .ai-provider .ai-model-select { appearance: none; min-height: 44px; padding-right: 38px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2317222d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
 .ai-provider .ai-model-select:disabled { cursor: not-allowed; background-color: #edf1f4; color: #62707d; }
 .ai-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 .ai-usage { margin-top: 24px; }
+.workflow-inline { display:flex; align-items:center; gap:10px; padding:10px 14px; margin:12px 0; border-radius:10px; background:#e9f1f4; color:#17667d; font-size:13px; }
+.workflow-inline-spinner { width:16px; height:16px; flex-shrink:0; border:2px solid #17667d30; border-top-color:#17667d; border-radius:50%; animation:workflow-spin 1.5s linear infinite; }
+@media (prefers-reduced-motion:reduce) { .workflow-inline-spinner { animation:none; } }
 .ai-usage table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .ai-usage th, .ai-usage td { padding: 10px; text-align: left; border-bottom: 1px solid #d1dce4; vertical-align: top; overflow-wrap: anywhere; }
 .ai-usage .table-scroll { overflow-x: auto; margin-top: 16px; }

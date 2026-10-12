@@ -10,7 +10,10 @@ export const automaticExtractionEligible = (file, now = Date.now()) => !jsonOnly
 export function nextAutomaticExtraction(files, configured, attempted = new Set()) {
   if (!configured.erpLoggedIn || !configured.mongodb || !configured.openai || !(configured.googleConnected || configured.driveAuth)) return null;
   if (files.some(file => file.status === 'EXTRACTING')) return null;
-  return files.find(file => automaticExtractionEligible(file) && !attempted.has(extractionAttemptKey(file))) || null;
+  // Rotate between PDFs after each completed page, rather than letting the
+  // newest updated multi-page document monopolize the shared worker.
+  return files.filter(file => automaticExtractionEligible(file) && !attempted.has(extractionAttemptKey(file)))
+    .sort((left, right) => new Date(left.updatedAt || left.createdAt || 0) - new Date(right.updatedAt || right.createdAt || 0))[0] || null;
 }
 
 // Shared across browsers/users, including manual extraction requests.

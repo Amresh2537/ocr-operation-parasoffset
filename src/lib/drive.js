@@ -2,10 +2,12 @@ import "server-only";
 import { google } from "googleapis";
 import { MAX_PDF_BYTES } from "./config";
 import { readPdfStream } from "./pdf-download.mjs";
+import { createVerifiedPdfCache } from './verified-pdf-cache.mjs';
 import { getGoogleOAuthClient, isGoogleOAuthConfigured } from "./google-oauth";
 
 const PDF_MIME = "application/pdf";
 const GOOGLE_REQUEST_OPTIONS = { timeout: 20_000 };
+const pdfCache = globalThis.__parasVerifiedPdfCache ||= createVerifiedPdfCache();
 
 function parseServiceAccount() {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
@@ -78,8 +80,16 @@ export async function listDrivePdfs(link, { plates = false } = {}) {
   return files.slice(0, 500);
 }
 
-export async function downloadDrivePdf(fileId, { plates = false } = {}) {
+export async function downloadDrivePdf(fileId, { plates = false, reuseVerified = false } = {}) {
   const drive = await driveClient();
+  if (drive && reuseVerified && !plates) return pdfCache.get(fileId, {
+    readMetadata: async () => (await drive.files.get({ fileId, fields: 'md5Checksum,version,capabilities(canDownload)', supportsAllDrives: true }, GOOGLE_REQUEST_OPTIONS)).data,
+    download: () => downloadPdfBytes(fileId, drive, plates),
+  });
+  return downloadPdfBytes(fileId, drive, plates);
+}
+
+async function downloadPdfBytes(fileId, drive, plates) {
   const signal = AbortSignal.timeout(30_000);
   let body;
   let contentLength;

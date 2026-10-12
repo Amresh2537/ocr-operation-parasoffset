@@ -33,6 +33,8 @@ export async function POST(request, { params }) {
   let extractionClaimed = false;
   let queueLocked = false;
   let automatic = false;
+  let resetRetries = false;
+  let queueRetry = false;
   const claimId = randomUUID();
   try {
     if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
@@ -43,6 +45,8 @@ export async function POST(request, { params }) {
       const body = await request.json();
       reextract = body?.reextract === true;
       automatic = body?.automatic === true;
+      resetRetries = body?.resetRetries === true && !automatic;
+      queueRetry = body?.queueRetry === true && !automatic && !reextract;
     }
     objectId = new ObjectId(id);
     db = await database();
@@ -55,7 +59,15 @@ export async function POST(request, { params }) {
     if (!allowedStatuses.includes(previousStatus)) {
       return Response.json({ error: reextract ? "Only an extracted PDF can be re-extracted." : "This PDF is already running or extracted." }, { status: 409 });
     }
-    if (!reextract && ["FAILED", "PARTIAL"].includes(previousStatus) && existingFile.extractionMode === "page-checkpoint-v1" && Number(existingFile.pageAttempts || 0) >= MAX_EXTRACTION_ATTEMPTS) {
+    if (queueRetry && ["FAILED", "PARTIAL"].includes(previousStatus)) {
+      await requireAiConnection();
+      const queued = await db.collection("files").updateOne({ _id: objectId, status: previousStatus }, {
+        $set: { status: "QUEUED", pageAttempts: 0, error: null, extractionRetryable: false, automaticRetryAt: null, updatedAt: new Date() },
+      });
+      if (!queued.modifiedCount) return Response.json({ error: "PDF status changed. Refresh and try again." }, { status: 409 });
+      return Response.json({ message: `${existingFile.name} queued to resume unfinished pages. Saved pages and rows are preserved; it will run when the current extraction finishes.` });
+    }
+    if (!reextract && !resetRetries && ["FAILED", "PARTIAL"].includes(previousStatus) && existingFile.extractionMode === "page-checkpoint-v1" && Number(existingFile.pageAttempts || 0) >= MAX_EXTRACTION_ATTEMPTS) {
       return Response.json({ error: `Retry limit reached after ${MAX_EXTRACTION_ATTEMPTS} extraction attempts. Review the source PDF before trying again.` }, { status: 409 });
     }
     const aiConnection = await requireAiConnection();
@@ -65,14 +77,14 @@ export async function POST(request, { params }) {
     }
     const claimed = await db.collection("files").updateOne(
       { _id: objectId, status: previousStatus },
-      { $set: { status: "EXTRACTING", extractionClaimId: claimId, error: null, extractionRetryable: false, extractionMode: "page-checkpoint-v1", extractionRunId: reextract || !existingFile.extractionRunId ? claimId : existingFile.extractionRunId, updatedAt: new Date(), ...(reextract ? { completedPages: [], pageAttempts: 0 } : {}) }, $inc: { attempts: 1 } },
+      { $set: { status: "EXTRACTING", extractionClaimId: claimId, error: null, extractionRetryable: false, extractionMode: "page-checkpoint-v1", extractionRunId: reextract || !existingFile.extractionRunId ? claimId : existingFile.extractionRunId, updatedAt: new Date(), ...(resetRetries ? { pageAttempts: 0 } : {}), ...(reextract ? { completedPages: [], pageAttempts: 0 } : {}) }, $inc: { attempts: 1 } },
     );
     if (!claimed.modifiedCount) return Response.json({ error: "PDF status changed. Refresh and try again." }, { status: 409 });
     extractionClaimed = true;
     logProcessing(processingOutcome({ fileName: existingFile.name }, { id: String(objectId), status: 'RUNNING' }, 'ocr', Number(existingFile.attempts || 0) + 1));
     const file = await db.collection("files").findOne({ _id: objectId });
     timer.mark("claim-and-load");
-    const buffer = await downloadDrivePdf(file.driveFileId);
+    const buffer = await downloadDrivePdf(file.driveFileId, { reuseVerified: true });
     timer.mark("drive-download");
     const contentHash = pdfContentHash(buffer);
     const duplicateFile = await db.collection("files").findOne({

@@ -1,7 +1,11 @@
 import { createElement as h } from 'react';
-export default function WorkflowFeedback({ activity, queueLoading, progress }) {
+export default function WorkflowFeedback({ activity, queueLoading, progress, blocking = Boolean(activity) }) {
   if (!activity && !queueLoading) return null;
   const label = progress ? `Saving approved rows: ${progress.completed}/${progress.total} checked…` : activity || 'Loading queue…';
+  if (!blocking && !queueLoading) return h('div', { className: 'workflow-inline', role: 'status', 'aria-live': 'polite' },
+    h('span', { className: 'workflow-inline-spinner', 'aria-hidden': true }),
+    h('span', null, label),
+  );
   return h('div', { className: 'workflow-feedback', role: 'status', 'aria-live': 'polite', 'aria-busy': true },
     h('div', { className: 'workflow-loading-card' },
       h('div', { className: 'workflow-loader-art', 'aria-hidden': true },

@@ -27,6 +27,9 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [rowsLoading, setRowsLoading] = useState(false);
+  const [rowsError, setRowsError] = useState('');
+  const rowRequests = useRef(new Map());
+  const lastRowRevision = useRef(revision);
   const [completedSummary, setCompletedSummary] = useState({ key: '', count: 0, authors: [] });
   const listSequence = useRef(0);
   const [busy, setBusy] = useState(false);
@@ -71,16 +74,29 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     }).catch(error => { if (!stopped && error.name !== 'AbortError') setError(error.message); }).finally(() => { if (!stopped) setLoading(false); });
     return () => { stopped = true; controller.abort(); };
   }, [revision]);
-  const loadRows = useCallback(async (key, signal) => {
+  const loadRows = useCallback((key, signal) => {
+    const existing = rowRequests.current.get(key);
+    if (existing && !existing.signal?.aborted) return existing.promise;
     const ticket = ++sequence.current;
     if (knownRowsKey.current !== key) setRowsLoading(true);
+    setRowsError('');
+    const pending = (async () => {
     try {
       const body = await request(`/api/entries/groups?key=${encodeURIComponent(key)}`, { signal });
       if (sequence.current === ticket && selection.current === key) {
         setRows(body.rows.filter(needsWork)); setRowsKey(key); knownRowsKey.current = key;
         setCompletedSummary({ key, ...(body.completed || { count: 0, authors: [] }) });
       }
-    } finally { if (sequence.current === ticket) setRowsLoading(false); }
+    } catch (error) {
+      if (sequence.current === ticket && selection.current === key && error.name !== 'AbortError') setRowsError(error.message);
+      throw error;
+    } finally {
+      if (rowRequests.current.get(key)?.ticket === ticket) rowRequests.current.delete(key);
+      if (sequence.current === ticket) setRowsLoading(false);
+    }
+    })();
+    rowRequests.current.set(key, { promise: pending, signal, ticket });
+    return pending;
   }, []);
   useEffect(() => {
     selection.current = selected;
@@ -91,7 +107,12 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
       if (!stopped) loadRows(selected, controller.signal).catch(error => { if (!stopped && error.name !== 'AbortError') setError(error.message); });
     });
     return () => { stopped = true; controller.abort(); };
-  }, [selected, revision, loadRows]);
+  }, [selected, loadRows]);
+  useEffect(() => {
+    if (lastRowRevision.current === revision) return;
+    lastRowRevision.current = revision;
+    if (selected) loadRows(selected).catch(() => {});
+  }, [revision, selected, loadRows]);
   async function reloadGroup(key) {
     const body = await refresh();
     if (body.groups.some(group => group.key === key) && selection.current === key) await loadRows(key);
@@ -203,17 +224,17 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     {repairRows.length ? <ErpRejectionPopup key={repairRows[0].id} row={repairRows[0]} suggestion={aiSuggestion?.key === selected ? aiSuggestion.rejection : null} position={`${repairTotal - repairRows.length + 1}/${repairTotal} — confirm each row`} onClose={() => nextRepair().catch(error => setError(error.message))} onDone={nextRepair} /> : null}
     <aside className={`erp-groups-panel ${collapsed ? 'collapsed' : ''}`} aria-label="ERP groups">
       <div className="erp-groups-heading"><h2>ERP groups</h2><button type="button" className="btn secondary compact-btn group-collapse" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? 'Show groups' : 'Collapse'}</button></div>
-      <div className="erp-group-list">{groups.map(item => <button type="button" key={item.key} aria-pressed={item.key === selected} className={`erp-group-choice ${item.key === selected ? 'active' : ''}`} onClick={() => { if (selection.current === item.key) return; selection.current = item.key; setSelected(item.key); setGroupEditing(false); setRowsKey(''); knownRowsKey.current = ''; setError(''); setExcess(null); setSubmission(null); }}><strong>{item.individual ? 'Individual review' : `JC ${item.jobCardNumber || 'missing'}`} · {item.pending} pending</strong><small>{item.fileName}{item.sourceJobLabel ? ` · ${item.sourceJobLabel}` : ''}</small><span className="pill">{item.status}</span></button>)}{loading ? <p>Loading groups…</p> : !groups.length ? <p>No pending groups. Completed work is in Save Report.</p> : null}</div>
+      <div className="erp-group-list">{groups.map(item => <button type="button" key={item.key} aria-pressed={item.key === selected} className={`erp-group-choice ${item.key === selected ? 'active' : ''}`} onClick={() => { if (selection.current === item.key) return; selection.current = item.key; setSelected(item.key); setGroupEditing(false); setRowsKey(''); knownRowsKey.current = ''; setRowsError(''); setError(''); setExcess(null); setSubmission(null); }}><strong>{item.individual ? 'Individual review' : `JC ${item.jobCardNumber || 'missing'}`} · {item.pending} pending</strong><small>{item.fileName}{item.sourceJobLabel ? ` · ${item.sourceJobLabel}` : ''}</small><span className="pill">{item.status}</span></button>)}{loading ? <p>Loading groups…</p> : !groups.length ? <p>No pending groups. Completed work is in Save Report.</p> : null}</div>
     </aside>
     <div className="erp-group-detail">
       <div className="card-head"><div><h2>Update pending by group</h2><p>{group ? `${group.individual ? 'Individual review' : `JC ${group.jobCardNumber || 'missing'}`} · ${group.fileName}${group.sourceJobLabel ? ` · ${group.sourceJobLabel}` : ''}` : 'Select an ERP group'}</p></div><button className="btn secondary" disabled={busy} onClick={async () => { setBusy(true); try { await reloadGroup(selected); } catch (error) { setError(error.message); } finally { setBusy(false); } }}>Refresh</button></div>
       {error ? <p role="alert">{error}</p> : null}
       {submission ? <div role="status"><p>Last group run: {submission.results.filter(row => row.status === 'SAVED').length} saved · {submission.results.filter(row => row.status === 'ALREADY_SAVED').length} already saved · {submission.results.filter(row => ['BLOCKED', 'HELD', 'CONFIRMATION_REQUIRED', 'VERIFICATION_REQUIRED', 'ERP_REJECTED'].includes(row.status)).length} need review · {submission.results.filter(row => row.status === 'SKIPPED').length} skipped · {submission.results.filter(row => row.retried).length} retried · {submission.results.filter(row => ['QUEUED', 'RUNNING', 'PREPARING'].includes(row.status)).length} saving</p>{submission.results.filter(result => ['BLOCKED', 'SKIPPED', 'HELD', 'CONFIRMATION_REQUIRED', 'VERIFICATION_REQUIRED', 'ERP_REJECTED'].includes(result.status)).map(result => <p key={result.id}>{result.fileName || group?.fileName} · Page {result.page ?? '?'} · {result.sourceRow || result.id} · {result.stage || 'validation'}: {result.reason || result.message} {result.recommendedAction || ''}</p>)}</div> : null}
-      {allCompleted.count > 0 ? <details className="completed-work-summary"><summary>Already saved by {allCompleted.authors.join(", ") || "Unknown user (unverified)"} · {allCompleted.count} ERP completions · Workspace save history · {allCompleted.count} verified ERP completions across all groups</summary><p>These records cover the whole workspace. Only verified saves matching the selected group are removed from its pending rows.</p><ul>{(allCompleted.records || []).map(row => <li key={`${row.id}:${row.completionId}`}>JC {row.jobCardNumber || '—'} · {row.fileName} · Qty {row.quantity} · Already saved by {row.savedBy} · Completion {row.completionId}</li>)}</ul><Link href="/pdf/save-report">Open Save Report</Link></details> : null}
-      {group ? <>{[...new Set(currentRows.map(row => row.rejectionCode).filter(Boolean))].map(code => <button className="btn secondary" key={code} disabled={busy} onClick={() => fixReason(code)}>Fix all same reason: {code} ({currentRows.filter(row => row.rejectionCode === code).length})</button>)}<p role="status">{group.pending} pending · {saved} verified saves in this group · {blocked} need attention · {verify} Needs Verify</p>{saved > 0 ? <p className="group-completed-note">Already saved by {completedInfo.authors.join(", ")} · {saved} ERP completions · <Link href="/pdf/save-report">Save Report</Link></p> : null}
+      {allCompleted.count > 0 ? <details className="completed-work-summary"><summary>Workspace save history · {allCompleted.count} verified ERP completions across all groups</summary><p>These records cover the whole workspace and are separate from the selected group. Only verified saves matching this group are removed from its pending rows. “Unknown user (unverified)” means the saver’s name is unavailable; the completion itself is verified.</p><ul>{(allCompleted.records || []).map(row => <li key={`${row.id}:${row.completionId}`}>JC {row.jobCardNumber || '—'} · {row.fileName} · Qty {row.quantity} · Already saved by {row.savedBy} · Completion {row.completionId}</li>)}</ul><Link href="/pdf/save-report">Open Save Report</Link></details> : null}
+      {group ? <>{[...new Set(currentRows.map(row => row.rejectionCode).filter(Boolean))].map(code => <button className="btn secondary" key={code} disabled={busy} onClick={() => fixReason(code)}>Fix all same reason: {code} ({currentRows.filter(row => row.rejectionCode === code).length})</button>)}<p role="status">{group.pending} pending · {saved} verified saves in this group · {rowsKey === selected ? `${blocked} need attention · ${verify} Needs Verify` : "Pending row checks not loaded yet"}</p>{saved > 0 ? <p className="group-completed-note">Already saved by {completedInfo.authors.join(", ")} · {saved} ERP completions · <Link href="/pdf/save-report">Save Report</Link></p> : null}
         {pendingReview.length > 0 ? <GroupAiSuggestions key={selected} groupKey={selected} editing={groupEditing} onSuggestions={body => setAiSuggestion({ ...body, key: selected })} /> : null}
         {pendingReview.length > 0 && !group.individual ? <GroupReview key={`${selected}:${aiSuggestion?.key === selected ? `${aiSuggestion.cacheKey}:${JSON.stringify(aiSuggestion.reviewSelection || {})}` : "manual"}`} initialSelection={aiSuggestion?.key === selected ? { ...aiSuggestion.autoSelection, ...aiSuggestion.reviewSelection } : {}} suggestions={aiSuggestion?.key === selected ? aiSuggestion : null} onEditingChange={setGroupEditing} rows={pendingReview} disabled={busy || !configured.erpLoggedIn} onConfirm={async body => { setBusy(true); try { const result = await request('/api/entries/group-review', post(body)); await reloadGroup(selected); return result; } finally { setBusy(false); } }} /> : null}
-        {rowsLoading || rowsKey !== selected ? <p className="workspace-loading" role="status">Loading pending group rows…</p> : <div className="erp-group-table-wrap"><table className="erp-group-table"><thead><tr>{['Page / row', 'Qty', 'Date', 'Shift', 'Status', 'Issue / result', 'Details'].map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{currentRows.map(row => <tr key={row.id}><td>{row.page} · {row.sourceRow}</td><td>{row.quantity ?? '?'}</td><td>{row.workDate || '?'}</td><td>{row.shift || 'Day'}</td><td>{outcome(row)}</td><td>{row.completionId ? `ERP completion ${row.completionId}` : row.issue || '—'}{row.automaticIssues?.length ? <details><summary>Automatic processing checks ({row.automaticIssues.length})</summary><ul>{row.automaticIssues.map((problem, index) => <li key={`${problem.code}:${index}`}>{problem.reason} {problem.action}</li>)}</ul></details> : null}</td><td><button className="btn secondary compact-btn" disabled={busy || active(row)} onClick={() => row.submitEligible ? saveRow(row) : review(row)}>{row.submitEligible ? 'Save row' : row.status === 'ERP_REJECTED' ? 'Fix rejection' : outcome(row) === 'Needs Verify' ? 'Verify / details' : 'Review row'}</button></td></tr>)}</tbody></table></div>}
+        {rowsKey !== selected && rowsError ? <div role="alert"><p>Pending group rows could not be loaded: {rowsError}</p><button className="btn secondary" disabled={rowsLoading} onClick={() => loadRows(selected).catch(() => {})}>Retry loading group rows</button></div> : rowsLoading || rowsKey !== selected ? <p className="workspace-loading" role="status">Loading pending group rows…</p> : <div className="erp-group-table-wrap"><table className="erp-group-table"><thead><tr>{['Page / row', 'Qty', 'Date', 'Shift', 'Status', 'Issue / result', 'Details'].map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{currentRows.map(row => <tr key={row.id}><td>{row.page} · {row.sourceRow}</td><td>{row.quantity ?? '?'}</td><td>{row.workDate || '?'}</td><td>{row.shift || 'Day'}</td><td>{outcome(row)}</td><td>{row.completionId ? `ERP completion ${row.completionId}` : row.issue || '—'}{row.automaticIssues?.length ? <details><summary>Automatic processing checks ({row.automaticIssues.length})</summary><ul>{row.automaticIssues.map((problem, index) => <li key={`${problem.code}:${index}`}>{problem.reason} {problem.action}</li>)}</ul></details> : null}</td><td><button className="btn secondary compact-btn" disabled={busy || active(row)} onClick={() => row.submitEligible ? saveRow(row) : review(row)}>{row.submitEligible ? 'Save row' : row.status === 'ERP_REJECTED' ? 'Fix rejection' : outcome(row) === 'Needs Verify' ? 'Verify / details' : 'Review row'}</button></td></tr>)}</tbody></table></div>}
         {!group.individual ? <div className="group-excess-controls"><button className="btn secondary" disabled={busy || !currentRows.some(row => row.groupMappingConfirmed && ['MATCHED', 'PENDING_REVIEW'].includes(row.status))} onClick={prepareExcess}>Check fresh excess for this group</button>
         {excess?.key === selected ? <><div>{excess.results.map(row => <p key={row.id}>{row.status === 'NEEDS_APPROVAL' ? <label><input type="checkbox" checked={Boolean(excessChecks[`${row.id}:${row.token}`])} onChange={event => setExcessChecks(value => ({ ...value, [`${row.id}:${row.token}`]: event.target.checked }))} />Page {row.page} · {row.sourceRow}: Qty {row.quantity}, pending {row.pendingQty}, excess {row.excessQty} — I checked this row</label> : `Row ${row.id}: ${row.reason}`}</p>)}</div><label>Excess approval remark (8+ characters)<textarea className="input textarea" maxLength={1000} value={excessRemark} onChange={event => setExcessRemark(event.target.value)} /></label><label><input type="checkbox" checked={excessApproved} onChange={event => setExcessApproved(event.target.checked)} />Approve excess for this group — checked rows only</label><button className="btn" disabled={busy || !liveModeEnabled(configured.pdfWriteMode) || !excessApproved || excessRemark.trim().length < 8 || !excess.results.some(row => row.status === 'NEEDS_APPROVAL' && excessChecks[`${row.id}:${row.token}`])} onClick={approveExcess}>Approve checked excess &amp; submit</button></> : null}</div> : null}
         <button className="btn" disabled={busy || !configured.erpLoggedIn || !liveModeEnabled(configured.pdfWriteMode) || !currentRows.some(row => row.status === 'PENDING_REVIEW' || row.submitEligible)} onClick={automate}>Automatically process &amp; save group</button>
