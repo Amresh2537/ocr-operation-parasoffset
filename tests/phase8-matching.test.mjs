@@ -39,7 +39,7 @@ test('FIX 2/4: absent separate jobNumber is valid; block requires both identity 
   assert.equal(normalizeJobCard({id:999,jobNumber:397}).jobCardNumber,397);
   assert.equal(normalizeJobCard({id:397}).jobCardNumber,0);
   assert.equal(validateCardIdentity(B,card),null);
-  assert.equal(validateCardIdentity({...B,jobNumber:999},card)?.includes('naam match nahi'),true);
+  assert.equal(validateCardIdentity({...B,jobNumber:999},card)?.includes('job name does not match'),true);
   assert.equal(validateCardIdentity({...B,jobNumber:999,jobName:'CALL PLUS POCKET'},card),null);
   const result=rankJobCandidates([card,normalizeJobCard(jc814)],B);
   assert.equal(result.autoSelected,false);
@@ -66,7 +66,7 @@ test('FIX 5: no LAMINATION means explicit hold, no PRINTING selection', () => {
     const result=operationAvailability(operations,B);
     assert.equal(result.state,'operation_not_in_erp');
     assert.equal(result.result.autoSelected,null);
-    assert.match(result.message,/LAMINATION operation nahi hai/);
+    assert.match(result.message,/LAMINATION operation is not available/);
   }
   assert.match(operationAvailability([operation],B).message,/PRINTING \(pending 50 sheets\)/);
   assert.equal(operationAvailability([{...operation,operationName:'LAMINATION'},{...operation,operationId:2,operationName:'LAMINATION'}],B).state,'needs_review');

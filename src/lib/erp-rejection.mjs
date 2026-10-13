@@ -1,15 +1,15 @@
 export function rejectionReason(code, text = '') {
   const reason = String(text).toLowerCase();
-  if (code === 'needs_verification') return { code, message: 'ERP ka result confirm nahi hua. Pehle Verify ERP karein; dobara submit na karein.' };
-  if (/duplicate|already.*(saved|entered|completed)/.test(reason) || /duplicate/.test(code || '')) return { code: 'duplicate', message: 'Ye production entry pehle se maujood hai. Purani row/completion check karein.' };
-  if (/quantity|qty|pending|excess/.test(reason) || /quantity|qty_over_pending/.test(code || '')) return { code: 'qty_over_pending', message: 'ERP ne quantity accept nahi ki. Qty aur fresh pending check karein; excess ke liye explicit approval chahiye.' };
-  if (/operation.*(closed|complete)|closed.*operation/.test(reason)) return { code: 'operation_closed', message: 'Selected ERP operation closed hai. Sahi open operation choose karein.' };
-  if (/machine/.test(reason)) return { code: 'machine_invalid', message: 'Selected machine ERP operation ke liye valid nahi hai. Machine dropdown se sahi machine choose karein.' };
-  if (/job.*(card|closed)|\bjc\b/.test(reason)) return { code: 'job_card_invalid', message: 'Selected Job Card valid ya open nahi hai. JC aur uski financial year check karein.' };
-  if (/operation/.test(reason)) return { code: 'operation_invalid', message: 'Selected operation valid nahi hai. Is JC ka sahi operation choose karein.' };
-  if (/date|workdate/.test(reason)) return { code: 'date_invalid', message: 'ERP ne production date accept nahi ki. PDF se date check karke correct karein.' };
-  if (/permission|forbidden|unauthori[sz]ed/.test(reason)) return { code: 'permission_denied', message: 'ERP user ko is entry ki permission nahi mili. Access check karein.' };
-  return { code: 'erp_rejected', message: 'ERP ne entry reject ki. Qty, JC, operation aur machine check karke correct karein.' };
+  if (code === 'needs_verification') return { code, message: 'The ERP result is unconfirmed. Use Verify ERP before resubmitting.' };
+  if (/duplicate|already.*(saved|entered|completed)/.test(reason) || /duplicate/.test(code || '')) return { code: 'duplicate', message: 'This production entry already exists. Check the previous row or ERP completion.' };
+  if (/quantity|qty|pending|excess/.test(reason) || /quantity|qty_over_pending/.test(code || '')) return { code: 'qty_over_pending', message: 'ERP rejected the quantity. Check the quantity and current pending balance; excess requires explicit approval.' };
+  if (/operation.*(closed|complete)|closed.*operation/.test(reason)) return { code: 'operation_closed', message: 'The selected ERP operation is closed. Select the correct open operation.' };
+  if (/machine/.test(reason)) return { code: 'machine_invalid', message: 'The selected machine is invalid for this ERP operation. Select the correct machine from the dropdown.' };
+  if (/job.*(card|closed)|\bjc\b/.test(reason)) return { code: 'job_card_invalid', message: 'The selected Job Card is invalid or closed. Check the Job Card and its financial year.' };
+  if (/operation/.test(reason)) return { code: 'operation_invalid', message: 'The selected operation is invalid. Select the correct operation for this Job Card.' };
+  if (/date|workdate/.test(reason)) return { code: 'date_invalid', message: 'ERP rejected the production date. Check and correct the date against the PDF.' };
+  if (/permission|forbidden|unauthori[sz]ed/.test(reason)) return { code: 'permission_denied', message: 'The ERP user does not have permission for this entry. Check their access.' };
+  return { code: 'erp_rejected', message: 'ERP rejected the entry. Check and correct the quantity, Job Card, operation and machine.' };
 }
 export function definiteRejection(row) {
   return row?.status === 'ERP_REJECTED' && row.attemptId && Number(row.httpCode) >= 400 && Number(row.httpCode) < 500 && ![408, 499].includes(Number(row.httpCode)) && !row.completionId;

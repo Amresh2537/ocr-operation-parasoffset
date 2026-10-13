@@ -1,4 +1,4 @@
-export const LIVE_MODE_OFF = 'Live mode off - .env.local check karo';
+export const LIVE_MODE_OFF = 'Live mode off — check .env.local';
 export const liveModeEnabled = mode => String(mode || '').trim().toLowerCase() === 'live';
 export function writeModeBadge(mode) {
   return liveModeEnabled(mode)

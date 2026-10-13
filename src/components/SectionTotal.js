@@ -24,17 +24,17 @@ export default function SectionTotal({ rows, disabled, onCombine, onReview }) {
     catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
-  return <section className="section-total-panel" aria-label="Job ki rows jodkar ek ERP entry">
-    <h3>Saari rows jodkar ek ERP entry</h3>
-    <p>PDF section ya job group select karein. Reviewed aur unreviewed unsaved rows ek saath judengi. Pehle se saved rows dobara nahi judengi.</p>
+  return <section className="section-total-panel" aria-label="Combine job rows into one ERP entry">
+    <h3>Combine rows into one ERP entry</h3>
+    <p>Select a PDF section or job group. Reviewed and unreviewed unsaved rows will be combined. Previously saved rows are excluded.</p>
     <label>PDF section / job group<select className="input" value={choice.key} disabled={disabled || busy} onChange={event => { setSelected(event.target.value); setExcluded({}); setError(''); }}>
       {options.map(option => <option key={option.key} value={option.key}>Page {option.page} · {option.label} · {option.rows.length} unsaved rows · {option.incomplete ? 'Quantity incomplete' : `Total ${option.quantity}`}</option>)}
     </select></label>
     {invalid.map(row => <div key={row.id}>
       <p><strong>{row.sourceRow}: quantity missing/invalid.</strong>{onReview ? <button type="button" className="btn secondary compact-btn" disabled={disabled || busy} onClick={() => onReview(row)}>Review row</button> : null}</p>
-      <label><input type="checkbox" checked={Boolean(excluded[row.id])} disabled={disabled || busy} onChange={event => setExcluded(value => ({ ...value, [row.id]: event.target.checked }))} /> Maine PDF check kiya: yeh cancelled/non-production row hai. Is row ko total se exclude karein.</label>
+      <label><input type="checkbox" checked={Boolean(excluded[row.id])} disabled={disabled || busy} onChange={event => setExcluded(value => ({ ...value, [row.id]: event.target.checked }))} /> I checked the PDF: this row is cancelled or does not record production. Exclude it from the total.</label>
     </div>)}
-    <p>{included.map(row => row.quantity ?? '?').join(' + ')}{incomplete ? ' — total abhi incomplete hai' : <> = <strong>{quantity}</strong></>}. {included.length} rows ki mapping ek baar confirm karein, phir ERP mein ek total entry save hogi.</p>
+    <p>{included.map(row => row.quantity ?? '?').join(' + ')}{incomplete ? ' — total is incomplete' : <> = <strong>{quantity}</strong></>}. Confirm the mapping once for these {included.length} rows, then save one total entry to ERP.</p>
     <button type="button" className="btn compact-btn" disabled={disabled || busy || Boolean(block)} onClick={combine}>{busy ? 'Creating total…' : choice.alphabet ? `Combine ${choice.alphabet} into one entry` : 'Combine group into one entry'}</button>
     {block ? <p role="status">{block}</p> : null}
     {error ? <p role="alert">{error}</p> : null}

@@ -2,7 +2,7 @@ const fields = ['fileId', 'fileName', 'page', 'sourceRow', 'sectionLabel', 'sour
 export const groupIssueCodes = new Set(['job_no_missing', 'job_card_missing', 'job_number_match', 'operation_missing', 'machine_missing', 'lamination_machine']);
 export function groupReviewBlock(row) {
   const number = Number(row.jobNumber);
-  if (!(Number.isSafeInteger(number) && number > 0) && !String(row.jobName || '').trim()) return 'Save is blocked: Job No aur name missing';
+  if (!(Number.isSafeInteger(number) && number > 0) && !String(row.jobName || '').trim()) return 'Save is blocked: Job No and job name are missing';
   if (!Number.isFinite(Number(row.quantity)) || Number(row.quantity) <= 0) return 'Save is blocked: quantity missing or invalid — individual review required';
   return null;
 }

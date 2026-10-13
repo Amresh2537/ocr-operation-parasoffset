@@ -53,8 +53,8 @@ test('A/B real readiness route retains machine, conflict alternatives and operat
   assert.equal(b.suggestedOperationId,null);
   assert.ok(b.candidates.some(card=>card.jobCardNumber===397&&card.nameConflict));
   assert.ok(b.candidates.some(card=>card.jobCardNumber===814));
-  assert.ok(b.remarks.some(remark=>/naam match nahi/.test(remark)));
-  assert.ok(b.remarks.some(remark=>/LAMINATION operation nahi hai/.test(remark)));
+  assert.ok(b.remarks.some(remark=>/job name does not match/.test(remark)));
+  assert.ok(b.remarks.some(remark=>/LAMINATION operation is not available/.test(remark)));
   assert.ok(b.remarks.every(remark=>!remark.includes('Job No. missing')));
   assert.ok(updates.every(item=>item.filter.attemptId.$exists===false));
   assert.ok(calls.every(call=>call.method==='GET'));

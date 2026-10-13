@@ -40,7 +40,7 @@ test('FIX 2: real final verifier accepts JC identity without separate jobNumber,
   cards=fixture;
   assert.equal((await api.verifySelectedCard(B)).jobCardNumber,397);
   assert.equal((await api.verifySelectedCard({...B,jobCardNumber:814})).jobCardNumber,814);
-  await assert.rejects(api.verifySelectedCard({...B,jobNumber:999}),/naam match nahi/);
+  await assert.rejects(api.verifySelectedCard({...B,jobNumber:999}),/job name does not match/);
 });
 test('FIX 5: real canonical validator blocks wrong PRINTING even when warnings were accepted', async () => {
   cards=fixture;
@@ -79,5 +79,5 @@ test('canonical conflict note removes only identity cautions and retains pending
   const result=await api.assessCanonicalEntry(source, {confirmJobNumberMatch:true, conflictResolutionNote:'Source and ERP title difference checked'});
   assert.ok(result.canonical.jobIdentityConflict);
   assert.ok(result.warnings.some(note => /pending|excess/i.test(note)));
-  assert.ok(result.warnings.every(note => !/naam match nahi|party/i.test(note)), JSON.stringify(result.warnings));
+  assert.ok(result.warnings.every(note => !/job name does not match|party/i.test(note)), JSON.stringify(result.warnings));
 });

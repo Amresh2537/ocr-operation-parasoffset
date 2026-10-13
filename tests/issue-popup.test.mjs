@@ -71,7 +71,7 @@ test('checklist requires each remark/confirmation, edits invalidate checks, asyn
  rejectAction(Error('SECRET raw upstream detail'));
  await pending;
  const html = renderToStaticMarkup(h.render());
- assert.ok(html.includes('Retry')); assert.ok(html.includes('Connection check')); assert.ok(!html.includes('SECRET'));
+ assert.ok(html.includes('Retry')); assert.ok(html.includes('Check your connection')); assert.ok(!html.includes('SECRET'));
 });
 
 test('save confirmation uses one note and one confirmation for all warnings, with an explicit excess override', async () => {

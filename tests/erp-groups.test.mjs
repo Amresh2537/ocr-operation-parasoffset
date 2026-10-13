@@ -91,7 +91,7 @@ test('missing identity is individual-only; compact detail carries a digest rathe
   assert.equal(erpGroupList([item])[0].individual, true);
   const detail = groupRowView(item);
   assert.equal(detail.submitEligible, false);
-  assert.match(detail.issue, /Job No aur name missing/);
+  assert.match(detail.issue, /Job No and job name are missing/);
   assert.match(detail.reviewSnapshot, /^sha256:[a-f0-9]{64}$/);
   assert.ok(!JSON.stringify(detail).includes('Private long source evidence'));
   const digest = groupReviewToken(item);

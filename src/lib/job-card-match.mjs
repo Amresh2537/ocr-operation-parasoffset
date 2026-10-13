@@ -77,7 +77,7 @@ export function candidateMatch(card, source) {
   return {nameScore,clientScore,score,idMatch,nameConflict};
 }
 export function cardConflictMessage(source, card) {
-  return `PDF Job ${source.jobNumber || 'unknown'} “${source.jobName || source.jobNameSearch || 'name unknown'}” → JC ${card.jobCardNumber} (${card.financialYear}) “${card.clientName} / ${card.jobName || 'name unknown'}”: naam match nahi. PDF ka job number aur original ERP Job Card check karo.`;
+  return `PDF Job ${source.jobNumber || 'unknown'} “${source.jobName || source.jobNameSearch || 'name unknown'}” → JC ${card.jobCardNumber} (${card.financialYear}) “${card.clientName} / ${card.jobName || 'name unknown'}”: job name does not match. Check the PDF job number and original ERP Job Card.`;
 }
 export function validateCardIdentity(source, card) {
   const match = candidateMatch(card,source);
@@ -125,7 +125,7 @@ export async function discoverJobCards(source, request) {
 export function operationAvailability(operations,source) {
   const result = rankOperationCandidates(operations,source);
   const missing = Boolean(source.processType && !result.suggestions.some(item => item.score >= .9));
-  const message = missing ? `Is Job Card mein ${source.processType} operation nahi hai. Available: ${operations.map(op=>`${op.operationName} (pending ${op.pendingQty ?? '?'} ${op.unit || ''})`).join(', ') || 'none'}. Original PDF/Job Card check karo ya ERP mein operation plan karao.` : '';
+  const message = missing ? `${source.processType} operation is not available on this Job Card. Available: ${operations.map(op=>`${op.operationName} (pending ${op.pendingQty ?? '?'} ${op.unit || ''})`).join(', ') || 'none'}. Check the original PDF and Job Card, or plan the operation in ERP.` : '';
   return {state:missing?'operation_not_in_erp':result.ambiguous?'needs_review':'available',message,result};
 }
 export function publicJobCard(card) {

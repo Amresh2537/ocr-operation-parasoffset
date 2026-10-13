@@ -134,7 +134,7 @@ test('missing number uses name; missing both creates no group', () => {
   rows[2].jobName = '  ';
   assert.equal(groupReviewGroups(rows).size, 2);
   assert.equal(groupReviewKey(rows[2]), null);
-  assert.equal(groupReviewBlock(rows[2]), 'Save is blocked: Job No aur name missing');
+  assert.equal(groupReviewBlock(rows[2]), 'Save is blocked: Job No and job name are missing');
 });
 
 test('largest pending group is listed first', () => {
@@ -148,7 +148,7 @@ test('missing identity cannot receive group confirmation even with Confirm by na
   const response = await call(input(rows, { confirmByName: true }));
   assert.equal(response.status, 200);
   const result = await response.json();
-  assert.ok(result.results.every(row => row.status === 'HELD' && row.holds[0].reason.includes('Job No aur name missing')));
+  assert.ok(result.results.every(row => row.status === 'HELD' && row.holds[0].reason.includes('Job No and job name are missing')));
   assert.ok(rows.every(row => !row.groupConfirmation && !row.reviewed));
   assert.equal(calls.length, 0);
 });
