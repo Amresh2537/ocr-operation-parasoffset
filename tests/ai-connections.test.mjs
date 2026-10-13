@@ -85,6 +85,11 @@ test('provider HTTP 401 remains a provider error and is recorded with unknown us
   await assert.rejects(request(), error => !error.status && /HTTP 401/.test(error.message) && !error.message.includes('test-key'));
   assert.equal(ledger.at(-1).usageKnown, false); assert.equal(ledger.at(-1).totalTokens, null); providerError = null;
 });
+test('generation keeps transient provider status for automatic retry without leaking SDK details', async () => {
+  providerError = Object.assign(new Error('sensitive test-key'), { status: 429 });
+  try { await assert.rejects(request(), error => error.httpCode === 429 && !error.status && !error.message.includes('test-key')); }
+  finally { providerError = null; }
+});
 test('disconnect/configuration change blocks a further paid request before ledger intent', async () => {
   const snapshot = { ...connection }; connection = { ...connection, model: 'gpt-new' }; const before = apiCalls, rows = ledger.length;
   await assert.rejects(generateExtractionJson({ connection: snapshot, stage: 'production_register' }), /configuration changed/);

@@ -154,6 +154,12 @@ export function repairExtractedProcess(entry) {
     [/folding/u, "FOLDING"],
     [/fitting/u, "FITTING"],
   ];
+  // A physical row can override the page heading, for example Corrugation
+  // rows written on a Folder Gluer page. Keep the row's explicit evidence.
+  const rowEvidence = String(entry.rawText || '').split(/\|\s*(?:Section|Row):/i).slice(1).join(' ').toLocaleLowerCase();
+  const explicitRowProcess = explicitProcesses.find(([pattern, process]) => pattern.test(rowEvidence)
+    && processFamily(entry.processType) === processFamily(process));
+  if (explicitRowProcess && entry.operationExplicit === true) return entry;
   const processType = explicitProcesses.find(([pattern]) => pattern.test(evidence))?.[1];
   if (!processType && processFamily(entry.processType) === "bobst") return { ...entry, processType: null };
   return processType && processFamily(entry.processType) !== processFamily(processType)

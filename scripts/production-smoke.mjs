@@ -41,6 +41,8 @@ try {
     body: '{}', signal: AbortSignal.timeout(3000),
   });
   assert.equal(crossSite.status, 403);
+  const trigger = await fetch(`${origin}/api/automation/pdf?stage=process`, { signal: AbortSignal.timeout(3000) });
+  assert.equal(trigger.status, 401, 'Background trigger must not bypass authentication');
   console.log('Production HTTP smoke passed: login page, security headers, forged/absent session rejection, and cross-site OTP protection.');
 } finally {
   child.kill('SIGTERM');

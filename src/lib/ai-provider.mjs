@@ -105,7 +105,9 @@ export async function claudeHttpError(http, key) {
     if (typeof body.error?.message === 'string') detail = body.error.message;
   } catch { /* Retain the HTTP status for non-JSON provider errors. */ }
   detail = detail.replaceAll(key, '[redacted]').replace(/sk-ant-[\w-]+/g, '[redacted]').slice(0, 1500);
-  return new Error(`Claude extraction request failed (HTTP ${http.status}). ${detail || 'Check model access, PDF support and output limits.'}`);
+  const error = new Error(`Claude extraction request failed (HTTP ${http.status}). ${detail || 'Check model access, PDF support and output limits.'}`);
+  error.httpCode = http.status;
+  return error;
 }
 export function parseClaudeResponse(response) {
   if (!['end_turn', 'tool_use'].includes(response.stop_reason)) throw new Error(`Claude extraction stopped (${response.stop_reason || 'unknown'}). Output is incomplete; review token limits.`);

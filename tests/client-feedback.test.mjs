@@ -91,3 +91,10 @@ test('shift Day default note survives parsing and written night is never overwri
  assert.equal(night.shift,'Night');assert.equal(night.shiftDefaultedToDay,false);
  assert.equal(applyProductionPolicy({shift:'Night',shiftConfirmedByReviewer:true}).shift,'Night');
 });
+
+test('explicit Corrugation rows on a Folder Gluer page retain their row operation', () => {
+ const entry = { operationExplicit: true, processType: 'CORRUGATION', rawText: 'Header: Folder Gluer | Date:12/10/2026 | Section: (2) Job Name: Semona Copper water Jar (Corrugation) | Row: Qty:3240 pcs' };
+ assert.equal(repairExtractedProcess(entry).processType, 'CORRUGATION');
+ const headerOnly = { operationExplicit: true, processType: 'CORRUGATION', rawText: 'Header: Folder Gluer | Section: Job Name: Cream | Row: Qty:3450 pcs' };
+ assert.equal(repairExtractedProcess(headerOnly).processType, 'FOLDER_GLUING');
+});

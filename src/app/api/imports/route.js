@@ -33,6 +33,11 @@ export async function GET(request) {
     configured.openai = ai.enabled; // Legacy UI extraction gate, now provider-independent.
     configured.model = ai.model;
     const db = await database();
+    if (!queueOnly) {
+      configured.driveFolders = (await db.collection('pdf_automation_sources').find({}, { projection: { _id: 1 } }).toArray()).map(source => source._id);
+    }
+    configured.pdfAutomationEnabled = process.env.PDF_AUTOMATION_ENABLED === 'true';
+    configured.pdfAutomation = await db.collection('app_settings').findOne({ _id: 'pdf-automation' }, { projection: { _id: 0, scan: 1, process: 1 } });
     if (!queueOnly) await recoverStaleExtractions(db);
     const filesPromise = db.collection("files").find({}).sort({ updatedAt: -1 }).toArray();
     // Queue ticks must not scan every production row or load review guidance.

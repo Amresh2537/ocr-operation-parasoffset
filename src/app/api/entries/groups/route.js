@@ -27,7 +27,11 @@ export async function GET(request) {
       const rows = await loadGroupRows(db, key);
       return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(groupRowView) });
     }
-    const entries = resolveCompletedRows(await db.collection('entries').find({}, { projection: groupListProjection }).toArray());
-    return Response.json({ groups: erpGroupList(entries), completed: completedSummary(entries) });
+    const [sourceRows, files] = await Promise.all([
+      db.collection('entries').find({}, { projection: groupListProjection }).toArray(),
+      db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 } }).toArray(),
+    ]);
+    const entries = resolveCompletedRows(sourceRows);
+    return Response.json({ groups: erpGroupList(entries, files), completed: completedSummary(entries) });
   } catch (error) { return errorResponse(error, 400); }
 }

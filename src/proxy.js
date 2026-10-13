@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server.js";
 import { verifySessionJwt } from "./lib/jwt-session.mjs";
 import { sessionSecret } from "./lib/session-secret.mjs";
+import { automationAuthorized } from "./lib/pdf-automation-auth.mjs";
 
 const SESSION_COOKIE = "paras_erp_session";
 const PUBLIC_API_PATHS = new Set([
@@ -25,6 +26,12 @@ function isCrossSiteMutation(request) {
 
 export function proxy(request) {
   const pathname = request.nextUrl.pathname;
+
+  if (pathname === '/api/automation/pdf') {
+    return request.method === 'GET' && automationAuthorized(request)
+      ? NextResponse.next()
+      : Response.json({ error: 'Unauthorized trigger.' }, { status: 401 });
+  }
 
   // The local Tally agent has its own constant-time bearer-token guard.
   if (["/api/dispatch/bridge/ingest", "/api/dispatch/bridge/maintenance", "/api/dispatch/bridge/heartbeat", "/api/dispatch/bridge/command"].includes(pathname)) return NextResponse.next();

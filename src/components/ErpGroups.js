@@ -10,10 +10,15 @@ import { liveModeEnabled } from '@/lib/write-mode.mjs';
 async function request(url, options = {}) {
   const deadline = AbortSignal.timeout(options.method === 'POST' ? 310000 : 30000);
   const signal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline;
-  const response = await fetch(url, { cache: 'no-store', ...options, signal });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'Request failed. Refresh before retrying.');
-  return body;
+  try {
+    const response = await fetch(url, { cache: 'no-store', ...options, signal });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || 'Request failed. Refresh before retrying.');
+    return body;
+  } catch (error) {
+    if (deadline.aborted && !options.signal?.aborted) throw new Error('Group request timed out. Retry loading the group.');
+    throw error;
+  }
 }
 const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const active = row => ['QUEUED', 'RUNNING'].includes(row.queueStatus) || row.status === 'SENDING';
@@ -29,6 +34,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   const [rowsLoading, setRowsLoading] = useState(false);
   const [rowsError, setRowsError] = useState('');
   const rowRequests = useRef(new Map());
+  const completedRows = useRef(new Set());
   const lastRowRevision = useRef(revision);
   const [completedSummary, setCompletedSummary] = useState({ key: '', count: 0, authors: [] });
   const listSequence = useRef(0);
@@ -75,27 +81,33 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     return () => { stopped = true; controller.abort(); };
   }, [revision]);
   const loadRows = useCallback((key, signal) => {
-    const existing = rowRequests.current.get(key);
-    if (existing && !existing.signal?.aborted) return existing.promise;
+    let record = rowRequests.current.get(key);
+    if (!record || record.signal?.aborted) {
+      record = { signal };
+      record.promise = request(`/api/entries/groups?key=${encodeURIComponent(key)}`, { signal }).finally(() => {
+        if (rowRequests.current.get(key) === record) rowRequests.current.delete(key);
+      });
+      rowRequests.current.set(key, record);
+    }
+    // Every selection gets a fresh consumer ticket, even when adopting an
+    // existing network request. A -> B -> A must not retain A's obsolete ticket.
     const ticket = ++sequence.current;
     if (knownRowsKey.current !== key) setRowsLoading(true);
     setRowsError('');
     const pending = (async () => {
     try {
-      const body = await request(`/api/entries/groups?key=${encodeURIComponent(key)}`, { signal });
-      if (sequence.current === ticket && selection.current === key) {
-        setRows(body.rows.filter(needsWork)); setRowsKey(key); knownRowsKey.current = key;
+      const body = await record.promise;
+      if (!signal?.aborted && sequence.current === ticket && selection.current === key) {
+        setRows(body.rows.filter(row => needsWork(row) && !completedRows.current.has(row.id))); setRowsKey(key); knownRowsKey.current = key;
         setCompletedSummary({ key, ...(body.completed || { count: 0, authors: [] }) });
       }
     } catch (error) {
-      if (sequence.current === ticket && selection.current === key && error.name !== 'AbortError') setRowsError(error.message);
+      if (!signal?.aborted && sequence.current === ticket && selection.current === key && error.name !== 'AbortError') setRowsError(error.message);
       throw error;
     } finally {
-      if (rowRequests.current.get(key)?.ticket === ticket) rowRequests.current.delete(key);
       if (sequence.current === ticket) setRowsLoading(false);
     }
     })();
-    rowRequests.current.set(key, { promise: pending, signal, ticket });
     return pending;
   }, []);
   useEffect(() => {
@@ -104,19 +116,29 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     let stopped = false;
     const controller = new AbortController();
     queueMicrotask(() => {
-      if (!stopped) loadRows(selected, controller.signal).catch(error => { if (!stopped && error.name !== 'AbortError') setError(error.message); });
+      if (!stopped) loadRows(selected, controller.signal).catch(() => {});
     });
     return () => { stopped = true; controller.abort(); };
   }, [selected, loadRows]);
   useEffect(() => {
     if (lastRowRevision.current === revision) return;
     lastRowRevision.current = revision;
-    if (selected) loadRows(selected).catch(() => {});
+    let stopped = false;
+    queueMicrotask(() => { if (!stopped && selected && selection.current === selected) loadRows(selected).catch(() => {}); });
+    return () => { stopped = true; };
   }, [revision, selected, loadRows]);
   async function reloadGroup(key) {
-    const body = await refresh();
-    if (body.groups.some(group => group.key === key) && selection.current === key) await loadRows(key);
-    await onChanged?.();
+    await Promise.all([refresh(), key && selection.current === key ? loadRows(key) : Promise.resolve()]);
+    Promise.resolve(onChanged?.()).catch(() => setError('Workspace refresh is delayed. Saved queue status remains available here.'));
+  }
+  function acknowledgeQueue(key, result) {
+    const queued = new Set((result.results || []).filter(row => row.status === 'QUEUED').map(row => row.id));
+    if (!queued.size) return;
+    if (selection.current === key) setRows(current => current.map(row => queued.has(row.id) ? { ...row, queueStatus: 'QUEUED', submitEligible: false } : row));
+    setGroups(current => current.map(group => group.key === key ? { ...group, status: 'Saving' } : group));
+  }
+  function refreshAfterSave(key) {
+    reloadGroup(key).catch(() => setError('Save queue accepted. Group refresh is delayed; saving status will update automatically.'));
   }
   // Only monitor active work. Existing queue recovery remains responsible for
   // durable leases and never retries an uncertain ERP write.
@@ -128,10 +150,19 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
       if (polling) return;
       polling = true;
       try {
-        await request('/api/entries/save-queue', post({ action: 'resume' }));
+        // Dashboard owns queue recovery. This panel only reads progress, avoiding
+        // a second resume request for the same worker on every polling tick.
         const snapshot = await request('/api/entries/save-queue');
         setSubmission(current => current ? { ...current, results: current.results.map(result => snapshot.results.find(latest => latest.jobId && latest.jobId === result.jobId) || result) } : current);
-        const body = await refresh(); if (selection.current && body.groups.some(group => group.key === selection.current)) await loadRows(selection.current); }
+        const persisted = new Map((snapshot.entries || []).map(row => [row.id, row]));
+        for (const row of persisted.values()) if (isCompletedWork(row)) completedRows.current.add(row.id);
+        setRows(current => current.map(row => {
+          const latest = persisted.get(row.id);
+          return latest ? { ...row, status: latest.status, queueStatus: latest.saveQueue?.status || null,
+            completionId: latest.completionId || null, existingCompletion: latest.existingCompletion,
+            submitEligible: row.submitEligible && !latest.saveQueue?.status } : row;
+        }).filter(needsWork));
+        await Promise.all([refresh(), selection.current ? loadRows(selection.current) : Promise.resolve()]); }
       catch (error) { setError(error.message); }
       finally { polling = false; }
     }, 2500);
@@ -157,9 +188,11 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   async function submit() {
     setBusy(true); setError('');
     try {
-      const result = await request('/api/entries/groups/submit', post({ key: selected }));
-      setSubmission({ key: selected, ...result });
-      await reloadGroup(selected);
+      const key = selected;
+      const result = await request('/api/entries/groups/submit', post({ key }));
+      setSubmission({ key, ...result });
+      acknowledgeQueue(key, result);
+      refreshAfterSave(key);
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
@@ -182,8 +215,11 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   async function saveRow(row) {
     setBusy(true); setError('');
     try {
-      await request('/api/entries/save-queue', post({ ids: [row.id], directSave: false }));
-      await reloadGroup(selected);
+      const key = selected;
+      const result = await request('/api/entries/save-queue', post({ ids: [row.id], directSave: false }));
+      setSubmission({ key, ...result });
+      acknowledgeQueue(key, result);
+      refreshAfterSave(key);
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
@@ -223,7 +259,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   return <section className="erp-groups-workspace">
     {repairRows.length ? <ErpRejectionPopup key={repairRows[0].id} row={repairRows[0]} suggestion={aiSuggestion?.key === selected ? aiSuggestion.rejection : null} position={`${repairTotal - repairRows.length + 1}/${repairTotal} — confirm each row`} onClose={() => nextRepair().catch(error => setError(error.message))} onDone={nextRepair} /> : null}
     <aside className={`erp-groups-panel ${collapsed ? 'collapsed' : ''}`} aria-label="ERP groups">
-      <div className="erp-groups-heading"><h2>ERP groups</h2><button type="button" className="btn secondary compact-btn group-collapse" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? 'Show groups' : 'Collapse'}</button></div>
+      <div className="erp-groups-heading"><h2>ERP groups</h2><button type="button" className="btn secondary compact-btn group-collapse" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? 'Show groups' : 'Collapse'}</button></div><p className="help">Latest PDFs first · groups follow PDF page and row order.</p>
       <div className="erp-group-list">{groups.map(item => <button type="button" key={item.key} aria-pressed={item.key === selected} className={`erp-group-choice ${item.key === selected ? 'active' : ''}`} onClick={() => { if (selection.current === item.key) return; selection.current = item.key; setSelected(item.key); setGroupEditing(false); setRowsKey(''); knownRowsKey.current = ''; setRowsError(''); setError(''); setExcess(null); setSubmission(null); }}><strong>{item.individual ? 'Individual review' : `JC ${item.jobCardNumber || 'missing'}`} · {item.pending} pending</strong><small>{item.fileName}{item.sourceJobLabel ? ` · ${item.sourceJobLabel}` : ''}</small><span className="pill">{item.status}</span></button>)}{loading ? <p>Loading groups…</p> : !groups.length ? <p>No pending groups. Completed work is in Save Report.</p> : null}</div>
     </aside>
     <div className="erp-group-detail">

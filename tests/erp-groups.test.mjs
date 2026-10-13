@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
 import { setTimeout as delay } from 'node:timers/promises';
-import { erpGroupList, erpGroupKey, groupRowView, groupReviewToken, enqueueConfirmedGroup } from '../src/lib/erp-groups.mjs';
+import { erpGroupList, erpGroupKey, groupRowView, groupReviewToken, enqueueConfirmedGroup, loadGroupRows } from '../src/lib/erp-groups.mjs';
 import { groupReviewSnapshot } from '../src/lib/group-review.mjs';
 import { createSaveQueue } from '../src/lib/save-queue.mjs';
 import { acquireSaveLock, releaseSaveLock, operationLockKey } from '../src/lib/save-lock.mjs';
@@ -17,15 +17,73 @@ function row(changes = {}) {
   return row;
 }
 
-test('group list is compact, largest first, and covers lifecycle badges', () => {
+test('group list is compact and covers lifecycle badges', () => {
   const rows = [row({ jobNumber: 1 }), row(), row({ jobName: 'Different name' }), row({ jobNumber: 2, selectedOperationId: 12, status: 'SAVED', completionId: 4731 }), row({ jobNumber: 3, saveQueue: { status: 'RUNNING' } }), row({ jobNumber: 4, quantity: '?' }), row({ jobNumber: 5, status: 'PENDING_REVIEW', reviewed: false })];
   const groups = erpGroupList(rows);
-  assert.equal(groups[0].total, 2);
-  assert.equal(groups[0].status, 'Confirmed');
-  assert.equal(groups[0].pending, 2);
+  const combined = groups.find(group => group.total === 2);
+  assert.equal(combined.status, 'Confirmed');
+  assert.equal(combined.pending, 2);
   assert.deepEqual(new Set(groups.map(group => group.status)), new Set(['Confirmed', 'Saving', 'Has issues', 'Needs decision']));
   assert.ok(!JSON.stringify(groups).includes('Private long source evidence'));
   assert.ok(groups.every(group => !('rawText' in group) && !('warnings' in group) && !('rows' in group)));
+});
+
+test('groups follow newest PDF then physical page/row order, unaffected by pending count or save timestamps', () => {
+  const oldFile = new ObjectId(), newFile = new ObjectId();
+  const files = [{ _id: oldFile, createdAt: '2026-10-10T00:00:00Z' }, { _id: newFile, createdAt: '2026-10-13T00:00:00Z' }];
+  const rows = [row({ fileId: oldFile, jobNumber: 1, page: 1, sourceRow: 'Page 1 Row 1', updatedAt: '2026-10-14' }),
+    row({ fileId: newFile, jobNumber: 2, quantity: 20, page: 2, sourceRow: 'Page 2 Row 1' }),
+    row({ fileId: newFile, jobNumber: 3, quantity: 30, page: 1, sourceRow: 'Page 1 Row 10' }),
+    row({ fileId: newFile, jobNumber: 4, quantity: 40, page: 1, sourceRow: 'Page 1 Row 2' }),
+    row({ fileId: oldFile, jobNumber: 1, page: 1, sourceRow: 'Page 1 Row 3' })];
+  const ordered = erpGroupList(rows, files);
+  assert.deepEqual(ordered.map(group => group.sourceJobLabel), ['PDF Job 4', 'PDF Job 3', 'PDF Job 2', 'PDF Job 1']);
+  rows[3].status = 'SAVED'; rows[3].completionId = 999;
+  rows.push(row({ fileId: newFile, jobNumber: 4, quantity: 41, page: 1, sourceRow: 'Page 1 Row 12' }));
+  assert.equal(erpGroupList(rows, files)[0].sourceJobLabel, 'PDF Job 4', 'Group keeps its original source position when its first row is saved');
+});
+
+test('PDFs scanned together sort by Drive modification time before source page order', () => {
+  const a = new ObjectId(), b = new ObjectId();
+  const createdAt = '2026-10-13T00:00:00Z';
+  const files = [{ _id: a, createdAt, modifiedTime: '2026-10-12T10:00:00Z' }, { _id: b, createdAt, modifiedTime: '2026-10-12T11:00:00Z' }];
+  assert.equal(erpGroupList([row({ fileId: a, page: 1 }), row({ fileId: b, page: 9 })], files)[0].sourceFileId, String(b));
+});
+
+test('group details read only selected full rows and scoped history, preserving cross-file verified duplicate checks', async () => {
+  const selected = row({ jobNumber: 300 });
+  const unrelated = row({ jobNumber: 301 });
+  const prior = row({ fileId: new ObjectId(), jobNumber: 300, jobCardNumber: '1182', selectedOperationId: '10', status: 'SAVED', completionId: 77 });
+  const db = memorySaveDb({ entries: [selected, unrelated, prior] });
+  const original = db.collection.bind(db), reads = [];
+  db.collection = name => {
+    const collection = original(name), find = collection.find.bind(collection);
+    collection.find = (query, options) => { reads.push({ query, options }); return find(query); };
+    return collection;
+  };
+  const rows = await loadGroupRows(db, erpGroupKey(selected));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'ALREADY_SAVED');
+  assert.equal(rows[0].existingCompletion.completionId, 77);
+  assert.equal(reads.length, 3);
+  assert.ok(reads[0].query.fileId.$in, 'File ID lookup uses its index rather than an OR with filename');
+  assert.equal(reads[0].options.projection.rawText, undefined, 'Other groups do not load their full evidence');
+  assert.deepEqual(reads[1].query._id.$in.map(String), [String(selected._id)]);
+  assert.equal(reads[2].query.$or.length, 1);
+  assert.deepEqual(reads[2].query.$or[0].jobCardNumber.$in, [1182, '1182']);
+});
+
+test('an unmapped group skips the global completion-history read', async () => {
+  const selected = row({ jobCardNumber: null, selectedOperationId: null });
+  const db = memorySaveDb({ entries: [selected] });
+  const original = db.collection.bind(db); let reads = 0;
+  db.collection = name => {
+    const collection = original(name), find = collection.find.bind(collection);
+    collection.find = query => { reads++; return find(query); };
+    return collection;
+  };
+  assert.equal((await loadGroupRows(db, erpGroupKey(selected))).length, 1);
+  assert.equal(reads, 2);
 });
 
 test('missing identity is individual-only; compact detail carries a digest rather than raw evidence', () => {

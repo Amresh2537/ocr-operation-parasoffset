@@ -118,9 +118,114 @@ test('By group shows MIS completion history even after the last pending group di
     await h.settle();
     const tree = h.render();
     assert.match(text(tree), /No pending groups/);
-    assert.match(text(tree), /Already saved by MIS · 1 ERP completions/);
+    assert.match(text(tree), /Workspace save history · 1 verified ERP completions across all groups/);
+    assert.match(text(tree), /Already saved by MIS · Completion 4731/);
     assert.match(text(tree), /Completion 4731/);
     assert.doesNotMatch(text(tree), /Pending row/);
     assert.ok(nodes(tree).some(node => node.type === 'Link' && node.props.href === '/pdf/save-report'));
+  } finally { h.dispose(); }
+});
+
+test('accepted group save releases controls and shows Saving while group/workspace refresh is still pending', async () => {
+  const group = { key: 'fast', jobCardNumber: 1182, pending: 1, fileName: 'new.pdf', status: 'Confirmed' };
+  const row = { id: 'row-fast', status: 'MATCHED', groupMappingConfirmed: true, submitEligible: true, sourceRow: 'Page 1 Row 1', page: 1, quantity: 100 };
+  let accepted = false, refreshReads = 0;
+  const deferred = [];
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === 'POST') {
+      assert.equal(url, '/api/entries/save-queue'); accepted = true;
+      return Response.json({ queued: 1, results: [{ id: row.id, jobId: 'job-fast', status: 'QUEUED' }] });
+    }
+    if (accepted && url.startsWith('/api/entries/groups')) { refreshReads++; return new Promise(resolve => deferred.push(() => resolve(Response.json(url.includes('?key=') ? { rows: [{ ...row, queueStatus: 'QUEUED', submitEligible: false }] } : { groups: [{ ...group, status: 'Saving' }] })))); }
+    return Response.json(url === '/api/entries/groups' ? { groups: [group] } : { rows: [row] });
+  };
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, revision: 0, onChanged: () => new Promise(() => {}) });
+  try {
+    await h.settle();
+    const save = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Save row');
+    await save.props.onClick();
+    assert.equal(accepted, true); assert.equal(refreshReads, 2, 'List and selected rows refresh concurrently');
+    const tree = h.render();
+    assert.match(text(tree), /Saving/);
+    assert.equal(nodes(tree).find(node => node.type === 'button' && text(node) === 'Refresh').props.disabled, false, 'Save acknowledgement is not held by slow GETs');
+    assert.equal(nodes(tree).find(node => node.type === 'button' && text(node) === 'Review row').props.disabled, true, 'Queued row cannot be submitted twice');
+    deferred.forEach(done => done());
+    await h.settle();
+  } finally { h.dispose(); }
+});
+
+test('verified save clears the Saving row before slow group reads finish and stale detail cannot bring it back', async () => {
+  const originalInterval = globalThis.setInterval, originalClear = globalThis.clearInterval;
+  let poll;
+  globalThis.setInterval = callback => { poll = callback; return 1; };
+  globalThis.clearInterval = () => {};
+  const group = { key: 'progress', jobCardNumber: 1182, pending: 1, fileName: 'new.pdf', status: 'Saving' };
+  const row = { id: 'row-progress', status: 'MATCHED', queueStatus: 'QUEUED', submitEligible: false, sourceRow: 'Page 1 Row 1', page: 1, quantity: 100 };
+  let slow = false;
+  const deferred = [];
+  globalThis.fetch = async (url, options) => {
+    assert.notEqual(options?.method, 'POST', 'Group progress must not send a duplicate worker resume');
+    if (url === '/api/entries/save-queue') return Response.json({ results: [], entries: [{ ...row, status: 'SAVED', completionId: 77, saveQueue: { status: 'SAVED' } }] });
+    const body = url === '/api/entries/groups' ? { groups: [group] } : { rows: [row] };
+    return slow ? new Promise(resolve => deferred.push(() => resolve(Response.json(body)))) : Response.json(body);
+  };
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, revision: 0 });
+  try {
+    await h.settle(); assert.match(text(h.render()), /Page 1 Row 1/);
+    slow = true;
+    const tick = poll(); await new Promise(resolve => setImmediate(resolve));
+    assert.doesNotMatch(text(h.render()), /Page 1 Row 1/, 'Verified completion updates immediately from durable queue snapshot');
+    deferred.forEach(done => done()); await tick; await h.settle();
+    assert.doesNotMatch(text(h.render()), /Page 1 Row 1/, 'Older queued detail must not overwrite verified completion');
+  } finally { h.dispose(); globalThis.setInterval = originalInterval; globalThis.clearInterval = originalClear; }
+});
+
+test('returning to a group adopts its pending refresh with a new selection ticket', async () => {
+  const groups = [{ key: 'a', jobCardNumber: 1, pending: 1, fileName: 'a.pdf' }, { key: 'b', jobCardNumber: 2, pending: 1, fileName: 'b.pdf' }];
+  let aReads = 0, resolveA;
+  const row = name => ({ id: name, status: 'PENDING_REVIEW', page: 1, sourceRow: name });
+  globalThis.fetch = async url => {
+    if (url === '/api/entries/groups') return Response.json({ groups });
+    if (url.includes('key=a')) {
+      aReads++;
+      if (aReads === 2) return new Promise(resolve => { resolveA = resolve; });
+      return Response.json({ rows: [row('Initial A row')] });
+    }
+    return Response.json({ rows: [row('B row')] });
+  };
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, revision: 0 });
+  const choose = number => nodes(h.render()).find(node => node.type === 'button' && text(node).startsWith(`JC ${number}`)).props.onClick();
+  try {
+    await h.settle();
+    const refresh = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Refresh').props.onClick();
+    await new Promise(resolve => setImmediate(resolve));
+    choose(2); await h.settle(); assert.match(text(h.render()), /B row/);
+    choose(1); await h.settle();
+    resolveA(Response.json({ rows: [row('Fresh adopted A row')] }));
+    await refresh; await h.settle();
+    assert.equal(aReads, 2, 'The in-flight network request is shared');
+    assert.match(text(h.render()), /Fresh adopted A row/);
+    assert.doesNotMatch(text(h.render()), /Loading pending group rows/);
+  } finally { h.dispose(); }
+});
+
+test('group-row timeout ends the loader and retry fetches fresh data', async () => {
+  const group = { key: 'retry', jobCardNumber: 1256, pending: 1, fileName: 'post press 10-10-2026.pdf' };
+  let reads = 0;
+  globalThis.fetch = async url => {
+    if (url === '/api/entries/groups') return Response.json({ groups: [group] });
+    if (++reads === 1) throw new DOMException('signal timed out', 'TimeoutError');
+    return Response.json({ rows: [{ id: 'ready', status: 'PENDING_REVIEW', sourceRow: 'Loaded after retry', page: 1 }] });
+  };
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true }, revision: 0 });
+  try {
+    await h.settle();
+    const tree = h.render();
+    assert.match(text(tree), /Pending group rows could not be loaded/);
+    assert.doesNotMatch(text(tree), /Loading pending group rows/);
+    await nodes(tree).find(node => node.type === 'button' && text(node) === 'Retry loading group rows').props.onClick();
+    await h.settle();
+    assert.match(text(h.render()), /Loaded after retry/);
+    assert.equal(reads, 2);
   } finally { h.dispose(); }
 });

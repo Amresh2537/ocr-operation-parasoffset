@@ -302,6 +302,28 @@ Start the production cutover with PDF writes disabled. After a staging extractio
 
 ERP mapping and By group show actionable pending work. Verified saved rows and exact duplicate copies of an existing completion leave those lists; completed groups disappear. A compact “Already saved by” summary links to Save Report. Individual approval and valid group approval are reused across both views; fresh quantity/ERP warnings still require their own resolution.
 
+By group lists the newest scanned PDFs first, using the Drive modification time when PDFs were scanned together. Within each PDF, groups follow their first physical page/row position. Saving a row does not reorder its group. Save acknowledgement releases the controls immediately; group and workspace refreshes continue in the background, and verified queue outcomes remove completed rows without waiting for those reads. ERP validation, duplicate checks and readback verification still run in the durable save worker.
+
 An exact match to a verified completion is recorded as `ALREADY_SAVED`, with the original completion ID, saver evidence, timestamp and source reference in `existingCompletion`. It creates no new ERP write intent. Historical blocked copies are also resolved from stored verified evidence when listed. In-flight writes, missing date/shift evidence and incomplete completions remain visible for verification. Audit rows and source evidence are retained.
 
 Save Report lists one record per scoped ERP completion and keeps matching PDF rows under its linked-source details. It contains save outcomes rather than another pending-review list. Loading requests ignore stale responses, switching groups cancels obsolete reads, clicking the selected group preserves its table, and idle save queues stop making polling requests. List refreshes use stored saver evidence instead of querying every ERP operation's history.
+
+## Background PDF triggers
+
+Folder scanning and page extraction can run with the browser closed. The repository includes `.github/workflows/pdf-automation.yml`, scheduled every five minutes, plus a manual **Run workflow** action. GitHub scheduled runs may be delayed and require the workflow on the default branch; this is not an exact five-minute service guarantee. Vercel Hobby's built-in cron only allows daily jobs, so this workflow calls the hosted application's authenticated trigger endpoint instead.
+
+One-time setup after deploying this code:
+
+1. Generate a separate trigger secret with `openssl rand -hex 32`.
+2. In Vercel's **Production** environment, set `PDF_AUTOMATION_ENABLED=true` and `CRON_SECRET` to that generated value. Redeploy the new code so these settings apply. Keep the existing session secret unchanged.
+3. In GitHub **Settings → Secrets and variables → Actions**, add repository secrets:
+   - `PDF_AUTOMATION_URL`: `https://ocr-operation-parasoffset.vercel.app`
+   - `PDF_AUTOMATION_SECRET`: the same value as Vercel's `CRON_SECRET`.
+4. In the app, scan the intended folder once. The folder remains registered even when empty. Previously scanned folders are recovered from existing file records. The worker uses the shared Google OAuth/service-account connection and selected AI model, with the existing token budget.
+5. In GitHub **Actions → Background PDF automation**, select **Run workflow**. Check both steps and the app's background fetch/processing status.
+
+Each scheduled run calls `GET /api/automation/pdf?stage=scan`, then `GET /api/automation/pdf?stage=process`, with `Authorization: Bearer <CRON_SECRET>`. Each call has its own 300-second function deadline. A scan checks the least recently checked registered folder; multiple folders rotate over subsequent triggers. A processing call handles one eligible PDF page, persists its checkpoint, and resumes the next page on the next trigger. Already extracted/duplicate/JSON-only sources, permanent errors, exhausted retries, and reviewed ERP rows retain their existing protections. Only transient failures retry automatically. ERP submission still uses the existing review and save flow.
+
+The worker requires no browser login cookie. Its dedicated secret is checked by both the API boundary and route. Overlapping scheduler runs are serialized, and the worker shares the queue lock with browser/manual extraction. `app_settings` record `pdf-automation` stores each stage's last result; `pdf_automation_sources` stores registered folders and scan times. No automatic AI request retries are sent within a page call.
+
+For local trigger checks, start the app with local automation settings and call the same endpoint with the secret header. Use a separate database and test PDFs for live end-to-end runs: `.env.local` may point to the production database. Automated tests and `smoke:production` use mock services or unauthenticated HTTP checks and do not process live PDFs.

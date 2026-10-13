@@ -87,9 +87,9 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
     if (error?.status) failureReason = `Provider request failed (HTTP ${Number(error.status)}).`;
     // SDK errors may contain key/request details. Never forward/log those objects.
     if (error instanceof SyntaxError) throw new Error(`${provider === 'openai' ? 'OpenAI' : 'Claude'} returned invalid extraction JSON.`);
-    if (error?.status) throw new Error(`OpenAI extraction request failed (HTTP ${Number(error.status)}). Check API key, model access and account limits.`);
+    if (error?.status) throw Object.assign(new Error(`OpenAI extraction request failed (HTTP ${Number(error.status)}). Check API key, model access and account limits.`), { httpCode: Number(error.status) });
     const message = String(error.message || 'AI request failed.').replaceAll(key, '[redacted]');
-    throw new Error(message);
+    throw Object.assign(new Error(message), { name: error.name || 'Error', ...(error.httpCode ? { httpCode: error.httpCode } : {}) });
   } finally {
     await settleTokens(db, reservation, normalizeAiUsage(provider, response?.usage), sent);
     if (insertedId !== undefined) await db.collection('ai_usage').updateOne({ _id: insertedId }, { $set: {

@@ -190,15 +190,14 @@ export default function Dashboard({ session }) {
   useEffect(() => { latestFiles.current = data.files; }, [data.files]);
   const [driveScanStatus, setDriveScanStatus] = useState("");
   const driveScanRunning = useRef(false);
-  const sharedRead = useRef(null);
-  if (!sharedRead.current) sharedRead.current = createReadRequestDeduper(requestJson);
-  const driveFolders = scannedDriveFolders(data.files);
+  const [sharedRead] = useState(() => createReadRequestDeduper(requestJson));
+  const driveFolders = [...new Set([...(data.configured.driveFolders || []), ...scannedDriveFolders(data.files)])];
   const documentFetchLink = documentDriveLink ?? driveFolderLink(driveLink) ?? driveFolders[0] ?? "";
   const automaticDriveFolder = driveFolderLink(documentFetchLink);
 
   const jsonCall = useCallback(async (url, options) => {
     try {
-      return await sharedRead.current(url, options);
+      return await sharedRead(url, options);
     } catch (error) {
       if (error.status === 401) {
         setSessionExpired(true);
@@ -207,7 +206,7 @@ export default function Dashboard({ session }) {
       }
       throw error;
     }
-  }, []);
+  }, [sharedRead]);
 
   const workspaceUrl = workspaceUrlForView(activeView);
   const currentWorkspaceUrl = useRef(workspaceUrl);
@@ -250,7 +249,7 @@ export default function Dashboard({ session }) {
       readinessRunning.current = false;
       setReadinessBusy(false);
     }
-  }, [refresh, jsonCall]);
+  }, [refresh, jsonCall, setReadinessBusy, setMessage]);
 
   useEffect(() => {
     if (!session) return;
@@ -374,7 +373,7 @@ export default function Dashboard({ session }) {
     }, { onError: error => setDriveScanStatus(`Automatic PDF check failed: ${error.message}. Next check in 5 minutes.`) });
   }, [sessionExpired, data.configured.erpLoggedIn, data.configured.mongodb, data.configured.googleConnected, data.configured.driveAuth, automaticDriveFolder, jsonCall]);
 
-  async function run(url, options, closeReview = false) {
+  async function run(url, options, closeReview = false, backgroundRefresh = false) {
     const isDocumentAction = documentWorkflow(url);
     const setActionBusy = isDocumentAction ? setDocumentBusy : setBusy;
     const setActionActivity = isDocumentAction ? setDocumentActivity : setActivity;
@@ -384,9 +383,10 @@ export default function Dashboard({ session }) {
       try {
         const body = await jsonCall(url, options);
         setMessage(body.message || "Done.");
-        await refresh({ silent: true }).catch(() => {
+        const update = refresh({ silent: true }).catch(() => {
           setMessage(`${body.message || 'Action completed.'} Queue refresh is delayed; background polling will update it.`);
         });
+        if (!backgroundRefresh && url !== '/api/entries/save-queue') await update;
         setWorkspaceRevision(value => value + 1);
         if (closeReview) setSelected(null);
         return body;
@@ -424,7 +424,7 @@ export default function Dashboard({ session }) {
       if (result.queued) setQueueRevision(value => value + 1);
       setMessage(saveQueueMessage(result.results));
       setData(current => ({ ...current, entries: current.entries.map(entry => entry.id === id && result.queued ? { ...entry, saveQueue: { status: "QUEUED", jobId: result.results[0].jobId } } : entry) }));
-      await refresh();
+      refresh({ silent: true }).catch(() => {});
     } catch (error) {
       setMessage(error.message || 'Save request could not complete. Check queue status before retrying.');
       throw error;
@@ -738,7 +738,7 @@ export default function Dashboard({ session }) {
       actualMachineId: Number(draft.actualMachineId), remarks: draft.remarks || "", reviewNote: draft.reviewNote || resolutions[0]?.remark || "", resolutions, warningAccepted, deferSaveWarnings: true, conflictResolutionNote: conflictNote, jobNumberMatchConfirmed: confirmedNumber,
     };
     try {
-      const reviewed = await run(`/api/entries/${selected.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, true);
+      const reviewed = await run(`/api/entries/${selected.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, true, true);
       setIssueDialog(null);
       if (reviewed?.status !== "ALREADY_SAVED" && liveModeEnabled(configured.pdfWriteMode)) await enqueueSave(selected.id);
     } catch (error) {
@@ -976,7 +976,7 @@ export default function Dashboard({ session }) {
         </section> : null}
 
         {activeView === "queue" ? <section className="card queue-card view-panel"><div className="card-head"><div><p className="section-kicker">Extraction</p><h2>PDF processing queue</h2><p>Select a document to inspect its data and available actions.</p></div><div className="toolbar"><button className="btn" type="button" disabled={busy || !configured.erpLoggedIn || !configured.mongodb || !(configured.googleConnected || configured.driveAuth) || !driveFolderLink(documentFetchLink)} onClick={fetchNewPdfs}>{activity === "Fetching new PDFs…" ? "Fetching…" : "Fetch new PDFs"}</button><button className="btn secondary" disabled={busy} onClick={() => refresh().catch((error) => setMessage(error.message))}>Refresh</button><button className="btn" disabled={busy || extractionActive || !configured.erpLoggedIn || !configured.mongodb || !configured.openai || !data.files.some(file => file.status === "QUEUED" && !jsonOnlySource(file))} onClick={processNext}>Process next</button></div></div>
-            <div className="source-form"><label className="label" htmlFor="documentsDriveFolder">Drive folder to fetch from</label><input id="documentsDriveFolder" className="input" type="url" list="documentsDriveFolders" value={documentFetchLink} onChange={event => setDocumentDriveLink(event.target.value)} placeholder="Paste your Google Drive folder link" disabled={busy || !configured.erpLoggedIn} /><datalist id="documentsDriveFolders">{driveFolders.map(link => <option key={link} value={link} />)}</datalist><p className="help">This folder is checked automatically every 5 minutes while this app is open and signed in. New PDFs are added and processed using the active AI model. Existing files are preserved. Subfolders are excluded.</p>{driveScanStatus ? <p className="help" role="status">{driveScanStatus}</p> : null}{!configured.openai ? <p className="help">Automatic extraction is paused. Select an AI model in Connections to process new PDFs.</p> : null}</div>
+            <div className="source-form"><label className="label" htmlFor="documentsDriveFolder">Drive folder to fetch from</label><input id="documentsDriveFolder" className="input" type="url" list="documentsDriveFolders" value={documentFetchLink} onChange={event => setDocumentDriveLink(event.target.value)} placeholder="Paste your Google Drive folder link" disabled={busy || !configured.erpLoggedIn} /><datalist id="documentsDriveFolders">{driveFolders.map(link => <option key={link} value={link} />)}</datalist><p className="help">{configured.pdfAutomationEnabled ? "Background triggers fetch new PDFs and process queued pages even when this app is closed. Save a folder with Fetch new PDFs once. Browser checks also run every 5 minutes while signed in." : "This folder is checked on opening the app and every 5 minutes while signed in. Background triggers are not enabled yet."} New PDFs use the active AI model. Subfolders are excluded.</p>{configured.pdfAutomation ? <p className="help" role="status">Background fetch: {configured.pdfAutomation.scan?.status || "Waiting for trigger"} · Processing: {configured.pdfAutomation.process?.status || "Waiting for trigger"}{configured.pdfAutomation.scan?.error || configured.pdfAutomation.process?.error ? ` · ${configured.pdfAutomation.scan?.error || configured.pdfAutomation.process?.error}` : ""}</p> : null}{driveScanStatus ? <p className="help" role="status">{driveScanStatus}</p> : null}{!configured.openai ? <p className="help">Automatic extraction is paused. Select an AI model in Connections to process new PDFs.</p> : null}</div>
             <div className="stats"><div className="stat"><span>Queued</span><b>{data.stats.queued}</b></div><div className="stat"><span>Running</span><b>{data.stats.extracting}</b></div><div className="stat"><span>Extracted</span><b>{data.stats.extracted}</b></div><div className="stat"><span>Duplicate</span><b>{data.stats.duplicate || 0}</b></div><div className="stat"><span>Partial</span><b>{data.stats.partial || 0}</b></div><div className="stat"><span>Failed</span><b>{data.stats.failed}</b></div></div>
             {data.files.length ? <div className="queue-workspace">
               <aside className="queue-master" aria-label="PDF files"><div className="queue-master-head"><span>Source PDFs</span><b>{data.files.length}</b></div><div className="queue-file-list">{data.files.map((file) => <button type="button" key={file.id} className={`queue-file ${selectedQueueFile?.id === file.id ? "active" : ""}`} onClick={() => setSelectedFileId(file.id)}><span className="queue-file-icon">PDF</span><span className="queue-file-copy"><strong>{file.name}</strong><small>{file.entryCount ?? 0} rows{file.totalPages ? ` · ${file.completedPages?.length || 0}/${file.totalPages} pages` : ""} · {file.status.toLowerCase().replaceAll("_", " ")}</small></span><span className={`queue-status-dot ${file.status}`} /></button>)}</div></aside>

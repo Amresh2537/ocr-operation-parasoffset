@@ -29,6 +29,8 @@ export async function database() {
     db.collection("files").createIndex({ contentHash: 1 }, { sparse: true }),
     db.collection("files").createIndex({ sourceSignature: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ fileId: 1, rowIndex: 1 }, { unique: true }),
+    db.collection("entries").createIndex({ fileName: 1 }),
+    db.collection("entries").createIndex({ status: 1, jobCardNumber: 1, selectedOperationId: 1 }),
     db.collection("entries").createIndex({ rowId: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ sourceFingerprint: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ semanticKey: 1, status: 1 }),
