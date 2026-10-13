@@ -2,7 +2,7 @@ import { sourceFingerprint } from './duplicate-detection.js';
 import { rowIdentity } from './row-identity.mjs';
 
 const PROTECTED_STATUSES = new Set(['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'ALREADY_SAVED', 'TRIAL_SAVED']);
-const protectedRow = row => PROTECTED_STATUSES.has(row.status) || row.attemptId || row.trialCompletionId
+const protectedRow = row => PROTECTED_STATUSES.has(row.status) || row.sectionTotal || row.aggregatedIntoEntryId || row.attemptId || row.trialCompletionId
   || ['PREPARING', 'QUEUED', 'RUNNING'].includes(row.saveQueue?.status);
 
 // No provider calls inside the transaction: MongoDB may retry this callback.

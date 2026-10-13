@@ -9,12 +9,13 @@ const { transform, loadBindings } = require('next/dist/build/swc'); await loadBi
 let active;
 globalThis.__groupAiUiHooks = { useState: initial => active.useState(initial), useEffect: () => {} };
 async function component(path) {
-  const source = readFileSync(new URL(path, root), 'utf8').replace("import { useEffect, useState } from 'react';", 'const { useEffect, useState } = globalThis.__groupAiUiHooks;').replace(/from '(@\/[^']+)'/g, (_, path) => `from '${new URL(`src/${path.slice(2)}`, root)}'`);
+  const source = readFileSync(new URL(path, root), 'utf8').replace("import { useEffect, useState } from 'react';", 'const { useEffect, useState } = globalThis.__groupAiUiHooks;').replace("from 'react'", `from '${pathToFileURL(require.resolve('react')).href}'`).replace("import SectionTotal from './SectionTotal';", 'const SectionTotal = globalThis.__sectionTotalUi;').replace(/from '(@\/[^']+)'/g, (_, path) => `from '${new URL(`src/${path.slice(2)}`, root)}'`);
   const result = await transform(source, { filename: 'group-ai.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
   const compiled = result.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
   return (await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)).default;
 }
 const Panel = await component('src/components/GroupAiSuggestions.js');
+globalThis.__sectionTotalUi = await component('src/components/SectionTotal.js');
 const Review = await component('src/components/GroupReview.js');
 const originalFetch = globalThis.fetch; after(() => { globalThis.fetch = originalFetch; });
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);

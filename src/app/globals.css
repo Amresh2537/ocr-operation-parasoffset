@@ -1281,6 +1281,12 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 
 /* Group review keeps shared mapping separate from row safeguards. */
 .group-review { margin: 12px 0; border: 1px solid #cadbd5; border-radius: 12px; background: #f4faf7; padding: 16px; }
+.section-total-panel { margin: 18px 0; padding: 22px; border: 2px solid #237588; border-radius: 14px; background: #edf8fb; }
+.section-total-panel h3 { margin: 0 0 10px; font-size: 21px; color: #17576a; }
+.section-total-panel label { display: block; font-weight: 600; }
+.section-total-panel .input { margin-top: 8px; }
+.section-total-panel p { margin: 10px 0; line-height: 1.5; }
+.section-total-panel [role="status"], .section-total-panel [role="alert"] { color: #8b4c0c; font-weight: 600; }
 .group-review-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .group-review-heading small { display: block; margin-top: 6px; color: #526b66; }
 .group-review-fields { display: grid; gap: 12px; margin-top: 16px; }

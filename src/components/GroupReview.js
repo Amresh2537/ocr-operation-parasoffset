@@ -5,8 +5,9 @@ import { selectReviewCard, reviewSelectionIssue } from '@/lib/erp-review-selecti
 import { groupReviewBlock, groupReviewSnapshot, groupConfirmationValid } from '@/lib/group-review.mjs';
 import { eligibleMachines } from '@/lib/production-policy.mjs';
 import { jobIdentityConflict } from '@/lib/job-number-review.mjs';
+import SectionTotal from './SectionTotal';
 
-export default function GroupReview({ rows, disabled, onConfirm, initialSelection = {}, suggestions = null, onEditingChange }) {
+export default function GroupReview({ rows, disabled, onConfirm, onCombine, onReview, initialSelection = {}, suggestions = null, onEditingChange }) {
   const first = rows[0];
   const [open, setOpen] = useState(false);
   const [selection, setSelection] = useState(() => selectReviewCard({}, {
@@ -56,6 +57,12 @@ export default function GroupReview({ rows, disabled, onConfirm, initialSelectio
     } catch (error) { setError(error.message); }
   }
   return <section className="group-review">
+    <SectionTotal rows={rows} disabled={disabled} onReview={onReview} onCombine={onCombine ? async body => {
+      const result = await onCombine(body);
+      setConfirmed(false); setOpen(false); setResults([]); onEditingChange?.(false);
+      return result;
+    } : null} />
+    {first.sectionTotal ? <p className="group-review-row-note">{first.sectionTotal.label || first.sectionTotal.alphabet} · {first.sectionTotal.rowCount} source rows · Total {first.quantity} · one ERP entry</p> : null}
     <div className="group-review-heading"><div><strong>JC {first.jobCardNumber || first.autoReadiness?.suggestedJobCardNumber || 'missing'} · {rows.length} pending rows</strong><small>{first.fileName} · {missingNumber ? first.jobName : `PDF Job ${first.jobNumber}`} · {rows.filter(row => row.groupMappingConfirmed ?? groupConfirmationValid(row)).length} mapping confirmed · qty, duplicate, pending and date checked per row</small></div><button type="button" className="btn secondary compact-btn" disabled={disabled || !eligibleRows.length || eligibleRows.length > 100} onClick={() => { setOpen(value => !value); onEditingChange?.(!open); setOptions(null); setConfirmed(false); }}>{open ? 'Close group review' : 'Confirm group'}</button></div>
     {blockedRows.map(row => <p key={row.id} className="group-review-row-note">Page {row.page} · {row.sourceRow} · {groupReviewBlock(row)}</p>)}
     {open ? <div className="group-review-fields">

@@ -79,7 +79,7 @@ export function groupRowView(row) {
   const rejection = row.status === 'ERP_REJECTED' ? rejectionReason(row.submissionError?.reasonCode, row.submissionError?.validatorReason) : null;
   const approvalBlock = row.status === 'MATCHED' && row.reviewed ? saveBlock(row) : null;
   const reason = rejection?.message || groupReviewBlock(row) || row.saveQueue?.result?.reason || row.saveQueue?.result?.message || row.duplicateBlockedReason || row.error || row.groupReviewHolds?.map(hold => hold.reason).join(' · ') || row.automaticProcessing?.reason || approvalBlock?.reason || '';
-  const fields = ['fileName', 'page', 'sourceRow', 'jobNumber', 'jobName', 'clientName', 'jobCardNumber', 'jobCardKey', 'selectedOperationId', 'actualMachineId', 'quantity', 'workDate', 'shift', 'status', 'reviewed', 'processType', 'sourceMachineName'];
+  const fields = ['fileName', 'page', 'sourceRow', 'sectionLabel', 'sectionTotal', 'unit', 'side', 'jobNumber', 'jobName', 'clientName', 'jobCardNumber', 'jobCardKey', 'selectedOperationId', 'actualMachineId', 'quantity', 'workDate', 'shift', 'status', 'reviewed', 'processType', 'sourceMachineName'];
   return { ...Object.fromEntries(fields.map(field => [field, row[field] ?? null])), id: String(row._id),
     autoReadiness: row.autoReadiness ? Object.fromEntries(['suggestedJobCardNumber', 'suggestedJobCardKey', 'suggestedOperationId', 'suggestedMachineId'].map(field => [field, row.autoReadiness[field]])) : {},
     reviewSnapshot: groupReviewToken(row), groupMappingConfirmed: mappingConfirmed(row),
