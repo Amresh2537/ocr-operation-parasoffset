@@ -5,7 +5,7 @@
 // reuse stale Fast Refresh state. Durable extraction progress lives on the server.
 
 import { completedSummary, isCompletedWork, needsWork } from "@/lib/completed-work.mjs";
-import { createReadRequestDeduper, mergeQueueSnapshot, workspaceUrlForView, queueRowsChanged } from '@/lib/workspace-refresh.mjs';
+import { createReadRequestDeduper, mergeQueueSnapshot, mergeWorkspaceSnapshot, workspaceUrlForView, queueRowsChanged } from '@/lib/workspace-refresh.mjs';
 
 import { selectReviewCard, reviewSelectionIssue } from "@/lib/erp-review-selection.mjs";
 import { reviewerCardSuggestion } from "@/lib/reviewer-card-suggestion.mjs";
@@ -125,9 +125,11 @@ export default function Dashboard({ session }) {
   const cardSearchSequence = useRef(0);
   const reviewSequence = useRef(0);
   const [data, setData] = useState(() => ({ ...initial, configured: { erpLoggedIn: Boolean(session), erpAdmin: Boolean(session?.admin) } }));
+  const [fullWorkspaceLoaded, setFullWorkspaceLoaded] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(!session);
   const [signingOut, setSigningOut] = useState(false);
   const activeView = pdfViewForPath(usePathname());
+  const [fullWorkspaceRequested, setFullWorkspaceRequested] = useState(() => workspaceUrlForView(activeView) === '/api/imports');
   const navigateView = view => window.history.pushState(null, '', pdfViewPaths[view]);
   const [menuSearch, setMenuSearch] = useState("");
   const [erpRejection, setErpRejection] = useState(null);
@@ -153,6 +155,7 @@ export default function Dashboard({ session }) {
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState("");
   const [queueLoading, setQueueLoading] = useState(true);
+  const initialQueueLoading = queueLoading && !fullWorkspaceLoaded;
   const foregroundLoad = useRef(0);
   const [documentBusy, setDocumentBusy] = useState(false);
   const [documentActivity, setDocumentActivity] = useState("");
@@ -208,7 +211,7 @@ export default function Dashboard({ session }) {
     }
   }, [sharedRead]);
 
-  const workspaceUrl = workspaceUrlForView(activeView);
+  const workspaceUrl = workspaceUrlForView(activeView, fullWorkspaceRequested);
   const currentWorkspaceUrl = useRef(workspaceUrl);
   const refresh = useCallback(async ({ silent = false } = {}) => {
     if (currentWorkspaceUrl.current !== workspaceUrl) return;
@@ -216,8 +219,11 @@ export default function Dashboard({ session }) {
     if (!silent) setQueueLoading(true);
     const loadingTicket = silent ? null : ++foregroundLoad.current;
     try {
-      const body = await jsonCall(workspaceUrl, { cache: "no-store", timeoutMs: 30000 });
-      if (ticket === loadSequence.current && currentWorkspaceUrl.current === workspaceUrl) setData(body);
+      const body = await jsonCall(workspaceUrl, { cache: "no-store", timeoutMs: 90_000 });
+      if (ticket === loadSequence.current && currentWorkspaceUrl.current === workspaceUrl) {
+        if (workspaceUrl === '/api/imports') setFullWorkspaceLoaded(true);
+        setData(current => mergeWorkspaceSnapshot(current, body, workspaceUrl));
+      }
       return body;
     } finally { if (loadingTicket !== null && loadingTicket === foregroundLoad.current) setQueueLoading(false); }
   }, [jsonCall, workspaceUrl]);
@@ -274,7 +280,15 @@ export default function Dashboard({ session }) {
     const controller = new AbortController();
     const ticket = ++loadSequence.current;
     const loadingTicket = ++foregroundLoad.current;
-    queueMicrotask(() => { if (active) { setQueueLoading(true); setMessage(""); } });
+    queueMicrotask(() => {
+      if (active) {
+        // Navigation during the first full read must not abort it and restart
+        // the same expensive query when the user returns to another tab.
+        if (workspaceUrl === '/api/imports') setFullWorkspaceRequested(true);
+        setQueueLoading(true);
+        setMessage("");
+      }
+    });
     const googleResult = new URLSearchParams(window.location.search).get("google");
     const googleMessages = {
       connected: "Google Drive is now connected for every device.", denied: "Google Drive permission was not granted.",
@@ -286,8 +300,13 @@ export default function Dashboard({ session }) {
       queueMicrotask(() => { if (active) setMessage(googleMessages[googleResult]); });
       window.history.replaceState({}, "", window.location.pathname);
     }
-    requestJson(workspaceUrl, { cache: "no-store", signal: controller.signal, timeoutMs: 30000 })
-      .then((body) => { if (active && ticket === loadSequence.current) setData(body); })
+    requestJson(workspaceUrl, { cache: "no-store", signal: controller.signal, timeoutMs: 90_000 })
+      .then((body) => {
+        if (active && ticket === loadSequence.current) {
+          if (workspaceUrl === '/api/imports') setFullWorkspaceLoaded(true);
+          setData(current => mergeWorkspaceSnapshot(current, body, workspaceUrl));
+        }
+      })
       .catch((error) => {
         if (!active || error.name === "AbortError") return;
         if (error.status === 401) {
@@ -383,10 +402,15 @@ export default function Dashboard({ session }) {
       try {
         const body = await jsonCall(url, options);
         setMessage(body.message || "Done.");
-        const update = refresh({ silent: true }).catch(() => {
-          setMessage(`${body.message || 'Action completed.'} Queue refresh is delayed; background polling will update it.`);
-        });
-        if (!backgroundRefresh && url !== '/api/entries/save-queue') await update;
+        // Confirm & save immediately queues the approved row. A full listing
+        // here races that request for Mongo connections and is repeated by
+        // enqueueSave. The durable queue poll reconciles this row instead.
+        if (!backgroundRefresh) {
+          const update = refresh({ silent: true }).catch(() => {
+            setMessage(`${body.message || 'Action completed.'} Queue refresh is delayed; background polling will update it.`);
+          });
+          if (url !== '/api/entries/save-queue') await update;
+        }
         setWorkspaceRevision(value => value + 1);
         if (closeReview) setSelected(null);
         return body;
@@ -424,7 +448,7 @@ export default function Dashboard({ session }) {
       if (result.queued) setQueueRevision(value => value + 1);
       setMessage(saveQueueMessage(result.results));
       setData(current => ({ ...current, entries: current.entries.map(entry => entry.id === id && result.queued ? { ...entry, saveQueue: { status: "QUEUED", jobId: result.results[0].jobId } } : entry) }));
-      refresh({ silent: true }).catch(() => {});
+      if (!result.queued) refresh({ silent: true }).catch(() => {});
     } catch (error) {
       setMessage(error.message || 'Save request could not complete. Check queue status before retrying.');
       throw error;
@@ -921,7 +945,7 @@ export default function Dashboard({ session }) {
           </div>
           <small>{extractionBanner.waiting} waiting · {extractionBanner.extracted} extracted · {extractionBanner.attention.length} need attention</small>
         </div> : null}
-        <WorkflowFeedback activity={activity || documentActivity} queueLoading={queueLoading} progress={bulkProgress} blocking={Boolean(activity)} />
+        <WorkflowFeedback activity={activity || documentActivity} queueLoading={initialQueueLoading} progress={bulkProgress} blocking={Boolean(activity)} />
         <div className="write-mode-header" aria-label="Current PDF ERP write mode"><span>PDF save mode</span><strong className={`write-mode-badge ${liveModeEnabled(configured.pdfWriteMode) ? 'live' : 'off'}`}>{writeModeBadge(configured.pdfWriteMode).label}</strong><small>{writeModeBadge(configured.pdfWriteMode).description}</small></div>
         {message && !(activeView === "mapping" && /^Save queue/.test(message)) ? <div className="notice" role="status" aria-live="polite"><span className="notice-icon">i</span><span>{message}</span></div> : null}
         {activeView === "save-report" ? <SaveReport entries={data.entries} files={data.files} loading={queueLoading} onRefresh={refresh} /> : null}
@@ -989,7 +1013,7 @@ export default function Dashboard({ session }) {
         {activeView === "by-group" ? <ErpGroups configured={configured} onReview={openReview} revision={workspaceRevision} onChanged={async () => { setQueueRevision(value => value + 1); await refresh({ silent: true }); }} /> : null}
         {activeView === "mapping" ? <section className="card entries view-panel">
           {completed.count > 0 ? <details className="completed-work-summary"><summary>Already saved by {completed.authors.join(', ')} · {completed.count} ERP completions · history in Save Report</summary><ul>{completed.records.map(row => <li key={`${row.id}:${row.completionId}`}>JC {row.jobCardNumber || '—'} · {row.fileName} · Qty {row.quantity} · Already saved by {row.savedBy} · Completion {row.completionId}</li>)}</ul><button className="row-secondary-action" onClick={() => navigateView('save-report')}>Open Save Report</button></details> : null}
-          {queueLoading ? <p className="workspace-loading" role="status">Loading pending ERP rows…</p> : null}
+          {initialQueueLoading ? <p className="workspace-loading" role="status">Loading pending ERP rows…</p> : null}
 <div className="card-head"><div><h2>Extracted rows → ERP mapping</h2><p>Follow the status below. Review once, save directly, and track the ERP result here.</p></div><div className="readiness-controls"><span className="pill EXTRACTED">REVIEW → SAVE</span><button className="btn secondary compact-btn" disabled={readinessBusy || !configured.erpLoggedIn} onClick={() => runReadiness()}>{readinessBusy ? "Checking…" : "Run ERP readiness"}</button></div></div>
           <div className="workflow-overview" aria-label="Row status overview">{workflowGroups.filter(group => !["saved", "closed"].includes(group.key)).map(group => <button type="button" key={group.key} className={`workflow-total ${group.tone} ${workflowFilter === group.key ? 'active' : ''}`} aria-pressed={workflowFilter === group.key} onClick={() => { setWorkflowFilter(value => value === group.key ? 'all' : group.key); setStatusFilter('all'); setEntrySort('priority'); }}><span>{group.label}</span><b>{workflowStats[group.key]}</b><small>{group.hint}</small></button>)}</div>
           <div className="mapping-filter-panel">

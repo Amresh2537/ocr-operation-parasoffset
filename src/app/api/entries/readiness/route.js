@@ -1,3 +1,4 @@
+import { productionEntryProjection, readinessCandidateSummaries } from "@/lib/entry-projections.mjs";
 import { duplicateMessage, productionDuplicateKey } from "@/lib/production-duplicate.mjs";
 import { matchingSkills } from "@/lib/learned-rules-store";
 import { jobNumberMatch } from "@/lib/job-number-review.mjs";
@@ -10,7 +11,7 @@ import { missingSourceIdentity } from "@/lib/save-eligibility.mjs";
 import { chooseMachine, jobNumberFromText, processFamily } from "@/lib/production-auto-match";
 import { rankOperationCandidates, suggestMissingSourceOperation } from "@/lib/operation-matcher.mjs";
 import { headerShift, rankMachineCandidates, suggestProductionMachine } from "@/lib/machine-matcher.mjs";
-import { discoverJobCards, publicJobCard, cardConflictMessage, operationAvailability, scopeCardOperations } from "@/lib/job-card-match.mjs";
+import { discoverJobCards, cardConflictMessage, operationAvailability, scopeCardOperations } from "@/lib/job-card-match.mjs";
 import { productionDateNeedsConfirmation } from "@/lib/production-date.mjs";
 import { errorResponse } from "@/lib/http";
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
@@ -32,7 +33,7 @@ export async function POST() {
       attemptId: { $exists: false },
       "autoReadiness.version": { $ne: READINESS_VERSION },
     };
-    const entries = await db.collection("entries").find(pendingFilter).sort({ createdAt: -1 }).limit(40).toArray();
+    const entries = await db.collection("entries").find(pendingFilter, { projection: productionEntryProjection }).sort({ createdAt: -1 }).limit(40).toArray();
     if (!entries.length) return Response.json({ message: "Readiness checks are complete for all pending rows.", checked: 0, remaining: 0 });
 
     const machinesResult = await pdfErpMasterRequest("/api/schedule/machines");
@@ -42,7 +43,7 @@ export async function POST() {
       status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"] },
       selectedOperationId: { $exists: true },
       actualMachineId: { $exists: true },
-    }).toArray();
+    }, { projection: productionEntryProjection }).toArray();
     const submittedDates = new Map();
     for (const row of submitted) {
       const key = comparisonKey(row);
@@ -69,6 +70,7 @@ export async function POST() {
       let operation = null;
       let operationMatch = null;
       let machine = chooseMachine(machines, matchingMachineName(entry), skills.machineAliases, "", skills.learnedMachineAliases);
+      let candidateCount = 0;
       let candidates = [];
       let jobCardKey = null;
       let resolutionState = "needs_review";
@@ -82,7 +84,8 @@ export async function POST() {
         const jobKey = JSON.stringify([inferredJobNumber, entry.jobName, entry.jobNameSearch, entry.clientName, entry.reference, entry.processType]);
         if (!cardsCache.has(jobKey)) cardsCache.set(jobKey, await discoverJobCards({ ...entry, ...skills, jobNumber: inferredJobNumber }, pdfErpMasterRequest));
         const searchResult = cardsCache.get(jobKey);
-        candidates = searchResult.cards.map(publicJobCard);
+        candidateCount = searchResult.cards.length;
+        candidates = readinessCandidateSummaries(searchResult.cards);
         jobCardState = searchResult.needsReview ? "needs_review" : "suggested";
         const card = searchResult.suggested;
         if (!card) throw new Error("No ERP candidate matched the PDF name, client or reference. Check the original PDF and search manually.");
@@ -157,6 +160,7 @@ export async function POST() {
         ...(!entry.shift && headerShift(entry.rawText) ? { shift: headerShift(entry.rawText) } : {}),
         autoReadiness: {
           state, version: READINESS_VERSION, resolutionState, jobCardState,
+          candidateCount,
           candidates,
           suggestedJobCardKey: jobCardKey,
           machineSource: machine ? (entry.sourceMachineName ? rankMachineCandidates(machines, entry.sourceMachineName, skills).suggestions[0]?.reason === "Saved reviewer correction" ? "learned" : "header alias" : "unique") : null,

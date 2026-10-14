@@ -1,3 +1,4 @@
+import { productionEntryProjection } from "./entry-projections.mjs";
 import "server-only";
 import { conflictingOperationAlias } from "./confirmed-operation-policy.mjs";
 import { inferOperationFromHistory, inferOperationFromRules, operationPagePattern } from './operation-history.mjs';
@@ -53,9 +54,13 @@ export async function confirmReviewerCorrections({ entry, candidate, selectedCar
 
 export async function matchingSkills(entry, skills) {
   const db = await database();
+  // History is only needed to suggest a missing operation. Once the reviewer
+  // explicitly selects it, loading 200 historical rows cannot improve that
+  // decision and delays every review/save on a slow database connection.
+  const needsOperationSuggestion = sourceOperationMissing(entry) && !entry.operationConfirmedByReviewer;
   const [rules, history] = await Promise.all([
     scopedRules(db, entry),
-    sourceOperationMissing(entry) ? db.collection('entries').find({ reviewed: true, status: { $in: ['MATCHED', 'SAVED'] } }).limit(200).toArray() : [],
+    needsOperationSuggestion ? db.collection('entries').find({ reviewed: true, status: { $in: ['MATCHED', 'SAVED'] } }, { projection: productionEntryProjection }).limit(200).toArray() : [],
   ]);
-  return { ...scopedMatchingSkills(entry, rules, skills), inferredOperation: inferOperationFromHistory(entry, history) || inferOperationFromRules(entry, rules) };
+  return { ...scopedMatchingSkills(entry, rules, skills), inferredOperation: needsOperationSuggestion ? inferOperationFromHistory(entry, history) || inferOperationFromRules(entry, rules) : null };
 }

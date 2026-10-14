@@ -1,4 +1,5 @@
-import { recordAlreadySaved, isCompletedWork } from "@/lib/completed-work.mjs";
+import { productionEntryProjection } from "@/lib/entry-projections.mjs";
+import { recordAlreadySaved, isCompletedWork, completionProjection } from "@/lib/completed-work.mjs";
 import { sourceReviewIssue, reviewSourceProblems } from '@/lib/review-flow.mjs';
 import { applyProductionPolicy } from '@/lib/production-policy.mjs';
 import { rowIssues, stampResolutions, resolutionSnapshot } from '@/lib/review-issues.mjs';
@@ -67,7 +68,7 @@ export async function POST(request, { params }) {
     const input = bodySchema.parse(await request.json());
     db = await database();
     objectId = new ObjectId(id);
-    entry = await db.collection("entries").findOne({ _id: objectId });
+    entry = await db.collection("entries").findOne({ _id: objectId }, { projection: productionEntryProjection });
     if (!entry) throw new Error("Extracted entry not found.");
     if (["QUEUED", "RUNNING"].includes(entry.saveQueue?.status) || entry.attemptId || ["SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
     const { deferSaveWarnings, resolutions, reviewNote, warningAccepted, jobNumberMatchConfirmed, conflictResolutionNote, ...editable } = input;
@@ -95,7 +96,7 @@ export async function POST(request, { params }) {
       quantity: candidate.quantity,
       workDate: candidate.workDate,
       status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"] },
-    }).toArray(), candidate);
+    }, { projection: completionProjection }).toArray(), candidate);
     if (sameSubmission) {
       const already = await recordAlreadySaved(db, entry, candidate, sameSubmission);
       if (already) return Response.json(already);
@@ -105,7 +106,7 @@ export async function POST(request, { params }) {
       _id: { $ne: objectId },
       status: { $nin: ["REJECTED", "SUPERSEDED", "TRIAL_SAVED"] },
       semanticKey: semanticKey(candidate),
-    });
+    }, { projection: { _id: 1 } });
     if (duplicate) throw new Error("Possible duplicate production row already exists in the import queue.");
     const warnings = [...new Set([...liveWarnings, ...sourceWarnings(entry)])];
 

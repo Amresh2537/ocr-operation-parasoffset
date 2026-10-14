@@ -1,4 +1,5 @@
 import { completedSummary, completionProjection, resolveCompletedRows, needsWork } from "@/lib/completed-work.mjs";
+import { productionEntryProjection } from "@/lib/entry-projections.mjs";
 import { ObjectId } from 'mongodb';
 import { database } from '@/lib/mongodb';
 import { requireErpSession } from '@/lib/erp';
@@ -13,7 +14,7 @@ export async function GET(request) {
     const rowId = params.get('rowId');
     if (rowId) {
       if (!ObjectId.isValid(rowId)) throw new Error('Invalid row ID.');
-      const row = await db.collection('entries').findOne({ _id: new ObjectId(rowId) });
+      const row = await db.collection('entries').findOne({ _id: new ObjectId(rowId) }, { projection: productionEntryProjection });
       if (!row) return Response.json({ error: 'Row not found.' }, { status: 404 });
       const known = row.jobCardNumber && row.selectedOperationId ? await db.collection('entries').find({
         jobCardNumber: row.jobCardNumber, selectedOperationId: row.selectedOperationId,

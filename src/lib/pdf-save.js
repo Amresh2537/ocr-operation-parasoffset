@@ -1,4 +1,5 @@
-import { recordAlreadySaved } from "./completed-work.mjs";
+import { productionEntryProjection } from "./entry-projections.mjs";
+import { recordAlreadySaved, completionProjection } from "./completed-work.mjs";
 import { rowIssues, unresolvedIssues, stampResolutions } from './review-issues.mjs';
 import "server-only";
 import { userNameForAudit } from "./saved-user-display.mjs";
@@ -44,7 +45,7 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
     const actorDisplayName = await userNameForAudit(db, session.user);
     const [, entry] = await Promise.all([
       timer.measure("db-audit-start", () => db.collection("production_save_attempts").insertOne({ _id: requestId, sourceEntryId: id, mode, actor: String(session.user.userId), actorDisplayName, outcome: "REQUESTED", writeAttempted: false, timings: { validationMs: 0, duplicateLookupMs: 0, writeMs: 0, readbackMs: 0, totalMs: 0, measurementStatus: "unverified: attempt in progress" }, createdAt: new Date() })),
-      timer.measure("db-load-entry", () => db.collection("entries").findOne({ _id: objectId })),
+      timer.measure("db-load-entry", () => db.collection("entries").findOne({ _id: objectId }, { projection: productionEntryProjection })),
     ]);
     if (queueJobId && entry?.saveQueue?.jobId !== queueJobId) throw saveError('queue_state_changed', 'Queue ownership changed; save was blocked.');
     const blocked = saveBlock(entry, { queueJobId });
@@ -59,7 +60,7 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
     const [assessment, [existingRows, detail]] = await Promise.all([
       timer.measure("erp-canonical-validation", () => assessCanonicalEntry(entry, { freshOperations: true, operationDetail: detailRead, measure: timer.measure })),
       Promise.all([
-        timer.measure("db-date-duplicate", () => db.collection("entries").find({ _id: { $ne: objectId }, jobCardNumber: entry.jobCardNumber, selectedOperationId: entry.selectedOperationId, quantity: entry.quantity, workDate: entry.workDate, status: { $in: ["SENDING", "VERIFICATION_REQUIRED", "SAVED", "ERP_REJECTED"] } }).toArray()),
+        timer.measure("db-date-duplicate", () => db.collection("entries").find({ _id: { $ne: objectId }, jobCardNumber: entry.jobCardNumber, selectedOperationId: entry.selectedOperationId, quantity: entry.quantity, workDate: entry.workDate, status: { $in: ["SENDING", "VERIFICATION_REQUIRED", "SAVED", "ERP_REJECTED"] } }, { projection: completionProjection }).toArray()),
         detailRead,
       ]),
     ]);

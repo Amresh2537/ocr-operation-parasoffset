@@ -1,3 +1,4 @@
+import { productionEntryProjection, saveQueueEntryProjection } from "./entry-projections.mjs";
 import { isAlreadySaved, resolveCompletedRows, completionProjection } from "./completed-work.mjs";
 import { processingOutcome, processingSummary, temporaryFailure, logProcessing } from './processing-outcome.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -16,7 +17,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
   const entries = db.collection('entries');
   const user = String(actor);
   async function finish(job, result) {
-    const source = job.source || await entries.findOne({ _id: new ObjectId(job.entryId) });
+    const source = job.source || await entries.findOne({ _id: new ObjectId(job.entryId) }, { projection: productionEntryProjection });
     result = processingOutcome(source, result, 'save', job.attempts || 1);
     logProcessing(result);
     const finishedAt = now();
@@ -31,7 +32,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
       for (const id of ids) {
         let row;
         try {
-          row = await entries.findOne({ _id: new ObjectId(id) });
+          row = await entries.findOne({ _id: new ObjectId(id) }, { projection: productionEntryProjection });
           const blocked = saveBlock(row);
           if (blocked) {
             await recordSkipped(id, blocked);
@@ -64,7 +65,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
       for (const job of rows) {
         if (job.status === 'RUNNING' && new Date(job.leaseUntil) > now()) continue;
         if (job.status === 'PREPARING' && now() - new Date(job.createdAt) < SAVE_LEASE_MS) continue;
-        const row = await entries.findOne({ _id: new ObjectId(job.entryId) });
+        const row = await entries.findOne({ _id: new ObjectId(job.entryId) }, { projection: productionEntryProjection });
         if (row && isAlreadySaved(row)) {
           await finish(job, { id: job.entryId, status: 'ALREADY_SAVED', completionId: row.existingCompletion.completionId, message: 'Existing ERP completion verified.' });
         } else if (row?.status === 'SAVED' && row.completionId) {
@@ -85,7 +86,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
         }
       }
       // Repair row mirrors if a process exited between the two outcome updates.
-      const mirrors = await entries.find({ 'saveQueue.actor': user, 'saveQueue.status': { $in: ['QUEUED', 'RUNNING'] } }).toArray();
+      const mirrors = await entries.find({ 'saveQueue.actor': user, 'saveQueue.status': { $in: ['QUEUED', 'RUNNING'] } }, { projection: { _id: 1, saveQueue: 1 } }).toArray();
       const terminal = await jobs.find({ _id: { $in: mirrors.map(row => row.saveQueue.jobId) }, actor: user, status: { $nin: ['PREPARING', 'QUEUED', 'RUNNING'] } }).toArray();
       for (const job of terminal) {
         await entries.updateOne({ _id: new ObjectId(job.entryId), 'saveQueue.jobId': job._id, 'saveQueue.status': { $in: ['QUEUED', 'RUNNING'] } }, { $set: { 'saveQueue.status': job.status, 'saveQueue.result': job.result, 'saveQueue.finishedAt': job.finishedAt } });
@@ -105,7 +106,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
         if (!queueActive(job.status)) batch.completed += 1;
         batches.set(job.batchId, batch);
       }
-      const sourceRows = await entries.find({ _id: { $in: [...new Set(rows.map(job => job.entryId))].map(id => new ObjectId(id)) } }).toArray();
+      const sourceRows = await entries.find({ _id: { $in: [...new Set(rows.map(job => job.entryId))].map(id => new ObjectId(id)) } }, { projection: saveQueueEntryProjection }).toArray();
       const namedRows = await resolveNames(sourceRows);
       const knownSaved = await entries.find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] } }, { projection: completionProjection }).toArray();
       const entryStates = resolveCompletedRows(namedRows, knownSaved).map(row => ({ id: String(row._id), status: row.status, saveQueue: row.saveQueue, savedAt: row.savedAt, savedBy: row.savedBy, savedByDisplayName: row.savedByDisplayName, savedByNameStatus: row.savedByNameStatus, completionId: row.completionId, existingCompletion: row.existingCompletion, duplicateBlockedReason: row.duplicateBlockedReason, overQuantity: row.overQuantity, error: row.error, duplicateBlockedReason: row.duplicateBlockedReason }));
@@ -127,7 +128,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
             let result;
             let executed = false;
             try {
-              const row = await entries.findOne({ _id: new ObjectId(job.entryId) });
+              const row = await entries.findOne({ _id: new ObjectId(job.entryId) }, { projection: productionEntryProjection });
               if (validationFingerprint(row || {}) !== job.fingerprint) throw Object.assign(new Error('Approved row changed after queueing. Re-review before saving.'), { reasonCode: 'queue_state_changed' });
               executed = true;
               result = { id: job.entryId, ...await save(job.entryId, { ...job.options, queueJobId: job._id }) };
@@ -139,7 +140,7 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
                 continue;
               }
               if (!executed) await recordSkipped(job.entryId, saveFailure(error));
-              const durable = await entries.findOne({ _id: new ObjectId(job.entryId) });
+              const durable = await entries.findOne({ _id: new ObjectId(job.entryId) }, { projection: productionEntryProjection });
               if (durable?.status === 'SAVED' && durable.completionId) result = { id: job.entryId, status: 'SAVED', completionId: durable.completionId, message: 'ERP readback verified; audit follow-up required.' };
               else if (durable?.attemptId) result = { id: job.entryId, status: 'VERIFICATION_REQUIRED', ...saveFailure(error), reasonCode: 'needs_verification', message: 'Needs Verify: durable write intent exists; automatic resend blocked.' };
               else if (durable && durable.status === 'MATCHED' && !error.requiresConfirmation && temporaryFailure(error)

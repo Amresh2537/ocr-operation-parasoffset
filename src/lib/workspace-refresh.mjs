@@ -32,10 +32,19 @@ export function mergeQueueSnapshot(current, snapshot) {
   return ['configured', 'files', 'stats'].every(key => next[key] === current[key]) ? current : next;
 }
 
-export function workspaceUrlForView(view) {
-  if (view === 'mapping') return '/api/imports?entries=work';
+export function workspaceUrlForView(view, fullWorkspaceRequested = false) {
+  // Once a full workspace read starts, every tab shares that resource, including
+  // while it is still in flight. Navigation must not abort/restart that read.
+  if (fullWorkspaceRequested) return '/api/imports';
   if (['by-group', 'connections', 'skills', 'learned-rules'].includes(view)) return '/api/imports?entries=none';
   return '/api/imports';
+}
+
+export function mergeWorkspaceSnapshot(current, snapshot, url) {
+  // A metadata-only response must never empty an already loaded review/report.
+  return { ...current, ...snapshot,
+    entries: url === '/api/imports?entries=none' ? current.entries : snapshot.entries,
+  };
 }
 
 export function queueRowsChanged(previous, next) {

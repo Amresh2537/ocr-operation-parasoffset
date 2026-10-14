@@ -35,6 +35,22 @@ function set(row, key, value) {
   const parent = parts.reduce((object, part) => object[part] ||= {}, row);
   parent[leaf] = value;
 }
+function project(row, projection) {
+  if (!projection) return cloneDocument(row);
+  const included = Object.entries(projection).filter(([, flag]) => flag === 1);
+  if (included.length) {
+    const result = {};
+    for (const [key] of included) {
+      const value = valueAt(row, key);
+      if (value !== undefined) set(result, key, cloneDocument(value));
+    }
+    if (projection._id !== 0 && row._id !== undefined) result._id = cloneDocument(row._id);
+    return result;
+  }
+  const result = cloneDocument(row);
+  update(result, { $unset: projection });
+  return result;
+}
 function update(row, change) {
   const supported = new Set(['$set', '$unset', '$push', '$inc']);
   for (const key of Object.keys(change)) if (!supported.has(key)) throw Error(`Unsupported update ${key}`);
@@ -61,10 +77,10 @@ export function memorySaveDb(state = {}) {
       async insertMany(documents) { for (const row of documents) await this.insertOne(row); return { insertedCount: documents.length }; },
       async deleteOne(query) { const index = rows().findIndex(row => matches(row, query)); if (index < 0) return { deletedCount: 0 }; rows().splice(index, 1); return { deletedCount: 1 }; },
       async deleteMany(query) { const selected = rows().filter(row => matches(row, query)); state[name] = rows().filter(row => !selected.includes(row)); return { deletedCount: selected.length }; },
-      async findOne(query) { const row = rows().find(row => matches(row, query)); return row ? cloneDocument(row) : null; },
-      find(query) {
+      async findOne(query, options = {}) { const row = rows().find(row => matches(row, query)); return row ? project(row, options.projection) : null; },
+      find(query, options = {}) {
         let selected = rows().filter(row => matches(row, query));
-        return { sort(order) { selected.sort((a, b) => { for (const [key, direction] of Object.entries(order)) { if (valueAt(a, key) > valueAt(b, key)) return direction; if (valueAt(a, key) < valueAt(b, key)) return -direction; } return 0; }); return this; }, limit(count) { selected = selected.slice(0, count); return this; }, async toArray() { return selected.map(cloneDocument); } };
+        return { sort(order) { selected.sort((a, b) => { for (const [key, direction] of Object.entries(order)) { if (valueAt(a, key) > valueAt(b, key)) return direction; if (valueAt(a, key) < valueAt(b, key)) return -direction; } return 0; }); return this; }, limit(count) { selected = selected.slice(0, count); return this; }, async toArray() { return selected.map(row => project(row, options.projection)); } };
       },
       async updateOne(query, change, options = {}) {
         const row = rows().find(row => matches(row, query));

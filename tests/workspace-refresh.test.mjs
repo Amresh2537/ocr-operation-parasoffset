@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createReadRequestDeduper, mergeQueueSnapshot, workspaceUrlForView, queueRowsChanged } from '../src/lib/workspace-refresh.mjs';
+import { createReadRequestDeduper, mergeQueueSnapshot, mergeWorkspaceSnapshot, workspaceUrlForView, queueRowsChanged } from '../src/lib/workspace-refresh.mjs';
 
 test('concurrent reads share only a pending request; completion, rejection and mutations stay fresh', async () => {
   let release, calls = 0;
@@ -55,6 +55,24 @@ test('queue detects page results completed between ticks even without observing 
 
 test('row-heavy views keep full rows; settings and group views request summaries', () => {
   for (const view of ['queue', 'overview', 'save-report']) assert.equal(workspaceUrlForView(view), '/api/imports');
-  assert.equal(workspaceUrlForView('mapping'), '/api/imports?entries=work');
+  assert.equal(workspaceUrlForView('mapping'), '/api/imports');
   for (const view of ['by-group', 'connections', 'skills', 'learned-rules']) assert.equal(workspaceUrlForView(view), '/api/imports?entries=none');
+});
+
+test('warm tab switches keep a single workspace URL and do not restart the load effect', () => {
+  const views = ['overview', 'queue', 'mapping', 'by-group', 'save-report', 'learned-rules', 'connections', 'skills'];
+  const urls = views.map(view => workspaceUrlForView(view, true));
+  assert.deepEqual([...new Set(urls)], ['/api/imports']);
+  // A direct visit to settings can still load just the small initial summary.
+  assert.equal(workspaceUrlForView('connections', false), '/api/imports?entries=none');
+});
+
+test('summary navigation retains loaded rows, while a fresh full response replaces them', () => {
+  const current = { entries: [{ id: 'saved', status: 'SAVED' }], files: [{ id: 'pdf' }] };
+  const summary = { entries: [], files: [{ id: 'new-pdf' }], completed: { count: 1 } };
+  const merged = mergeWorkspaceSnapshot(current, summary, '/api/imports?entries=none');
+  assert.equal(merged.entries, current.entries);
+  assert.deepEqual(merged.files, summary.files);
+  const fresh = { ...summary, entries: [{ id: 'fresh', status: 'MATCHED' }] };
+  assert.equal(mergeWorkspaceSnapshot(merged, fresh, '/api/imports').entries, fresh.entries);
 });
