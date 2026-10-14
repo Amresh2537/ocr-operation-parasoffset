@@ -126,6 +126,8 @@ export default function Dashboard({ session }) {
   const reviewSequence = useRef(0);
   const [data, setData] = useState(() => ({ ...initial, configured: { erpLoggedIn: Boolean(session), erpAdmin: Boolean(session?.admin) } }));
   const [fullWorkspaceLoaded, setFullWorkspaceLoaded] = useState(false);
+  const [workspaceSummaryLoaded, setWorkspaceSummaryLoaded] = useState(false);
+  const currentWorkspaceReady = useRef(false);
   const [sessionExpired, setSessionExpired] = useState(!session);
   const [signingOut, setSigningOut] = useState(false);
   const activeView = pdfViewForPath(usePathname());
@@ -155,7 +157,7 @@ export default function Dashboard({ session }) {
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState("");
   const [queueLoading, setQueueLoading] = useState(true);
-  const initialQueueLoading = queueLoading && !fullWorkspaceLoaded;
+  const initialQueueLoading = queueLoading && !workspaceSummaryLoaded;
   const foregroundLoad = useRef(0);
   const [documentBusy, setDocumentBusy] = useState(false);
   const [documentActivity, setDocumentActivity] = useState("");
@@ -222,6 +224,7 @@ export default function Dashboard({ session }) {
       const body = await jsonCall(workspaceUrl, { cache: "no-store", timeoutMs: 90_000 });
       if (ticket === loadSequence.current && currentWorkspaceUrl.current === workspaceUrl) {
         if (workspaceUrl === '/api/imports') setFullWorkspaceLoaded(true);
+        setWorkspaceSummaryLoaded(true);
         setData(current => mergeWorkspaceSnapshot(current, body, workspaceUrl));
       }
       return body;
@@ -300,10 +303,28 @@ export default function Dashboard({ session }) {
       queueMicrotask(() => { if (active) setMessage(googleMessages[googleResult]); });
       window.history.replaceState({}, "", window.location.pathname);
     }
-    requestJson(workspaceUrl, { cache: "no-store", signal: controller.signal, timeoutMs: 90_000 })
+    const loadInitialWorkspace = async () => {
+      // Make documents, connection state and counts usable before transferring
+      // the full review/audit history. Both reads share this navigation lifetime.
+      if (workspaceUrl === '/api/imports' && !currentWorkspaceReady.current) {
+        const summaryRead = requestJson('/api/imports?entries=none', { cache: 'no-store', signal: controller.signal, timeoutMs: 90_000 }).then(summary => {
+          if (active && ticket === loadSequence.current) {
+            setData(current => mergeWorkspaceSnapshot(current, summary, '/api/imports?entries=none'));
+            setWorkspaceSummaryLoaded(true);
+            currentWorkspaceReady.current = true;
+          }
+        }).catch(() => {}); // The full read still reports authentication/load errors.
+        const fullRead = requestJson(workspaceUrl, { cache: 'no-store', signal: controller.signal, timeoutMs: 90_000 });
+        return (await Promise.all([summaryRead, fullRead]))[1];
+      }
+      return requestJson(workspaceUrl, { cache: "no-store", signal: controller.signal, timeoutMs: 90_000 });
+    };
+    loadInitialWorkspace()
       .then((body) => {
         if (active && ticket === loadSequence.current) {
           if (workspaceUrl === '/api/imports') setFullWorkspaceLoaded(true);
+          setWorkspaceSummaryLoaded(true);
+          currentWorkspaceReady.current = true;
           setData(current => mergeWorkspaceSnapshot(current, body, workspaceUrl));
         }
       })
@@ -1013,7 +1034,7 @@ export default function Dashboard({ session }) {
         {activeView === "by-group" ? <ErpGroups configured={configured} onReview={openReview} revision={workspaceRevision} onChanged={async () => { setQueueRevision(value => value + 1); await refresh({ silent: true }); }} /> : null}
         {activeView === "mapping" ? <section className="card entries view-panel">
           {completed.count > 0 ? <details className="completed-work-summary"><summary>Already saved by {completed.authors.join(', ')} · {completed.count} ERP completions · history in Save Report</summary><ul>{completed.records.map(row => <li key={`${row.id}:${row.completionId}`}>JC {row.jobCardNumber || '—'} · {row.fileName} · Qty {row.quantity} · Already saved by {row.savedBy} · Completion {row.completionId}</li>)}</ul><button className="row-secondary-action" onClick={() => navigateView('save-report')}>Open Save Report</button></details> : null}
-          {initialQueueLoading ? <p className="workspace-loading" role="status">Loading pending ERP rows…</p> : null}
+          {queueLoading && !fullWorkspaceLoaded ? <p className="workspace-loading" role="status">Loading pending ERP rows…</p> : null}
 <div className="card-head"><div><h2>Extracted rows → ERP mapping</h2><p>Follow the status below. Review once, save directly, and track the ERP result here.</p></div><div className="readiness-controls"><span className="pill EXTRACTED">REVIEW → SAVE</span><button className="btn secondary compact-btn" disabled={readinessBusy || !configured.erpLoggedIn} onClick={() => runReadiness()}>{readinessBusy ? "Checking…" : "Run ERP readiness"}</button></div></div>
           <div className="workflow-overview" aria-label="Row status overview">{workflowGroups.filter(group => !["saved", "closed"].includes(group.key)).map(group => <button type="button" key={group.key} className={`workflow-total ${group.tone} ${workflowFilter === group.key ? 'active' : ''}`} aria-pressed={workflowFilter === group.key} onClick={() => { setWorkflowFilter(value => value === group.key ? 'all' : group.key); setStatusFilter('all'); setEntrySort('priority'); }}><span>{group.label}</span><b>{workflowStats[group.key]}</b><small>{group.hint}</small></button>)}</div>
           <div className="mapping-filter-panel">
