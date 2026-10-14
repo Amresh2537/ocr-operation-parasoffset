@@ -11,6 +11,7 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 const id='507f1f77bcf86cd799439011';
 const base={jobNumberMatchReview:{sourceJobNumber:269,jobCardNumber:269,jobCardKey:'269:2026-27:',confirmedBy:'mock-reviewer',confirmedAt:'2026-10-03'},_id:new ObjectId(id),status:'MATCHED',reviewed:true,jobNumber:269,jobName:'Example Book',jobCardNumber:269,selectedOperationId:8268,actualMachineId:7,workDate:'2026-09-28',quantity:100,unit:'sheets',processType:'PRINTING',sourceMachineName:'CD-6LX',fileName:'printing (1).pdf',page:1,sourceRow:'Page 1 Day Row 1'};
 let state, scenario, calls, timeline, actor, masterBarrier;
+let reviewCallbacks = [];
 let mongoClient, mongoAttempts;
 const integrationRunId=randomUUID();
 if (process.env.PHASE10_MONGO_TEST === '1') {
@@ -37,6 +38,7 @@ const db={collection:name=>({
  updateOne:async(q,update,options={})=>{timeline.push(`${name}:update`);let row=state[name].find(row=>matches(row,q));let inserted=false;if(!row && options.upsert){row={_id:q._id,...update.$setOnInsert};state[name].push(row);inserted=true;}if(!row)return {modifiedCount:0,matchedCount:0};if(name==='production_save_attempts' && mongoAttempts)await mongoAttempts.updateOne(q,update);Object.assign(row,update.$set||{});for(const key of Object.keys(update.$unset||{}))delete row[key];for(const [key,value] of Object.entries(update.$push||{}))(row[key]||=[]).push(value);return {modifiedCount:1,matchedCount:inserted?0:1,upsertedCount:inserted?1:0};},
 })};
 const services={
+ after: callback => reviewCallbacks.push(callback),
  database:async()=>db,trialDatabase:async()=>db,requireErpSession:async()=>({user:{userId:actor}}),getWorkspaceSkills:async()=>({}),invalidatePdfErpMasterCache:()=>{},erpError:r=>new Error(`ERP ${r.code}`),errorResponse:e=>Response.json({error:e.message},{status:400}),
  pdfErpMasterRequest:async path=>{
  calls.push({method:'GET',path});
@@ -77,12 +79,13 @@ const services={
  return {code:200,body:{operationKey:Number(path.split('/').at(-1)),operationName:['bobst','alyna-highqty'].includes(scenario)?'DIE CUTTING':scenario==='auto-lamination'?'LAMINATION':'PRINTING',machineId:['bobst','alyna-highqty'].includes(scenario)?11:scenario==='auto-lamination'?12:7,machineName:['bobst','alyna-highqty'].includes(scenario)?'BOBST DIE CUTTING':scenario==='auto-lamination'?'AUTO LAMINATION':'CD-6LX',unit:'sheets',status:'Pending',jobName:scenario==='alyna-highqty'?'Alyna - Ankit toy - Ludo box':'Example Book',pendingQty:['stale-pending','pending-dropped','high-qty'].includes(scenario)?50:scenario==='new-warning'?null:scenario==='alyna-highqty'?120:1000,completions:state.completions}};
  },
 };
-const overrides=new Set(['src/lib/mongodb.js','src/lib/erp.js','src/lib/workspace-skills.js','src/lib/pdf-erp-cache.js','src/lib/http.js']);
+const overrides=new Set(['src/lib/mongodb.js','src/lib/erp.js','src/lib/workspace-skills.js','src/lib/pdf-erp-cache.js','src/lib/http.js','next/server']);
 const {saveApprovedEntry}=await applicationModule('src/lib/pdf-save.js',services,overrides);
 const {POST:verifyEntry}=await applicationModule('src/app/api/entries/[id]/verify/route.js',services,overrides);
 const {POST:bulkSave}=await applicationModule('src/app/api/entries/bulk-save/route.js',services,overrides);
 function reset(mode='live',kind='success'){
  // "live" exercises the production branch against injected mock ERP only.
+ reviewCallbacks = [];
  process.env.PDF_ERP_WRITE_MODE=mode;actor='mock-reviewer';scenario=kind;calls=[];timeline=[];
  state={entries:[{...structuredClone(base),_id:new ObjectId(id)}],production_save_attempts:[],production_save_locks:[],trial_completions:[],completions:[],learned_rules:[]};
  state.entries[0].jobCardKey = '269:2026-27:';
@@ -305,7 +308,9 @@ const bobstApproval = async (warningAccepted, overrides = {}) => {
   const problems = [...new Map([...rowIssues(state.entries[0]), ...rowIssues(assessment.canonical, { card: assessment.selectedCard, warnings: assessment.warnings })].map(problem => [problem.code, problem])).values()];
   input.resolutions = mockResolutionInputs(problems);
  } catch { /* Negative tests still exercise the real route's canonical safeguards. */ }
- return bobstReview(new Request('http://mock/review', { method: 'POST', body: JSON.stringify(input) }), { params: Promise.resolve({ id }) });
+ const response = await bobstReview(new Request('http://mock/review', { method: 'POST', body: JSON.stringify(input) }), { params: Promise.resolve({ id }) });
+ while (reviewCallbacks.length) await reviewCallbacks.shift()();
+ return response;
 };
 function bobstRow(party = 'Example') {
  reset('live', 'bobst'); Object.assign(state.entries[0], { status: 'PENDING_REVIEW', reviewed: false, fileName: 'post press (2).pdf', sourceGroup: 'post-press', sourceParty: party, sourceMachineName: 'Bobst', processType: 'DIE CUTTING', actualMachineId: 11 });

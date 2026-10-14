@@ -14,6 +14,7 @@ const oldMode = process.env.PDF_ERP_WRITE_MODE;
 after(() => { if (oldMode === undefined) delete process.env.PDF_ERP_WRITE_MODE; else process.env.PDF_ERP_WRITE_MODE = oldMode; });
 const card = { cardKey: 'jc269', jobCardNumber: 269, jobName: 'Example Book', names: ['Example Book'], references: [] };
 const services = {
+  after: () => {},
   savedUserLabel, savedUserName,
   database: async () => db,
   requireErpSession: async () => ({ user: { userId: 'mock-reviewer', name: 'Mock reviewer' } }),
@@ -37,7 +38,7 @@ const services = {
   },
   errorResponse: error => Response.json({ error: error.message, reasonCode: error.reasonCode, ...(error.requiresConfirmation ? { requiresConfirmation: true, warningConfirmationToken: error.warningConfirmationToken, warnings: error.warnings, overQuantity: error.overQuantity } : {}) }, { status: error.status || 400 }),
 };
-const overrides = new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/erp-entry.js', 'src/lib/http.js', 'src/lib/learned-rules-store.js', 'src/lib/saved-user-display.mjs', 'src/lib/pdf-erp-cache.js', 'src/lib/step-timing.mjs']);
+const overrides = new Set(['next/server', 'src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/erp-entry.js', 'src/lib/http.js', 'src/lib/learned-rules-store.js', 'src/lib/saved-user-display.mjs', 'src/lib/pdf-erp-cache.js', 'src/lib/step-timing.mjs']);
 const { saveApprovedEntry } = await applicationModule('src/lib/pdf-save.js', services, overrides);
 const { POST } = await applicationModule('src/app/api/entries/[id]/fix-resubmit/route.js', services, overrides);
 function setup() {

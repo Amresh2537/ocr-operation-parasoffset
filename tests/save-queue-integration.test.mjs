@@ -52,6 +52,9 @@ async function review(changes = {}) {
   input.resolutions = mockResolutionInputs(rowIssues({ ...source, ...input })).map(value => value.code === 'job_no_missing' && !input.jobNumber ? { ...value, action: 'confirm_by_name' } : value);
   const response = await approve(new Request('http://mock/review', { method: 'POST', body: JSON.stringify(input) }), { params: Promise.resolve({ id: rowId }) });
   assert.equal(response.status, 200, JSON.stringify(await response.json()));
+  // Complete this request's optional after-response learning before scheduling
+  // the separate queue request's worker callback.
+  while (callbacks.length) await callbacks.shift()();
 }
 const queueRequest = input => enqueue(new Request('http://mock/queue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }));
 for (const [kind, expected] of [['verified','SAVED'], ['timeout','VERIFICATION_REQUIRED'], ['no-readback','VERIFICATION_REQUIRED']]) {

@@ -20,6 +20,7 @@ import { jobNumberFromText } from "@/lib/production-auto-match";
 import { rowIdentity } from "@/lib/row-identity.mjs";
 import { createStepTimer } from "@/lib/step-timing.mjs";
 import { confirmReviewerCorrections } from "@/lib/learned-rules-store";
+import { after } from "next/server";
 
 export const runtime = "nodejs";
 
@@ -84,7 +85,7 @@ export async function POST(request, { params }) {
     }
     const initialIssues = rowIssues(sourceForIssues).filter(problem => problem.code === "job_no_missing");
     const preliminary = stampResolutions(initialIssues, resolutions, sourceForIssues, actor);
-    const { canonical, warnings: liveWarnings, selectedCard } = await assessCanonicalEntry({ ...editable, issueResolutions: preliminary, fileName: entry.fileName, sourceGroup: entry.sourceGroup, sourceParty: entry.sourceParty || entry.originalSource?.clientName || entry.clientName, originalSource: entry.originalSource, extractedQuantity: entry.extractedQuantity, page: entry.page, sourceRow: entry.sourceRow, rawText: entry.rawText, rawHeaderText: entry.rawHeaderText, shiftConfirmedByReviewer: true, dateNeedsConfirmation: entry.dateNeedsConfirmation, dateSourceText: entry.dateSourceText, createdAt: entry.createdAt, shift: sourceForIssues.shift, sourceOperationMissing: sourceOperationMissing(entry), operationConfirmedByReviewer: true }, { manualMachineCorrection: true, freshOperations: true, confirmJobNumberMatch: jobNumberMatchConfirmed, conflictResolutionNote });
+    const { canonical, warnings: liveWarnings, selectedCard } = await assessCanonicalEntry({ ...editable, issueResolutions: preliminary, fileName: entry.fileName, sourceGroup: entry.sourceGroup, sourceParty: entry.sourceParty || entry.originalSource?.clientName || entry.clientName, originalSource: entry.originalSource, extractedQuantity: entry.extractedQuantity, page: entry.page, sourceRow: entry.sourceRow, rawText: entry.rawText, rawHeaderText: entry.rawHeaderText, shiftConfirmedByReviewer: true, dateNeedsConfirmation: entry.dateNeedsConfirmation, dateSourceText: entry.dateSourceText, createdAt: entry.createdAt, shift: sourceForIssues.shift, sourceOperationMissing: sourceOperationMissing(entry), operationConfirmedByReviewer: true }, { manualMachineCorrection: true, freshOperations: true, confirmJobNumberMatch: jobNumberMatchConfirmed, conflictResolutionNote, measure: timer.measure });
     const { manualMachineCorrection, ...candidate } = canonical;
     timer.mark("erp-read-and-validate");
     const sameSubmission = findMongoDuplicate(await db.collection("entries").find({
@@ -130,11 +131,14 @@ export async function POST(request, { params }) {
     );
     if (!updated.modifiedCount) throw new Error("Entry changed while it was being reviewed. Refresh and try again.");
     timer.mark("duplicate-check-and-match");
-    let learningMessage = "";
-    try { await confirmReviewerCorrections({ entry, candidate, selectedCard, session, rowId: rowIdentity(entry) }); }
-    catch { learningMessage = " Rule learning could not be saved; the matched row is unchanged."; }
-    timer.finish();
-    return Response.json({ message: `The PDF row was matched with ERP and is ready to save.${learningMessage}` });
+    // The approved row is durable. Optional alias learning must not hold the
+    // review response open and delay the browser's subsequent save request.
+    after(async () => {
+      try { await timer.measure("db-rule-learning", () => confirmReviewerCorrections({ entry, candidate, selectedCard, session, rowId: rowIdentity(entry) })); }
+      catch { console.error('[production-review] Rule learning failed after approval.'); }
+    });
+    const timings = timer.finish();
+    return Response.json({ message: "The PDF row was matched with ERP and is ready to save.", timings });
   } catch (error) {
     timer?.finish();
     if (db && objectId && entry && !entry.attemptId && entry.status !== "DUPLICATE" && !isCompletedWork(entry)) {

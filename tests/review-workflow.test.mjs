@@ -8,9 +8,11 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 const id = '507f1f77bcf86cd799439011';
 const base = { _id: new ObjectId(id), fileId: new ObjectId(), fileName: 'printing.pdf', page: 1, sourceRow: 'Page 1 Row 1', rawText: 'Book', status: 'PENDING_REVIEW', jobNumber: 1, jobCardNumber: 1, jobName: 'Book', quantity: 100, selectedOperationId: 12, actualMachineId: 7, workDate: '2026-09-28', processType: 'PRINTING' };
 let rows, warnings;
+let learningCallbacks = [];
+let learning = async () => {};
 const matches = (row, q) => Object.entries(q).every(([key, value]) => value && typeof value === 'object' && !(value instanceof ObjectId) ? Object.entries(value).every(([op, arg]) => op === '$ne' ? String(row[key]) !== String(arg) : op === '$exists' ? (row[key] !== undefined) === arg : op === '$in' ? arg.includes(row[key]) : op === '$nin' ? !arg.includes(row[key]) : true) : String(row[key]) === String(value));
 const db = { collection: () => ({ find: q => ({ toArray: async () => rows.filter(row => matches(row, q)) }), findOne: async q => rows.find(row => matches(row, q)), updateOne: async (q, update) => { const row = rows.find(row => matches(row, q)); if (!row) return { modifiedCount: 0 }; Object.assign(row, update.$set); for (const key of Object.keys(update.$unset || {})) delete row[key]; return { modifiedCount: 1 }; } }) };
-const { POST } = await applicationModule('src/app/api/entries/[id]/review/route.js', { database: async () => db, requireErpSession: async () => ({ user: { userId: 'reviewer' } }), assessCanonicalEntry: async source => ({ canonical: { ...source, operationName: 'PRINTING' }, selectedCard: { jobCardNumber: source.jobCardNumber, jobName: source.jobName, names: [source.jobName], references: [] }, warnings }), confirmReviewerCorrections: async () => {}, errorResponse: error => Response.json({ error: error.message }, { status: 400 }) }, new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/erp-entry.js', 'src/lib/learned-rules-store.js', 'src/lib/http.js']));
+const { POST } = await applicationModule('src/app/api/entries/[id]/review/route.js', { database: async () => db, requireErpSession: async () => ({ user: { userId: 'reviewer' } }), assessCanonicalEntry: async source => ({ canonical: { ...source, operationName: 'PRINTING' }, selectedCard: { jobCardNumber: source.jobCardNumber, jobName: source.jobName, names: [source.jobName], references: [] }, warnings }), confirmReviewerCorrections: (...args) => learning(...args), after: callback => learningCallbacks.push(callback), errorResponse: error => Response.json({ error: error.message }, { status: 400 }) }, new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/erp-entry.js', 'src/lib/learned-rules-store.js', 'src/lib/http.js', 'next/server']));
 const payload = { ...Object.fromEntries(['clientName', 'jobNameSearch', 'reference', 'sourceMachineName', 'shift', 'colour', 'printSpec', 'unit', 'side', 'operator'].map(key => [key, null])), jobNumber: 1, jobCardNumber: 1, jobName: 'Book', processType: 'PRINTING', workDate: base.workDate, quantity: 100, selectedOperationId: 12, actualMachineId: 7, remarks: 'Source checked', reviewNote: 'Source checked carefully' };
 const call = body => { const input = { ...payload, ...body }; input.resolutions = mockResolutionInputs(rowIssues({ ...rows[0], ...input }, { card: { jobCardNumber: input.jobCardNumber, jobName: input.jobName, names: [input.jobName], references: [] }, warnings: body.warningAccepted ? [...warnings, ...(rows[0].uncertainties || []).map(value => `JSON uncertainty: ${value}`)] : [] })); return POST(new Request('http://mock/review', { method: 'POST', body: JSON.stringify(input) }), { params: Promise.resolve({ id }) }); };
 for (const [name, changes, blocked] of [['same date', {}, true], ['different shift', { shift: 'Night' }, false], ['different date', { workDate: '2026-09-01' }, false], ['different machine', { actualMachineId: 99 }, true], ['different quantity', { quantity: 101 }, false]]) {
@@ -69,4 +71,20 @@ test('Smart Scholars stored missing JC is resolved by the current explicit selec
  assert.equal(response.status, 200, JSON.stringify(await response.json()));
  assert.equal(rows[0].jobCardNumber, 60);
  assert.ok(rows[0].issueResolutions.some(value => value.code === 'job_card_missing' && value.reviewer === 'reviewer'));
+});
+
+
+test('review responds after durable approval without waiting for optional learning', async () => {
+ rows = [{ ...base }]; warnings = []; learningCallbacks = [];
+ let learned = false;
+ learning = async () => { learned = true; throw new Error('optional learning unavailable'); };
+ const response = await call({});
+ assert.equal(response.status, 200);
+ assert.equal(rows[0].status, 'MATCHED');
+ assert.equal(learned, false);
+ assert.equal(learningCallbacks.length, 1);
+ await learningCallbacks[0]();
+ assert.equal(learned, true);
+ assert.equal(rows[0].status, 'MATCHED');
+ learning = async () => {};
 });
