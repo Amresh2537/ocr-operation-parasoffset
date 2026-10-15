@@ -1,8 +1,9 @@
-import { createHash } from 'node:crypto';
 import { database } from '@/lib/mongodb';
 import { requireErpSession } from '@/lib/erp';
 import { listDrivePdfs, downloadDrivePdf } from '@/lib/drive';
-import { plateMime, storePlateSource, publicPlateImport } from '@/lib/plate-processing';
+import { publicPlateImport } from '@/lib/plate-processing';
+import { importPlateRegister } from '@/lib/plate-import';
+import { plateAutomationState } from '@/lib/plate-automation.mjs';
 import { plateWritesEnabled } from '@/lib/plate-save';
 import { MAX_PDF_BYTES } from '@/lib/config';
 import { errorResponse } from '@/lib/http';
@@ -22,7 +23,7 @@ export async function GET() {
       collection.find({ $or: [{ status: 'approved', erpStatus: 'saved' }, { 'erpResults.status': { $in: ['saved', 'skipped'] } }] }, { projection: { candidates: 0 } }).sort({ erpUpdatedAt: -1, createdAt: -1 }).limit(100).toArray(),
     ]);
     const records = [...new Map([...pending, ...saved].map(record => [String(record._id), record])).values()];
-    return Response.json({ imports: records.map(publicPlateImport), erpIntegrationReady: true, plateWritesEnabled: plateWritesEnabled() });
+    return Response.json({ imports: records.map(publicPlateImport), erpIntegrationReady: true, plateWritesEnabled: plateWritesEnabled(), automation: await plateAutomationState(db) });
   } catch (error) { return errorResponse(error, 400); }
 }
 export async function POST(request) {
@@ -44,21 +45,7 @@ export async function POST(request) {
       buffer = await downloadDrivePdf(file.id, { plates: true });
       name = file.name; driveFileId = file.id; modifiedTime = file.modifiedTime;
     }
-    const mimeType = plateMime(buffer), contentHash = createHash('sha256').update(buffer).digest('hex'), db = await database();
-    await db.collection('plate_imports').createIndex({ contentHash: 1 }, { unique: true });
-    const existing = await db.collection('plate_imports').findOne({ contentHash });
-    if (existing) return Response.json({ import: publicPlateImport(existing), duplicate: true });
-    const sourceId = await storePlateSource(buffer, name);
-    const record = { name, sourceId, mimeType, contentHash, driveFileId, modifiedTime, status: 'uploaded', rows: [], version: 0, createdAt: new Date(), createdBy: String(session.user.userId) };
-    try {
-      const { insertedId } = await db.collection('plate_imports').insertOne(record);
-      return Response.json({ import: publicPlateImport({ ...record, _id: insertedId }) });
-    } catch (error) {
-      // Concurrent identical uploads must return the one durable register.
-      const { GridFSBucket } = await import('mongodb');
-      await new GridFSBucket(db, { bucketName: 'plate_sources' }).delete(sourceId);
-      if (error.code === 11000) return Response.json({ import: publicPlateImport(await db.collection('plate_imports').findOne({ contentHash })), duplicate: true });
-      throw error;
-    }
+    const { record, duplicate } = await importPlateRegister(await database(), { buffer, name, driveFileId, modifiedTime, actor: session.user });
+    return Response.json({ import: publicPlateImport(record), duplicate });
   } catch (error) { return errorResponse(error, 400); }
 }

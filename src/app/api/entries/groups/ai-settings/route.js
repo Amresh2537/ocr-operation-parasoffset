@@ -11,13 +11,13 @@ export async function GET() {
     const stored = await db.collection('app_settings').findOne({ _id: 'erp-group-ai' });
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const usage = await db.collection('group_ai_daily_usage').findOne({ _id: day });
-    return Response.json({ config: schema.parse({ ...groupAiDefaults, ...Object.fromEntries(Object.keys(groupAiDefaults).filter(key => stored?.[key] !== undefined).map(key => [key, stored[key]])) }), usedToday: usage?.used || 0, admin: isErpAdminSession(session) });
+    return Response.json({ config: schema.parse({ ...groupAiDefaults, ...Object.fromEntries(Object.keys(groupAiDefaults).filter(key => stored?.[key] !== undefined).map(key => [key, stored[key]])) }), usedToday: usage?.used || 0, admin: await isErpAdminSession(session) });
   } catch { return Response.json({ config: { ...groupAiDefaults, enabled: false }, usedToday: null, admin: false }); }
 }
 export async function POST(request) {
   try {
     const session = await requireErpSession();
-    if (!isErpAdminSession(session)) return Response.json({ error: 'ERP administrator access required for shared AI settings.' }, { status: 403 });
+    if (!(await isErpAdminSession(session))) return Response.json({ error: 'ERP administrator access required for shared AI settings.' }, { status: 403 });
     const config = schema.parse(await request.json());
     const db = await database();
     await db.collection('app_settings').updateOne({ _id: 'erp-group-ai' }, { $set: { ...config, updatedBy: String(session.user.userId), updatedAt: new Date() } }, { upsert: true });

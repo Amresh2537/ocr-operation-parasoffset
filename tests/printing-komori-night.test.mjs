@@ -83,7 +83,9 @@ test("five circled rows inherit A/B/C/D and have stable file/page/section/number
     const highlight = locatePdfRow([], entry, 1684);
     assert.equal(highlight.method, "extracted position");
     assert.equal(highlight.y, Math.round(1684 * expected.rowTopFraction));
-    assert.equal(locatePdfRow([{ text: `${expected.jobNumber} ${expected.quantity}`, y: 1200 }], entry, 1684).y, highlight.y);
+    const verified = locatePdfRow([{ text: `${expected.jobNumber} ${expected.quantity}`, y: 1200 }], entry, 1684);
+    assert.equal(verified.y, 1182);
+    assert.equal(verified.method, 'text match');
   }
   assert.equal(looksLikePrintingProductionRow({ processType: "PRINTING", rawText: "Header: Night | Row: Hindi maintenance instruction", quantity: null }), false);
   assert.equal(looksLikePrintingProductionRow({ processType: "PRINTING", rawText: "Header: Night | Row: operator crew timing list", quantity: null }), false);

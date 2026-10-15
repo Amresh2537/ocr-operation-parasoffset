@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from "react";
 
 function ModeIcon({ type }) {
@@ -14,7 +16,8 @@ function maskedPhone(phone) {
   return digits.length >= 4 ? `+91 •••••• ${digits.slice(-4)}` : "ERP user verified";
 }
 
-export default function ModeSelector({ phone }) {
+export default function ModeSelector({ phone, allowedModes = [], admin = false }) {
+  const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
@@ -37,16 +40,18 @@ export default function ModeSelector({ phone }) {
       <p className="mode-intro">Choose the workspace for your current task. You can switch modes later without signing in again.</p>
     </div>
     <div className="mode-options">
-      <button className="mode-option production" disabled={Boolean(busy)} onClick={() => choose("pdf", "/")}>
+      {allowedModes.includes('pdf') && <button className="mode-option production" disabled={Boolean(busy)} onClick={() => choose("pdf", "/")}>
         <span className="mode-icon"><ModeIcon type="production" /></span><span className="mode-copy"><span className="mode-label">PRODUCTION</span><strong>PDF Extraction Desk</strong><small>Extract register PDFs, verify production rows, and save approved ERP completions.</small><span className="mode-enter">{busy === "pdf" ? "Opening workspace…" : "Open workspace"}<b>→</b></span></span>
-      </button>
-      <button className="mode-option dispatch" disabled={Boolean(busy)} onClick={() => choose("dispatch", "/dispatch")}>
+      </button>}
+      {allowedModes.includes('dispatch') && <button className="mode-option dispatch" disabled={Boolean(busy)} onClick={() => choose("dispatch", "/dispatch")}>
         <span className="mode-icon"><ModeIcon type="dispatch" /></span><span className="mode-copy"><span className="mode-label">ACCOUNTS & LOGISTICS</span><strong>Dispatch Reconciliation</strong><small>Connect Tally vouchers with dispatch records and review every source line safely.</small><span className="mode-enter">{busy === "dispatch" ? "Checking access…" : "Open workspace"}<b>→</b></span></span>
-      </button>
-      <button className="mode-option plates" disabled={Boolean(busy)} onClick={() => choose("plates", "/plates")}>
+      </button>}
+      {allowedModes.includes('plates') && <button className="mode-option plates" disabled={Boolean(busy)} onClick={() => choose("plates", "/plates")}>
         <span className="mode-icon"><ModeIcon type="plates" /></span><span className="mode-copy"><span className="mode-label">PLATE DEPARTMENT</span><strong>Plate Processing</strong><small>Upload Plate Register from Drive, extract handwritten components, match ERP items and approve plate records.</small><span className="mode-enter">{busy === "plates" ? "Opening workspace…" : "Open workspace"}<b>→</b></span></span>
-      </button>
+      </button>}
     </div>
+    {!allowedModes.length && <div className="access-feedback"><b>No workspace assigned</b><p>Ask an administrator to enable access for your mobile number.</p></div>}
+    <div className="mode-account-actions">{admin && <Link className="btn secondary" href="/admin/access">User access & administrators</Link>}<button className="text-action" disabled={Boolean(busy)} onClick={async () => { setBusy('logout'); try { const response = await fetch('/api/erp/auth/logout', { method: 'POST' }); if (!response.ok) throw new Error('Sign out failed. Try again.'); router.replace('/'); router.refresh(); } catch (failure) { setError(failure.message); setBusy(''); } }}>Sign out</button></div>
     {error ? <p className="login-error" role="alert">{error}</p> : null}
     <div className="mode-footer"><span>✓</span><p><b>Secure shared login</b><small>Your verified ERP session is used across workspaces.</small></p></div>
   </section></main>;

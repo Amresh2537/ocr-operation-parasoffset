@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { groupReviewKey, groupReviewBlock, groupReviewSnapshot, groupConfirmationValid } from './group-review.mjs';
 import { saveBlock } from './save-eligibility.mjs';
 import { productionDuplicateKey } from './production-duplicate.mjs';
+import { sourcePageComplete } from './source-page-completion.mjs';
 
 export const groupListProjection = Object.fromEntries(['_id', 'fileId', 'fileName', 'jobNumber', 'jobName', 'page', 'rowIndex', 'createdAt', 'jobCardNumber', 'quantity', 'status', 'reviewed', 'groupConfirmation.reviewer', 'autoReadiness.suggestedJobCardNumber', 'saveQueue.status', 'groupReviewHolds.code', 'duplicateBlockedReason', 'selectedOperationId', 'workDate', 'shift', 'completionId', 'existingCompletion', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'savedAt', 'attemptId', 'sourceRow', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
 export function erpGroupKey(row) {
@@ -75,7 +76,7 @@ export function erpGroupList(rows, files = []) {
     || left.key.localeCompare(right.key, undefined, { numeric: true }));
 }
 export const groupReviewToken = row => `sha256:${createHash('sha256').update(groupReviewSnapshot(row)).digest('hex')}`;
-export function groupRowView(row) {
+export function groupRowView(row, sourceFile) {
   const rejection = row.status === 'ERP_REJECTED' ? rejectionReason(row.submissionError?.reasonCode, row.submissionError?.validatorReason) : null;
   const approvalBlock = row.status === 'MATCHED' && row.reviewed ? saveBlock(row) : null;
   const reason = rejection?.message || groupReviewBlock(row) || row.saveQueue?.result?.reason || row.saveQueue?.result?.message || row.duplicateBlockedReason || row.error || row.groupReviewHolds?.map(hold => hold.reason).join(' · ') || row.automaticProcessing?.reason || approvalBlock?.reason || '';
@@ -85,7 +86,8 @@ export function groupRowView(row) {
     reviewSnapshot: groupReviewToken(row), groupMappingConfirmed: mappingConfirmed(row),
     queueStatus: row.saveQueue?.status || null, completionId: row.completionId || null,
     automaticIssues: row.status === 'PENDING_REVIEW' && !row.reviewed ? automaticSourceIssues(row) : [],
-    extractionConfidence: row.extractionConfidence ?? null, documentComplete: row.documentComplete ?? null,
+    extractionConfidence: row.extractionConfidence ?? null, documentComplete: Array.isArray(sourceFile?.completedPages) && !sourcePageComplete(row, sourceFile) ? false : row.documentComplete ?? null,
+    sourcePageComplete: sourcePageComplete(row, sourceFile),
     rejectionAttemptId: rejection ? row.attemptId : null, rejectionCode: rejection?.code || null, issue: reason, submitEligible: !groupReviewBlock(row) && mappingConfirmed(row) && !saveBlock(row),
   };
 }

@@ -27,6 +27,52 @@ async function endpoint(db) {
 const request = (rows, excludedRows = []) => new Request('http://localhost/api/entries/section-total', { method: 'POST',
   body: JSON.stringify({ rows: rows.map(row => ({ id: String(row._id), snapshot: groupReviewSnapshot(row) })), excludedRows }) });
 
+test('a complete page can combine while other PDF pages are blocked by provider credits', async () => {
+  const { db, state } = fixture();
+  Object.assign(state.files[0], { status:'PARTIAL', documentComplete:false, completedPages:[1,2,3,4], totalPages:10 });
+  state.entries.forEach(row => { row.documentComplete = false; });
+  const { POST } = await endpoint(db);
+  const response = await POST(request(state.entries));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).quantity, 600);
+  assert.equal(state.files[0].documentComplete, false, 'Combining does not mark unfinished OCR complete');
+});
+
+test('an incomplete page stays blocked even with stale completion metadata on its rows', async () => {
+  const { db, state } = fixture();
+  Object.assign(state.files[0], { status:'PARTIAL', documentComplete:false, completedPages:[2], totalPages:10 });
+  state.entries.forEach(row => { row.documentComplete = true; row.sourcePageComplete = true; });
+  const before = cloneDocument(state.entries);
+  const { POST } = await endpoint(db);
+  const response = await POST(request(state.entries));
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /for this page/);
+  assert.deepEqual(state.entries, before);
+});
+
+test('Front and Back combine independently while saved and unspecified-side rows remain intact', async () => {
+  const { db, state } = fixture();
+  const template = state.entries[0];
+  state.entries = ['Front','F','Back','B',null,null,'Front'].map((side,i) => ({ ...cloneDocument(template),
+    _id:new ObjectId(), sourceRow:`Page 1 Section A Row ${i+1}`, rowIndex:i, side, quantity:(i+1)*100,
+    ...(i===6 ? {status:'SAVED',completionId:77} : {}) }));
+  const original = cloneDocument(state.entries);
+  const { POST } = await endpoint(db);
+  const mixed = await POST(request([state.entries[0],state.entries[2]]));
+  assert.equal(mixed.status,400);
+  assert.deepEqual(state.entries,original);
+  const front = await POST(request(state.entries.slice(0,2)));
+  assert.equal(front.status,200);
+  assert.equal((await front.json()).quantity,300);
+  assert.equal(state.entries[0].side,'Front');
+  assert.equal(state.entries[0].sectionTotal.side,'Front');
+  const back = await POST(request(state.entries.slice(2,4)));
+  assert.equal(back.status,200);
+  assert.equal((await back.json()).quantity,700);
+  assert.equal(state.entries[2].side,'Back');
+  assert.deepEqual(state.entries.slice(4),original.slice(4));
+});
+
 test('combining creates one pending total, retires source rows, and re-extraction preserves them', async () => {
   const { db, state, fileId } = fixture();
   const { POST } = await endpoint(db);

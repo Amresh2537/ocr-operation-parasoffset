@@ -25,7 +25,7 @@ export async function GET(request) {
   const configured = publicConfig();
   configured.googleConnected = await hasGoogleOAuthSession();
   configured.erpLoggedIn = Boolean(session);
-  configured.erpAdmin = isErpAdminSession(session);
+  configured.erpAdmin = await isErpAdminSession(session);
   configured.erpAdminConfigured = isErpAdminConfigured();
   configured.driveAuth ||= configured.googleConnected;
   if (!configured.mongodb) return Response.json({ configured, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, failed: 0 } });

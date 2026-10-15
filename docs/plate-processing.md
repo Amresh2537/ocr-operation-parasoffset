@@ -1,11 +1,57 @@
 # Plate Processing
 
-After ERP OTP login, select **Plate Processing**, then **Upload Plate Register**.
-Paste a Google Drive file/folder link, scan, and import a file, or upload a PDF,
-JPEG, PNG or WebP. The 15 MB limit applies per file. Drive uses the same connected
-Google account/service account/API key as PDF extraction. Public file links also
-work without credentials; folders require a Drive connection. Files in a folder
-are listed for individual import. Existing content is deduplicated by SHA-256.
+After ERP OTP login, select **Plate Processing**. Configure the Drive folder in
+**Connections & settings**, then use **Fetch & process** on Pending registers to
+fetch new PDFs and register images and extract them immediately. The 15 MB limit applies per file.
+Drive uses the same connected Google account/service account/API key as PDF
+extraction. The register screen has one fetch/process action; Drive link entry
+lives in settings. Existing content is deduplicated by SHA-256.
+
+## Automatic Drive extraction
+
+Open **Connections & settings → Automatic plate register extraction**, paste the
+plate register **folder** link and click **Save folder & start** once. The folder
+is saved, including when it is empty. **Fetch & process** uses this saved folder
+without asking for a link or local file. Opening the plate workspace checks that
+folder immediately and every five minutes while it remains open. New files are
+queued, downloaded and extracted automatically using the connected AI model and
+existing token budget. PDF, JPEG, PNG and WebP files directly inside the folder
+are included; subfolders and other file types are excluded. Files over 15 MB are skipped.
+Scanning another folder changes the watched folder. Previously queued work is
+retained. A first scan queues every supported file not previously seen by plate automation.
+
+Drive file ID plus modification time deduplicates scans; content hashing then
+reuses the existing register, even for another copy of the same PDF. Browser tabs
+and background triggers share a durable worker lock, and manual/automatic
+extraction share the same atomic register claim. Already extracted, reviewed,
+approved, failed and in-progress registers are never automatically extracted
+again. Failed AI calls require **Retry AI extraction** on the register. Interrupted
+AI calls remain held for administrator reconciliation. A terminated download can
+resume safely; failed downloads are shown in the automation status and can be
+retried with **Fetch & process** after correcting Drive access. This explicit
+download retry does not retry failed AI extractions. Missing AI connections pause
+the queue.
+
+The queue refreshes while automation is active without replacing unsaved reviewer
+corrections. Extraction produces pending review rows; it never confirms a
+register or submits plates to ERP.
+
+For checks with the browser closed, the existing five-minute GitHub workflow
+`.github/workflows/pdf-automation.yml` now has an independent plate job. It uses
+the same `PDF_AUTOMATION_URL`, `PDF_AUTOMATION_SECRET` and `CRON_SECRET` setup as
+PDF automation. Deploy the updated application and workflow. Plate background
+triggers inherit `PDF_AUTOMATION_ENABLED`; optionally set
+`PLATE_AUTOMATION_ENABLED=true` or `false` to override that setting independently.
+The job calls `GET /api/automation/plates?stage=scan`, then
+`GET /api/automation/plates?stage=process`, with the dedicated bearer secret.
+Each process trigger handles one register; the open browser drains queued work
+continuously. Scheduled runs may be delayed, as with the existing PDF workflow.
+
+The watched folder and last stage results live in `app_settings/plate-automation`;
+`plate_drive_queue` stores durable Drive work and `plate_automation_locks`
+serializes concurrent scans/processors. These remain separate from production
+PDF records. No production records or paid AI calls are needed for the automated
+test suite.
 
 
 The left sidebar provides **Pending registers**, **Saved registers**, **Daily totals**, and

@@ -36,6 +36,7 @@ export async function persistExtraction(db, { fileId, claimId, preparedEntries, 
         rowId: rowIdentity({ ...entry, fileId }),
         rowIndex: reserved.has(rowIndex) ? nextIndex++ : rowIndex,
         extractorVersion: filePatch.extractorVersion, documentComplete: filePatch.documentComplete,
+        ...(pageScope != null ? { sourcePageComplete: !partialPage } : {}),
         documentWarnings: filePatch.warnings, originalSource: entry, extractedQuantity: entry.quantity,
         sourceFingerprint: fingerprint, status: duplicateReason ? 'DUPLICATE' : 'PENDING_REVIEW',
         duplicateReason, duplicateOfEntryId: duplicate?._id || null,
@@ -54,6 +55,9 @@ export async function persistExtraction(db, { fileId, claimId, preparedEntries, 
       if (!result.matchedCount) throw Object.assign(new Error('Extraction ownership changed.'), { status: 409 });
       if (pageScope != null && filePatch.documentComplete) {
         await entries.updateMany({ fileId }, { $set: { documentComplete: true, documentWarnings: filePatch.warnings } }, options);
+      }
+      if (pageScope != null && !partialPage) {
+        await entries.updateMany({ fileId, page: pageScope }, { $set: { sourcePageComplete: true } }, options);
       }
       return { protectedCount: protectedRows.length, replacementCount: documents.length, duplicateCount, allDuplicate };
     }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, maxCommitTimeMS: 10_000 });

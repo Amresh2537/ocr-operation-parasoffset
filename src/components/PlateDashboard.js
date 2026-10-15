@@ -7,6 +7,7 @@ import SidebarIcon from '@/components/SidebarIcon';
 import PlateConnections from '@/components/PlateConnections';
 import { plateRowDone, plateRowApproved, plateVisibleRows } from '@/lib/plate-progress.mjs';
 import { plateValidation, plateApprovalIssues } from '@/lib/plate-rules.mjs';
+import { startPlateAutomation } from '@/lib/plate-automation-client.mjs';
 
 async function api(url, options) {
   const response = await fetch(url, options), body = await response.json();
@@ -22,13 +23,16 @@ export default function PlateDashboard({ session, view = 'registers' }) {
   const router = useRouter();
   const [configured, setConfigured] = useState(null), [menuSearch, setMenuSearch] = useState('');
   const [imports, setImports] = useState([]), [current, setCurrent] = useState(null), [rows, setRows] = useState([]);
-  const [link, setLink] = useState(''), [files, setFiles] = useState([]), [matches, setMatches] = useState({});
+  const [matches, setMatches] = useState({});
   const [busy, setBusy] = useState(''), [error, setError] = useState(''), [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false), [activePage, setActivePage] = useState(1);
+  const [automation, setAutomation] = useState(null), [automationStatus, setAutomationStatus] = useState('');
   const [selectedPointId, setSelectedPointId] = useState(null);
   const [reviewIssues, setReviewIssues] = useState([]);
   const [confirmation, setConfirmation] = useState(null);
   const popupRef = useRef(null);
+  const automationReview = useRef({});
+  useEffect(() => { automationReview.current = { current, dirty, busy }; }, [current, dirty, busy]);
   const [matchLoading, setMatchLoading] = useState({}), [matchSelections, setMatchSelections] = useState({}), [matchErrors, setMatchErrors] = useState({});
   const matchCache = useRef(new Map()), matchPending = useRef(new Set()), activeRegisterId = useRef(null), manualMatches = useRef(new Set()), sourceIdentities = useRef(new Map());
   const loadMatches = useCallback(async (snapshots, registerId, retryAi = false) => {
@@ -75,10 +79,31 @@ export default function PlateDashboard({ session, view = 'registers' }) {
     return body.configured;
   }, []);
   useEffect(() => {
-    api('/api/plates/imports').then(body => { setImports(body.imports); setLiveWrites(body.plateWritesEnabled); }).catch(error => setError(error.message));
+    api('/api/plates/imports').then(body => { setImports(body.imports); setLiveWrites(body.plateWritesEnabled); setAutomation(body.automation || null); }).catch(error => setError(error.message));
     api('/api/plates/connections', { cache: 'no-store' }).then(body => { setConfigured(body.configured); setLiveWrites(body.configured.plateWritesEnabled); }).catch(error => setError(error.message));
   }, []);
   const aiReady = Boolean(configured?.ai?.enabled && configured?.ai?.model);
+  const driveReady = Boolean(configured?.driveAuth || configured?.googleConnected);
+  const automaticFolder = automation?.folder || '';
+  useEffect(() => {
+    if (!automaticFolder || !driveReady) return;
+    return startPlateAutomation({ call: api, aiReady,
+      onSnapshot: body => {
+        setImports(body.imports); setLiveWrites(body.plateWritesEnabled); setAutomation(body.automation || null);
+        const review = automationReview.current;
+        const fresh = body.imports.find(record => record.id === review.current?.id);
+        if (fresh && !review.dirty && !review.busy && fresh.version >= review.current.version
+          && (fresh.version !== review.current.version || fresh.status !== review.current.status || fresh.erpStatus !== review.current.erpStatus)) {
+          sourceIdentities.current = new Map((fresh.rows || []).map(row => [row.rowId, matchSourceKey(row)]));
+          setCurrent(fresh); setRows(fresh.rows || []);
+        }
+      },
+      onStatus: result => setAutomationStatus(result.stage === 'scan'
+        ? `Last Drive check: ${new Date(result.checkedAt || Date.now()).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} · ${result.added || 0} new files${result.skippedLarge ? ` · ${result.skippedLarge} over 15 MB skipped` : ''}.`
+        : result.status === 'completed' ? 'Plate register processed. Extracted rows are ready for review.' : result.message || ''),
+      onError: error => setAutomationStatus(`Automatic plate processing: ${error.message}`),
+    });
+  }, [automaticFolder, driveReady, aiReady]);
   const isAdmin = Boolean(session?.admin);
   function navigate(view) { router.push(`/plates?view=${view}`, { scroll: false }); }
   function showMenu(label) { return label.toLowerCase().includes(menuSearch.trim().toLowerCase()); }
@@ -109,11 +134,31 @@ export default function PlateDashboard({ session, view = 'registers' }) {
   function openPoint(row) { setSelectedPointId(row.rowId); setActivePage(row.page); }
   async function refreshRegisters() {
     const body = await api('/api/plates/imports');
-    setImports(body.imports); setLiveWrites(body.plateWritesEnabled);
+    setImports(body.imports); setLiveWrites(body.plateWritesEnabled); setAutomation(body.automation || null);
     if (current && !dirty) {
       const refreshed = body.imports.find(record => record.id === current.id);
       if (refreshed) accept(refreshed);
     }
+  }
+  async function fetchAndProcess() {
+    const scan = await api('/api/plates/automation', post({ stage: 'scan', retryDownloads: true }));
+    if (scan.status === 'no_folder') throw new Error('Set your plate register folder in Connections & settings first.');
+    let extracted = 0;
+    try {
+      while (true) {
+        const result = await api('/api/plates/automation', post({ stage: 'process' }));
+        await refreshRegisters();
+        if (result.status === 'completed') {
+          if (!result.duplicate) extracted++;
+          setAutomationStatus(`${scan.added || 0} new files fetched · ${extracted} registers extracted.`);
+          continue;
+        }
+        setMessage(result.status === 'paused' ? result.message
+          : result.status === 'busy' || scan.status === 'busy' ? 'Fetching and extraction are already running. The register list will update automatically.'
+            : `${scan.added || 0} new file${scan.added === 1 ? '' : 's'} fetched. ${extracted} register${extracted === 1 ? '' : 's'} extracted. No files waiting to process.`);
+        break;
+      }
+    } finally { await refreshRegisters().catch(() => {}); }
   }
   async function run(label, fn) {
     setBusy(label); setError(''); setMessage(''); setReviewIssues([]);
@@ -136,11 +181,6 @@ export default function PlateDashboard({ session, view = 'registers' }) {
       setMatchSelections(previous => ({ ...previous, [rowId]: null }));
     }
     setDirty(true);
-  }
-  async function importDrive(file) {
-    if (dirty && !await askConfirmation('Unsaved corrections will be lost. Continue?')) return;
-    const body = await api('/api/plates/imports', post({ action: 'import', link: `https://drive.google.com/file/d/${file.id}/view` }));
-    setMatches({}); accept(body.import); setMessage(savedInErp(body.import) ? 'This register is already saved in ERP. Find it in Saved registers.' : body.duplicate ? 'This register was already imported. Opened the existing record.' : 'Register imported. Start AI extraction to read its components.');
   }
   async function review(approve, rowIds) {
     const selectedRows = rowIds ? rows.filter(row => rowIds.includes(row.rowId)) : rows;
@@ -212,6 +252,7 @@ export default function PlateDashboard({ session, view = 'registers' }) {
         {showMenu('Daily totals') && <button className={view === 'tally' ? 'active' : ''} aria-current={view === 'tally' ? 'page' : undefined} onClick={() => navigate('tally')}><span className="nav-icon"><SidebarIcon name="mapping" /></span><span>Daily totals</span></button>}
         <p>Manage</p>
         {showMenu('Connections & settings') && <button className={view === 'connections' ? 'active' : ''} aria-current={view === 'connections' ? 'page' : undefined} onClick={() => navigate('connections')}><span className="nav-icon"><SidebarIcon name="settings" /></span><span>Connections & settings</span></button>}
+        {isAdmin && showMenu('User access') && <button onClick={() => router.push('/admin/access')}><span className="nav-icon"><SidebarIcon name="briefcase" /></span><span>User access</span></button>}
       </nav>
       <div className="sidebar-bottom"><button className="sidebar-switch" onClick={() => router.push('/choose-mode')}><SidebarIcon name="switch" /><span>Switch mode</span><SidebarIcon name="chevron" /></button>
         <div className="sidebar-connection"><i className="connected" />ERP connected</div>
@@ -220,17 +261,17 @@ export default function PlateDashboard({ session, view = 'registers' }) {
       </div>
     </aside>
     <div className="workspace-shell"><main className="plate-workspace">
-    {view === 'connections' && <PlateConnections configured={configured} isAdmin={isAdmin} call={api} onChanged={refreshConnections} />}
+    {view === 'connections' && <PlateConnections configured={configured} isAdmin={isAdmin} call={api} onChanged={refreshConnections} automation={automation} onAutomationChanged={refreshRegisters} />}
     <div hidden={view !== 'registers' || Boolean(visibleCurrent)}>
     <header className="plate-header"><div><p className="section-kicker">PARAS OFFSET · PLATE DEPARTMENT</p><h1>Plate Processing</h1><p>Read a register, match the ERP items and confirm once to submit.</p></div><Link className="btn secondary" href="/choose-mode">Switch mode</Link></header>
-    <section className="plate-panel"><h2>Upload Plate Register</h2><p>Paste a Google Drive file or folder link, or upload a PDF / register photo (up to 15 MB).</p>
-      <div className="plate-upload"><label>Google Drive link<input value={link} onChange={event => setLink(event.target.value)} placeholder="https://drive.google.com/…" /></label><button className="btn" disabled={Boolean(busy) || !link.trim()} onClick={() => run('Scanning Drive…', async () => { const body = await api('/api/plates/imports', post({ action: 'scan', link })); setFiles(body.files); if (!body.files.length) setMessage('No supported PDF or image files found.'); })}>Scan Drive</button>
-      <label className="plate-file">Upload PDF / photo<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={Boolean(busy)} onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; if (dirty && !await askConfirmation('Unsaved corrections will be lost. Continue?')) return; run('Uploading register…', async () => { if (file.size > 15 * 1024 * 1024) throw new Error('Choose a file under 15 MB.'); const form = new FormData(); form.append('file', file); const body = await api('/api/plates/imports', { method: 'POST', body: form }); setMatches({}); accept(body.import); }); }} /></label></div>
-      {files.length > 0 && <div className="plate-files">{files.map(file => <button key={file.id} disabled={Boolean(busy)} onClick={() => run('Importing register…', () => importDrive(file))}>{file.name} <span>Import →</span></button>)}</div>}
+    <section className="plate-panel"><h2>Fetch plate registers</h2><p>Fetch new PDFs and register images (JPG, PNG or WebP) from your saved Drive folder and extract them for review.</p>
+      <button className="btn" disabled={Boolean(busy) || !automaticFolder || !driveReady} onClick={() => run('Fetching and processing plate registers…', fetchAndProcess)}>{busy === 'Fetching and processing plate registers…' ? 'Fetching & processing…' : 'Fetch & process'}</button>
+      <p className="help">{automaticFolder ? 'Your saved folder is also checked automatically every 5 minutes.' : 'Set your plate register folder in Connections & settings to get started.'} <Link className="text-action" href="/plates?view=connections">Connections & settings</Link></p>
     </section>
     <div className="plate-notice">Approved plate submissions save one batch per component and mark its selected ERP item sent to printing when needed. Cancelled rows are excluded. {liveWrites ? 'ERP live submission is enabled.' : 'ERP live submission is off; set PLATE_ERP_WRITE_MODE=live to enable it.'}</div>
     {!aiReady && <div className="plate-notice" role="status">{!configured ? 'Checking AI connection…' : !configured.ai?.enabled ? 'AI extraction is disconnected. Connect OpenAI or Claude and choose a model in Connections.' : 'Choose an extraction model in Connections.'} <button className="btn secondary compact-btn" onClick={() => navigate('connections')}>Open Connections</button></div>}
     </div>
+    {view === 'registers' && automaticFolder && <div className="plate-notice" role="status"><b>Automatic Drive extraction</b><p>Watching your saved plate register folder every 5 minutes. {automation?.queued || 0} files waiting. {aiReady ? 'New files extract automatically.' : 'Extraction is paused until an AI model is connected.'}</p><p>{automation?.backgroundEnabled ? 'Background scheduler is enabled; it also needs the scheduled workflow on your deployed app.' : 'Automatic checks run while this workspace is open.'}</p>{automationStatus && <p>{automationStatus}</p>}{automation?.failures?.map(file => <p key={file._id}>{file.name}: {file.error} Check Drive access, then use Fetch & process to retry this download.</p>)}</div>}
     <section className="plate-panel" hidden={view !== 'tally'}><h2>Daily ERP plate total</h2><div className="plate-upload"><label>Batch date<input type="date" value={tallyDate} onChange={event => { setTallyDate(event.target.value); setDailyTotal(null); }} /></label><button className="btn secondary" disabled={Boolean(busy) || !tallyDate} onClick={() => run('Reading daily plate batches…', async () => { setDailyTotal(await api(`/api/plates/tally?date=${encodeURIComponent(tallyDate)}`)); })}>Read daily total</button></div>{dailyTotal && <p>{dailyTotal.date}: <b>{dailyTotal.totalPlates} plates</b> across {dailyTotal.batchCount} ERP batches.</p>}</section>
 
     <div hidden={!registerView}>
@@ -239,7 +280,7 @@ export default function PlateDashboard({ session, view = 'registers' }) {
       <div className="plate-registers">{visibleRegisters.map(record => <button key={record.id} disabled={Boolean(busy)} onClick={() => open(record)}>
         <span className="plate-register-icon"><SidebarIcon name="document" /></span><span className="plate-register-copy"><b>{record.name}</b><span>{plateVisibleRows(record, view).length} points · {view === 'saved' ? 'Saved in ERP' : (record.erpStatus || record.status).replaceAll('_', ' ')}</span>{savedInErp(record) && record.erpUpdatedAt && <small>Published {new Date(record.erpUpdatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</small>}</span><span className="plate-register-arrow">→</span>
       </button>)}</div>
-      {!visibleRegisters.length && <div className="plate-empty"><h3>{view === 'saved' ? 'No saved registers yet' : 'No pending registers'}</h3><p>{view === 'saved' ? 'Successfully published registers will appear here.' : 'Upload a plate register to start a new review.'}</p></div>}
+      {!visibleRegisters.length && <div className="plate-empty"><h3>{view === 'saved' ? 'No saved registers yet' : 'No pending registers'}</h3><p>{view === 'saved' ? 'Successfully published registers will appear here.' : 'Use Fetch & process to get new plate registers from your saved folder.'}</p></div>}
     </section>}
     {visibleCurrent && <>
       <div className="plate-sticky-nav"><div className="plate-breadcrumb"><button className="text-action" disabled={Boolean(busy)} onClick={closeRegister}>← {view === 'saved' ? 'Saved registers' : 'Pending registers'}</button><span>/</span><span>{current.name}</span></div>{selectedPoint && <div className="plate-point-toolbar"><button className="btn secondary" onClick={() => setSelectedPointId(null)}>← All points</button><span>Row {selectedPointIndex + 1} · {selectedVisibleIndex + 1} of {shownRows.length} {view === 'saved' ? 'saved' : 'pending'}</span><div><button className="btn secondary" disabled={Boolean(busy) || selectedVisibleIndex <= 0} onClick={() => openPoint(shownRows[selectedVisibleIndex - 1])}>Previous</button><button className="btn secondary" disabled={Boolean(busy) || selectedVisibleIndex >= shownRows.length - 1} onClick={() => openPoint(shownRows[selectedVisibleIndex + 1])}>Next</button></div></div>}</div>

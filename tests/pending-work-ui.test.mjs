@@ -55,6 +55,30 @@ function harness(Component, props) {
   };
 }
 
+test('Combine releases its busy state after the write, without waiting for slow group refreshes', async () => {
+  const group = { key:'combine', jobCardNumber:1299, pending:2, fileName:'printing.pdf' };
+  const rows = [100,200].map((quantity,i) => ({ id:`combine-${i}`, quantity, page:1, sourceRow:`Page 1 Section A Row ${i+1}`, status:'PENDING_REVIEW' }));
+  let combined = false;
+  const deferred = [];
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === 'POST') { assert.equal(url, '/api/entries/section-total'); combined = true; return Response.json({ id:rows[0].id, quantity:300 }); }
+    const body = url === '/api/entries/groups' ? { groups:[group] } : { rows };
+    if (combined) return new Promise(resolve => deferred.push(() => resolve(Response.json(body))));
+    return Response.json(body);
+  };
+  const h = harness(ErpGroups, { configured:{ erpLoggedIn:true, pdfWriteMode:'live' }, revision:0 });
+  try {
+    await h.settle();
+    const panel = nodes(h.render()).find(node => node.type === 'SectionTotal');
+    await panel.props.onCombine({ rows:rows.map(row => ({ id:row.id })) });
+    assert.equal(combined, true);
+    assert.equal(nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Refresh').props.disabled, false);
+    assert.deepEqual(nodes(h.render()).find(node => node.type === 'SectionTotal').props.rows, []);
+    deferred.forEach(done => done());
+    await h.settle();
+  } finally { h.dispose(); }
+});
+
 test('group loading keeps the selected row after a late response and clicking the same group', async () => {
   let resolveOld, detailCalls = 0;
   const groups = [{ key: 'a', jobCardNumber: 1, pending: 1, fileName: 'a.pdf' }, { key: 'b', jobCardNumber: 2, pending: 1, fileName: 'b.pdf' }];

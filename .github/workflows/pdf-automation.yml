@@ -1,4 +1,4 @@
-name: Background PDF automation
+name: Background PDF and plate automation
 
 on:
   schedule:
@@ -39,3 +39,30 @@ jobs:
           curl --fail-with-body --silent --show-error --max-time 310 \
             --header "Authorization: Bearer $AUTOMATION_SECRET" \
             "${AUTOMATION_URL%/}/api/automation/pdf?stage=process"
+  plates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      AUTOMATION_URL: ${{ secrets.PDF_AUTOMATION_URL }}
+      AUTOMATION_SECRET: ${{ secrets.PDF_AUTOMATION_SECRET }}
+    steps:
+      - name: Check scheduler configuration
+        id: config
+        shell: bash
+        run: |
+          test -n "$AUTOMATION_URL" || { echo 'Set PDF_AUTOMATION_URL repository secret.'; exit 1; }
+          test -n "$AUTOMATION_SECRET" || { echo 'Set PDF_AUTOMATION_SECRET repository secret.'; exit 1; }
+          [[ "$AUTOMATION_URL" == https://* ]] || { echo 'Use an HTTPS production app URL.'; exit 1; }
+      - name: Fetch new plate PDFs
+        shell: bash
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 310 \
+            --header "Authorization: Bearer $AUTOMATION_SECRET" \
+            "${AUTOMATION_URL%/}/api/automation/plates?stage=scan"
+      - name: Extract next queued plate register
+        if: ${{ !cancelled() && steps.config.outcome == 'success' }}
+        shell: bash
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 310 \
+            --header "Authorization: Bearer $AUTOMATION_SECRET" \
+            "${AUTOMATION_URL%/}/api/automation/plates?stage=process"

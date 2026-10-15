@@ -39,10 +39,10 @@ test('background trigger needs its own secret, never an OTP session or a partial
   try {
     assert.equal(automationAuthorized(request(), ''), false);
     assert.equal(automationAuthorized(request(), 'short'), false);
-    assert.equal(proxy(request('wrong')).status, 401);
-    assert.equal(proxy(request()).headers.get('x-middleware-next'), '1');
-    assert.equal(proxy(new NextRequest('https://test.invalid/api/imports', { headers: { authorization: `Bearer ${secret}` } })).status, 401);
-    assert.equal(proxy(new NextRequest('https://test.invalid/api/automation/pdf?stage=process', { method: 'POST', headers: { authorization: `Bearer ${secret}` } })).status, 401);
+    assert.equal((await proxy(request('wrong'))).status, 401);
+    assert.equal((await proxy(request())).headers.get('x-middleware-next'), '1');
+    assert.equal((await proxy(new NextRequest('https://test.invalid/api/imports', { headers: { authorization: `Bearer ${secret}` } }))).status, 401);
+    assert.equal((await proxy(new NextRequest('https://test.invalid/api/automation/pdf?stage=process', { method: 'POST', headers: { authorization: `Bearer ${secret}` } }))).status, 401);
   } finally { if (old === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = old; }
 });
 

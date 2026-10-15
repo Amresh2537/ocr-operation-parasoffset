@@ -14,7 +14,7 @@ export async function GET() {
     const [ai, googleConnected] = await Promise.all([getAiPublicState(), hasGoogleOAuthSession()]);
     return Response.json({ configured: {
       ai, googleConnected, driveAuth: config.driveAuth || googleConnected, googleOAuth: config.googleOAuth,
-      erpAuth: config.erpAuth, erpAdmin: isErpAdminSession(session), erpAdminConfigured: isErpAdminConfigured(),
+      erpAuth: config.erpAuth, erpAdmin: await isErpAdminSession(session), erpAdminConfigured: isErpAdminConfigured(),
       plateWritesEnabled: plateWritesEnabled(),
     } }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error, 503); }

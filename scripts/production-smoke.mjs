@@ -32,17 +32,21 @@ try {
   assert.equal(root.headers.get('x-powered-by'), null);
   await root.arrayBuffer();
   for (const cookie of ['', 'paras_erp_session=forged.token.value']) {
-    const response = await fetch(`${origin}/api/imports`, { headers: cookie ? { cookie } : {}, signal: AbortSignal.timeout(3000) });
-    assert.equal(response.status, 401);
-    assert.match((await response.json()).error, /OTP login required/);
+    for (const path of ['/api/imports', '/api/plates/imports', '/api/plates/automation']) {
+      const response = await fetch(`${origin}${path}`, { method: path.endsWith('/automation') ? 'POST' : 'GET', headers: cookie ? { cookie } : {}, signal: AbortSignal.timeout(3000) });
+      assert.equal(response.status, 401);
+      assert.match((await response.json()).error, /OTP login required/);
+    }
   }
   const crossSite = await fetch(`${origin}/api/erp/auth/send-otp`, {
     method: 'POST', headers: { origin: 'https://attacker.invalid', 'content-type': 'application/json' },
     body: '{}', signal: AbortSignal.timeout(3000),
   });
   assert.equal(crossSite.status, 403);
-  const trigger = await fetch(`${origin}/api/automation/pdf?stage=process`, { signal: AbortSignal.timeout(3000) });
-  assert.equal(trigger.status, 401, 'Background trigger must not bypass authentication');
+  for (const workspace of ['pdf', 'plates']) {
+    const trigger = await fetch(`${origin}/api/automation/${workspace}?stage=process`, { signal: AbortSignal.timeout(3000) });
+    assert.equal(trigger.status, 401, 'Background trigger must not bypass authentication');
+  }
   console.log('Production HTTP smoke passed: login page, security headers, forged/absent session rejection, and cross-site OTP protection.');
 } finally {
   child.kill('SIGTERM');

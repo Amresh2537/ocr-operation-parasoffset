@@ -46,6 +46,19 @@ test('incompatible dates, shifts, units, sides, source machines cannot merge', (
   }
 });
 
+test('JC 1299 gets distinct Front, Back and unspecified-side totals with aliases preserved', () => {
+  const rows = [row(1,100,{jobNumber:1299,side:'Front'}),row(2,200,{jobNumber:1299,side:'F'}),
+    row(3,300,{jobNumber:1299,side:'Back'}),row(4,400,{jobNumber:1299,side:'B'}),
+    row(5,500,{jobNumber:1299,side:null}),row(6,600,{jobNumber:1299,side:null})];
+  const options = sectionTotalOptions(rows);
+  assert.deepEqual(options.map(option => [option.sideLabel,option.quantity]), [['Front',300],['Back',700],['Side unspecified',1100]]);
+  assert.ok(options.every(option => option.block === null));
+  assert.equal(sectionTotalChanges(options[0].rows,'reviewer').side,'Front');
+  assert.equal(sectionTotalChanges(options[1].rows,'reviewer').side,'Back');
+  assert.equal(sectionTotalChanges(options[2].rows,'reviewer').side,null);
+  assert.ok(sectionTotalBlock([rows[0],rows[2]]));
+});
+
 test('saved, queued, uncertain writes, duplicate and previous total rows cannot merge', () => {
   for (const patch of [{ status: 'SAVED' }, { status: 'DUPLICATE' }, { attemptId: 'write' }, { trialCompletionId: 1 },
     { saveQueue: { status: 'PREPARING' } }, { saveQueue: { status: 'QUEUED' } }, { saveQueue: { status: 'RUNNING' } }, { sectionTotal: { rowCount: 2 } }]) {

@@ -14,13 +14,13 @@ export async function GET() {
   const session = await erpSession();
   if (!session) return Response.json({ error: 'Paras ERP login required.' }, { status: 401 });
   try {
-    return Response.json({ ai: await getAiPublicState(), ...(isErpAdminSession(session) ? { usage: await aiUsageReport() } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ ai: await getAiPublicState(), ...((await isErpAdminSession(session)) ? { usage: await aiUsageReport() } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch { return Response.json({ error: 'AI connection settings could not be loaded.' }, { status: 503 }); }
 }
 export async function POST(request) {
   const session = await erpSession();
   if (!session) return Response.json({ error: 'Paras ERP login required.' }, { status: 401 });
-  if (!isErpAdminSession(session)) return Response.json({ error: 'ERP administrator access required.' }, { status: 403 });
+  if (!(await isErpAdminSession(session))) return Response.json({ error: 'ERP administrator access required.' }, { status: 403 });
   try {
     const parsed = inputSchema.safeParse(await request.json());
     if (!parsed.success) return Response.json({ error: 'Invalid AI connection request.' }, { status: 400 });

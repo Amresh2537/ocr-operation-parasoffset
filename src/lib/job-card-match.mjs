@@ -20,6 +20,10 @@ export function romanize(value) {
 export const normalizeJobText = value => romanize(value).normalize('NFKC').toLowerCase().replace(/([a-z])([0-9])/g, '$1 $2').replace(/([0-9])([a-z])/g, '$1 $2').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 const noise = new Set(['job','name','book','books','the','and','i','can','ups','no','pvt','ltd']);
 const tokens = value => normalizeJobText(value).split(' ').filter(token => token.length > 1 && !noise.has(token));
+const genericReferenceTokens = new Set(['set', 'lot', 'po', 'page', 'pages', 'component', 'reference', 'ref', 'no', 'number']);
+function distinctiveReference(value) {
+  return tokens(value).some(token => /[a-z]/.test(token) && !genericReferenceTokens.has(token));
+}
 function typoScore(a, b) {
   if (a === b) return 1;
   if (/^\d+$/.test(a) || /^\d+$/.test(b)) return 0;
@@ -70,10 +74,15 @@ export function candidateMatch(card, source) {
   const clientScore = source.clientName ? tokenJobScore(source.clientName,card.clientName) : 0;
   // A source such as "Pinwheel Book ..." includes a client token in its title.
   const combinedScore = tokenJobScore(sourceName,`${card.jobName} ${card.clientName}`);
-  const referenceScore = Math.max(0,...card.references.map(ref=>tokenJobScore(source.reference || sourceName,ref)));
-  const score = Math.min(1, Math.max(nameScore,combinedScore,referenceScore, sourceName ? 0 : clientScore) + (clientScore >= .8 && sourceName ? .03 : 0));
+  // Local set/lot numbers repeat across unrelated jobs and are not identity evidence.
+  const sourceReference = source.reference || sourceName;
+  const referenceScore = distinctiveReference(sourceReference) ? Math.max(0,...card.references.map(ref=>tokenJobScore(sourceReference,ref))) : 0;
   const idMatch = Boolean(source.jobNumber && [card.jobCardNumber,card.jobNumber].map(String).includes(String(source.jobNumber)));
   const nameConflict = Boolean(sourceName && card.names.length && Math.max(nameScore, combinedScore) < .3) || Boolean(source.clientName && card.clientName && clientScore < .25);
+  const textScore = Math.min(1, Math.max(nameScore,combinedScore,referenceScore, sourceName ? 0 : clientScore) + (clientScore >= .8 && sourceName ? .03 : 0));
+  // A contradictory client/title cannot become a strong match through a reference.
+  // Exact IDs remain visible for review even when their text conflicts.
+  const score = nameConflict ? Math.min(textScore, .19) : textScore;
   return {nameScore,clientScore,score,idMatch,nameConflict};
 }
 export function cardConflictMessage(source, card) {
@@ -115,7 +124,7 @@ export async function discoverJobCards(source, request) {
   let cards = uniqueJobCards(responses.flatMap(result=>result.body));
   // Some ERP search endpoints do not index nested titles / PO / item references.
   // Index the unfiltered inventory locally when search misses a strong name match.
-  if (!cards.some(card=>candidateMatch(card,source).score>=.75)) {
+  if (!cards.some(card=>{ const match = candidateMatch(card,source); return !card.closed && !match.nameConflict && match.score>=.75; })) {
     const inventory = await request('/api/job-cards');
     if (inventory.code!==200 || !Array.isArray(inventory.body)) throw Object.assign(new Error(`ERP candidate inventory could not be verified (HTTP ${inventory.code}). Try manual search.`), { reasonCode: 'erp_lookup_failed', httpCode: inventory.code });
     cards = uniqueJobCards([...cards.map(card=>card.raw),...inventory.body]);

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { erpSession } from "@/lib/erp";
+import { erpSession, isErpAdminSession } from "@/lib/erp";
 import { APP_MODES, canAccessDispatch, selectedMode } from "@/lib/mode";
 import DispatchDashboard from "@/components/DispatchDashboard";
 
@@ -28,5 +28,5 @@ export default async function DispatchPage() {
   } catch (error) {
     if (error?.code !== "ENOENT") console.error("Could not load the temporary Tally comparison report", error);
   }
-  return <DispatchDashboard user={session.user} temporaryComparison={temporaryComparison} />;
+  return <DispatchDashboard user={session.user} admin={await isErpAdminSession(session)} temporaryComparison={temporaryComparison} />;
 }

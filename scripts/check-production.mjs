@@ -23,8 +23,8 @@ if (process.env.DISPATCH_ENABLED === 'true') {
     if (!process.env[name]?.trim()) failures.push(`${name} is required when dispatch is enabled.`);
   }
 }
-if (process.env.PDF_AUTOMATION_ENABLED === 'true' && (process.env.CRON_SECRET || '').length < 32) {
-  failures.push('Background PDF automation requires a CRON_SECRET of at least 32 characters.');
+if ((process.env.PDF_AUTOMATION_ENABLED === 'true' || process.env.PLATE_AUTOMATION_ENABLED === 'true') && (process.env.CRON_SECRET || '').length < 32) {
+  failures.push('Background PDF/plate automation requires a CRON_SECRET of at least 32 characters.');
 }
 if (!failures.length) {
   const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10_000 });

@@ -12,6 +12,37 @@ const jc814 = rawCards.find(c => c.jobCardNumber === 814);
 const B = { jobNumber:397, jobName:'Pinwheel Book I Can Colour Princess', processType:'LAMINATION' };
 const operation = { operationId:8268, operationName:'PRINTING', pendingQty:50, unit:'sheets' };
 
+test('a repeated Set reference cannot recommend a different client and title', () => {
+  const cards = [621, 620].map(id => normalizeJobCard({ id, jobCardNumber:id,
+    clientName:'VEE PEE CREATIONS PVT LTD', title:'VPKO 4612', reference:'Set 9' }));
+  const result = rankJobCandidates(cards, { clientName:'Surbhi', jobName:'Budhiya', reference:'Set 9' });
+  assert.equal(result.suggested, null);
+  assert.equal(result.autoSelected, false);
+  // An explicit matching job number still exposes the contradiction for review.
+  const exact = rankJobCandidates(cards, { jobNumber:621, clientName:'Surbhi', jobName:'Budhiya', reference:'Set 9' });
+  assert.equal(exact.suggested.nameConflict, true);
+  assert.ok(exact.suggested.score < .2);
+  assert.equal(exact.autoSelected, false);
+});
+
+test('a matching title cannot hide a contradictory client or suppress the full inventory search', async () => {
+  const wrong = { id:621, jobCardNumber:621, clientName:'VEE PEE CREATIONS', title:'Budhiya' };
+  const right = { id:812, jobCardNumber:812, clientName:'Surbhi', title:'Budhiya' };
+  let inventoryRead = false;
+  const result = await discoverJobCards({ clientName:'Surbhi', jobName:'Budhiya' }, async path => {
+    if (path === '/api/job-cards') { inventoryRead = true; return { code:200, body:[wrong, right] }; }
+    return { code:200, body:[wrong] };
+  });
+  assert.equal(inventoryRead, true);
+  assert.equal(result.suggested.jobCardNumber, 812);
+  assert.deepEqual(result.cards.map(card => card.jobCardNumber), [812]);
+});
+
+test('a generic Set reference alone is insufficient even when client and title are absent', () => {
+  const card = normalizeJobCard({ id:621, jobCardNumber:621, reference:'Set 9' });
+  assert.equal(rankJobCandidates([card], { reference:'Set 9' }).suggested, null);
+});
+
 test('FIX 1: all ERP title/name/client/reference fields participate in token scoring', () => {
   for (const fields of [{jobNames:[{name:'VPKO 4612'}]}, {productItems:[{nameOfJob:'VPKO 4612'}]}, {title:'VPKO 4612'}, {reference:'VPKO 4612'}, {poNumber:'VPKO 4612'}, {clientName:'VPKO 4612'}]) {
     const ranked = rankJobCandidates([normalizeJobCard({id:1,jobCardNumber:1,...fields})],{jobName:'VPKO 4612'});

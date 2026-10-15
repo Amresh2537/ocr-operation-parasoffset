@@ -12,10 +12,14 @@ export function sectionTotalKey(row) {
   const alphabet = sectionAlphabet(row);
   const job = groupReviewKey(row);
   const section = alphabet || String(row.sectionLabel || '').trim().toLowerCase() || 'job-group';
-  return job ? JSON.stringify([job, Number(row.page), section]) : null;
+  return job ? JSON.stringify([job, Number(row.page), section, contextValue('side', row.side)]) : null;
 }
 
 export const sectionTotalLabel = row => sectionAlphabet(row) || String(row.sectionLabel || '').trim() || 'Job group';
+export function sectionSideLabel(row) {
+  const side = contextValue('side', row.side);
+  return side === 'front' ? 'Front' : side === 'back' ? 'Back' : side ? `Side: ${row.side}` : 'Side unspecified';
+}
 
 export const sectionQuantityValid = row => typeof row.quantity === 'number' && Number.isFinite(row.quantity) && row.quantity > 0;
 function contextValue(field, value) {
@@ -49,8 +53,8 @@ export function sectionTotalSelection(rows, excluded = []) {
 export function sectionTotalBlock(rows) {
   if (rows.length < 2) return 'At least two source rows are required.';
   if (rows.length > 100) return 'A section total supports up to 100 source rows.';
-  if (rows.some(row => row.documentComplete === false)) return 'Complete PDF extraction before creating a section total.';
-  if (!sectionTotalKey(rows[0]) || new Set(rows.map(sectionTotalKey)).size !== 1) return 'Choose one PDF section/job group and page.';
+  if (rows.some(row => row.documentComplete === false && row.sourcePageComplete !== true)) return 'Complete PDF extraction for this page before creating a section total. Open Documents to resume extraction or check its error.';
+  if (!sectionTotalKey(rows[0]) || new Set(rows.map(sectionTotalKey)).size !== 1) return 'Choose one PDF section/job group, page and side. Front and Back rows must be totalled separately.';
   if (rows.some(row => !['PENDING_REVIEW', 'MATCHED'].includes(row.status) || row.attemptId || row.trialCompletionId || row.sectionTotal
     || ['PREPARING', 'QUEUED', 'RUNNING'].includes(row.saveQueue?.status || row.queueStatus))) return 'Only unlocked, unsaved source rows can be totalled.';
   const invalid = rows.filter(row => typeof row.quantity !== 'number' || !Number.isFinite(row.quantity) || row.quantity <= 0);
@@ -75,6 +79,8 @@ export function sectionTotalOptions(rows) {
   }
   return [...groups].filter(([, items]) => items.length > 1).map(([key, items]) => ({
     key, rows: items, alphabet: sectionAlphabet(items[0]), label: sectionTotalLabel(items[0]), page: items[0].page,
+    sideLabel: sectionSideLabel(items[0]),
+    hasSide: Boolean(contextValue('side', items[0].side)) || rows.some(row => sectionAlphabet(row) === sectionAlphabet(items[0]) && contextValue('side', row.side)),
     quantity: items.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0), block: sectionTotalBlock(items),
     incomplete: items.some(row => typeof row.quantity !== 'number' || !Number.isFinite(row.quantity) || row.quantity <= 0),
   }));
@@ -89,11 +95,12 @@ export function sectionTotalChanges(rows, actor, now = new Date()) {
     quantity: row.quantity, reference: row.reference, printSpec: row.printSpec, side: row.side, rawText: row.rawText,
     originalSource: row.originalSource, rowId: row.rowId, sourceFingerprint: row.sourceFingerprint }));
   const join = field => [...new Set(rows.map(row => row[field]).filter(Boolean))].join(' | ');
-  const side = contextValue('side', first.side) ? first.side : null;
+  const normalizedSide = contextValue('side', first.side);
+  const side = normalizedSide === 'front' ? 'Front' : normalizedSide === 'back' ? 'Back' : normalizedSide ? first.side : null;
   return { quantity, extractedQuantity: quantity, side, reference: join('reference'), printSpec: join('printSpec'),
     rawText: rows.map(row => `${row.sourceRow}: ${row.rawText || ''}`).join('\n'),
     originalSource: { ...first.originalSource, quantity, side, reference: join('reference'), printSpec: join('printSpec') },
-    sectionTotal: { alphabet: sectionAlphabet(first), label: sectionTotalLabel(first), rowCount: rows.length, quantity, rows: evidence, createdBy: String(actor), createdAt: now },
+    sectionTotal: { alphabet: sectionAlphabet(first), label: sectionTotalLabel(first), side, rowCount: rows.length, quantity, rows: evidence, createdBy: String(actor), createdAt: now },
     uncertainties: [...new Set(rows.flatMap(row => row.uncertainties || []))],
     extractionConfidence: Math.min(...rows.map(row => Number(row.extractionConfidence) || 0)),
     dateNeedsConfirmation: rows.some(row => row.dateNeedsConfirmation),
@@ -102,6 +109,6 @@ export function sectionTotalChanges(rows, actor, now = new Date()) {
     groupConfirmation: null, issueResolutions: [], sourceReviewApproval: null, savePrevalidation: null,
     autoReadiness: null, groupReviewHolds: [], acceptedWarnings: [],
     selectedOperationId: null, actualMachineId: null, operationConfirmedByReviewer: false,
-    remarks: `File ${first.fileName} page ${first.page} Group ${sectionTotalLabel(first)} | Job ${first.jobNumber || first.jobName} | ${rows.length} rows total: ${rows.map(row => row.quantity).join(' + ')} = ${quantity}`,
+    remarks: `File ${first.fileName} page ${first.page} Group ${sectionTotalLabel(first)} | ${sectionSideLabel(first)} | Job ${first.jobNumber || first.jobName} | ${rows.length} rows total: ${rows.map(row => row.quantity).join(' + ')} = ${quantity}`,
   };
 }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { rowIdentity, rowLocationKey } from "../src/lib/row-identity.mjs";
-import { locatePdfRow } from "../src/lib/pdf-row-location.mjs";
+import { locatePdfRow, correctedPdfRow } from "../src/lib/pdf-row-location.mjs";
 import { nextAliasLearningState } from "../src/lib/machine-learning.mjs";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
@@ -33,10 +33,22 @@ test("PDF text location selects Night Job 1924 instead of Day Job 373", () => {
   assert.equal(found.method, "text match");
   assert.ok(found.y > 700);
   const imageOnly = locatePdfRow([], night, 1000);
-  assert.equal(imageOnly.method, "approximate");
-  assert.ok(imageOnly.y > 600);
+  assert.equal(imageOnly, null);
   const bounded = locatePdfRow([], { ...night, rowTopFraction: 0.72, rowBottomFraction: 0.79 }, 1000);
   assert.deepEqual(bounded, { y: 720, height: 70, method: "extracted position" });
+});
+
+test("verified job and quantity override an AI box on the next handwritten row", () => {
+  const entry = { jobNumber:1226, quantity:2080, sourceRow:'Page 4 Row 5', shift:'Night', rowTopFraction:.66, rowBottomFraction:.79 };
+  const location = locatePdfRow([{ text:'Job no 1226 Set 153 2080', y:550 }, { text:'Job no 1209 1800', y:630 }], entry, 1000);
+  assert.deepEqual(location, { y:532, height:38, method:'text match' });
+  assert.equal(locatePdfRow([], { sourceRow:'Page 4 Row 5', shift:'Night' }, 1000), null);
+});
+
+test("manual row bounds scale with the page and reject invalid saved values", () => {
+  assert.deepEqual(correctedPdfRow({ top:.51, bottom:.57 }, 1000), { y:510, height:(.57-.51)*1000, method:'manually corrected' });
+  assert.equal(correctedPdfRow({ top:.51, bottom:.57 }, 2000).y, 1020);
+  for (const bounds of [null, {}, { top:-.1, bottom:.5 }, { top:.8, bottom:.5 }, { top:.5, bottom:1.2 }, { top:'0.5', bottom:.6 }]) assert.equal(correctedPdfRow(bounds, 1000), null);
 });
 
 test("PDF preview locator reads a real text-layer fixture", async () => {

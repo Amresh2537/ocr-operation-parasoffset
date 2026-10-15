@@ -1,7 +1,7 @@
 import Dashboard from '@/components/Dashboard';
 import LoginPage from '@/components/LoginPage';
 import { erpSession, isErpAdminSession } from '@/lib/erp';
-import { APP_MODES, selectedMode } from '@/lib/mode';
+import { APP_MODES, selectedMode, canAccessWorkspace } from '@/lib/mode';
 import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,6 @@ export default async function PdfLayout({ children }) {
   const session = await erpSession();
   if (!session) return <LoginPage />;
   const mode = await selectedMode();
-  if (!mode) redirect('/choose-mode');
-  if (mode !== APP_MODES.PDF) redirect('/dispatch');
-  return <>{children}<Dashboard session={{ user: session.user, expiresAt: session.expiresAt, admin: isErpAdminSession(session) }} /></>;
+  if (mode !== APP_MODES.PDF || !await canAccessWorkspace(APP_MODES.PDF, session)) redirect('/choose-mode');
+  return <>{children}<Dashboard session={{ user: session.user, expiresAt: session.expiresAt, admin: await isErpAdminSession(session) }} /></>;
 }

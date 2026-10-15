@@ -9,6 +9,7 @@ import { sessionSecret } from "./session-secret.mjs";
 import { database } from "./mongodb";
 import { erpAuthFailureMessage } from "./auth-errors.mjs";
 import { claimOtpSend } from "./otp-send-limit.mjs";
+import { workspaceAccess } from './workspace-access.mjs';
 
 const SESSION_COOKIE = "paras_erp_session";
 const OTP_COOKIE = "paras_erp_otp";
@@ -182,11 +183,8 @@ function configuredAdminValues(name) {
   return new Set(String(process.env[name] || "").split(",").map((value) => value.trim()).filter(Boolean));
 }
 
-export function isErpAdminSession(session) {
-  if (!session?.user) return false;
-  const adminPhones = configuredAdminValues("ERP_ADMIN_PHONES");
-  const adminUserIds = configuredAdminValues("ERP_ADMIN_USER_IDS");
-  return [...adminPhones].some((phone) => canonicalIndianPhone(phone) === session.user.phone) || adminUserIds.has(String(session.user.userId));
+export async function isErpAdminSession(session) {
+  return (await workspaceAccess(session)).admin;
 }
 
 export async function isErpAdmin() {

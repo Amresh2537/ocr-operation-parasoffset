@@ -26,7 +26,9 @@ export async function GET(request) {
     const key = params.get('key');
     if (key) {
       const rows = await loadGroupRows(db, key);
-      return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(groupRowView) });
+      const fileId = String(rows[0]?.fileId || '');
+      const sourceFile = ObjectId.isValid(fileId) ? await db.collection('files').findOne({ _id: new ObjectId(fileId) }, { projection: { completedPages: 1, documentComplete: 1 }, maxTimeMS: 5000 }) : null;
+      return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(row => groupRowView(row, sourceFile)) });
     }
     const [sourceRows, files] = await Promise.all([
       db.collection('entries').find({}, { projection: groupListProjection }).toArray(),

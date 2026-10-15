@@ -23,7 +23,7 @@ export async function GET() {
 export async function POST(request) {
   try {
     const session = await erpSession();
-    if (!isErpAdminSession(session)) return Response.json({ error: "ERP administrator access required." }, { status: 403 });
+    if (!(await isErpAdminSession(session))) return Response.json({ error: "ERP administrator access required." }, { status: 403 });
     const skills = skillSchema.parse(await request.json());
     return Response.json({ skills: await saveWorkspaceSkills(skills, session), message: "Workspace skills saved and activated." });
   } catch (error) { return errorResponse(error, 400); }

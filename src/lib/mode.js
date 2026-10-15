@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { erpSession, isErpAdminSession } from "@/lib/erp";
+import { erpSession } from "@/lib/erp";
+import { workspaceAccess } from './workspace-access.mjs';
 
 export const APP_MODES = Object.freeze({ PDF: "pdf", DISPATCH: "dispatch", PLATES: "plates" });
 const MODE_COOKIE = "paras_app_mode";
@@ -17,16 +18,11 @@ export async function clearSelectedMode() {
   (await cookies()).delete(MODE_COOKIE);
 }
 
-function configuredValues(name) {
-  return new Set(String(process.env[name] || "").split(",").map((value) => value.trim()).filter(Boolean));
+export async function canAccessWorkspace(mode, session) {
+  session ||= await erpSession();
+  return (await workspaceAccess(session)).modes.includes(mode);
 }
 
 export async function canAccessDispatch() {
-  if (String(process.env.DISPATCH_ENABLED).toLowerCase() !== "true") return false;
-  const session = await erpSession();
-  if (!session?.user) return false;
-  const phones = configuredValues("DISPATCH_ADMIN_PHONES");
-  const userIds = configuredValues("DISPATCH_ADMIN_USER_IDS");
-  if (!phones.size && !userIds.size) return isErpAdminSession(session);
-  return phones.has(String(session.user.phone)) || userIds.has(String(session.user.userId));
+  return canAccessWorkspace(APP_MODES.DISPATCH);
 }

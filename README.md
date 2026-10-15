@@ -308,7 +308,7 @@ An exact match to a verified completion is recorded as `ALREADY_SAVED`, with the
 
 Save Report lists one record per scoped ERP completion and keeps matching PDF rows under its linked-source details. It contains save outcomes rather than another pending-review list. Loading requests ignore stale responses, switching groups cancels obsolete reads, clicking the selected group preserves its table, and idle save queues stop making polling requests. List refreshes use stored saver evidence instead of querying every ERP operation's history.
 
-## Background PDF triggers
+## Background PDF and plate triggers
 
 Folder scanning and page extraction can run with the browser closed. The repository includes `.github/workflows/pdf-automation.yml`, scheduled every five minutes, plus a manual **Run workflow** action. GitHub scheduled runs may be delayed and require the workflow on the default branch; this is not an exact five-minute service guarantee. Vercel Hobby's built-in cron only allows daily jobs, so this workflow calls the hosted application's authenticated trigger endpoint instead.
 
@@ -320,10 +320,23 @@ One-time setup after deploying this code:
    - `PDF_AUTOMATION_URL`: `https://ocr-operation-parasoffset.vercel.app`
    - `PDF_AUTOMATION_SECRET`: the same value as Vercel's `CRON_SECRET`.
 4. In the app, scan the intended folder once. The folder remains registered even when empty. Previously scanned folders are recovered from existing file records. The worker uses the shared Google OAuth/service-account connection and selected AI model, with the existing token budget.
-5. In GitHub **Actions → Background PDF automation**, select **Run workflow**. Check both steps and the app's background fetch/processing status.
+5. In GitHub **Actions → Background PDF and plate automation**, select **Run workflow**. Check the PDF and plate jobs and the app's background fetch/processing status.
 
 Each scheduled run calls `GET /api/automation/pdf?stage=scan`, then `GET /api/automation/pdf?stage=process`, with `Authorization: Bearer <CRON_SECRET>`. Each call has its own 300-second function deadline. A scan checks the least recently checked registered folder; multiple folders rotate over subsequent triggers. A processing call handles one eligible PDF page, persists its checkpoint, and resumes the next page on the next trigger. Already extracted/duplicate/JSON-only sources, permanent errors, exhausted retries, and reviewed ERP rows retain their existing protections. Only transient failures retry automatically. ERP submission still uses the existing review and save flow.
 
 The worker requires no browser login cookie. Its dedicated secret is checked by both the API boundary and route. Overlapping scheduler runs are serialized, and the worker shares the queue lock with browser/manual extraction. `app_settings` record `pdf-automation` stores each stage's last result; `pdf_automation_sources` stores registered folders and scan times. No automatic AI request retries are sent within a page call.
 
 For local trigger checks, start the app with local automation settings and call the same endpoint with the secret header. Use a separate database and test PDFs for live end-to-end runs: `.env.local` may point to the production database. Automated tests and `smoke:production` use mock services or unauthenticated HTTP checks and do not process live PDFs.
+
+Plate Processing uses its own watched folder: paste the intended folder link in
+**Plate Processing → Connections & settings → Automatic plate register extraction**
+and click **Save folder & start** once. New PDFs and register images (JPEG, PNG,
+WebP) are fetched every five minutes
+and automatically extracted for review. The workflow's independent plate job
+calls `/api/automation/plates?stage=scan`, then `?stage=process` using the same
+secret and deployment URL. Plate background automation inherits
+`PDF_AUTOMATION_ENABLED` unless `PLATE_AUTOMATION_ENABLED` explicitly overrides
+it. Each scheduled process call handles one register; an open plate workspace
+drains its queue continuously. Failed/in-progress AI calls are never retried
+automatically, and ERP submission still requires review. See
+[Plate Processing](docs/plate-processing.md) for queue and recovery details.

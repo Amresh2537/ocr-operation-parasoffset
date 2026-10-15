@@ -67,7 +67,7 @@ function EmptyState({ title, copy }) {
   return <div className="dispatch-empty-state"><span>✓</span><strong>{title}</strong><p>{copy}</p></div>;
 }
 
-export default function DispatchDashboard({ user, temporaryComparison }) {
+export default function DispatchDashboard({ user, temporaryComparison, admin = false }) {
   const router = useRouter();
   const [activeView, setActiveView] = useState("overview");
   const [menuSearch, setMenuSearch] = useState("");
@@ -244,6 +244,7 @@ export default function DispatchDashboard({ user, temporaryComparison }) {
           {view.id === "review" && data.stats.review > 0 ? <em>{data.stats.review}</em> : null}
         </button>)}
         <p>Manage</p>
+        {admin && <button type="button" onClick={() => router.push('/admin/access')}><span><AppIcon name="settings" /></span><b>User access</b></button>}
         {visibleViews.filter((view) => view.id === "setup").map((view) => <button key={view.id} type="button" className={activeView === view.id ? "active" : ""} onClick={() => setActiveView(view.id)}><span><AppIcon name={view.icon} /></span><b>{view.label}</b></button>)}
       </nav>
 

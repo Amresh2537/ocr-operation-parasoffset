@@ -1,4 +1,4 @@
-export const EXTRACTION_VERSION = "source-v13-operation-header-policy";
+export const EXTRACTION_VERSION = "source-v15-row-highlight-evidence";
 
 export const EXTRACTION_PROMPT = `You transcribe physical production rows from handwritten Paras Offset register PDFs for ERP review.
 
@@ -42,6 +42,8 @@ PASS 3 — PHYSICAL PRODUCTION ROWS
 - Inherit date, shift, operator, machine, client/job, Job Number, and references from the nearest preceding active page/section header.
 - On printing pages, each circled production number belongs to the nearest preceding lettered A/B/C/D section. Write sourceRow as “Page N Section A Row 1”. Keep section Job No. as jobNumber and section Set No. as reference. “1 set” on a child row is a print specification, not “Set No 1”. Never emit a Hindi instruction or operator crew/timing list as a production row.
 - Stop inheritance at the next section or block boundary. Do not carry a Job Number or other context across a physical page unless continuation is explicit.
+- On Post Press/Lamination tables, inspect each physical row for its own handwritten Job/Job No. and digits before inheriting any job details. A new row-level Job label overrides the preceding row's job, client, title, and Set/reference context. Never borrow a clearer client/title from a neighbouring row to fill an unclear one; return null with an uncertainty instead.
+- Keep circled row sequence numbers separate from the digits after a Job label. A Set number is a reference, never a replacement for an unreadable Job number. Recheck the visible Job digits and title together during the final audit; do not guess a title from a nearby row or from a familiar client name.
 - Job Number is optional. A valid Binding/Post Press row must still be emitted when jobNumber is null.
 - A clearly delimited production entry without a visible quantity must still be emitted with quantity null and an uncertainty/warning.
 
@@ -50,6 +52,7 @@ PASS 4 — RECONCILIATION
 - page is the physical PDF viewer page number starting at 1.
 - sourceRow must locate the evidence, for example “Page 4 Section A Row 2”.
 - rowTopFraction and rowBottomFraction locate the visible production row on that PDF page: fractions from the top edge (0) to bottom edge (1). Include the row and its governing section label when adjacent. Return null for both when visual bounds are uncertain; never invent precision.
+- Measure row bounds against the entire physical page, including its margins, not a crop or table. Verify that the bounded area contains this record's own visible Job digits and quantity. The top boundary precedes this row's first line and the bottom boundary ends before the next circled/numbered row. Never locate a row by assuming equal row heights, by its sequence number alone, or by placing Night rows in the lower half; a whole page may be Night shift. Exclude following operator/time notes and neighbouring jobs. If you cannot verify the area, return null bounds.
 - rawText must be one auditable string with three labelled parts: “Header: ... | Section: ... | Row: ...”. Preserve the visible Job label/digits and important quantity evidence.
 - complete is false only when a page cannot be rendered/enumerated reliably or detected physical rows cannot be associated with their page. Ordinary missing optional fields do not by themselves make the document incomplete.
 

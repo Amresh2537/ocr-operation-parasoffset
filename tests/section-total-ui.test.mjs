@@ -53,3 +53,34 @@ test('job groups without alphabet labels show the same combine action and blank-
   assert.ok(nodes(tree).find(node => node.type === 'button' && text(node) === 'Review row'));
   assert.ok(nodes(tree).find(node => node.type === 'input' && node.props.type === 'checkbox'));
 });
+
+test('complete page rows are combinable without waiting for unrelated PDF pages', () => {
+  state = []; index = 0;
+  const rows = [100, 200].map((quantity, i) => ({ id:String(i), fileId:'pdf', jobNumber:1299, page:1,
+    sourceRow:`Page 1 Section A Row ${i+1}`, status:'PENDING_REVIEW', quantity, documentComplete:false, sourcePageComplete:true }));
+  const tree = Component({ rows, onCombine: async () => {} });
+  const button = nodes(tree).find(node => node.type === 'button' && text(node) === 'Combine A into one entry');
+  assert.equal(button.props.disabled, false);
+});
+
+test('Front and Back choices submit only their own side; an invalid unspecified row does not block them', async () => {
+  state = [];
+  let payload;
+  const rows = ['Front','F','Back','B',null,null].map((side,i) => ({id:String(i),fileId:'pdf',jobNumber:1299,page:1,
+    sourceRow:`Page 1 Section A Row ${i+1}`,status:'PENDING_REVIEW',side,quantity:i===5?null:(i+1)*100}));
+  const render = () => { index=0; return Component({rows,onCombine:async body=>{payload=body;}}); };
+  let tree=render();
+  const front=nodes(tree).find(node=>node.type==='button'&&text(node)==='Combine A · Front into one entry');
+  assert.equal(front.props.disabled,false);
+  assert.match(text(tree),/100 \+ 200 = 300/);
+  await front.props.onClick();
+  assert.deepEqual(payload.rows.map(row=>row.id),['0','1']);
+  const select=nodes(render()).find(node=>node.type==='select');
+  const backOption=nodes(select).find(node=>node.type==='option'&&text(node).includes(' · Back · '));
+  select.props.onChange({target:{value:backOption.props.value}});
+  tree=render();
+  const back=nodes(tree).find(node=>node.type==='button'&&text(node)==='Combine A · Back into one entry');
+  assert.equal(back.props.disabled,false);
+  await back.props.onClick();
+  assert.deepEqual(payload.rows.map(row=>row.id),['2','3']);
+});
