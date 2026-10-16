@@ -26,7 +26,7 @@ test('an exact number with a party conflict cannot reuse a stale selected key', 
 });
 test('AI recommendation can prefill a reviewed suggestion but cannot select closed or conflicting cards', () => {
  assert.equal(reviewerCardSuggestion({...body,matchMethod:'ai-recommendation',jobNameMatchScore:85}),candidate);
- for (const change of [{closed:true},{nameConflict:true},{operationAvailable:false}]) assert.equal(reviewerCardSuggestion({...body,autoSelected:true,cards:[{...candidate,...change}]}),null);
+ for (const change of [{closed:true},{nameConflict:true}]) assert.equal(reviewerCardSuggestion({...body,autoSelected:true,cards:[{...candidate,...change}]}),null);
  assert.equal(reviewerCardSuggestion({...body,suggestedJobCardKey:'invented'}),candidate);
 });
 
@@ -103,4 +103,13 @@ test('AI receives the written number and can only choose exact-number candidates
  const previous=captured;
  assert.equal(await aiMatchJobCard({source:{jobNumber:110},cards:[candidate]}),null);
  assert.equal(captured,previous,'No paid call when the explicit number has no match');
+});
+
+test('JC 1173 is prefilled by highest title match even when planned operation is uncertain', () => {
+ const top = {...candidate, cardKey:'1173:2026-27', jobCardNumber:1173, score:.76, operationAvailable:false};
+ const runner = {...candidate, cardKey:'827:2026-27', jobCardNumber:827, score:.36, operationAvailable:true};
+ const result = {cards:[top,runner], suggestedJobCardKey:top.cardKey};
+ assert.equal(reviewerCardSuggestion(result, {jobName:'1173 set-1 joy G.T. self strip',processType:'SPOT UV'}),top);
+ assert.equal(reviewerCardSuggestion(result, {jobNumber:1173}),top);
+ assert.equal(reviewerCardSuggestion(result, {jobCardKey:runner.cardKey,jobCardSelectionConfirmed:true}),runner);
 });
