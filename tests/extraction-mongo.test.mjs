@@ -28,7 +28,7 @@ test('real MongoDB: extraction rollback, index collisions and claim ownership', 
     const row = index => ({ entry: { page: 1, sourceRow: `Row ${index + 3}`, quantity: index + 1 }, rowIndex: index, fingerprint: `new-${index}` });
     const input = { fileId, claimId: 'owner', preparedEntries: [row(0)], filePatch: { status: 'EXTRACTED', documentComplete: true, warnings: [], extractorVersion: 'test' } };
     // Force a duplicate-key failure AFTER deleteMany. Mongo must restore the old rows.
-    await assert.rejects(persistExtraction(db, { ...input, preparedEntries: [row(1), row(1)] }), error => error.code === 11000);
+    await assert.rejects(persistExtraction(db, { ...input, preparedEntries: [row(1), {...row(2),rowIndex:1}] }), error => error.code === 11000);
     assert.deepEqual(await db.collection('entries').find({ fileId }).sort({ rowIndex: 1 }).toArray(), [saved, pending]);
     assert.equal((await db.collection('files').findOne({ _id: fileId })).status, 'EXTRACTING');
     await assert.rejects(persistExtraction(db, { ...input, claimId: 'expired' }), error => error.status === 409);

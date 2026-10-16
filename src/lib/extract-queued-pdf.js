@@ -85,6 +85,10 @@ export async function extractQueuedPdf(request, { params }) {
     const buffer = await downloadDrivePdf(file.driveFileId, { reuseVerified: true });
     timer.mark("drive-download");
     const contentHash = pdfContentHash(buffer);
+    if (!reextract && file.contentHash && file.contentHash !== contentHash
+      && (file.completedPages?.length || Number(file.entryCount) > 0)) {
+      throw new Error('The Drive PDF changed after checkpointing. Review the source before continuing.');
+    }
     const duplicateFile = await db.collection("files").findOne({
       _id: { $ne: objectId },
       contentHash,
@@ -105,11 +109,10 @@ export async function extractQueuedPdf(request, { params }) {
     let checkpointPage = 1;
     while (!reextract && (file.completedPages || []).includes(checkpointPage)) checkpointPage++;
     const checkpoint = !reextract ? await db.collection("pdf_extraction_pages").findOne({ fileId: objectId, runId: file.extractionRunId, contentHash, page: checkpointPage, "result.complete": true }) : null;
-    const backup = !checkpoint && !reextract ? await db.collection("ai_usage").findOne({ fileId: String(objectId), runId: file.extractionRunId, page: checkpointPage, stage: "production_page", "parsedResult.complete": true }) : null;
-    const aiContext = { connection: aiConnection, fileId: String(objectId), fileName: file.name, runId: file.extractionRunId, savedPageResult: checkpoint?.result || (backup ? { ...backup.parsedResult, page: checkpointPage } : null),
+    const backup = !checkpoint && !reextract ? await db.collection("ai_usage").findOne({ fileId: String(objectId), runId: file.extractionRunId, contentHash, page: checkpointPage, stage: "production_page", "parsedResult.complete": true }) : null;
+    const aiContext = { connection: aiConnection, fileId: String(objectId), fileName: file.name, runId: file.extractionRunId, contentHash, savedPageResult: checkpoint?.result || (backup ? { ...backup.parsedResult, page: checkpointPage } : null),
       onPagePlan: (plan, totalPages) => db.collection("files").updateOne({ _id: objectId, extractionClaimId: claimId }, { $set: { currentPage: plan.page, completedPages: plan.completedPages, totalPages } }),
     };
-    if (file.contentHash && file.contentHash !== contentHash && file.completedPages?.length) throw new Error('The Drive PDF changed after checkpointing. Review the source before continuing.');
     await db.collection("files").updateOne({ _id: objectId, extractionClaimId: claimId }, { $set: { currentPage: checkpointPage }, $inc: { pageAttempts: 1 } });
     const result = await extractNextProductionPage(buffer, file, skills, aiContext, reextract);
     // Durable raw checkpoint before normalization or transactional row storage.

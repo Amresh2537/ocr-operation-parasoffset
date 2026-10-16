@@ -115,6 +115,17 @@ test('extraction replacement preserves saved identity when the new array index c
   assert.equal(state.files[0].status, 'EXTRACTED');
 });
 
+test('one AI page repeating the same physical row does not create duplicate stored rows',async()=>{
+  const {db,state,input}=extractionFixture();
+  const first=input.preparedEntries[0];
+  const repeated={...first,rowIndex:1};
+  const separate={entry:{...first.entry,sourceRow:'Row 4'},rowIndex:2,fingerprint:'separate-row'};
+  const result=await persistExtraction(db,{...input,preparedEntries:[first,repeated,separate]});
+  assert.equal(result.replacementCount,2);
+  assert.equal(state.entries.filter(row=>row.sourceRow==='Row 3').length,1);
+  assert.equal(state.entries.filter(row=>row.sourceRow==='Row 4').length,1,'Equal quantities on distinct physical rows must survive');
+});
+
 test('extraction rollback preserves old rows on insert or file-update failure', async () => {
   for (const failure of ['insert', 'file']) {
     const { db, state, input } = extractionFixture(failure);

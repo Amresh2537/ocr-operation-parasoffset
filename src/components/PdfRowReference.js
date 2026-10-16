@@ -1,11 +1,12 @@
 import { correctedSourceJobNumber } from '@/lib/source-job-number.mjs';
+import { pdfRowNumber } from '@/lib/pdf-row-reference.mjs';
 
 export default function PdfRowReference({ entry, compact = false }) {
   const source = { ...entry, ...entry.originalSource };
   const corrected = correctedSourceJobNumber(entry);
   if (corrected) source.jobNumber = corrected;
   const sourceRow = String(source.sourceRow || "").normalize("NFKC");
-  const rowNumber = source.circledNumber || /\brow\s*(?:no\.?\s*)?[:#-]?\s*(\d+)\b/i.exec(sourceRow)?.[1];
+  const rowNumber = pdfRowNumber(source) || pdfRowNumber(entry);
   const section = source.sectionLabel || /\bsection\s*[:#-]?\s*(.+?)(?=\s+row\b|$)/i.exec(sourceRow)?.[1];
 
   return (

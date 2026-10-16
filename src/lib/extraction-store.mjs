@@ -23,8 +23,13 @@ export async function persistExtraction(db, { fileId, claimId, preparedEntries, 
       const protectedRows = oldRows.filter(row => protectedRow(row) || (pageScope != null && (Number(row.page) !== pageScope || partialPage)));
       const fingerprints = new Set(protectedRows.map(row => row.sourceFingerprint || sourceFingerprint(row)));
       const locators = new Set(protectedRows.map(rowIdentity));
-      const replaceable = preparedEntries.filter(row => !fingerprints.has(row.fingerprint)
-        && !locators.has(rowIdentity({ ...row.entry, fileId })));
+      const replaceable = preparedEntries.filter(row => {
+        if (fingerprints.has(row.fingerprint) || locators.has(rowIdentity({ ...row.entry, fileId }))) return false;
+        // Models can repeat an identical row in one response. Deduplicate the
+        // current batch too; the fingerprint includes the physical locator.
+        fingerprints.add(row.fingerprint);
+        return true;
+      });
       const reserved = new Set(protectedRows.map(row => row.rowIndex));
       // A newly discovered row may occupy an old protected row's array position.
       // Preserve saved identities and give that new row a free storage index.

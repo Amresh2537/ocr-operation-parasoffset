@@ -73,11 +73,12 @@ globalThis.__aiTest = {
 };
 const source = readFileSync(new URL('../src/lib/ai-generation.js', import.meta.url), 'utf8').replace('import "server-only";', '').replace("import OpenAI from 'openai';", 'const { OpenAI } = globalThis.__aiTest;').replace("import { database } from './mongodb';", 'const { database } = globalThis.__aiTest;').replace("import { requireAiConnection } from './ai-settings';", 'const { requireAiConnection } = globalThis.__aiTest;').replace("'./ai-provider.mjs'", JSON.stringify(new URL('../src/lib/ai-provider.mjs', import.meta.url).href)).replace("import { getTokenBudget, reserveTokens, settleTokens } from './ai-token-budget.mjs';", 'const { getTokenBudget, reserveTokens, settleTokens } = globalThis.__aiTest;').replace("import { getTokenBudget } from './ai-token-budget.mjs';", 'const getTokenBudget = async () => ({ limit: null, usedTokens: 0, reservedTokens: 0 });');
 const { generateExtractionJson } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
-const request = () => generateExtractionJson({ connection, context: { fileName: 'test.pdf' }, stage: 'printing_header', schema: { type: 'object' }, instructions: 'extract', content: [], maxTokens: 2048 });
+const request = () => generateExtractionJson({ connection, context: { fileName: 'test.pdf', contentHash: 'verified-pdf-hash' }, stage: 'printing_header', schema: { type: 'object' }, instructions: 'extract', content: [], maxTokens: 2048 });
 test('real generation wrapper records billed incomplete responses and does not retry', async () => {
   nextResponse = { status: 'incomplete', id: 'response-test', usage: { input_tokens: 50, output_tokens: 20 } };
   const before = apiCalls; await assert.rejects(request(), /incomplete/);
   assert.equal(apiCalls, before + 1); assert.equal(ledger.at(-1).status, 'incomplete'); assert.equal(ledger.at(-1).totalTokens, 70);
+  assert.equal(ledger.at(-1).contentHash, 'verified-pdf-hash');
   assert.equal(JSON.stringify(ledger).includes('test-key'), false);
 });
 test('provider HTTP 401 remains a provider error and is recorded with unknown usage without leaking credentials', async () => {

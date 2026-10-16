@@ -116,16 +116,28 @@ test('direct-save click cannot authorize excess, including pending zero; missing
   }
 });
 
-test('stale pending, expired challenge and missing remark cannot authorize an excess write', async () => {
-  for (const kind of ['stale', 'expired', 'remark']) {
+test('stale pending and expired challenge cannot authorize an excess write', async () => {
+  for (const kind of ['stale', 'expired']) {
     const row = setup(); pending = 5; responseCode = 201;
     let challenge;
     await assert.rejects(saveApprovedEntry(String(row._id)), error => { challenge = error; return error.requiresConfirmation; });
     if (kind === 'stale') pending = 0;
     if (kind === 'expired') row.pendingSaveWarningIssuedAt = new Date(Date.now() - 300001);
-    await assert.rejects(saveApprovedEntry(String(row._id), { warningConfirmationToken: challenge.warningConfirmationToken, overQuantityOverride: true, resolutionRemark: kind === 'remark' ? 'short' : 'Checked fresh pending and excess' }));
+    await assert.rejects(saveApprovedEntry(String(row._id), { warningConfirmationToken: challenge.warningConfirmationToken, overQuantityOverride: true, resolutionRemark: 'Checked fresh pending and excess' }));
     assert.equal(calls.some(call => call.method === 'POST'), false);
   }
+});
+
+test('a fresh excess confirmation accepts an optional note while recording the reviewer',async()=>{
+  const row=setup(); pending=5; responseCode=201;
+  let challenge;
+  await assert.rejects(saveApprovedEntry(String(row._id)),error=>{challenge=error;return error.requiresConfirmation;});
+  const result=await saveApprovedEntry(String(row._id),{warningConfirmationToken:challenge.warningConfirmationToken,overQuantityOverride:true});
+  assert.equal(result.status,'SAVED');
+  const resolution=row.issueResolutions.find(value=>value.code==='qty_over_pending');
+  assert.equal(resolution.remark,'');
+  assert.equal(resolution.reviewer,'mock-reviewer');
+  assert.equal(resolution.override,true);
 });
 
 test('unknown pending blocks before ERP write', async () => {

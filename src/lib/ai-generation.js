@@ -38,7 +38,7 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
   }
   const reservation = await reserveTokens(db, inputTokens, provider === 'anthropic' ? payload.max_tokens : maxTokens);
   const startedAt = new Date();
-  const record = { provider, model, stage, fileId: context.fileId || null, fileName: context.fileName || null, runId: context.runId || null, page: context.page || null, startedAt, status: 'started', budgetReservationId: reservation.id, reservedTokens: reservation.tokens, maxOutputTokens: reservation.outputTokens, ...normalizeAiUsage(provider, null) };
+  const record = { provider, model, stage, fileId: context.fileId || null, fileName: context.fileName || null, runId: context.runId || null, contentHash: context.contentHash || null, page: context.page || null, startedAt, status: 'started', budgetReservationId: reservation.id, reservedTokens: reservation.tokens, maxOutputTokens: reservation.outputTokens, ...normalizeAiUsage(provider, null) };
   // Durable intent before a potentially billable call. No automatic paid retries.
   let insertedId, response, status = 'failed', result, sent = false, rawOutput = '', failureReason = null;
   try {
