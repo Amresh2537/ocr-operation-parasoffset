@@ -1037,8 +1037,8 @@ export default function Dashboard({ session }) {
         {activeView === "queue" && extractionBanner.visible ? <div className="extraction-progress" role="status" aria-live="polite">
           <span className={`extraction-progress-dot ${extractionBanner.running ? "running" : ""}`} aria-hidden="true" />
           <div><strong>{extractionBanner.title}</strong><span>{extractionBanner.detail}</span>
-            {extractionBanner.attention.length ? <ul>{extractionBanner.attention.map(file => <li key={file.id || file.name}><strong>{file.name}</strong> · {file.status} · {file.rows} saved rows{file.totalPages && file.completedPages != null ? ` · ${file.completedPages}/${file.totalPages} pages complete` : ''}. {file.error} {file.action}</li>)}</ul> : null}
-            {extractionBanner.attention.length ? <a href={pdfViewPaths.queue}>Open Documents</a> : null}
+            {extractionBanner.notice ? <span>{extractionBanner.notice}</span> : null}
+            {extractionBanner.attention.length ? <details className="extraction-issues"><summary>View document issues ({extractionBanner.attention.length})</summary><ul tabIndex={0} aria-label="Document extraction issues">{extractionBanner.attention.map(file => <li key={file.id || file.name}><strong>{file.name}</strong><span>{file.status} · {file.rows} extracted rows{file.totalPages && file.completedPages != null ? ` · ${file.completedPages}/${file.totalPages} pages complete` : ''}</span>{file.error ? <p>{file.error}</p> : null}<p>{file.action}</p></li>)}</ul></details> : null}
           </div>
           <small>{extractionBanner.waiting} waiting · {extractionBanner.extracted} extracted · {extractionBanner.attention.length} need attention</small>
         </div> : null}

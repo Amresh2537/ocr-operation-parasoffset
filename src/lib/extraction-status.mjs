@@ -18,10 +18,12 @@ export function extractionStatus(files, { activeFile = null, error = '', configu
         : 'Retry limit reached: use Resume remaining pages · reset retries in Documents; saved pages are preserved.',
     };
   });
+  const creditError = [error, ...attention.map(file => file.error)].some(message => /credit balance.*too low|insufficient.{0,30}(?:credit|quota)|exceeded.{0,30}quota/i.test(message));
   return { visible: Boolean(active || waiting || attention.length || error), running: Boolean(active), waiting,
+    notice: creditError ? 'Some documents failed due to insufficient AI credits. Check your provider balance before resuming them.' : '',
     extracted: files.filter(file => file.status === 'EXTRACTED').length, attention,
     title: active ? 'Extraction in progress' : attention.length ? 'Document extraction needs attention' : error ? 'Extraction request needs attention' : 'Automatic extraction queue',
-    detail: (active ? `${active.name || 'Unnamed document'}${active.totalPages ? ` · ${active.completedPages?.length || 0}/${active.totalPages} pages saved` : ''}` : '') || error || (attention.length ? `${attention.length} named document${attention.length === 1 ? '' : 's'} below require attention; this does not describe every ERP group.`
+    detail: (active ? `${active.name || 'Unnamed document'}${active.totalPages ? ` · ${active.completedPages?.length || 0}/${active.totalPages} pages saved` : ''}` : '') || error || (attention.length ? `${attention.length} document${attention.length === 1 ? ' needs' : 's need'} attention. Existing rows are preserved.`
       : configured.openai && (configured.driveAuth || configured.googleConnected) ? 'Waiting to start automatically' : 'Connect AI and Google Drive to start'),
   };
 }
