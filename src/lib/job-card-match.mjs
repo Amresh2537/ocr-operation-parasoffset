@@ -130,9 +130,17 @@ export function jobSearchTerms(source) {
 }
 export async function discoverJobCards(source, request) {
   const terms = jobSearchTerms(source);
-  const responses=[];
+  const responses=new Array(terms.length);
   // All searches deliberately omit FY/status constraints: preserve old and closed cards.
-  for (let i=0;i<terms.length;i+=4) responses.push(...await Promise.all(terms.slice(i,i+4).map(term=>request(`/api/job-cards?${new URLSearchParams({search:term})}`))));
+  // Refill each of the four slots as soon as it finishes. A slow search must
+  // not prevent the other slots from starting their next terms.
+  let nextTerm=0;
+  await Promise.all(Array.from({length:Math.min(4,terms.length)},async()=>{
+    while(nextTerm<terms.length){
+      const index=nextTerm++;
+      responses[index]=await request(`/api/job-cards?${new URLSearchParams({search:terms[index]})}`);
+    }
+  }));
   for (const result of responses) if (result.code!==200 || !Array.isArray(result.body)) throw Object.assign(new Error(`ERP Job Card read failed (HTTP ${result.code}).`), { reasonCode: 'erp_lookup_failed', httpCode: result.code });
   let cards = uniqueJobCards(responses.flatMap(result=>result.body));
   // Some ERP search endpoints do not index nested titles / PO / item references.

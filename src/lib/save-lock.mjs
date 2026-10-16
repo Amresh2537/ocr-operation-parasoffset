@@ -8,9 +8,19 @@ export const operationLockKey = row => `operation:${Number(row.jobCardNumber)}:$
 export async function acquireSaveLock(db, key, now = new Date()) {
   const owner = randomUUID();
   const locks = db.collection('production_save_locks');
-  await locks.deleteOne({ _id: key, expiresAt: { $lte: now } });
+  const document = { _id: key, owner, expiresAt: new Date(now.getTime() + SAVE_LEASE_MS) };
   try {
-    await locks.insertOne({ _id: key, owner, expiresAt: new Date(now.getTime() + SAVE_LEASE_MS) });
+    // The usual case is an unlocked operation. Let the unique _id claim it in
+    // one round trip; only clean expired locks after an actual collision.
+    await locks.insertOne(document);
+    return { key, owner };
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+  }
+  const expired = await locks.deleteOne({ _id: key, expiresAt: { $lte: now } });
+  if (!expired.deletedCount) return null;
+  try {
+    await locks.insertOne(document);
     return { key, owner };
   } catch (error) {
     if (error.code === 11000) return null;

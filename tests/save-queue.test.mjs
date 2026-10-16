@@ -74,6 +74,25 @@ test('expiring lock cannot be released by its previous owner', async () => {
   await releaseSaveLock(x.db, first); assert.equal(x.state.production_save_locks[0].owner, second.owner);
 });
 
+test('uncontended save lock uses one database call and competing workers retain one owner',async()=>{
+  const x=setup(1),operations=[];
+  const collection=x.db.collection.bind(x.db);
+  x.db.collection=name=>{
+    const result=collection(name);
+    if(name==='production_save_locks')for(const method of ['insertOne','deleteOne']){
+      const original=result[method].bind(result);
+      result[method]=(...args)=>{operations.push(method);return original(...args);};
+    }
+    return result;
+  };
+  const first=await acquireSaveLock(x.db,'operation:1:1');
+  assert.deepEqual(operations,['insertOne']);
+  const competing=await Promise.all([acquireSaveLock(x.db,'operation:1:1'),acquireSaveLock(x.db,'operation:1:1')]);
+  assert.deepEqual(competing,[null,null]);
+  assert.equal(x.state.production_save_locks.length,1);
+  assert.equal(x.state.production_save_locks[0].owner,first.owner);
+});
+
 test('post-write audit failure remains Needs Verify and never becomes a retryable blocked row', async () => {
   const x = setup(1); await x.queue.enqueue(x.ids);
   x.dependencies.save = async () => { x.state.entries[0].attemptId = 'durable'; throw Error('audit failed'); };

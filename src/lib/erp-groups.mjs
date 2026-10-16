@@ -9,6 +9,7 @@ import { groupReviewKey, groupReviewBlock, groupReviewSnapshot, groupConfirmatio
 import { saveBlock } from './save-eligibility.mjs';
 import { productionDuplicateKey } from './production-duplicate.mjs';
 import { sourcePageComplete } from './source-page-completion.mjs';
+import { productionEntryProjection } from './entry-projections.mjs';
 
 export const groupListProjection = Object.fromEntries(['_id', 'fileId', 'fileName', 'jobNumber', 'jobName', 'page', 'rowIndex', 'createdAt', 'jobCardNumber', 'quantity', 'status', 'reviewed', 'groupConfirmation.reviewer', 'autoReadiness.suggestedJobCardNumber', 'saveQueue.status', 'groupReviewHolds.code', 'duplicateBlockedReason', 'selectedOperationId', 'workDate', 'shift', 'completionId', 'existingCompletion', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'savedAt', 'attemptId', 'sourceRow', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
 export function erpGroupKey(row) {
@@ -26,7 +27,7 @@ export async function loadGroupRows(db, key) {
   const identities = await db.collection('entries').find(query, { projection: identityProjection, maxTimeMS: 5000 }).toArray();
   const ids = identities.filter(row => erpGroupKey(row) === key && !['REJECTED', 'SUPERSEDED'].includes(row.status)).map(row => row._id);
   if (!ids.length) return [];
-  const local = await db.collection('entries').find({ _id: { $in: ids } }, { maxTimeMS: 5000 }).toArray();
+  const local = await db.collection('entries').find({ _id: { $in: ids } }, { projection: productionEntryProjection, maxTimeMS: 5000 }).toArray();
   // Unmapped rows cannot match a verified ERP completion. For mapped rows,
   // read only the relevant JC/operation history rather than every saved row.
   const pairs = new Map(local.filter(row => productionDuplicateKey(row)).map(row => {
@@ -69,7 +70,7 @@ export function erpGroupList(rows, files = []) {
       pending: items.filter(needsWork).length, saved: items.filter(saved).length, completed: completedSummary(items),
       status: items.some(active) ? 'Saving' : items.every(saved) ? 'Saved' : items.some(hasIssue) ? 'Has issues' : items.some(row => row.status === 'PENDING_REVIEW' || !row.reviewed) ? 'Needs decision' : 'Confirmed',
     };
-  }).filter(group => group.pending > 0).sort((left, right) => right.sourceAddedAt - left.sourceAddedAt
+  }).filter(group => group.pending > 0 || group.saved > 0).sort((left, right) => right.sourceAddedAt - left.sourceAddedAt
     || right.sourceModifiedAt - left.sourceModifiedAt
     || (left.sourceFileId !== right.sourceFileId ? right.sourceFileId.localeCompare(left.sourceFileId) : 0)
     || sourceOrder({ page: left.firstPage, sourceRow: left.firstSourceRow, rowIndex: left.firstRowIndex }, { page: right.firstPage, sourceRow: right.firstSourceRow, rowIndex: right.firstRowIndex })

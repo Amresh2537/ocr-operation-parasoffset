@@ -141,7 +141,7 @@ test('By group shows MIS completion history even after the last pending group di
     await nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Refresh').props.onClick();
     await h.settle();
     const tree = h.render();
-    assert.match(text(tree), /No pending groups/);
+    assert.match(text(tree), /No ERP groups available/);
     assert.match(text(tree), /Workspace save history · 1 verified ERP completions across all groups/);
     assert.match(text(tree), /Already saved by MIS · Completion 4731/);
     assert.match(text(tree), /Completion 4731/);
@@ -253,3 +253,21 @@ test('group-row timeout ends the loader and retry fetches fresh data', async () 
     assert.equal(reads, 2);
   } finally { h.dispose(); }
 });
+
+ test('By group labels completed and mixed groups and exposes verified completion details', async () => {
+  const completed = { count: 1, authors: ['MIS'], records: [{ id: 'saved', completionId: 4731, savedBy: 'MIS', page: 1, quantity: 950 }] };
+  globalThis.fetch = async url => Response.json(url === '/api/entries/groups' ? {
+    groups: [{ key: 'done', jobCardNumber: 1173, pending: 0, saved: 1, completed, status: 'Saved' }, { key: 'mixed', jobCardNumber: 768, pending: 1, saved: 1, completed, status: 'Needs decision' }], completed,
+  } : { rows: [], completed });
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, revision: 0 });
+  try {
+    await h.settle();
+    const tree = h.render();
+    assert.match(text(tree), /JC 1173 · 0 Pending · 1 Completed/);
+    assert.match(text(tree), /JC 768 · 1 Pending · 1 Completed/);
+    assert.match(text(tree), /Completed entries \(1\)/);
+    assert.match(text(tree), /ERP completion 4731/);
+    const submit = nodes(tree).find(node => node.type === 'button' && text(node) === 'Submit group to ERP');
+    assert.equal(submit.props.disabled, true);
+  } finally { h.dispose(); }
+ });

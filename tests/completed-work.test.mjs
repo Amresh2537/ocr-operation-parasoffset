@@ -71,12 +71,14 @@ test('a concurrent edit prevents archiving against stale completion evidence', a
   assert.equal(current.status, 'MATCHED');
 });
 
-test('pending groups exclude saved rows and completed groups, while keeping a compact MIS summary', () => {
+test('group counts distinguish pending rows and retained completed groups with a compact MIS summary', () => {
   const pending = copy({ quantity: 100 });
   const group = erpGroupList([source, copy(), pending])[0];
   assert.equal(group.pending, 1); assert.equal(group.saved, 2);
   assert.equal(group.completed.count, 1); assert.deepEqual(group.completed.authors, ['MIS']);
-  assert.equal(erpGroupList([source, copy()]).length, 0);
+  assert.equal(erpGroupList([source, copy()]).length, 1);
+  assert.equal(erpGroupList([source, copy()])[0].pending, 0);
+  assert.equal(erpGroupList([source, copy()])[0].status, 'Saved');
 });
 
 test('Save Report and CSV show one completion with both PDF source references', () => {
@@ -144,7 +146,9 @@ test('completed groups retain the MIS summary when no pending groups remain', as
   const response = await GET(new Request('https://desk.test/api/entries/groups'));
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.deepEqual(body.groups, []);
+  assert.equal(body.groups.length, 1);
+  assert.equal(body.groups[0].pending, 0);
+  assert.equal(body.groups[0].status, 'Saved');
   assert.equal(body.completed.count, 1);
   assert.deepEqual(body.completed.authors, ['MIS']);
   assert.equal(body.completed.records[0].completionId, 4731);

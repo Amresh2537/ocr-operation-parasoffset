@@ -19,9 +19,8 @@ export const DEFAULT_WORKSPACE_SKILLS = {
 export async function getWorkspaceSkills() {
   if (!process.env.MONGODB_URI?.trim()) return DEFAULT_WORKSPACE_SKILLS;
   const db = await database();
-  const [record, , machineAliasRecords] = await Promise.all([
+  const [record, machineAliasRecords] = await Promise.all([
     db.collection("app_settings").findOne({ _id: SETTINGS_ID }),
-    db.collection("operation_alias_learning").find({ "confirmationRows.1": { $exists: true } }, { projection: { _id: 0, group: 1, sourceKey: 1, erpName: 1 } }).limit(500).toArray(),
     db.collection("machine_alias_learning").find({}, { projection: { _id: 0, sourceKey: 1, sourceName: 1, machineId: 1, confirmationRows: 1, adminApprovedAt: 1 } }).limit(500).toArray(),
   ]);
   const legacyLearned = new Set(machineAliasRecords.map((item) => item.sourceKey));

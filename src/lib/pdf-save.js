@@ -43,9 +43,10 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
   let operationLock;
   try {
     db = await database();
-    const actorDisplayName = await userNameForAudit(db, session.user);
-    const [, entry] = await Promise.all([
-      timer.measure("db-audit-start", () => db.collection("production_save_attempts").insertOne({ _id: requestId, sourceEntryId: id, mode, actor: String(session.user.userId), actorDisplayName, outcome: "REQUESTED", writeAttempted: false, timings: { validationMs: 0, duplicateLookupMs: 0, writeMs: 0, readbackMs: 0, totalMs: 0, measurementStatus: "unverified: attempt in progress" }, createdAt: new Date() })),
+    const actorNameRead = timer.measure('db-actor-name',()=>userNameForAudit(db, session.user));
+    const [actorDisplayName, , entry] = await Promise.all([
+      actorNameRead,
+      actorNameRead.then(name=>timer.measure("db-audit-start", () => db.collection("production_save_attempts").insertOne({ _id: requestId, sourceEntryId: id, mode, actor: String(session.user.userId), actorDisplayName:name, outcome: "REQUESTED", writeAttempted: false, timings: { validationMs: 0, duplicateLookupMs: 0, writeMs: 0, readbackMs: 0, totalMs: 0, measurementStatus: "unverified: attempt in progress" }, createdAt: new Date() }))),
       timer.measure("db-load-entry", () => db.collection("entries").findOne({ _id: objectId }, { projection: productionEntryProjection })),
     ]);
     if (queueJobId && entry?.saveQueue?.jobId !== queueJobId) throw saveError('queue_state_changed', 'Queue ownership changed; save was blocked.');

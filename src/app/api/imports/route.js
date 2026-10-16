@@ -23,24 +23,26 @@ export async function GET(request) {
   const session = await erpSession();
   if (!session) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
   const configured = publicConfig();
-  configured.googleConnected = await hasGoogleOAuthSession();
+  const [googleConnected,erpAdmin] = await Promise.all([hasGoogleOAuthSession(),isErpAdminSession(session)]);
+  configured.googleConnected = googleConnected;
   configured.erpLoggedIn = Boolean(session);
-  configured.erpAdmin = await isErpAdminSession(session);
+  configured.erpAdmin = erpAdmin;
   configured.erpAdminConfigured = isErpAdminConfigured();
   configured.driveAuth ||= configured.googleConnected;
   if (!configured.mongodb) return Response.json({ configured, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, failed: 0 } });
   try {
-    const ai = await getAiPublicState({ queueOnly });
+    const [ai,db] = await Promise.all([getAiPublicState({ queueOnly }),database()]);
     configured.ai = ai;
     configured.openai = ai.enabled; // Legacy UI extraction gate, now provider-independent.
     configured.model = ai.model;
-    const db = await database();
-    if (!queueOnly) {
-      configured.driveFolders = (await db.collection('pdf_automation_sources').find({}, { projection: { _id: 1 } }).toArray()).map(source => source._id);
-    }
+    const [driveSources,automation] = await Promise.all([
+      queueOnly ? [] : db.collection('pdf_automation_sources').find({}, { projection: { _id: 1 } }).toArray(),
+      db.collection('app_settings').findOne({ _id: 'pdf-automation' }, { projection: { _id: 0, scan: 1, process: 1 } }),
+      queueOnly ? undefined : recoverStaleExtractions(db),
+    ]);
+    if (!queueOnly) configured.driveFolders = driveSources.map(source=>source._id);
     configured.pdfAutomationEnabled = process.env.PDF_AUTOMATION_ENABLED === 'true';
-    configured.pdfAutomation = await db.collection('app_settings').findOne({ _id: 'pdf-automation' }, { projection: { _id: 0, scan: 1, process: 1 } });
-    if (!queueOnly) await recoverStaleExtractions(db);
+    configured.pdfAutomation = automation;
     const filesPromise = db.collection("files").find({}).sort({ updatedAt: -1 }).toArray();
     // Queue ticks must not scan every production row or load review guidance.
     if (queueOnly) {

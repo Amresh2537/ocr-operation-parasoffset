@@ -1042,7 +1042,7 @@ export default function Dashboard({ session }) {
           </div>
           <small>{extractionBanner.waiting} waiting · {extractionBanner.extracted} extracted · {extractionBanner.attention.length} need attention</small>
         </div> : null}
-        <WorkflowFeedback activity={activity || documentActivity} queueLoading={initialQueueLoading} progress={bulkProgress} blocking={Boolean(activity)} />
+        <WorkflowFeedback activity={activity || documentActivity} queueLoading={initialQueueLoading && activeView !== 'by-group'} progress={bulkProgress} blocking={Boolean(activity)} />
         {workspaceLoadError ? <div className="document-alert" role="alert"><b>Production data could not be loaded.</b> Stored rows are preserved. {workspaceLoadError} <button type="button" className="btn secondary compact-btn" disabled={queueLoading} onClick={() => refresh().catch(() => {})}>Retry loading data</button></div> : null}
         <div className="write-mode-header" aria-label="Current PDF ERP write mode"><span>PDF save mode</span><strong className={`write-mode-badge ${liveModeEnabled(configured.pdfWriteMode) ? 'live' : 'off'}`}>{writeModeBadge(configured.pdfWriteMode).label}</strong><small>{writeModeBadge(configured.pdfWriteMode).description}</small></div>
         {message && !(activeView === "mapping" && /^Save queue/.test(message)) ? <div className="notice" role="status" aria-live="polite"><span className="notice-icon">i</span><span>{message}</span></div> : null}

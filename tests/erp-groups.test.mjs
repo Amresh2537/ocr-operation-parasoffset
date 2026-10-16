@@ -23,9 +23,22 @@ test('group list is compact and covers lifecycle badges', () => {
   const combined = groups.find(group => group.total === 2);
   assert.equal(combined.status, 'Confirmed');
   assert.equal(combined.pending, 2);
-  assert.deepEqual(new Set(groups.map(group => group.status)), new Set(['Confirmed', 'Saving', 'Has issues', 'Needs decision']));
+  assert.deepEqual(new Set(groups.map(group => group.status)), new Set(['Confirmed', 'Saved', 'Saving', 'Has issues', 'Needs decision']));
   assert.ok(!JSON.stringify(groups).includes('Private long source evidence'));
   assert.ok(groups.every(group => !('rawText' in group) && !('warnings' in group) && !('rows' in group)));
+});
+
+test('group row reads omit historical ERP inventories while preserving review evidence',async()=>{
+  const selected=row({page:1,sourceRow:'Page 1 Row 1',originalSource:{quantity:10},
+    autoReadiness:{suggestedJobCardNumber:1182,candidates:[{description:'x'.repeat(940000)}]}});
+  const db=memorySaveDb({entries:[selected]});
+  const loaded=await loadGroupRows(db,erpGroupKey(selected));
+  assert.equal(loaded.length,1);
+  assert.equal(loaded[0].autoReadiness.candidates,undefined);
+  assert.equal(loaded[0].autoReadiness.suggestedJobCardNumber,1182);
+  assert.deepEqual(loaded[0].originalSource,selected.originalSource);
+  assert.deepEqual(loaded[0].groupConfirmation,selected.groupConfirmation);
+  assert.ok(JSON.stringify(loaded).length<100000);
 });
 
 test('groups follow newest PDF then physical page/row order, unaffected by pending count or save timestamps', () => {
@@ -214,3 +227,22 @@ test('By group has its own route and preserves the ERP mapping route', () => {
   assert.equal(pdfViewForPath('/pdf/erp-mapping'), 'mapping');
   assert.equal(pdfViewForPath('/pdf/by-group/'), 'by-group');
 });
+
+ test('completed groups stay visible and queued or unverified writes remain pending', () => {
+  const completed = row({ jobNumber: 901, status: 'SAVED', completionId: 4721 });
+  const queued = row({ jobNumber: 902, saveQueue: { status: 'QUEUED' } });
+  const uncertain = row({ jobNumber: 903, status: 'VERIFICATION_REQUIRED' });
+  const groups = erpGroupList([completed, queued, uncertain]);
+  assert.equal(groups.length, 3);
+  const done = groups.find(group => group.sourceJobLabel === 'PDF Job 901');
+  assert.equal(done.pending, 0);
+  assert.equal(done.saved, 1);
+  assert.equal(done.completed.records[0].completionId, 4721);
+  for (const group of groups.filter(group => group !== done)) {
+    assert.equal(group.pending, 1);
+    assert.equal(group.saved, 0);
+  }
+  const mixed = erpGroupList([completed, row({ jobNumber: 901, quantity: 11 })])[0];
+  assert.equal(mixed.pending, 1);
+  assert.equal(mixed.saved, 1);
+ });

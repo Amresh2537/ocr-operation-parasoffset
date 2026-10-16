@@ -82,8 +82,11 @@ export async function extractQueuedPdf(request, { params }) {
     logProcessing(processingOutcome({ fileName: existingFile.name }, { id: String(objectId), status: 'RUNNING' }, 'ocr', Number(existingFile.attempts || 0) + 1));
     const file = await db.collection("files").findOne({ _id: objectId });
     timer.mark("claim-and-load");
-    const buffer = await downloadDrivePdf(file.driveFileId, { reuseVerified: true });
-    timer.mark("drive-download");
+    const [buffer,skills] = await Promise.all([
+      timer.measure('drive-download',()=>downloadDrivePdf(file.driveFileId, { reuseVerified: true })),
+      timer.measure('db-extraction-skills',()=>getWorkspaceSkills()),
+    ]);
+    timer.mark("source-and-skills");
     const contentHash = pdfContentHash(buffer);
     if (!reextract && file.contentHash && file.contentHash !== contentHash
       && (file.completedPages?.length || Number(file.entryCount) > 0)) {
@@ -105,7 +108,6 @@ export async function extractQueuedPdf(request, { params }) {
       timer.finish();
       return Response.json({ message: duplicateReason });
     }
-    const skills = await getWorkspaceSkills();
     let checkpointPage = 1;
     while (!reextract && (file.completedPages || []).includes(checkpointPage)) checkpointPage++;
     const checkpoint = !reextract ? await db.collection("pdf_extraction_pages").findOne({ fileId: objectId, runId: file.extractionRunId, contentHash, page: checkpointPage, "result.complete": true }) : null;

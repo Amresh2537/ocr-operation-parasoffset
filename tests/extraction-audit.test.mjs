@@ -6,7 +6,7 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb, cloneDocument } from './helpers/memory-save-db.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
-let db, state, buffer, seenContext, paidCalls;
+let db, state, buffer, seenContext, paidCalls,downloadGate,skillsGate,readEvents;
 const row = quantity => ({page:1,sourceRow:'Page 1 Row 1',rawText:`Job No 118 | Row: ${quantity}`,jobNumber:118,quantity,processType:'PRINTING'});
 const result = quantity => ({page:1,totalPages:1,completedPages:[],complete:true,warnings:[],entries:[row(quantity)]});
 const services = {
@@ -14,8 +14,9 @@ const services = {
   requireAiConnection:async()=>({provider:'test',model:'test'}),
   acquireExtractionLock:async()=>true,releaseExtractionLock:async()=>{},automaticExtractionEligible:()=>false,
   recoverStaleExtractions:async()=>{},MAX_EXTRACTION_ATTEMPTS:3,
-  downloadDrivePdf:async()=>buffer,getWorkspaceSkills:async()=>({}),
-  createStepTimer:()=>({mark(){},finish(){}}),
+  downloadDrivePdf:async()=>{readEvents.push('download');await downloadGate;return buffer;},
+  getWorkspaceSkills:async()=>{readEvents.push('skills');await skillsGate;return {};},
+  createStepTimer:()=>({mark(){},finish(){},measure:(_step,action)=>action()}),
   errorResponse:error=>Response.json({error:error.message},{status:500}),
   extractNextProductionPage:async(_buffer,_file,_skills,context)=>{
     seenContext=context;
@@ -28,11 +29,26 @@ const overrides=new Set(['src/lib/mongodb.js','src/lib/erp.js','src/lib/ai-setti
 const {POST}=await applicationModule('src/app/api/imports/[id]/extract/route.js',services,overrides);
 function reset() {
   buffer=Buffer.from('%PDF-current'); paidCalls=0; seenContext=null;
+  downloadGate=null;skillsGate=null;readEvents=[];
   state={files:[{_id:new ObjectId(),name:'audit.pdf',driveFileId:'drive',status:'FAILED',extractionRunId:'run',entryCount:0}],entries:[]};
   db=memorySaveDb(state);
   db.client={startSession:()=>({withTransaction:callback=>callback(),endSession:async()=>{}})};
 }
 const call=()=>POST(new Request('http://mock/extract',{method:'POST'}),{params:Promise.resolve({id:String(state.files[0]._id)})});
+
+test('Drive download and extraction settings start together before the AI call',async()=>{
+  reset();
+  let finishDownload,finishSkills;
+  downloadGate=new Promise(resolve=>{finishDownload=resolve;});
+  skillsGate=new Promise(resolve=>{finishSkills=resolve;});
+  const pending=call();
+  try{
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(readEvents,['download','skills']);
+    assert.equal(paidCalls,0);
+  }finally{finishDownload();finishSkills();}
+  assert.equal((await pending).status,200);
+});
 
 test('changed Drive bytes cannot be mixed with rows from an incomplete earlier page',async()=>{
   reset();

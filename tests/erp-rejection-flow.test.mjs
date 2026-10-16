@@ -9,7 +9,7 @@ import { rowIssues } from '../src/lib/review-issues.mjs';
 import { approveMockEvidence } from './helpers/review-resolution-fixtures.mjs';
 import { rejectionReason } from '../src/lib/erp-rejection.mjs';
 import { createStepTimer, saveStageTimings } from '../src/lib/step-timing.mjs';
-let db, state, calls, responseCode, pending;
+let db, state, calls, responseCode, pending,actorNameGate;
 const oldMode = process.env.PDF_ERP_WRITE_MODE;
 after(() => { if (oldMode === undefined) delete process.env.PDF_ERP_WRITE_MODE; else process.env.PDF_ERP_WRITE_MODE = oldMode; });
 const card = { cardKey: 'jc269', jobCardNumber: 269, jobName: 'Example Book', names: ['Example Book'], references: [] };
@@ -18,7 +18,7 @@ const services = {
   savedUserLabel, savedUserName,
   database: async () => db,
   requireErpSession: async () => ({ user: { userId: 'mock-reviewer', name: 'Mock reviewer' } }),
-  userNameForAudit: async () => 'Mock reviewer',
+  userNameForAudit: async () => {await actorNameGate;return 'Mock reviewer';},
   createStepTimer: (flow, id) => createStepTimer(flow, id, () => {}), saveStageTimings,
   assessCanonicalEntry: async (source, options) => {
     assert.equal(options.freshOperations, true);
@@ -56,6 +56,28 @@ function fixInput(row, changes = {}) {
   return { rejectionAttemptId: row.attemptId, confirmed: true, review: { ...Object.fromEntries(fields.map(field => [field, source[field] || null])), jobNumber: source.jobNumber, jobCardNumber: source.jobCardNumber, jobCardKey: source.jobCardKey, selectedOperationId: source.selectedOperationId, actualMachineId: source.actualMachineId, quantity: source.quantity, remarks: source.remarks, reviewNote: source.reviewNote, jobNumberMatchConfirmed: true, resolutions: sourceReviewInputs(source, card, source.reviewNote) } };
 }
 const submit = (row, input) => POST(new Request('http://mock/fix-resubmit', { method: 'POST', body: JSON.stringify(input) }), { params: Promise.resolve({ id: String(row._id) }) });
+
+test('entry loading overlaps saver-name lookup while audit intent still precedes the ERP write',async()=>{
+  const row=setup();
+  let finishName,entryRead=false;
+  actorNameGate=new Promise(resolve=>{finishName=resolve;});
+  const collection=db.collection.bind(db);
+  db.collection=name=>{
+    const result=collection(name);
+    if(name==='entries'){
+      const find=result.findOne.bind(result);
+      result.findOne=(...args)=>{entryRead=true;return find(...args);};
+    }
+    return result;
+  };
+  const running=saveApprovedEntry(String(row._id));
+  try{
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(entryRead,true);
+    assert.equal(calls.some(call=>call.method==='POST'),false);
+  }finally{finishName();actorNameGate=null;}
+  assert.equal((await running).status,'ERP_REJECTED');
+});
 
 test('reject -> friendly popup reason -> fix -> fresh resubmit preserves old rejection and verifies readback', async () => {
   const row = setup();

@@ -12,6 +12,24 @@ const jc814 = rawCards.find(c => c.jobCardNumber === 814);
 const B = { jobNumber:397, jobName:'Pinwheel Book I Can Colour Princess', processType:'LAMINATION' };
 const operation = { operationId:8268, operationName:'PRINTING', pendingQty:50, unit:'sheets' };
 
+test('search slots refill without waiting for a slow batch member, keeping concurrency at four',async()=>{
+  let releaseSlow,active=0,peak=0,started=0;
+  const slow=new Promise(resolve=>{releaseSlow=resolve;});
+  const pending=discoverJobCards({jobName:'Alpha Beta Gamma Delta Epsilon Zeta Eta'},async path=>{
+    if(path==='/api/job-cards')return {code:200,body:[]};
+    const index=started++; active++; peak=Math.max(peak,active);
+    if(index===0)await slow;
+    active--;
+    return {code:200,body:[]};
+  });
+  try{
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(started>4,'Free slots must process later search terms before the first request finishes');
+    assert.ok(peak<=4);
+  }finally{releaseSlow();}
+  await pending;
+});
+
 test('a repeated Set reference cannot recommend a different client and title', () => {
   const cards = [621, 620].map(id => normalizeJobCard({ id, jobCardNumber:id,
     clientName:'VEE PEE CREATIONS PVT LTD', title:'VPKO 4612', reference:'Set 9' }));

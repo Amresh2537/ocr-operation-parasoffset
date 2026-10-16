@@ -16,7 +16,7 @@ test('route saves incomplete rows, resumes one page, keeps earlier pages, and co
     requireAiConnection: async () => ({ provider: 'test', model: 'test' }),
     acquireExtractionLock: async () => true, releaseExtractionLock: async () => {}, recoverStaleExtractions: async () => {}, MAX_EXTRACTION_ATTEMPTS: 3,
     downloadDrivePdf: async () => Buffer.from('%PDF-test'), getWorkspaceSkills: async () => ({}),
-    createStepTimer: () => ({ mark() {}, finish() {} }),
+    createStepTimer: () => ({ mark() {}, finish() {},measure:(_step,action)=>action() }),
     errorResponse: error => Response.json({ error: error.message }, { status: 500 }),
     async extractNextProductionPage(buffer, file) {
       const page = file.completedPages?.includes(1) ? 2 : 1;
