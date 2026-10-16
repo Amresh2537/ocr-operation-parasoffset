@@ -21,7 +21,10 @@ test('route saves incomplete rows, resumes one page, keeps earlier pages, and co
     async extractNextProductionPage(buffer, file) {
       const page = file.completedPages?.includes(1) ? 2 : 1;
       return { complete, page, totalPages: 2, completedPages: file.completedPages || [], warnings: complete ? [] : ['some rows remain'],
-        entries: page === 2 ? [] : [{ page: 1, sourceRow: 'Page 1 Section A Row 1', rawText: 'Header: SM102 Day | Section: Job No 961 | Row: 500', processType: 'PRINTING', quantity: 500 }] };
+        entries: page === 2 ? [] : [
+          { page: 1, sourceRow: 'Page 1 Section A Row 1', rawText: 'Header: SM102 Day | Section: Job No 961 | Row: 500', processType: 'PRINTING', quantity: 500 },
+          { page: 1, sourceRow: 'Page 1 Row 2', rawText: 'Header: SM102 Day | Section: Job No 961 | Row: Ram Sewak 9 am to 9 pm', processType: 'PRINTING', jobNumber: 961, quantity: 500 },
+        ] };
     },
   };
   const overrides = new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/ai-settings.js', 'src/lib/auto-extraction.mjs', 'src/lib/extraction-policy.js', 'src/lib/drive.js', 'src/lib/workspace-skills.js', 'src/lib/extractor.js', 'src/lib/http.js', 'src/lib/step-timing.mjs']);
@@ -31,6 +34,8 @@ test('route saves incomplete rows, resumes one page, keeps earlier pages, and co
   assert.equal(response.status, 200, JSON.stringify(await response.json()));
   assert.equal(state.files[0].status, 'PARTIAL');
   assert.equal(state.entries.length, 1);
+  assert.match(state.files[0].warnings.join(' '), /Excluded 1 worker/);
+  assert.equal(state.pdf_extraction_pages[0].result.entries.length, 2, 'Raw checkpoint retains excluded evidence for audit');
   assert.deepEqual(state.files[0].completedPages, []);
   complete = true;
   response = await call();

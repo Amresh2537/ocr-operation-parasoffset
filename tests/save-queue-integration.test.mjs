@@ -1,4 +1,4 @@
-import { rowIssues } from '../src/lib/review-issues.mjs';
+import { rowIssues, warningIssues } from '../src/lib/review-issues.mjs';
 import { mockResolutionInputs } from './helpers/review-resolution-fixtures.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,6 +14,7 @@ const delayMs = slowMock ? { freshCard: 1500, freshOperationAndDuplicates: 2000,
 let db, state, calls, callbacks, scenario, actor;
 const rowId = '507f1f77bcf86cd799439011';
 const operation = { operationKey: 8268, operationName: 'PRINTING', jobCardNumber: 269, jobName: 'Example Book', machineId: 7, machineName: 'CD-6LX', unit: 'sheets', pendingQty: 1000, status: 'Pending' };
+const currentOperation = () => scenario.startsWith('unit-') ? { ...operation, operationName: 'SEWING', unit: scenario === 'unit-changed' ? 'pieces' : 'sheets' } : operation;
 const card = { id: 269, jobCardNumber: 269, date: '2026-06-01', status: 'Open', jobNames: [{ name: 'Example Book' }] };
 const services = {
   database: async () => db, requireErpSession: async () => { if(scenario === 'unauthorized') throw Object.assign(Error('Unauthorized'), { status: 401 }); return { user: { userId: actor, displayName: 'ERP Mock Reviewer' } }; },
@@ -31,10 +32,10 @@ const services = {
       return { code: 201, excerpt: 'Mock completion accepted' };
     }
     if (path.startsWith('/api/job-cards')) { await delay(delayMs.freshCard); return { code: 200, body: [{ ...card, ...(scenario === 'closed' ? { status: 'Closed' } : {}) }] }; }
-    if (path.includes('/operations?')) { await delay(15); return { code: 200, body: [operation] }; }
+    if (path.includes('/operations?')) { await delay(15); return { code: 200, body: [currentOperation()] }; }
     if (path.endsWith('/machines')) { await delay(15); return { code: 200, body: [{ id: 7, name: 'CD-6LX' }] }; }
     await delay(state.entries[0].attemptId ? delayMs.readback : delayMs.freshOperationAndDuplicates);
-    return { code: 200, body: { ...operation, pendingQty: scenario === 'reduced-pending' ? 50 : 1000, completions: scenario === 'no-readback' ? [] : state.completions } };
+    return { code: 200, body: { ...currentOperation(), pendingQty: scenario === 'reduced-pending' ? 50 : 1000, completions: scenario === 'no-readback' ? [] : state.completions } };
   },
 };
 services.pdfErpMasterRequest = path => services.erpRequest('GET', path);
@@ -57,6 +58,73 @@ async function review(changes = {}) {
   while (callbacks.length) await callbacks.shift()();
 }
 const queueRequest = input => enqueue(new Request('http://mock/queue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }));
+
+for (const note of [undefined, '', 'ok']) test(`single save confirmation accepts optional note: ${note ?? 'omitted'}`, async () => {
+  reset(); await review({deferSaveWarnings:true}); scenario='reduced-pending'; calls=[];
+  await queueRequest({ids:[rowId]}); await callbacks.shift()();
+  const entry=state.entries[0];
+  assert.equal(entry.saveQueue.status,'CONFIRMATION_REQUIRED');
+  assert.equal(calls.filter(call=>call.method==='POST').length,0);
+  const problems=[{code:'qty_over_pending'},...warningIssues(entry.pendingSaveWarnings)];
+  const response=await queueRequest({ids:[rowId],warningConfirmationToken:entry.pendingSaveWarningToken,
+    overQuantityOverride:true,resolutionRemark:note,
+    resolutionInputs:problems.map(problem=>({code:problem.code,confirmed:true,override:problem.code==='qty_over_pending',remark:note}))});
+  assert.equal(response.status,202);
+  await callbacks.shift()();
+  assert.equal(entry.status,'SAVED');
+  assert.equal(entry.overQuantity.override,true);
+  const evidence=entry.issueResolutions.find(value=>value.code==='qty_over_pending');
+  assert.equal(evidence.remark,note || '');
+  assert.equal(evidence.reviewer,'reviewer');
+  assert.ok(evidence.confirmed && evidence.at);
+  assert.equal(calls.filter(call=>call.method==='POST').length,1);
+});
+
+test('books vs sheets requires a bound unit confirmation and saves the reviewed count without multiplying sections', async () => {
+  reset('unit-mismatch');
+  const entry=state.entries[0];
+  entry.rawText='Row: Thread=5, Section=12, totalbook=120, totalSection=1440';
+  entry.originalSource={quantity:120,unit:'books'};
+  await review({quantity:120,unit:'books',processType:'THREAD SEWING',deferSaveWarnings:true});
+  assert.equal(entry.status,'MATCHED');
+  assert.equal(entry.quantity,120);
+  assert.equal(entry.unit,'books');
+  assert.equal(entry.erpUnit,'sheets');
+  calls=[];
+  await queueRequest({ids:[rowId],directSave:true}); await callbacks.shift()();
+  assert.equal(entry.saveQueue.status,'CONFIRMATION_REQUIRED');
+  assert.equal(calls.filter(call=>call.method==='POST').length,0);
+  assert.ok(entry.pendingSaveWarnings.some(note=>/PDF unit “books”.*ERP unit “sheets”/.test(note)));
+  const token=entry.pendingSaveWarningToken;
+  // Clicking direct save again cannot silently accept the mismatch.
+  await queueRequest({ids:[rowId],directSave:true}); await callbacks.shift()();
+  assert.equal(entry.saveQueue.status,'CONFIRMATION_REQUIRED');
+  assert.equal(calls.filter(call=>call.method==='POST').length,0);
+  await queueRequest({ids:[rowId],warningConfirmationToken:token,resolutionRemark:'Checked the source and ERP completed quantity in sheets'});
+  await callbacks.shift()();
+  assert.equal(entry.status,'SAVED');
+  assert.equal(entry.payload.completedQty,120);
+  assert.equal(entry.originalSource.unit,'books');
+  assert.equal(entry.unit,'books');
+  assert.equal(entry.saveWarningConfirmationMode,'warning_challenge');
+  assert.ok(entry.issueResolutions.some(value=>value.code.startsWith('erp_warning_')&&value.remark.includes('completed quantity in sheets')));
+  assert.equal(calls.filter(call=>call.method==='POST').length,1);
+});
+
+test('a fresh ERP unit change invalidates the earlier quantity confirmation', async () => {
+  reset('unit-mismatch');
+  await review({quantity:120,unit:'books',processType:'THREAD SEWING',deferSaveWarnings:true});
+  await queueRequest({ids:[rowId],directSave:true}); await callbacks.shift()();
+  const oldToken=state.entries[0].pendingSaveWarningToken;
+  scenario='unit-changed'; calls=[];
+  await queueRequest({ids:[rowId],warningConfirmationToken:oldToken,resolutionRemark:'Checked earlier sheets quantity'});
+  await callbacks.shift()();
+  const entry=state.entries[0];
+  assert.equal(entry.saveQueue.status,'CONFIRMATION_REQUIRED');
+  assert.notEqual(entry.pendingSaveWarningToken,oldToken);
+  assert.ok(entry.pendingSaveWarnings.some(note=>/ERP unit “pieces”/.test(note)));
+  assert.equal(calls.filter(call=>call.method==='POST').length,0);
+});
 for (const [kind, expected] of [['verified','SAVED'], ['timeout','VERIFICATION_REQUIRED'], ['no-readback','VERIFICATION_REQUIRED']]) {
   test(`real approval + queue route + save worker: ${kind}, persisted timings, no browser needed after acceptance`, async () => {
     reset(); await review(); scenario = kind; calls = [];

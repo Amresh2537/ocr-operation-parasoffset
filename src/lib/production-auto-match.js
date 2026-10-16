@@ -2,6 +2,7 @@ import { applyProductionPolicy, laminationSource } from "./production-policy.mjs
 import { normalizeJobText, normalizeJobCard, candidateMatch } from "./job-card-match.mjs";
 import { rankOperationCandidates } from "./operation-matcher.mjs";
 import { rankMachineCandidates } from "./machine-matcher.mjs";
+import { correctedSourceJobNumber } from './source-job-number.mjs';
 
 const compact = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -225,9 +226,15 @@ export function processFromFilename(filename) {
   return PROCESS_PREFIXES.find(([prefix]) => key.startsWith(prefix))?.[1] || null;
 }
 
+export function sourceJobNumber(entry) {
+  return correctedSourceJobNumber(entry) ?? jobNumberFromText(entry?.rawText);
+}
+
 export function jobNumberFromText(value) {
   const text = String(value || "");
-  const match = text.match(/\bJ[O0]B\s*(?:N(?:O|UMBER)?|#)?\s*[-.:/]?\s*(\d{2,7})\b/i)
+  // A physical row's label overrides the section/header inherited above it.
+  const scopes = text.split(/\|\s*(?:Section|Row):/i).reverse();
+  const match = scopes.map(scope => scope.match(/\bJ[O0]B\s*(?:NUMBER|N\.?\s*O\.?|N|#)?[\s.\-:/]*(\d{2,7})\b/i)).find(Boolean)
     // In this register handwriting, "JOB N" is sometimes visually transcribed as "506?".
     || text.match(/\bSECTION\s+[A-Z][^\n]{0,50}\b[5S][O0][B6]\s*\?\s*[-.:/]\s*(\d{2,7})\b/i);
   if (!match) return null;

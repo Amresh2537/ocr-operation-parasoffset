@@ -1,4 +1,4 @@
-import { candidateMatch } from './job-card-match.mjs';
+import { candidateMatch, hasJobNumber, matchesJobNumber } from './job-card-match.mjs';
 import { rankOperationCandidates } from './operation-matcher.mjs';
 import { rankMachineCandidates, normalizeMachine } from './machine-matcher.mjs';
 import { eligibleMachines } from './production-policy.mjs';
@@ -23,7 +23,10 @@ export function groupAiStops(rows) {
 export function validateGroupSuggestions(raw, context, config = groupAiDefaults) {
   const { rows, cards, operations, machines, parties, rules = [] } = context;
   const stops = groupAiStops(rows);
-  if (rows.some(row => !row.jobCardKey && !row.autoReadiness?.suggestedJobCardKey && cards.filter(card => card.jobCardNumber === Number(row.jobNumber)).length > 1)) stops.push('Ambiguous JC financial year requires reviewer choice');
+  if (rows.some(row => !row.jobCardKey && cards.filter(card => matchesJobNumber(card, row)).length > 1)) stops.push('Ambiguous JC financial year requires reviewer choice');
+  const numberRows = rows.filter(hasJobNumber);
+  const eligibleCard = card => numberRows.every(row => matchesJobNumber(card, row));
+  if (numberRows.length && !cards.some(eligibleCard)) stops.push('PDF Job No. not found in ERP candidates — verify the source number; do not substitute a name match');
   const currentCardKey = rows[0]?.jobCardKey || rows[0]?.autoReadiness?.suggestedJobCardKey;
   const currentNumber = Number(rows[0]?.jobCardNumber || rows[0]?.autoReadiness?.suggestedJobCardNumber || rows[0]?.jobNumber);
   const currentCards = cards.filter(card => currentCardKey ? card.cardKey === currentCardKey : card.jobCardNumber === currentNumber);
@@ -48,7 +51,7 @@ export function validateGroupSuggestions(raw, context, config = groupAiDefaults)
   const evidence = (item, origin = 'AI') => ({ confidence: Number.isInteger(item?.confidence) && item.confidence >= 0 && item.confidence <= 100 ? item.confidence : 0, reason: String(item?.reason || 'Reviewer must check source evidence').slice(0, 300), label: origin === 'AI' ? 'AI suggested' : 'Trusted learned rule', origin });
   const output = { jobCards: [], operation: null, machine: null, party: null, rejection: null, summary: null, autoSelection: {}, hardStops: stops };
   const canAuto = (item, checked, rule) => !stops.length && checked && (Boolean(rule) || item.confidence >= config.threshold);
-  const proposedCards = [...(raw.jobCards || [])].sort((left, right) => Number(right.confidence) - Number(left.confidence)).slice(0, 3);
+  const proposedCards = [...(raw.jobCards || [])].filter(item => cards.some(card => card.cardKey === item.cardKey && eligibleCard(card))).sort((left, right) => Number(right.confidence) - Number(left.confidence)).slice(0, 3);
   for (const suggestion of proposedCards) {
     const card = cards.find(card => card.cardKey === suggestion.cardKey && !card.closed);
     if (!card || output.jobCards.some(item => item.cardKey === card.cardKey)) continue;
@@ -61,7 +64,7 @@ export function validateGroupSuggestions(raw, context, config = groupAiDefaults)
   }
   const selectedCard = cards.find(card => card.cardKey === (output.autoSelection.jobCardKey || rows[0]?.jobCardKey || rows[0]?.autoReadiness?.suggestedJobCardKey));
   const op = raw.operation && operations.find(op => op.operationId === Number(raw.operation.operationId) && op.cardKey === raw.operation.cardKey);
-  if (op && cards.some(card => card.cardKey === op.cardKey && !card.closed)) {
+  if (op && cards.some(card => card.cardKey === op.cardKey && !card.closed && eligibleCard(card))) {
     const scoped = operations.filter(item => item.cardKey === op.cardKey && !/closed|completed|cancelled/i.test(item.status || ''));
     const rule = trusted.find(rule => rule.type === 'operation_alias' && normalizeRuleText(rule.erp_target) === normalizeRuleText(op.operationName));
     const ranks = rows.map(row => rankOperationCandidates(scoped, { ...row, ...scopedMatchingSkills(row, rule ? [rule] : []) }));

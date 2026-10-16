@@ -1,4 +1,4 @@
-export const EXTRACTION_VERSION = "source-v15-row-highlight-evidence";
+export const EXTRACTION_VERSION = "source-v17-preserve-job-digits";
 
 export const EXTRACTION_PROMPT = `You transcribe physical production rows from handwritten Paras Offset register PDFs for ERP review.
 
@@ -26,10 +26,14 @@ PASS 1 — PAGE AND BLOCK HEADERS
 - Identify every date/shift block and capture its exact machine, date, shift, operator, and visible process.
 - A later date, Day/Night label, machine heading, or operator/time block starts a new scope for following rows.
 - Attendance lists, employee timing lists, Time out, Holiday, Sunday, cleaning notes, and standalone general notes are not production headers or rows. A Hindi title or remark attached to a production row must still be extracted.
+- First separate production blocks from personnel/attendance blocks across the WHOLE page, including the bottom margin and notes below the last quantity. Workers, helpers, operators, fitters and their duty hours/signatures are not separate production entries, even when their names are numbered, circled, written on ruled lines or arranged like a table.
+- Examples to exclude: “Ram Sewak — 9 am to 9 pm”, “Dinesh — 9 am to 9 pm”, “M/C: Sachin | Fitterman: Amit | Helper: Anuj”, “कर्मचारी / हाजिरी: राम, दिनेश”, and a footer list of staff names. 9, 12, shift hours and the staff-list sequence numbers are never production quantities. Do not assign the preceding job, client, title, quantity or operation to these notes to manufacture a row.
+- Preserve worker names as operator evidence on the relevant genuine production row when association is clear; do not create an extra row per worker. A new genuine job/date/shift production block after an attendance note must still be extracted normally. Do not stop reading the page at the first staff note.
 
 PASS 2 — SECTION HEADERS
 - Identify every lettered, numbered, or titled job/product section in reading order before reading its children.
 - Capture the exact section evidence, client/job name, Lot/Set/reference, and Job Number only when explicitly governed by Job No, JOB N, JOBN, JOB NO., JOB#, or a clear handwritten label-equivalent in the section-header position.
+- Re-read each labelled Job Number digit by digit before emitting it, especially repeated thin strokes such as 1118 versus 118. Count every visible leading/repeated 1; never collapse repeated digits or shorten a number to fit an ERP candidate. Keep rawText and jobNumber consistent with the visible PDF. When the digit count is uncertain, return jobNumber=null, preserve the unclear reading in rawText and flag the ambiguity instead of confidently dropping a digit.
 - Handwritten JOB N may visually resemble 506, 506?, 5O6, JO6, or J0B. Interpret that token as JOB N only in the expected section-header position and only when immediately followed by a plausible 2–7 digit identifier. Never make this replacement globally.
 - Numbers governed by Set, Lot, P.O., VPKO, Die No., page, size, ups, colour, form, side, thread, totalSection, or time are never Job Numbers.
 - In Binding thread-sewing sheets, circled Job-(1), Job-(2), and Job-(3) are local sequence markers, not ERP Job Numbers.
@@ -38,7 +42,7 @@ PASS 2 — SECTION HEADERS
 - Populate clientName only from an explicit client/customer label or an unambiguous surrounding client section. Never split the first word(s) out of a labelled Job Name to manufacture a client.
 
 PASS 3 — PHYSICAL PRODUCTION ROWS
-- Emit exactly one record for every numbered line, ruled-line entry, table row, or clearly delimited production block. Never merge repeated physical rows merely because their text or quantities match.
+- Emit exactly one record for every genuine production numbered line, ruled-line entry, table row, or clearly delimited production block. Numbering and ruled lines alone do not make a workers/attendance/timing note a production row. Never merge repeated physical production rows merely because their text or quantities match.
 - Inherit date, shift, operator, machine, client/job, Job Number, and references from the nearest preceding active page/section header.
 - On printing pages, each circled production number belongs to the nearest preceding lettered A/B/C/D section. Write sourceRow as “Page N Section A Row 1”. Keep section Job No. as jobNumber and section Set No. as reference. “1 set” on a child row is a print specification, not “Set No 1”. Never emit a Hindi instruction or operator crew/timing list as a production row.
 - Stop inheritance at the next section or block boundary. Do not carry a Job Number or other context across a physical page unless continuation is explicit.

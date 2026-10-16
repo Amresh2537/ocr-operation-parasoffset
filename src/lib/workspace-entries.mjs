@@ -1,7 +1,12 @@
 // Keep large history transfers off a single Mongo cursor/connection. Six
 // bounded reads leave pool capacity for queue polling and production saves.
 export async function loadWorkspaceEntries(collection, projection, { concurrency = 6 } = {}) {
-  const identities = await collection.find({}, { projection: { _id: 1 } }).sort({ createdAt: -1, _id: -1 }).toArray();
+  // Sort only lightweight metadata in memory. A server-side createdAt sort
+  // without a supporting index can buffer the full historical row documents
+  // (including old ERP inventories) and exceed Mongo's 32 MB sort limit.
+  const identities = await collection.find({}, { projection: { _id: 1, createdAt: 1 } }).toArray();
+  const time = row => new Date(row.createdAt || 0).getTime() || 0;
+  identities.sort((left, right) => time(right) - time(left) || String(right._id).localeCompare(String(left._id)));
   if (!identities.length) return [];
   const size = Math.ceil(identities.length / concurrency);
   const batches = [];

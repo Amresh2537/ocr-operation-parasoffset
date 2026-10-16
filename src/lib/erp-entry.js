@@ -16,6 +16,7 @@ import { rankMachineCandidates } from "./machine-matcher.mjs";
 import { uniqueJobCards, selectCardVersion, validateCardIdentity, candidateMatch, cardConflictMessage, scopeCardOperations, operationAvailability } from "./job-card-match.mjs";
 import { productionDateNeedsConfirmation } from "./production-date.mjs";
 import { partyWarning } from "./production-reference.mjs";
+import { quantityUnitWarning } from "./quantity-unit.mjs";
 
 export async function liveSelection(source, selectedCard, prefetchedResults) {
   if (!validId(source.jobCardNumber)) throw new Error("Select a valid ERP Job Card.");
@@ -75,6 +76,8 @@ export async function assessCanonicalEntry(source, { manualMachineCorrection = f
       if (errors.length) throw new Error(errors.join('; '));
       if (detail.jobName && detail.jobName !== source.erpJobName) throw saveError('master_state_changed', 'ERP job name changed since approval. Re-review this row.');
       const warnings = [...cached.warnings.filter(note => !/exceeds ERP pending quantity|^Qty [\d.]+, (?:ERP )?pending|ERP pending quantity is unavailable/.test(note)), ...extractedQuantityWarning(canonical)];
+      const unitWarning = quantityUnitWarning(canonical, operation);
+      if (unitWarning) warnings.push(unitWarning);
       const excess = pendingQuantityBlock(canonical.quantity, detail.pendingQty);
       if (excess) warnings.push(excess.reason);
       if (detail.pendingQty == null || !Number.isFinite(Number(detail.pendingQty))) warnings.push('ERP pending quantity is unavailable. Verify the quantity before continuing.');

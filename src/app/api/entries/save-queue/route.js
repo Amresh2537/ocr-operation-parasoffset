@@ -16,8 +16,8 @@ const schema = z.object({
   action: z.enum(['enqueue', 'resume']).default('enqueue'),
   ids: z.array(z.string().refine(id => ObjectId.isValid(id))).max(200).default([]),
   warningConfirmationToken: z.string().max(128).optional(),
-  resolutionInputs: z.array(z.object({ code: z.string().max(2000), remark: z.string().trim().min(8).max(1000), confirmed: z.boolean(), override: z.boolean().optional(), action: z.string().max(40).optional() })).max(100).default([]),
-  resolutionRemark: z.string().trim().min(8).max(1000).optional(),
+  resolutionInputs: z.array(z.object({ code: z.string().max(2000), remark: z.string().trim().max(1000).default(''), confirmed: z.boolean(), override: z.boolean().optional(), action: z.string().max(40).optional() })).max(100).default([]),
+  resolutionRemark: z.string().trim().max(1000).optional(),
   overQuantityOverride: z.boolean().default(false),
 });
 async function queueForSession() {

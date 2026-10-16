@@ -8,6 +8,7 @@ import { rankMachineCandidates, machineMismatchMessage } from "./machine-matcher
 import { operationMismatchMessage, rankOperationCandidates } from "./operation-matcher.mjs";
 import { rowLocationKey } from "./row-identity.mjs";
 import { referenceWarning } from "./production-reference.mjs";
+import { quantityUnitWarning } from "./quantity-unit.mjs";
 
 export function validId(value) {
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -22,15 +23,6 @@ export function cardField(card, names) {
 }
 
 const normalized = (value) => String(value ?? "").trim().toLowerCase();
-const compact = (value) => normalized(value).replace(/[^a-z0-9]/g, "");
-
-function unitKey(value) {
-  const key = compact(value);
-  if (["sheet", "sheets"].includes(key)) return "sheet";
-  if (["piece", "pieces", "pc", "pcs"].includes(key)) return "piece";
-  if (["book", "books"].includes(key)) return "book";
-  return key;
-}
 
 export function mapCandidates(operations, machines) {
   return {
@@ -64,7 +56,6 @@ export function validateMatch(source, operation, machine, skills = {}, machines 
   if (!operation) errors.push("Select a current ERP operation");
   if (!machine) errors.push("Select a current actual machine");
   if (operation && !operation.unit) errors.push("Selected ERP operation has no quantity unit");
-  if (source.unit && operation?.unit && unitKey(source.unit) !== unitKey(operation.unit)) errors.push("PDF quantity unit does not match the ERP operation unit");
   if (source.sourceMachineName && machine) {
     const resolved = rankMachineCandidates(machines, matchingMachineName(source), skills);
     if ((!resolved.autoSelected || Number(resolved.autoSelected.id) !== Number(machine.id))
@@ -82,6 +73,8 @@ export function validateMatch(source, operation, machine, skills = {}, machines 
 export function matchWarnings(source, operation, operations = [], skills = {}) {
   if (!operation) return [];
   const warnings = [];
+  const unitWarning = quantityUnitWarning(source, operation);
+  if (unitWarning) warnings.push(unitWarning);
   if (!source.processType) warnings.push("PDF process is missing. Check the source page before approving this ERP operation.");
   else {
     const result = rankOperationCandidates(operations.length ? operations : [operation], {

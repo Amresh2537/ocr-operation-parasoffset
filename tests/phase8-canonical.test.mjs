@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeJobCard } from '../src/lib/job-card-match.mjs';
+import { createPrevalidation } from '../src/lib/save-prevalidation.mjs';
 
 // Execute the real server validation with GET-only in-memory ERP dependencies.
 // No environment credentials, network, database or ERP mutations are used.
@@ -23,6 +24,7 @@ globalThis.__phase8Services = {
   erpRequest: async (method,path) => {
     assert.equal(method,'GET');
     calls.push({method,path});
+    if(path.startsWith('/api/job-cards')) return {code:200,body:cards};
     return {code:200,body:{completions}};
   },
 };
@@ -35,6 +37,24 @@ server = server.replace(/import \{ matchingSkills \} from "\.\/learned-rules-sto
 const api = await import(`data:text/javascript;base64,${Buffer.from(localImports(server)).toString('base64')}`);
 const fixture=JSON.parse(readFileSync(new URL('../fixtures/phase8-job-cards.json',import.meta.url))).cards;
 const B={jobNumber:397,jobCardNumber:397,jobName:'Pinwheel Book I Can Colour Princess',processType:'LAMINATION',selectedOperationId:8268,actualMachineId:7,quantity:850,unit:'sheets',workDate:'2026-09-28',createdAt:'2026-10-02'};
+
+test('canonical review and cached save preserve sewing books and warn about the fresh ERP unit', async () => {
+  cards=[{ id:1139, jobCardNumber:1139, date:'2026-06-01', title:'Fresh from the word (Margdarshan)' }];
+  operations=[{ operationKey:18529, operationName:'SEWING', machineName:'CD-6LX', unit:'sheets', pendingQty:101000, status:'Pending' }];
+  const source={ ...B, jobNumber:1139, jobCardNumber:1139, jobName:cards[0].title, processType:'THREAD SEWING', selectedOperationId:18529, quantity:120, unit:'books', sourceMachineName:'CD-6LX', rawText:'Row: Thread=5, Section=12, totalbook=120, totalSection=1440' };
+  const result=await api.assessCanonicalEntry(source, {confirmJobNumberMatch:true});
+  assert.equal(result.canonical.quantity,120);
+  assert.equal(result.canonical.unit,'books');
+  assert.equal(result.canonical.erpUnit,'sheets');
+  assert.ok(result.warnings.some(note=>/PDF unit “books”.*ERP unit “sheets”/.test(note)));
+  const approved={ ...result.canonical, reviewed:true, jobNumberMatchReview:{sourceJobNumber:1139,jobCardNumber:1139,jobCardKey:result.selectedCard.cardKey,confirmedBy:'reviewer',confirmedAt:new Date()} };
+  // Simulate prevalidation made before unit warnings were introduced.
+  approved.savePrevalidation=createPrevalidation(approved,result.selectedCard,[],'reviewer');
+  const cached=await api.assessCanonicalEntry(approved, {operationDetail:Promise.resolve({code:200,body:{...operations[0],jobCardNumber:1139}})});
+  assert.equal(cached.prevalidationUsed,true);
+  assert.ok(cached.warnings.some(note=>/120 sheets/.test(note)));
+  assert.equal(cached.canonical.quantity,120);
+});
 
 test('FIX 2: real final verifier accepts JC identity without separate jobNumber, including name fallback', async () => {
   cards=fixture;

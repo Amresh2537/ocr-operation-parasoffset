@@ -17,7 +17,7 @@ import { assessCanonicalEntry, verifySelectedCard } from "@/lib/erp-entry";
 import { semanticKey } from "@/lib/erp-mapping";
 import { requireErpSession } from "@/lib/erp";
 import { headerShift } from "@/lib/machine-matcher.mjs";
-import { jobNumberFromText } from "@/lib/production-auto-match";
+import { sourceJobNumber } from "@/lib/production-auto-match";
 import { rowIdentity } from "@/lib/row-identity.mjs";
 import { createStepTimer } from "@/lib/step-timing.mjs";
 import { confirmReviewerCorrections } from "@/lib/learned-rules-store";
@@ -72,7 +72,7 @@ export async function POST(request, { params }) {
     if (!entry) throw new Error("Extracted entry not found.");
     if (["QUEUED", "RUNNING"].includes(entry.saveQueue?.status) || entry.attemptId || ["SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
     const { deferSaveWarnings, resolutions, reviewNote, warningAccepted, jobNumberMatchConfirmed, conflictResolutionNote, ...editable } = input;
-    const visibleJobNumber = jobNumberFromText(entry.rawText);
+    const visibleJobNumber = sourceJobNumber(entry);
     if (visibleJobNumber && Number(editable.jobNumber) !== visibleJobNumber) throw new Error(`PDF row says Job No. ${visibleJobNumber}, but selected PDF Job No. is ${editable.jobNumber || "missing"}. Correct the row before matching ERP.`);
     // Only schema-approved review fields belong in the canonical ERP payload.
     // Spreading the stored entry here also copied workflow fields such as

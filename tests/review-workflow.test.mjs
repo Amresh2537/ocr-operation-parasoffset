@@ -15,6 +15,15 @@ const db = { collection: () => ({ find: q => ({ toArray: async () => rows.filter
 const { POST } = await applicationModule('src/app/api/entries/[id]/review/route.js', { database: async () => db, requireErpSession: async () => ({ user: { userId: 'reviewer' } }), assessCanonicalEntry: async source => ({ canonical: { ...source, operationName: 'PRINTING' }, selectedCard: { jobCardNumber: source.jobCardNumber, jobName: source.jobName, names: [source.jobName], references: [] }, warnings }), confirmReviewerCorrections: (...args) => learning(...args), after: callback => learningCallbacks.push(callback), errorResponse: error => Response.json({ error: error.message }, { status: 400 }) }, new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/erp-entry.js', 'src/lib/learned-rules-store.js', 'src/lib/http.js', 'next/server']));
 const payload = { ...Object.fromEntries(['clientName', 'jobNameSearch', 'reference', 'sourceMachineName', 'shift', 'colour', 'printSpec', 'unit', 'side', 'operator'].map(key => [key, null])), jobNumber: 1, jobCardNumber: 1, jobName: 'Book', processType: 'PRINTING', workDate: base.workDate, quantity: 100, selectedOperationId: 12, actualMachineId: 7, remarks: 'Source checked', reviewNote: 'Source checked carefully' };
 const call = body => { const input = { ...payload, ...body }; input.resolutions = mockResolutionInputs(rowIssues({ ...rows[0], ...input }, { card: { jobCardNumber: input.jobCardNumber, jobName: input.jobName, names: [input.jobName], references: [] }, warnings: body.warningAccepted ? [...warnings, ...(rows[0].uncertainties || []).map(value => `JSON uncertainty: ${value}`)] : [] })); return POST(new Request('http://mock/review', { method: 'POST', body: JSON.stringify(input) }), { params: Promise.resolve({ id }) }); };
+test('review accepts an audited source digit correction but rejects an unaudited raw-text mismatch', async () => {
+ rows = [{ ...base, jobNumber: 1118, localJobNumber: 1118, rawText: 'Header: CD-102-4 | Section: Job No - 118 | Row: 100' }]; warnings = [];
+ const response = await call({ jobNumber: 1118, jobCardNumber: 1118, jobNumberMatchConfirmed: true });
+ assert.equal(response.status, 200, JSON.stringify(await response.json()));
+ rows = [{ ...base, rawText: 'Header: CD-102-4 | Section: Job No - 118 | Row: 100' }];
+ const rejected = await call({ jobNumber: 1118, jobCardNumber: 1118 });
+ assert.equal(rejected.status, 400);
+ assert.match((await rejected.json()).error, /PDF row says Job No\. 118/);
+});
 for (const [name, changes, blocked] of [['same date', {}, true], ['different shift', { shift: 'Night' }, false], ['different date', { workDate: '2026-09-01' }, false], ['different machine', { actualMachineId: 99 }, true], ['different quantity', { quantity: 101 }, false]]) {
  test(`review duplicate: ${name}`, async () => {
   rows = [{ ...base }, { ...base, _id: new ObjectId(), status: 'SAVED', completionId: 77, savedBy: 'earlier-reviewer', ...changes }]; warnings = [];

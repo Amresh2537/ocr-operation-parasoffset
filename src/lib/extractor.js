@@ -6,6 +6,7 @@ import { EXTRACTION_PROMPT } from "./prompt";
 import { extractionInstructions } from "./workspace-skills";
 import { loadServerPdfJs } from "./server-pdf.mjs";
 import { nextExtractionPage, recoverExtractionRows } from './extraction-progress.mjs';
+import { productionOnlyExtraction } from './production-row-filter.mjs';
 
 export async function extractNextProductionPage(buffer, file, skills, aiContext = {}, reextract = false) {
   const pdfjs = await loadServerPdfJs();
@@ -75,5 +76,5 @@ export async function extractProductionPdf(buffer, filename, skills, aiContext =
     content: [{ type: "input_file", filename: filename || "production-register.pdf",
       file_data: `data:application/pdf;base64,${buffer.toString("base64")}` }],
   });
-  return parsed;
+  return productionOnlyExtraction(parsed);
 }

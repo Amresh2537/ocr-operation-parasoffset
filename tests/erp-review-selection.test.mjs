@@ -1,8 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectReviewCard, reviewSelectionIssue } from '../src/lib/erp-review-selection.mjs';
+import { selectReviewCard, reviewSelectionIssue, suggestedReviewCardNumber } from '../src/lib/erp-review-selection.mjs';
 import { approvedSaveRows } from '../src/lib/save-eligibility.mjs';
 const card = { cardKey: 'jc60', jobCardNumber: 60 };
+test('a group recommendation stays visible without becoming a confirmed selection', () => {
+ const draft = selectReviewCard({ previousJobCardNumber: 1204, jobNumber: null }, null);
+ assert.equal(suggestedReviewCardNumber(draft), '1204');
+ assert.equal(draft.jobCardNumber, '');
+ assert.equal(reviewSelectionIssue(draft, { requireExplicit: true }).code, 'job_card_missing');
+ assert.equal(suggestedReviewCardNumber({ ...draft, jobNumber: 1259, previousJobCardNumber: 1269 }), '');
+ assert.equal(suggestedReviewCardNumber(selectReviewCard(draft, card)), '');
+});
 test('explicit selection resolves JC validation; suggestion alone does not', () => {
  const suggestion = selectReviewCard({}, card, false);
  assert.equal(reviewSelectionIssue(suggestion, { requireExplicit: true }).code, 'job_card_missing');

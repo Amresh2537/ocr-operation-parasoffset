@@ -44,6 +44,14 @@ test("verified job and quantity override an AI box on the next handwritten row",
   assert.deepEqual(location, { y:532, height:38, method:'text match' });
   assert.equal(locatePdfRow([], { sourceRow:'Page 4 Row 5', shift:'Night' }, 1000), null);
 });
+test('review can show an estimated rectangle while verified-only lookup rejects unverified coordinates', () => {
+  const entry={jobNumber:1259,quantity:1586,rowTopFraction:.66,rowBottomFraction:.79};
+  assert.deepEqual(locatePdfRow([],entry,1000),{y:660,height:130,method:'extracted position'});
+  const options={requireVerified:true};
+  assert.equal(locatePdfRow([],entry,1000,options),null);
+  assert.equal(locatePdfRow([{text:'Job no 1269 Set 155 1588',y:700}],entry,1000,options),null);
+  assert.deepEqual(locatePdfRow([{text:'Job no 1259 Set 154 1586',y:600},{text:'Job no 1269 Set 155 1588',y:700}],entry,1000,options),{y:582,height:38,method:'text match'});
+});
 
 test("manual row bounds scale with the page and reject invalid saved values", () => {
   assert.deepEqual(correctedPdfRow({ top:.51, bottom:.57 }, 1000), { y:510, height:(.57-.51)*1000, method:'manually corrected' });

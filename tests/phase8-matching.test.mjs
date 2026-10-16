@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { discoverJobCards, normalizeJobCard, rankJobCandidates, validateCardIdentity, operationAvailability, selectCardVersion, scopeCardOperations, tokenJobScore } from '../src/lib/job-card-match.mjs';
 import { suggestedProductionDate } from '../src/lib/production-date.mjs';
 import { rankMachineCandidates, suggestProductionMachine } from '../src/lib/machine-matcher.mjs';
-import { rankJobCardsByName } from '../src/lib/production-auto-match.js';
+import { rankJobCardsByName, jobNumberFromText } from '../src/lib/production-auto-match.js';
 
 const rawCards = JSON.parse(readFileSync(new URL('../fixtures/phase8-job-cards.json', import.meta.url))).cards;
 const jc397 = rawCards.find(c => c.jobCardNumber === 397);
@@ -75,8 +75,58 @@ test('FIX 2/4: absent separate jobNumber is valid; block requires both identity 
   const result=rankJobCandidates([card,normalizeJobCard(jc814)],B);
   assert.equal(result.autoSelected,false);
   assert.equal(result.needsReview,true);
-  assert.equal(result.suggested.jobCardNumber,814);
+  assert.equal(result.suggested.jobCardNumber,397);
   assert.equal(result.cards.find(c=>c.jobCardNumber===397).nameConflict,true);
+});
+test('written Job No wins over stronger names, status and planned operations', () => {
+  const exact = normalizeJobCard({ id:110, jobCardNumber:110, title:'Unclear handwritten title', status:'closed', operationMachineLoads:[{operationName:'PRINTING'}] });
+  const similar = normalizeJobCard({ id:999, jobCardNumber:999, title:'Copper', status:'Open', operationMachineLoads:[{operationName:'LAMINATION'}] });
+  const result = rankJobCandidates([similar, exact], { jobNumber:110, jobName:'Copper', processType:'LAMINATION' });
+  assert.equal(result.suggested.jobCardNumber,110);
+  assert.equal(result.cards[0].jobCardNumber,110);
+  assert.equal(result.needsReview,true);
+  assert.equal(result.autoSelected,false);
+  const missing = rankJobCandidates([similar], { jobNumber:110, jobName:'Copper' });
+  assert.equal(missing.suggested,null);
+  assert.equal(missing.autoSelected,false);
+  assert.equal(missing.cards[0].jobCardNumber,999, 'Name alternatives remain visible for manual review');
+  assert.equal(rankJobCandidates([exact], {jobNumber:'00110'}).suggested.jobCardNumber,110);
+});
+test('previous listing candidate remains visible after a fresh search without changing its ranking authority', async () => {
+  const prior={id:1075,jobCardNumber:1075,title:'Om Board Book',clientName:'Other Publisher',status:'Closed'};
+  const fresh={id:158,jobCardNumber:158,title:'Om Board Book',clientName:'Penguine',status:'Open'};
+  const paths=[];
+  const result=await discoverJobCards({jobName:'Om Board Book',clientName:'Penguine',previousJobCardNumber:1075},async path=>{
+    paths.push(path);
+    return {code:200,body:path==='/api/job-cards'?[fresh,prior]:[fresh]};
+  });
+  assert.ok(paths.some(path=>path.includes('search=1075')));
+  assert.ok(paths.includes('/api/job-cards'),'Verify the previous card even after a strong name hit');
+  assert.equal(result.cards[0].jobCardNumber,1075);
+  assert.equal(result.cards[0].previousSuggestion,true);
+  assert.equal(result.cards[0].nameConflict,true);
+  assert.equal(result.suggested.jobCardNumber,158,'Prior suggestion does not override fresh evidence');
+  const numbered=rankJobCandidates([prior,fresh].map(normalizeJobCard),{jobNumber:158,jobName:'Om Board Book',previousJobCardNumber:1075});
+  assert.equal(numbered.cards[0].jobCardNumber,158);
+  assert.equal(numbered.suggested.jobCardNumber,158);
+});
+test('a strong name search hit cannot suppress inventory verification of a written number', async () => {
+  const wrong = { id:999, jobCardNumber:999, title:'Copper' };
+  const exact = { id:110, jobCardNumber:110, title:'Different spelling' };
+  let inventory = false;
+  const result = await discoverJobCards({jobNumber:110, jobName:'Copper'}, async path => {
+    if (path === '/api/job-cards') { inventory = true; return {code:200, body:[wrong,exact]}; }
+    return {code:200, body:[wrong]};
+  });
+  assert.equal(inventory,true);
+  assert.equal(result.suggested.jobCardNumber,110);
+});
+test('row Job No punctuation is read independently of inherited section numbers', () => {
+  for (const label of ['Job no:-110', 'Job N.O. :- 110', 'Job No. - 110', 'JOBN-110', 'Job Number:110', 'Job-110']) {
+    assert.equal(jobNumberFromText(`Header: Night Shift | Section: Job-1026 | Row: ${label} Copper | Qty 2600`),110,label);
+  }
+  assert.equal(jobNumberFromText('Header: Night | Section: Job No. 1026 | Row: Set 2 Copper Qty 2600'),1026);
+  for (const text of ['Set 2 Copper Qty 2600', 'Job Name: Copper 110', 'Job-(2) Copper', 'P.O. 110 Size 14/31']) assert.equal(jobNumberFromText(text),null,text);
 });
 test('FIX 3: same number across FY survives and requires a version for operation scoping', () => {
   const cards=[normalizeJobCard({id:1,jobCardNumber:397,date:'2025-06-01',title:'Pinwheel Princess',operationMachineLoads:[{loadId:'old'}]}),normalizeJobCard({id:2,jobCardNumber:397,date:'2026-06-01',title:'Pinwheel Princess',operationMachineLoads:[{loadId:'new'}]})];

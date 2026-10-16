@@ -49,7 +49,8 @@ test('A/B real readiness route retains machine, conflict alternatives and operat
   const b=updates.find(item=>item.filter._id==='B').update.$set.autoReadiness;
   assert.equal(b.state,'operation_not_in_erp');
   assert.equal(b.jobCardState,'needs_review');
-  assert.equal(b.suggestedJobCardNumber,814);
+  assert.equal(b.suggestedJobCardNumber,397);
+  assert.equal(b.matchedBy,'job-number');
   assert.equal(b.suggestedOperationId,null);
   assert.ok(b.candidates.some(card=>card.jobCardNumber===397&&card.nameConflict));
   assert.ok(b.candidates.some(card=>card.jobCardNumber===814));

@@ -1,6 +1,7 @@
 import { sourceOperationMissing } from './source-operation.mjs';
 import { sourceWarnings } from './source-warnings.mjs';
 import { productionDateNeedsConfirmation } from './production-date.mjs';
+import { nonProductionRowReason } from './production-row-filter.mjs';
 
 // Report all source holds separately. Completeness and confidence are different
 // facts; a complete supplied JSON document can still contain uncertain rows.
@@ -9,6 +10,7 @@ export function automaticSourceIssues(row) {
   if (row.status !== 'PENDING_REVIEW') return [{ code: 'source_review_required', reason: 'Only pending documents can be matched automatically.', action: 'Review the current document status.' }];
   const issues = [];
   const add = (code, reason, action) => issues.push({ code, reason, action });
+  if (nonProductionRowReason(row)) add('non_production_note', 'This source line describes worker attendance or duty timing, not a production entry.', 'Check the PDF and reject this personnel note; do not save it as production.');
   if (row.liveReReviewAt || row.trialCompletionId) add('trial_review_required', 'Historical trial documents require individual live review.', 'Review this historical trial document for live ERP.');
   if (row.documentComplete === false) add('extraction_incomplete', 'Source extraction is marked incomplete; existing rows are preserved.', 'Open Documents and check the named source and its page coverage. Resume unfinished OCR pages when available; supplied JSON requires source verification.');
   const confidence = Number(row.extractionConfidence);

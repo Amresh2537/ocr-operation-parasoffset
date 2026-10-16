@@ -68,6 +68,12 @@ export function normalizeJobCard(card) {
 export function uniqueJobCards(rawCards) {
   return [...new Map(rawCards.map(card=>{const normalized=normalizeJobCard(card); return [normalized.cardKey,normalized];})).values()].filter(card=>Number.isSafeInteger(card.jobCardNumber)&&card.jobCardNumber>0);
 }
+export function hasJobNumber(source) {
+  return Number.isSafeInteger(Number(source?.jobNumber)) && Number(source.jobNumber) > 0;
+}
+export function matchesJobNumber(card, source) {
+  return hasJobNumber(source) && [card?.jobCardNumber, card?.jobNumber].some(number => Number(number) === Number(source.jobNumber));
+}
 export function candidateMatch(card, source) {
   const sourceName = source.jobNameSearch || source.jobName || '';
   const nameScore = Math.max(0,...card.names.map(name=>tokenJobScore(sourceName,name)),tokenJobScore(sourceName,card.description));
@@ -77,7 +83,7 @@ export function candidateMatch(card, source) {
   // Local set/lot numbers repeat across unrelated jobs and are not identity evidence.
   const sourceReference = source.reference || sourceName;
   const referenceScore = distinctiveReference(sourceReference) ? Math.max(0,...card.references.map(ref=>tokenJobScore(sourceReference,ref))) : 0;
-  const idMatch = Boolean(source.jobNumber && [card.jobCardNumber,card.jobNumber].map(String).includes(String(source.jobNumber)));
+  const idMatch = matchesJobNumber(card, source);
   const nameConflict = Boolean(sourceName && card.names.length && Math.max(nameScore, combinedScore) < .3) || Boolean(source.clientName && card.clientName && clientScore < .25);
   const textScore = Math.min(1, Math.max(nameScore,combinedScore,referenceScore, sourceName ? 0 : clientScore) + (clientScore >= .8 && sourceName ? .03 : 0));
   // A contradictory client/title cannot become a strong match through a reference.
@@ -99,15 +105,22 @@ export function plannedOperation(card, source) {
   return rankOperationCandidates(loads.map((load,i)=>({operationId:i+1,operationName:load.operationName || '',machineName:load.machineName || ''})),source).confidence === 'high';
 }
 export function rankJobCandidates(cards,source) {
-  const ranked = cards.map(card=>({...card,...candidateMatch(card,source),operationAvailable:plannedOperation(card,source)}))
-    .filter(card=>card.idMatch || card.score >= .2)
-    .sort((a,b)=> Number(a.closed)-Number(b.closed) || Number(a.nameConflict)-Number(b.nameConflict) || Number(b.operationAvailable===true)-Number(a.operationAvailable===true) || (b.score+Number(b.idMatch)*.15)-(a.score+Number(a.idMatch)*.15));
-  const best = ranked[0], runner = ranked[1];
+  const ranked = cards.map(card=>({...card,...candidateMatch(card,source),operationAvailable:plannedOperation(card,source),
+    previousSuggestion: Number(source.previousJobCardNumber) === card.jobCardNumber && (!source.previousJobCardKey || source.previousJobCardKey === card.cardKey)}))
+    .filter(card=>card.idMatch || card.score >= .2 || card.previousSuggestion)
+    .sort((a,b)=> Number(b.idMatch)-Number(a.idMatch) || Number(a.closed)-Number(b.closed) || Number(a.nameConflict)-Number(b.nameConflict) || Number(b.operationAvailable===true)-Number(a.operationAvailable===true) || b.score-a.score);
+  // A written Job No. is identity evidence. Name-only alternatives remain
+  // available for manual review, but cannot replace it as the recommendation.
+  const eligible = hasJobNumber(source) ? ranked.filter(card => card.idMatch) : ranked.filter(card => card.score >= .2);
+  const best = eligible[0], runner = eligible[1];
   const autoSelected = Boolean(best && !best.nameConflict && !best.closed && best.operationAvailable !== false && (best.score >= .8 || (best.idMatch && !best.names.length)) && (!runner || best.score-runner.score >= .08));
+  // Keep the listing's earlier recommendation visible for comparison, without
+  // letting that cached number override fresh ranking or a written Job No.
+  ranked.sort((a,b) => Number(b.idMatch)-Number(a.idMatch) || Number(b.previousSuggestion)-Number(a.previousSuggestion));
   return {cards:ranked, suggested:best || null, autoSelected, needsReview:!autoSelected};
 }
 export function jobSearchTerms(source) {
-  const terms = [source.jobNumber ? String(source.jobNumber) : '',source.jobNameSearch,source.jobName,source.clientName,source.reference];
+  const terms = [source.jobNumber ? String(source.jobNumber) : '',source.previousJobCardNumber ? String(source.previousJobCardNumber) : '',source.jobNameSearch,source.jobName,source.clientName,source.reference];
   for (const text of [source.jobNameSearch,source.jobName,source.reference]) {
     const normalized = normalizeJobText(text);
     const originalTokens = String(text || '').split(/[^\p{L}\p{N}]+/gu).filter(token => token.length > 1 && !noise.has(normalizeJobText(token)));
@@ -124,7 +137,7 @@ export async function discoverJobCards(source, request) {
   let cards = uniqueJobCards(responses.flatMap(result=>result.body));
   // Some ERP search endpoints do not index nested titles / PO / item references.
   // Index the unfiltered inventory locally when search misses a strong name match.
-  if (!cards.some(card=>{ const match = candidateMatch(card,source); return !card.closed && !match.nameConflict && match.score>=.75; })) {
+  if ((hasJobNumber(source) && !cards.some(card => matchesJobNumber(card, source))) || (source.previousJobCardNumber && !cards.some(card => card.jobCardNumber === Number(source.previousJobCardNumber) && (!source.previousJobCardKey || source.previousJobCardKey === card.cardKey))) || !cards.some(card=>{ const match = candidateMatch(card,source); return !card.closed && !match.nameConflict && match.score>=.75; })) {
     const inventory = await request('/api/job-cards');
     if (inventory.code!==200 || !Array.isArray(inventory.body)) throw Object.assign(new Error(`ERP candidate inventory could not be verified (HTTP ${inventory.code}). Try manual search.`), { reasonCode: 'erp_lookup_failed', httpCode: inventory.code });
     cards = uniqueJobCards([...cards.map(card=>card.raw),...inventory.body]);

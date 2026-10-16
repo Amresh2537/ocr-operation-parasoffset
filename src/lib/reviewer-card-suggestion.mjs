@@ -1,12 +1,13 @@
+import { hasJobNumber, matchesJobNumber } from './job-card-match.mjs';
+
 export function reviewerCardSuggestion(body, source = {}) {
-  const cards = body.cards || [];
-  const existing = cards.find(card => source.jobCardKey && card.cardKey === source.jobCardKey);
-  if (existing && !existing.closed && existing.operationAvailable !== false) return existing;
-  const suggested = cards.find(card => card.cardKey === body.suggestedJobCardKey);
-  if (!suggested || suggested.closed || suggested.nameConflict || suggested.operationAvailable === false) return null;
-  if (body.autoSelected) return suggested;
-  const confidence = Number(body.jobNameMatchScore) || 0;
-  if (body.matchMethod?.startsWith('ai')) return confidence >= 75 ? suggested : null;
-  const runner = cards.find(card => card.cardKey !== suggested.cardKey && !card.closed && !card.nameConflict && card.operationAvailable !== false);
-  return confidence >= 60 && (!runner || (Number(suggested.score) - Number(runner.score)) >= .08) ? suggested : null;
+  const cards = (body.cards || []).filter(card => card.cardKey && !card.closed && !card.nameConflict
+    && card.operationAvailable !== false && (!hasJobNumber(source) || matchesJobNumber(card, source)));
+  // Keep a selection the reviewer has already made. Otherwise prefill the
+  // highest percentage, even when the next candidate has a similar score.
+  const existing = source.jobCardSelectionConfirmed && cards.find(card => card.cardKey === source.jobCardKey);
+  if (existing) return existing;
+  const score = card => card.score != null && Number.isFinite(Number(card.score)) ? Number(card.score)
+    : card.cardKey === body.suggestedJobCardKey ? (Number(body.jobNameMatchScore) || 0) / 100 : 0;
+  return [...cards].sort((left, right) => score(right) - score(left))[0] || null;
 }

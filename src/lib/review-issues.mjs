@@ -13,6 +13,7 @@ export function resolutionSnapshot(row) {
 export function issue(code, title, reason, severity = 'BLOCK', extra = {}) {
   return { code, title, reason, severity, ...extra };
 }
+export const saveWarningIssue = problem => problem.code === 'qty_over_pending' || problem.code.startsWith('erp_warning_');
 export function warningIssues(warnings = []) {
   return [...new Set(warnings)].map(reason => {
     let hash = 2166136261;
@@ -44,7 +45,7 @@ export function rowIssues(row, { card, pendingQty, warnings = [], now = Date.now
   return [...result, ...warningIssues(warnings)];
 }
 export function resolutionInputValid(problem, input, row) {
-  if (!input?.confirmed || String(input.remark || '').trim().length < 8) return false;
+  if (!input?.confirmed || (!saveWarningIssue(problem) && String(input.remark || '').trim().length < 8)) return false;
   switch (problem.code) {
     case 'duplicate': case 'needs_verify': return false;
     case 'job_no_missing': return Boolean((input.action === 'enter_job_no' && Number(row.jobNumber) > 0) || (input.action === 'confirm_by_name' && row.jobName?.trim() && Number(row.jobCardNumber) > 0));
@@ -63,7 +64,7 @@ export function stampResolutions(problems, inputs, row, actor, at = new Date()) 
   return problems.filter(problem => problem.severity !== 'INFO' || inputs.some(value => value.code === problem.code)).map(problem => {
     const input = inputs.find(value => value.code === problem.code);
     if (!resolutionInputValid(problem, input, row)) throw Object.assign(new Error(problem.reason), { reasonCode: problem.code, issues: problems });
-    return { code: problem.code, title: problem.title, remark: input.remark.trim(), action: input.action || 'confirm', override: input.override === true, confirmed: true, reviewer: String(actor.id), reviewerName: actor.name || 'Unknown user (unverified)', at, snapshot: resolutionSnapshot(row), confirmedValues: Object.fromEntries(selectionFields.map(key => [key, row[key] ?? null])), ...(problem.pendingQty != null ? { pendingQty: problem.pendingQty } : {}) };
+    return { code: problem.code, title: problem.title, remark: String(input.remark || '').trim(), action: input.action || 'confirm', override: input.override === true, confirmed: true, reviewer: String(actor.id), reviewerName: actor.name || 'Unknown user (unverified)', at, snapshot: resolutionSnapshot(row), confirmedValues: Object.fromEntries(selectionFields.map(key => [key, row[key] ?? null])), ...(problem.pendingQty != null ? { pendingQty: problem.pendingQty } : {}) };
   });
 }
 export function resolutionValid(problem, resolution, row, now = Date.now()) {

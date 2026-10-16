@@ -88,7 +88,7 @@ export async function POST() {
         candidates = readinessCandidateSummaries(searchResult.cards);
         jobCardState = searchResult.needsReview ? "needs_review" : "suggested";
         const card = searchResult.suggested;
-        if (!card) throw new Error("No ERP candidate matched the PDF name, client or reference. Check the original PDF and search manually.");
+        if (!card) throw new Error(inferredJobNumber ? `PDF Job No. ${inferredJobNumber} was not found in ERP. Verify the source number before choosing a name match manually.` : "No ERP candidate matched the PDF name, client or reference. Check the original PDF and search manually.");
         for (const conflict of searchResult.cards.filter(item => item.idMatch && item.nameConflict)) remarks.push(cardConflictMessage(entry, conflict));
         if (!searchResult.autoSelected) remarks.push("Job Card suggestion needs_review: confirm the original PDF, ERP name/client and FY before matching.");
         if (card.closed) remarks.push(`JC ${card.jobCardNumber} (${card.financialYear}) is closed.`);

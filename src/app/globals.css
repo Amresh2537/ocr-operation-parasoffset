@@ -459,16 +459,24 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .pane-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .pane-heading h3 { margin:0; }
 .source-link { display:inline-block; color:var(--green); font-size:12px; font-weight:700; }
+.pdf-row-reference { display:flex; align-items:center; gap:12px; margin:0 0 12px; padding:12px; border:1px solid #aac7d5; border-radius:9px; background:#eef6fb; }
+.pdf-row-number { flex:0 0 auto; padding:10px 12px; border-radius:7px; color:#fff; background:#195b76; font-size:22px; font-weight:850; line-height:1.15; white-space:nowrap; }
+.pdf-row-details { display:grid; gap:5px; min-width:0; }
+.pdf-row-context { color:#34576a; font-size:11px; font-weight:750; }
+.pdf-row-identifiers { display:flex; flex-wrap:wrap; gap:6px 16px; color:#445d6a; font-size:12px; }
+.pdf-row-identifiers b { color:#172f3d; font-size:15px; }
+.pdf-row-name { color:#4b6471; font-size:11px; overflow-wrap:anywhere; }
+.pdf-row-reference.compact { padding:8px 10px; border-color:#e8d8aa; background:#fff8e7; }
+.pdf-row-reference.compact .pdf-row-number { padding:6px 9px; color:#694b0d; background:#f5dfa4; font-size:17px; }
+.pdf-preview-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; color:#4b6471; font-size:11px; }
+.pdf-preview-toolbar > span { flex:1; }
+.pdf-preview-toolbar button { min-width:30px; min-height:30px; padding:4px 8px; border:1px solid #c6d4dc; border-radius:6px; color:#254d62; background:#fff; font-weight:750; }
+.pdf-preview-toolbar button:focus-visible { outline:2px solid #195b76; outline-offset:2px; }
+.pdf-preview-toolbar button:disabled { cursor:default; }
+.pdf-preview-toolbar output { min-width:36px; text-align:center; font-variant-numeric:tabular-nums; }
 .pdf-page-viewer { position:relative; width:100%; height:680px; border:1px solid #cad8d0; border-radius:8px; background:#edf1ee; overflow:auto; -webkit-overflow-scrolling:touch; }
 .pdf-page-viewer canvas { display:block; max-width:none; margin:0 auto; background:#fff; }
 .pdf-page-surface { position:relative; margin:0 auto; }
-.pdf-highlight-controls { position:sticky; top:0; z-index:2; padding:8px; background:#f5f7f3; border-bottom:1px solid #cad8d0; font-size:12px; }
-.pdf-highlight-controls p { margin:0 0 6px; }
-.pdf-highlight-controls label { display:flex; align-items:center; gap:8px; margin:6px 0; }
-.pdf-highlight-controls input { flex:1; min-width:0; }
-.pdf-row-highlight { position:absolute; left:0; right:0; z-index:1; border:2px solid #e8841b; background:rgba(255, 183, 77, .19); pointer-events:none; }
-.pdf-row-highlight.approximate { border-style:dashed; background:rgba(255, 183, 77, .12); }
-.pdf-row-highlight span { position:absolute; left:4px; top:-23px; padding:2px 6px; border-radius:4px; color:#693d00; background:#fff4df; font-size:11px; white-space:nowrap; }
 .pdf-viewer-message { position:absolute; z-index:1; inset:0; display:grid; place-content:center; gap:12px; padding:20px; color:var(--muted); background:#edf1ee; text-align:center; font-size:12px; }
 .pdf-viewer-message.error { color:#8e3529; }
 .page-hint { margin:9px 2px 0; color:var(--muted); font-size:10px; line-height:1.45; }
@@ -482,6 +490,19 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .field-help { display:block; margin-top:6px; color:var(--muted); font-size:9px; font-weight:500; line-height:1.4; }
 .search-feedback { padding:7px 8px; border-radius:6px; background:#f4f6f4; }
 .search-feedback.found { color:#28634e; background:#eaf4ed; }
+.erp-card-field { margin-top:15px; }
+.erp-card-field > label { display:block; margin-bottom:5px; color:#51655c; font-size:11px; font-weight:700; }
+.erp-card-combobox { position:relative; }
+.erp-card-combobox-control { display:flex; min-width:0; border:1px solid var(--line); border-radius:9px; background:#fff; }
+.erp-card-combobox-control:focus-within { border-color:#479782; box-shadow:0 0 0 3px #47978220; }
+.erp-card-combobox-control input { flex:1; min-width:0; padding:12px; border:0; outline:0; border-radius:9px; color:var(--ink); background:transparent; font:inherit; font-size:12px; text-overflow:ellipsis; }
+.erp-card-combobox-control button { flex:0 0 36px; border:0; border-radius:0 9px 9px 0; color:#345869; background:transparent; cursor:pointer; }
+.erp-card-combobox-popup { position:absolute; z-index:10; top:calc(100% + 4px); left:0; right:0; border:1px solid var(--line); border-radius:9px; background:white; box-shadow:0 8px 22px #17372b24; overflow:hidden; }
+.erp-card-combobox-popup [role="listbox"] { max-height:250px; overflow:auto; }
+.erp-card-combobox-popup [role="option"] { padding:11px 12px; border-bottom:1px solid #edf1ef; color:#304652; font-size:12px; line-height:1.5; cursor:pointer; overflow-wrap:anywhere; }
+.erp-card-combobox-popup [role="option"]:hover,.erp-card-combobox-popup [role="option"].active { background:#e4f1f5; }
+.erp-card-combobox-popup [aria-selected="true"] { font-weight:700; background:#eaf4ed; }
+.erp-card-combobox-hint,.erp-card-combobox-empty { padding:9px 12px; color:var(--muted); background:#f7faf8; font-size:11px; line-height:1.5; }
 .completion-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:15px; }
 .completion-grid label { color:#51655c; font-size:11px; font-weight:700; }
 .completion-grid .input { margin-top:5px; font-weight:400; }

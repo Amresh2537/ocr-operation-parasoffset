@@ -61,7 +61,7 @@ export async function GET(request) {
       // A supplied multi-process register set can contain 150+ physical rows.
       // Return the complete review batch so readiness progress and filters are accurate.
       includeEntries ? loadWorkspaceEntries(db.collection("entries"), productionEntryProjection)
-        : db.collection("entries").find({}, { projection: completionProjection }).sort({ createdAt: -1 }).toArray(),
+        : db.collection("entries").find({}, { projection: completionProjection }).toArray(),
       filesPromise.then(files => {
         const counts = new Map();
         for (const file of files) counts.set(file.status, (counts.get(file.status) || 0) + 1);

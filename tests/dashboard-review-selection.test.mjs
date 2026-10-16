@@ -38,32 +38,74 @@ function harness(pathname = '/pdf/by-group') {
  return { state, effects, render() { active = context; index = 0; refIndex = 0; effects.length = 0; return Dashboard({ session: { admin: false } }); } };
 }
 const button = (h, label) => nodes(h.render()).find(node => node.type === 'button' && text(node) === label);
-async function open(h) {
- globalThis.fetch = async url => Response.json(url.startsWith('/api/erp/job-cards?') ? { cards, suggestedJobCardKey: 'jc60', jobNameMatchScore: 95, autoSelected: true } : url === '/api/erp/machines' ? { machines: [{ id: 7, name: 'FOLDING' }] } : { card: cards[url.includes('/61/') ? 1 : 0], operations: [{ operationId: url.includes('/61/') ? 4000 : 3183, operationName: 'FOLDING', pendingQty: 100 }], machines: [{ id: 7, name: 'FOLDING' }] });
+
+test('highest percentage is selected on opening, loads its options and never saves automatically', async () => {
+ const h = harness();
+ const top = { cardKey:'jc352', jobCardNumber:352, jobName:'My First Library', score:.65 };
+ const lower = { cardKey:'jc1035', jobCardNumber:1035, jobName:'My First Book', score:.58 };
+ const requests=[];
+ globalThis.fetch = async (url, options) => {
+  requests.push({url,method:options?.method || 'GET'});
+  if(url.startsWith('/api/erp/job-cards?')) return Response.json({cards:[lower,top],suggestedJobCardKey:lower.cardKey,suggestedJobCardNumber:1035,jobNameMatchScore:58,autoSelected:false});
+  if(url.includes('/352/options')) return Response.json({card:top,operations:[{operationId:3520,operationName:'FOLDING',machineId:7}],machines:[{id:7,name:'FOLDING'}]});
+  return Response.json({machines:[{id:7,name:'FOLDING'}]});
+ };
+ nodes(h.render()).find(node=>node.type==='ErpGroups').props.onReview({...row,jobNumber:null,jobName:'My First Library'});
+ await flush(); await flush();
+ const tree=h.render();
+ assert.equal(nodes(tree).find(node=>node.type==='ErpJobCardSelect').props.value,top.cardKey);
+ assert.ok(nodes(tree).some(node=>node.type==='option' && node.props.value===3520));
+ assert.ok(text(tree).includes('JC 352 selected by default · 65% text match'));
+ assert.ok(!text(tree).includes('recommends JC 1035'));
+ assert.ok(requests.some(request=>request.url.includes('/352/options')));
+ assert.ok(requests.every(request=>request.method==='GET'));
+ assert.ok(!requests.some(request=>/\/review|\/save/.test(request.url)));
+});
+
+async function open(h, sourceRow = row, operationOverrides = {}) {
+ globalThis.fetch = async url => Response.json(url.startsWith('/api/erp/job-cards?') ? { cards, suggestedJobCardKey: 'jc60', jobNameMatchScore: 95, autoSelected: true } : url === '/api/erp/machines' ? { machines: [{ id: 7, name: 'FOLDING' }] } : { card: cards[url.includes('/61/') ? 1 : 0], operations: [{ operationId: url.includes('/61/') ? 4000 : 3183, operationName: 'FOLDING', pendingQty: 100, ...operationOverrides }], machines: [{ id: 7, name: 'FOLDING' }] });
  const groups = nodes(h.render()).find(node => node.type === 'ErpGroups');
- groups.props.onReview(row); await flush(); await flush();
+ groups.props.onReview(sourceRow); await flush(); await flush();
 }
-for (const way of ['card', 'dropdown']) test(`${way} selection clears missing-JC error and shares the dropdown state`, async () => {
- const h = harness(); await open(h);
- await button(h, 'Confirm ERP mapping').props.onClick();
- assert.ok(nodes(h.render()).some(node => node.props?.role === 'alert' && text(node).includes('Select an ERP Job Card')));
- const jcDropdown = () => nodes(h.render()).find(node => node.type === 'select' && nodes(node).some(child => child.type === 'option' && child.props.value === 'jc60'));
- assert.equal(jcDropdown().props.value, '');
- if (way === 'card') nodes(h.render()).find(node => node.type === 'button' && text(node).includes('JC 60') && text(node).includes('Suggested — confirm')).props.onClick();
- else jcDropdown().props.onChange({ target: { value: 'jc60' } });
- assert.equal(jcDropdown().props.value, 'jc60');
- assert.equal(nodes(h.render()).filter(node => node.props?.role === 'alert').length, 0);
+
+test('unit mismatch is visible beside the ERP quantity and editing the count preserves PDF units', async () => {
+ const h = harness();
+ await open(h, { ...row, quantity: 120, unit: 'books', processType: 'THREAD SEWING', rawText: 'Row: totalbook=120, totalSection=1440' }, { operationName: 'SEWING', unit: 'sheets' });
+ nodes(h.render()).find(node => node.type === 'ErpJobCardSelect').props.onChange({ target: { value: 'jc60' } });
  await flush();
- assert.ok(nodes(h.render()).some(node => node.type === 'button' && text(node).includes('JC 60') && text(node).includes('Selected')));
+ nodes(h.render()).find(node => node.type === 'select' && nodes(node).some(child => child.type === 'option' && child.props.value === 3183)).props.onChange({ target: { value: '3183' } });
+ const notice = () => nodes(h.render()).find(node => node.type === 'p' && node.props.role === 'status' && text(node).includes('PDF unit'));
+ assert.match(text(notice()), /PDF unit “books”.*ERP unit “sheets”/);
+ assert.match(text(notice()), /120 sheets/);
+ const quantityInput = () => nodes(nodes(h.render()).find(node => node.type === 'label' && text(node).startsWith('Completed Qty (sheets)'))).find(node => node.type === 'input');
+ const unitInput = () => nodes(nodes(h.render()).find(node => node.type === 'label' && text(node).startsWith('PDF unit'))).find(node => node.type === 'input');
+ assert.equal(quantityInput().props.value, 120);
+ assert.equal(unitInput().props.value, 'books');
+ quantityInput().props.onChange({ target: { value: '1440' } });
+ assert.match(text(notice()), /1440 sheets/);
+ assert.equal(unitInput().props.value, 'books');
+});
+for (const way of ['card', 'dropdown']) test(`${way} can change the default Job Card selection`, async () => {
+ const h = harness(); await open(h);
+ const jcDropdown = () => nodes(h.render()).find(node => node.type === 'ErpJobCardSelect');
+ assert.equal(jcDropdown().props.value, 'jc60');
+ assert.ok(!nodes(jcDropdown()).some(node => node.type === 'option' && node.props.value === '__suggested__'));
+ assert.ok(nodes(h.render()).some(node => node.type === 'option' && node.props.value === 3183));
+ if (way === 'card') nodes(h.render()).find(node => node.type === 'button' && text(node).includes('JC 61')).props.onClick();
+ else jcDropdown().props.onChange({ target: { value: 'jc61' } });
+ assert.equal(jcDropdown().props.value, 'jc61');
+ await flush();
+ assert.ok(nodes(h.render()).some(node => node.type === 'button' && text(node).includes('JC 61') && text(node).includes('Selected')));
+ assert.ok(nodes(h.render()).some(node => node.type === 'option' && node.props.value === 4000));
 });
 test('changing JC clears old operation immediately and ignores a late old-card response', async () => {
  const h = harness(); await open(h);
  let resolveOld;
  globalThis.fetch = url => url.includes('/60/') ? new Promise(resolve => { resolveOld = resolve; }) : Promise.resolve(Response.json({ card: cards[1], operations: [{ operationId: 4000, operationName: 'UNRELATED' }], machines: [] }));
- const dropdown = () => nodes(h.render()).find(node => node.type === 'select' && nodes(node).some(child => child.props?.value === 'jc60'));
+ const dropdown = () => nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => child.props?.value === 'jc60'));
  dropdown().props.onChange({ target: { value: 'jc60' } });
  dropdown().props.onChange({ target: { value: 'jc61' } });
- assert.equal(nodes(h.render()).find(node => node.type === 'select' && nodes(node).some(child => text(child) === 'Select exact operation')).props.value, '');
+ assert.equal(nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => text(child) === 'Select exact operation')).props.value, '');
  await flush();
  resolveOld(Response.json({ card: cards[0], operations: [{ operationId: 3183, operationName: 'FOLDING' }], machines: [{ id: 7, name: 'FOLDING' }] }));
  await flush();
@@ -72,15 +114,198 @@ test('changing JC clears old operation immediately and ignores a late old-card r
  await button(h, 'Confirm ERP mapping').props.onClick();
  assert.ok(nodes(h.render()).some(node => node.props?.role === 'alert' && text(node) === 'Select ERP operation.'));
 });
+test('opening an unreviewed row clears historical name-based mapping before lookup finishes', async () => {
+ const h=harness();h.render();
+ h.state[0]={...h.state[0],configured:{erpLoggedIn:true}};
+ let finishSearch;
+ globalThis.fetch=async url=>url.includes('/machines')?Response.json({machines:[]}):new Promise(resolve=>{finishSearch=resolve;});
+ nodes(h.render()).find(node=>node.type==='ErpGroups').props.onReview({...row,jobNumber:1259,jobCardNumber:1269,jobCardKey:'old1269',selectedOperationId:18587,autoReadiness:{version:13,matchedBy:'job-name',suggestedJobCardNumber:1269}});
+ const chips=nodes(h.render()).find(node=>node.props?.['aria-label']==='Mapping checks');
+ assert.ok(text(chips).includes('Job Card: missing'));
+ assert.ok(text(chips).includes('Operation: missing'));
+ assert.ok(!text(chips).includes('1269'));
+ await flush();
+ finishSearch(Response.json({cards:[],suggestedJobCardKey:null}));
+ await flush();
+});
+test('review keeps JC 1075 visible and searches the source party instead of silently applying a learned alias', async () => {
+ const h=harness();let search;
+ const previous={...cards[0],cardKey:'jc1075',jobCardNumber:1075,jobName:'Om Book Board Book 4 kind',previousSuggestion:true,score:.5};
+ globalThis.fetch=async url=>{
+  if(url.startsWith('/api/erp/job-cards?')){
+   search=new URL(url,'http://mock').searchParams;
+   return Response.json({cards:[previous],suggestedJobCardKey:previous.cardKey,suggestedJobCardNumber:1075,jobNameMatchScore:50,autoSelected:false});
+  }
+  if(url.includes('/1075/options')) return Response.json({card:previous,operations:[{operationId:10750,operationName:'FOLDING'}],machines:[{id:7,name:'FOLDING'}]});
+  return Response.json({machines:[]});
+ };
+ nodes(h.render()).find(node=>node.type==='ErpGroups').props.onReview({...row,jobNumber:null,clientName:'Penguine',jobName:'Om Book Board Book 4 kind',jobNameSearch:'Om Book Board Book 4 kind',autoReadiness:{suggestedJobCardNumber:1075,suggestedJobCardKey:'jc1075'},learnedRuleSuggestions:{partyName:'ACADEMIC (INDIA) PUBLISHERS'}});
+ await flush();await flush();
+ assert.equal(search.get('clientName'),'Penguine');
+ assert.equal(search.get('previousJobCardNumber'),'1075');
+ assert.equal(search.get('previousJobCardKey'),'jc1075');
+ const tree=h.render();
+ assert.ok(text(tree).includes('Previously suggested: JC 1075'));
+ assert.ok(nodes(tree).some(node=>node.type==='button'&&text(node).includes('JC 1075')));
+ assert.ok(nodes(tree).some(node=>node.type==='option'&&node.props.value==='jc1075'));
+ const chips=nodes(tree).find(node=>node.props?.['aria-label']==='Mapping checks');
+ assert.ok(text(chips).includes('Job Card: 1075'));
+ assert.ok(!text(chips).includes('suggested, confirm'));
+ assert.equal(nodes(tree).find(node => node.type === 'ErpJobCardSelect').props.value, 'jc1075');
+ const previousButton=nodes(tree).find(node=>node.type==='button'&&text(node).includes('JC 1075'));
+ previousButton.props.onClick();
+ assert.equal(nodes(h.render()).find(node=>(node.type==='select'||node.type==='ErpJobCardSelect')&&nodes(node).some(child=>child.props?.value==='jc1075')).props.value,'jc1075');
+ await flush();
+ assert.ok(nodes(h.render()).some(node=>node.type==='option'&&node.props.value===10750));
+});
+test('top group match becomes selected after fresh lookup even when its runner-up is close', async () => {
+ const h = harness(); h.render();
+ h.state[0] = { ...h.state[0], configured: { erpLoggedIn: true } };
+ const candidate = { cardKey: '1204:2026-27', jobCardNumber: 1204, jobName: 'Snacktime Red Patta', score: .75, previousSuggestion: true };
+ const calls = []; let finishSearch;
+ globalThis.fetch = async url => {
+  calls.push(url);
+  if (url.startsWith('/api/erp/job-cards?')) return new Promise(resolve => { finishSearch = resolve; });
+  if (url.includes('/1204/options')) return Response.json({ card: candidate, operations: [], machines: [] });
+  return Response.json({ machines: [] });
+ };
+ nodes(h.render()).find(node => node.type === 'ErpGroups').props.onReview({ ...row, jobNumber: null, jobName: 'Snacktime Red Patta', autoReadiness: { suggestedJobCardNumber: 1204, suggestedJobCardKey: candidate.cardKey } });
+ const dropdown = () => nodes(h.render()).find(node => node.type === 'ErpJobCardSelect');
+ assert.equal(dropdown().props.value, '__suggested__');
+ assert.ok(text(dropdown()).includes('JC 1204 · Suggested'));
+ assert.ok(text(nodes(h.render()).find(node => node.props?.['aria-label'] === 'Mapping checks')).includes('Job Card: 1204 · suggested, confirm'));
+ await button(h, 'Confirm ERP mapping').props.onClick();
+ assert.ok(nodes(h.render()).some(node => node.props?.role === 'alert' && text(node).includes('Select an ERP Job Card')));
+ await flush();
+ finishSearch(Response.json({ cards: [candidate, { ...candidate, cardKey: '1205:2026-27', jobCardNumber: 1205, score: .74 }], suggestedJobCardKey: candidate.cardKey, jobNameMatchScore: 75, autoSelected: false }));
+ await flush(); await flush();
+ assert.equal(dropdown().props.value, candidate.cardKey);
+ assert.ok(calls.some(url => url.includes('/1204/options')));
+ dropdown().props.onChange({ target: { value: candidate.cardKey } });
+ await flush();
+ const confirmed = nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => child.props?.value === candidate.cardKey));
+ assert.equal(confirmed.props.value, candidate.cardKey);
+ assert.ok(!nodes(h.render()).some(node => node.type === 'option' && node.props.value === '__suggested__'));
+ assert.ok(!calls.some(url => /\/review|\/save/.test(url)), 'Displaying and selecting a suggestion never saves the row');
+});
+test('editing PDF Job No invalidates the mapping and ignores a late old operation response', async () => {
+ const h=harness();await open(h);
+ let resolveOptions;
+ globalThis.fetch=()=>new Promise(resolve=>{resolveOptions=resolve;});
+ nodes(h.render()).find(node=>(node.type==='select'||node.type==='ErpJobCardSelect')&&nodes(node).some(child=>child.props?.value==='jc60')).props.onChange({target:{value:'jc60'}});
+ await flush();
+ const label=nodes(h.render()).find(node=>node.type==='label'&&text(node).startsWith('PDF Job No.'));
+ nodes(label).find(node=>node.type==='input').props.onChange({target:{value:'1259'}});
+ resolveOptions(Response.json({card:cards[0],operations:[{operationId:3183,operationName:'FOLDING'}],machines:[]}));
+ await flush();
+ const chips=nodes(h.render()).find(node=>node.props?.['aria-label']==='Mapping checks');
+ assert.ok(text(chips).includes('Job Card: missing'));
+ assert.ok(text(chips).includes('Operation: missing'));
+ assert.ok(!nodes(h.render()).some(node=>node.type==='option'&&Number(node.props.value)===3183));
+ assert.ok(text(h.render()).includes('Source changed. Find Job Card again'));
+});
+test('reopening a corrected 1118 row searches 1118 without reverting to the original OCR 118', async () => {
+ const h = harness(); await open(h);
+ const searches = [];
+ globalThis.fetch = async url => {
+  if (url.startsWith('/api/erp/job-cards?')) searches.push(new URL(url, 'http://mock').searchParams.get('search'));
+  return Response.json(url.includes('/machines') ? { machines: [] } : { cards: [] });
+ };
+ nodes(h.render()).find(node => node.type === 'ErpGroups').props.onReview({ ...row, jobNumber: 1118, localJobNumber: 1118,
+  jobName: 'Lacoppera Primer Bottle Box', rawText: 'Header: CD-102-4 | Section: Lacoppera Job No - 118 | Row: 2650 x 4 Colour' });
+ const label = nodes(h.render()).find(node => node.type === 'label' && text(node).startsWith('PDF Job No.'));
+ assert.equal(Number(nodes(label).find(node => node.type === 'input').props.value), 1118);
+ await flush(); await flush();
+ assert.deepEqual(searches, ['1118']);
+});
+test('typed ERP search preserves the default card until the reviewer selects a different result', async () => {
+ const h = harness(); await open(h);
+ const searched = { ...cards[1], cardKey: 'jc1205', jobCardNumber: 1205, jobName: 'Innovative Sig 6', financialYear: '2026-27' };
+ const requests = [];
+ globalThis.fetch = async (url, options) => {
+  requests.push({ url, method: options?.method || 'GET' });
+  if (url.startsWith('/api/erp/job-cards?')) return Response.json({ cards: [searched], total: 1 });
+  return Response.json({ card: searched, operations: [{ operationId: 12050, operationName: 'FOLDING' }], machines: [{ id: 7, name: 'FOLDING' }] });
+ };
+ const combo = () => nodes(h.render()).find(node => node.type === 'ErpJobCardSelect');
+ assert.ok(!nodes(h.render()).some(node => node.type === 'input' && node.props.id === 'review-erp-card-search'));
+ combo().props.onQueryChange('1205');
+ await combo().props.onSearch('1205');
+ const dropdown = () => nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => child.props?.value === searched.cardKey));
+ assert.equal(dropdown().props.value, 'jc60');
+ const query = new URL(requests[0].url, 'http://mock').searchParams;
+ assert.equal(query.get('search'), '1205'); assert.equal(query.get('manual'), '1'); assert.equal(query.get('jobNumber'), '60');
+ const pdfLabel = nodes(h.render()).find(node => node.type === 'label' && text(node).startsWith('PDF Job No.'));
+ assert.equal(Number(nodes(pdfLabel).find(node => node.type === 'input').props.value), 60);
+ assert.ok(text(h.render()).includes('1 ERP Job Cards found'));
+ assert.ok(!requests.some(request => request.url.includes('/options')));
+ dropdown().props.onChange({ target: { value: searched.cardKey } }); await flush();
+ assert.equal(dropdown().props.value, searched.cardKey);
+ assert.ok(requests.some(request => request.url.includes('/1205/options')));
+ assert.ok(requests.every(request => request.method === 'GET'));
+});
+
+test('ERP manual search keeps an existing confirmed selection until another card is chosen', async () => {
+ const h = harness(); await open(h);
+ nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => child.props?.value === 'jc60')).props.onChange({ target: { value: 'jc60' } }); await flush();
+ const combo = () => nodes(h.render()).find(node => node.type === 'ErpJobCardSelect');
+ combo().props.onQueryChange('Other');
+ globalThis.fetch = async () => Response.json({ cards: [cards[1]], total: 1 });
+ await combo().props.onSearch('Other');
+ const dropdown = nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => child.props?.value === 'jc61'));
+ assert.equal(dropdown.props.value, 'jc60');
+ assert.ok(nodes(dropdown).some(child => child.props?.value === 'jc60'));
+});
+
+test('a manual search response cannot replace another row and its query resets when that row opens', async () => {
+ const h = harness(); await open(h);
+ const combo = () => nodes(h.render()).find(node => node.type === 'ErpJobCardSelect');
+ combo().props.onQueryChange('1205');
+ let finishSearch;
+ globalThis.fetch = async url => url.includes('manual=1') ? new Promise(resolve => { finishSearch = resolve; })
+  : Response.json(url.includes('/machines') ? { machines: [] } : { cards: [] });
+ const pending = combo().props.onSearch('1205'); await flush();
+ nodes(h.render()).find(node => node.type === 'ErpGroups').props.onReview({ ...row, id: 'next', jobNumber: 77 });
+ await flush();
+ finishSearch(Response.json({ cards: [{ ...cards[0], cardKey: 'stale-search', jobCardNumber: 1205 }], total: 1 }));
+ await pending;
+ assert.ok(!nodes(h.render()).some(node => node.type === 'option' && node.props.value === 'stale-search'));
+ assert.equal(combo().props.query, '');
+ assert.equal(combo().key, 'next');
+});
+test('failed row loading shows a retryable error instead of an empty workspace, and retry restores rows', async () => {
+ const originalWindow=globalThis.window;
+ globalThis.window={location:{search:'',pathname:'/pdf/erp-mapping'},history:{replaceState(){}}};
+ let fail=true;
+ globalThis.fetch=async url=>url.includes('entries=none')
+  ?Response.json({configured:{erpLoggedIn:true},files:[{id:'pdf',name:'source.pdf'}],entries:[],stats:{}})
+  :fail?Response.json({error:'Workspace query failed'},{status:500})
+  :Response.json({configured:{erpLoggedIn:true},files:[],entries:[row],skills:{},stats:{}});
+ try{
+  const h=harness('/pdf/erp-mapping');h.render();
+  assert.ok(text(h.render()).includes('Loading extracted rows'));
+  assert.ok(!text(h.render()).includes('No extracted rows'));
+  const cleanup=h.effects.find(effect=>effect.deps?.length===1&&effect.deps[0]==='/api/imports').callback();
+  await flush();await flush();
+  const failed=h.render();
+  assert.ok(nodes(failed).some(node=>node.props?.role==='alert'&&text(node).includes('Stored rows are preserved')));
+  assert.ok(!text(failed).includes('No extracted rows'));
+  fail=false;
+  await button(h,'Retry loading data').props.onClick();
+  assert.ok(!text(h.render()).includes('Production data could not be loaded'));
+  assert.ok(text(h.render()).includes('Smart Scholars'));
+  cleanup();
+ }finally{globalThis.window=originalWindow;}
+});
 
 
 test('selected JC with no machine reports the machine field in one alert', async () => {
  const h = harness(); await open(h);
- nodes(h.render()).find(node => node.type === 'select' && nodes(node).some(child => child.props?.value === 'jc60')).props.onChange({ target: { value: 'jc60' } });
+ nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => child.props?.value === 'jc60')).props.onChange({ target: { value: 'jc60' } });
  await flush();
- const operation = nodes(h.render()).find(node => node.type === 'select' && nodes(node).some(child => child.props?.value === 3183));
+ const operation = nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => child.props?.value === 3183));
  operation.props.onChange({ target: { value: '3183' } });
- const machine = nodes(h.render()).find(node => node.type === 'select' && nodes(node).some(child => text(child) === 'Select machine used'));
+ const machine = nodes(h.render()).find(node => (node.type === 'select' || node.type === 'ErpJobCardSelect') && nodes(node).some(child => text(child) === 'Select machine used'));
  machine.props.onChange({ target: { value: '' } });
  await button(h, 'Confirm ERP mapping').props.onClick();
  const alerts = nodes(h.render()).filter(node => node.props?.role === 'alert');

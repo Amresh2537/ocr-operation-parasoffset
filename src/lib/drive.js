@@ -79,22 +79,22 @@ export async function listDrivePdfs(link, { plates = false } = {}) {
   return files.slice(0, 500);
 }
 
-export async function downloadDrivePdf(fileId, { plates = false, reuseVerified = false } = {}) {
+export async function downloadDrivePdf(fileId, { plates = false, reuseVerified = false, timeoutMs = 30_000 } = {}) {
   const drive = await driveClient();
   if (drive && reuseVerified && !plates) return pdfCache.get(fileId, {
     readMetadata: async () => (await drive.files.get({ fileId, fields: 'md5Checksum,version,capabilities(canDownload)', supportsAllDrives: true }, GOOGLE_REQUEST_OPTIONS)).data,
-    download: () => downloadPdfBytes(fileId, drive, plates),
+    download: () => downloadPdfBytes(fileId, drive, plates, timeoutMs),
   });
-  return downloadPdfBytes(fileId, drive, plates);
+  return downloadPdfBytes(fileId, drive, plates, timeoutMs);
 }
 
-async function downloadPdfBytes(fileId, drive, plates) {
-  const signal = AbortSignal.timeout(30_000);
+async function downloadPdfBytes(fileId, drive, plates, timeoutMs) {
+  const signal = AbortSignal.timeout(timeoutMs);
   let body;
   let contentLength;
   if (drive) {
     const response = await drive.files.get({ fileId, alt: "media", supportsAllDrives: true }, {
-      responseType: "stream", signal, timeout: 30_000, retry: false,
+      responseType: "stream", signal, timeout: timeoutMs, retry: false,
     });
     body = response.data;
     contentLength = response.headers.get("content-length");

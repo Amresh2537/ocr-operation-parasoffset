@@ -19,6 +19,7 @@ import { getWorkspaceSkills } from "@/lib/workspace-skills";
 import { propagateProductionDates } from "@/lib/production-date.mjs";
 import { createStepTimer } from "@/lib/step-timing.mjs";
 import { applyPrintingPageHeaders } from "@/lib/printing-page.mjs";
+import { productionOnlyExtraction } from "@/lib/production-row-filter.mjs";
 
 
 
@@ -113,10 +114,11 @@ export async function extractQueuedPdf(request, { params }) {
     const result = await extractNextProductionPage(buffer, file, skills, aiContext, reextract);
     // Durable raw checkpoint before normalization or transactional row storage.
     await db.collection("pdf_extraction_pages").updateOne({ fileId: objectId, runId: file.extractionRunId, contentHash, page: result.page }, { $set: { result, updatedAt: new Date() } }, { upsert: true });
+    const production = productionOnlyExtraction(result);
     const printingHeaders = []; // Header and rows are now read in the same page call.
     timer.mark("ai-extraction");
     const filenameProcess = processFromFilename(file.name);
-    const extracted = applyPrintingPageHeaders(propagateProductionDates(result.entries.map((sourceEntry) => {
+    const extracted = applyPrintingPageHeaders(propagateProductionDates(production.entries.map((sourceEntry) => {
       const entry = repairKnownRegisterTerms(repairExtractedProcess(repairExtractedJobName(sourceEntry)));
       const inferredJobNumber = jobNumberFromText(`${entry.rawText || ""} ${entry.sourceRow || ""}`);
       return {
@@ -160,8 +162,8 @@ export async function extractQueuedPdf(request, { params }) {
     });
     const duplicateCount = preparedEntries.filter(item => item.duplicateReason).length;
     const extractionWarnings = duplicateCount
-      ? [...result.warnings, `${duplicateCount} row${duplicateCount === 1 ? "" : "s"} already uploaded.`]
-      : result.warnings;
+      ? [...production.warnings, `${duplicateCount} row${duplicateCount === 1 ? "" : "s"} already uploaded.`]
+      : production.warnings;
     const stored = await persistExtraction(db, {
       fileId: objectId, claimId, preparedEntries, duplicateFileId: duplicateSourceFile?._id,
       pageScope: result.page, partialPage: !result.complete,

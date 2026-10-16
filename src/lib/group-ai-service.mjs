@@ -16,7 +16,7 @@ export async function runGroupAi({ db, key, config = groupAiDefaults, loadContex
   try {
     const context = await loadContext();
     if (!context.rows.length) return { status: 'EMPTY', message: 'No stored rows in this group.' };
-    const fingerprint = createHash('sha256').update(JSON.stringify({ version: 1, key, input: context.input, rules: context.rules, model: context.model })).digest('hex');
+    const fingerprint = createHash('sha256').update(JSON.stringify({ version: 2, key, input: context.input, rules: context.rules, model: context.model })).digest('hex');
     const cache = db.collection('group_ai_cache');
     const present = await cache.findOne({ _id: fingerprint });
     if (present?.result && new Date(present.expiresAt) > now()) return { status: 'READY', cached: true, cacheKey: fingerprint, ...validateGroupSuggestions(present.result, context, config) };

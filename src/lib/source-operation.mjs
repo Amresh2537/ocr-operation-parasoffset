@@ -21,7 +21,7 @@ export function operationSelectionRequired(entry) {
   return sourceOperationMissing(entry) && (!entry?.selectedOperationId || !entry?.operationConfirmedByReviewer);
 }
 
-export const READINESS_VERSION = 13;
+export const READINESS_VERSION = 14;
 export function sourceProcessLabel(entry) {
   if (sourceOperationMissing(entry)) return entry.operationConfirmedByReviewer ? `Manual ERP: ${entry.operationName || 'selected operation'}` : 'Operation missing';
   return entry.processType || 'Operation missing';

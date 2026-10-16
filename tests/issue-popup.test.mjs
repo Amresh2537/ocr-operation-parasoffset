@@ -74,7 +74,7 @@ test('checklist requires each remark/confirmation, edits invalidate checks, asyn
  assert.ok(html.includes('Retry')); assert.ok(html.includes('Check your connection')); assert.ok(!html.includes('SECRET'));
 });
 
-test('save confirmation uses one note and one confirmation for all warnings, with an explicit excess override', async () => {
+for (const note of ['', 'ok', 'Original PDF checked carefully']) test(`save confirmation uses one checkbox and optional note: ${note || 'blank'}`, async () => {
  let submitted;
  const h = harness({ sharedConfirmation: true, issues: [
   issue('qty_over_pending', 'Quantity exceeds pending', 'Qty 10, pending 5, excess 5', 'CONFIRM'),
@@ -83,19 +83,35 @@ test('save confirmation uses one note and one confirmation for all warnings, wit
  let tree = h.render();
  assert.equal(nodes(tree).filter(node => node.type === 'textarea').length, 1);
  assert.equal(nodes(tree).filter(node => node.type === 'li').length, 2);
+ assert.equal(nodes(tree).filter(node => node.type === 'input' && node.props.type === 'checkbox').length, 1);
+ assert.ok(text(tree).includes('Confirmation note (optional)'));
+ assert.ok(text(tree).includes('approve the excess quantity'));
  const submit = () => nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Confirm & save to ERP');
- nodes(tree).find(node => node.type === 'textarea').props.onChange({ target: { value: 'Original PDF checked carefully' } });
- tree = h.render();
- const checkboxes = nodes(tree).filter(node => node.type === 'input' && node.props.type === 'checkbox');
- checkboxes[1].props.onChange({ target: { checked: true } });
  assert.equal(submit().props.disabled, true);
- checkboxes[0].props.onChange({ target: { checked: true } });
+ if (note) nodes(tree).find(node => node.type === 'textarea').props.onChange({ target: { value: note } });
+ tree = h.render();
+ nodes(tree).find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } });
  assert.equal(submit().props.disabled, false);
  await submit().props.onClick();
  assert.equal(submitted.length, 3);
- assert.ok(submitted.every(value => value.confirmed && value.override && value.remark === 'Original PDF checked carefully'));
+ assert.ok(submitted.every(value => value.confirmed && value.remark === note));
+ assert.equal(submitted.find(value => value.code === 'qty_over_pending').override, true);
+ assert.ok(submitted.filter(value => value.code.startsWith('erp_warning_')).every(value => !value.override));
+ // Unchecking revokes both warning and excess approval.
+ nodes(h.render()).find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: false } });
+ assert.equal(submit().props.disabled, true);
+ nodes(h.render()).find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } });
  h.change('quantity', 11);
  assert.equal(submit().props.disabled, true);
- nodes(h.render()).find(node => node.type === 'textarea').props.onChange({ target: { value: 'Changed PDF checked carefully' } });
+ nodes(h.render()).find(node => node.type === 'textarea').props.onChange({ target: { value: 'Changed note' } });
  assert.equal(submit().props.disabled, true);
+});
+
+test('save warnings without excess still use one checkbox and no required note', () => {
+ const h = harness({ sharedConfirmation: true, issues: warningIssues(['Check PDF unit books against ERP sheets']) });
+ const checkbox = nodes(h.render()).filter(node => node.type === 'input' && node.props.type === 'checkbox');
+ assert.equal(checkbox.length, 1);
+ assert.ok(!text(h.render()).includes('approve the excess quantity'));
+ checkbox[0].props.onChange({ target: { checked: true } });
+ assert.equal(nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Confirm & save to ERP').props.disabled, false);
 });

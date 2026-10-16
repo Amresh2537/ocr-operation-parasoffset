@@ -7,7 +7,7 @@ export function correctedPdfRow(bounds, pageHeight) {
   return { y: bounds.top * pageHeight, height: (bounds.bottom - bounds.top) * pageHeight, method: 'manually corrected' };
 }
 
-export function locatePdfRow(items, entry, pageHeight) {
+export function locatePdfRow(items, entry, pageHeight, { requireVerified = false } = {}) {
   const top = Number(entry?.rowTopFraction);
   const bottom = Number(entry?.rowBottomFraction);
   const extracted = entry?.rowTopFraction != null && entry?.rowBottomFraction != null
@@ -30,12 +30,17 @@ export function locatePdfRow(items, entry, pageHeight) {
   for (let index = 0; index < lines.length; index += 1) {
     const nearby = lines.slice(Math.max(0, index - 2), index + 3).map((line) => normalized(line.text)).join(" ");
     const line = normalized(lines[index].text);
-    // Require both identifiers on this line, rather than borrowing a job from
-    // a neighbouring production row. Text evidence outranks AI coordinates.
+    // A quantity inherits the preceding header. Never borrow the next job's
+    // header just because it is closer to this quantity on the page.
     if (job && qty && job !== qty && new RegExp(`\\b${qty}\\b`).test(line)) {
-      const jobLine = [lines[index], lines[index - 1], lines[index + 1]].find(candidate => candidate
-        && Math.abs(candidate.y - lines[index].y) <= Math.min(40, pageHeight * .04)
-        && new RegExp(`\\b${job}\\b`).test(normalized(candidate.text)));
+      const maxRowLineGap = Math.min(40, pageHeight * .04);
+      const jobLines = [lines[index], lines[index - 1]]
+        .filter(candidate => candidate
+          && Math.abs(candidate.y - lines[index].y) <= maxRowLineGap
+          && new RegExp(`\\b${job}\\b`).test(normalized(candidate.text)));
+      const nearestDistance = Math.min(...jobLines.map(candidate => Math.abs(candidate.y - lines[index].y)));
+      const nearestJobLines = jobLines.filter(candidate => Math.abs(candidate.y - lines[index].y) === nearestDistance);
+      const jobLine = nearestJobLines.length === 1 ? nearestJobLines[0] : null;
       // Do not combine the quantity of an explicitly different job with this job.
       const otherJob = /\bjob\s*(?:card|no|number)?\s*(\d+)/.exec(line)?.[1];
       if (jobLine && (!otherJob || otherJob === job)) exactMatches.push({
@@ -50,7 +55,10 @@ export function locatePdfRow(items, entry, pageHeight) {
       + Number(Boolean(shift && nearby.includes(shift)));
     if (score > (best?.score || 0)) best = { y: lines[index].y, score, exact: Boolean(hasJob && hasQty) };
   }
-  if (exactMatches.length === 1) return exactMatches[0];
+  const uniqueMatches = [...new Map(exactMatches.map(match => [`${match.y}:${match.height}`, match])).values()];
+  if (uniqueMatches.length === 1) return uniqueMatches[0];
+  if (uniqueMatches.length > 1) return null;
+  if (requireVerified) return null;
   if (extracted) return extracted;
   if (best?.score >= 5) return { y: Math.max(0, best.y - 18), height: 38, method: "text hint" };
   // Row number and shift do not determine coordinates on handwritten pages.

@@ -1,4 +1,13 @@
 // Review selection is kept on the draft; ERP options never approve it.
+export function suggestedReviewCardNumber(draft) {
+  if (draft.jobCardSelectionConfirmed) return '';
+  if (Number(draft.jobCardNumber) > 0) return String(draft.jobCardNumber);
+  const previous = Number(draft.previousJobCardNumber);
+  // Keep a group's name-based recommendation visible while the fresh search
+  // runs, without reviving a conflicting historical mapping for a written job.
+  return previous > 0 && (!(Number(draft.jobNumber) > 0) || Number(draft.jobNumber) === previous) ? String(previous) : '';
+}
+
 export function selectReviewCard(draft, card, explicit = true) {
   return { ...draft, jobCardNumber: card ? String(card.jobCardNumber) : '', jobCardKey: card?.cardKey || '',
     jobCardSelectionConfirmed: Boolean(card && explicit), selectedOperationId: '', actualMachineId: '',

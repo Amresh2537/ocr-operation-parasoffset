@@ -18,6 +18,7 @@ import { duplicateMessage, findMongoDuplicate, findErpDuplicate, productionDupli
 import { invalidatePdfErpMasterCache } from "./pdf-erp-cache";
 import { createStepTimer, saveStageTimings } from "./step-timing.mjs";
 import { productionSubmissionFailure } from "./production-submit-error.mjs";
+import { quantityUnitWarning } from "./quantity-unit.mjs";
 
 export function pdfWriteMode() {
   return String(process.env.PDF_ERP_WRITE_MODE || "").trim().toLowerCase();
@@ -83,7 +84,11 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
       throw saveError(erpDuplicate.duplicateShiftUnverified || erpDuplicate.duplicateDateUnverified ? "duplicate_shift_unverified" : "duplicate_same_operation_qty", duplicateMessage(erpDuplicate, canonical));
     }
     const excess = pendingQuantityBlock(canonical.quantity, detail.body.pendingQty);
-    if (excess) directSave = false;
+    const unitWarning = quantityUnitWarning(canonical, { ...detail.body, operationId: canonical.selectedOperationId });
+    // A generic save click cannot acknowledge different quantity units. Use the
+    // existing warning challenge, bound to the fresh ERP unit and entered qty.
+    if (excess || unitWarning) directSave = false;
+    if (unitWarning && !assessment.warnings.includes(unitWarning)) assessment.warnings.push(unitWarning);
     overQuantity = { override: false, completedQty: canonical.quantity, pendingQty: detail.body?.pendingQty ?? 'unverified', erpCompletedQty: detail.body?.workedQty ?? 'unverified', excessQty: excess?.excessQty || 0 };
     assessment.overQuantity = excess ? { ...excess, erpCompletedQty: overQuantity.erpCompletedQty } : null;
     if (excess && !assessment.warnings.includes(excess.reason)) assessment.warnings.push(excess.reason);
@@ -100,14 +105,14 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
         throw Object.assign(saveError("save_warning_confirmation_required", "New save-time warnings require reviewer confirmation."), { status: 409, requiresConfirmation: true, warnings: caution.fresh, warningConfirmationToken: caution.token, overQuantity: excess ? overQuantity : null });
       }
     }
-    if (excess && (overQuantityOverride !== true || String(resolutionRemark || '').trim().length < 8)) throw saveError('over_quantity_confirmation_required', 'Explicit excess override and a remark of at least 8 characters are required.');
+    if (excess && overQuantityOverride !== true) throw saveError('over_quantity_confirmation_required', 'Explicit confirmation of the excess quantity is required.');
     overQuantity.override = Boolean(excess && overQuantityOverride === true);
     timer.mark("erp-master-validation");
     const saveProblems = rowIssues({ ...entry, ...canonical }, { card: assessment.selectedCard, pendingQty: detail.body?.pendingQty, warnings: caution.warnings });
     let saveResolutions = [];
     const outstanding = unresolvedIssues({ ...entry, ...canonical }, saveProblems);
     if (outstanding.length) {
-      // Quantity and new cautions need BOTH the fresh server challenge and a remark.
+      // Quantity and new cautions require the fresh server challenge. Notes are optional.
       const canConfirm = outstanding.every(problem => problem.code === 'qty_over_pending' || problem.code.startsWith('erp_warning_'));
       if (!canConfirm || (!directSave && (warningConfirmationToken !== caution.token || entry.pendingSaveWarningToken !== caution.token || !entry.pendingSaveWarningIssuedAt || Date.now() - new Date(entry.pendingSaveWarningIssuedAt).getTime() >= 5 * 60 * 1000))) {
         await db.collection('entries').updateOne({ _id: objectId, status: 'MATCHED', attemptId: { $exists: false } }, { $set: { pendingSaveWarningToken: caution.token, pendingSaveWarningIssuedAt: new Date(), pendingSaveWarnings: outstanding.map(p => p.reason) } });

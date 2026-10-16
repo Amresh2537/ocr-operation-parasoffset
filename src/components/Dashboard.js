@@ -7,10 +7,12 @@
 import { completedSummary, isCompletedWork, needsWork } from "@/lib/completed-work.mjs";
 import { createReadRequestDeduper, mergeQueueSnapshot, mergeWorkspaceSnapshot, workspaceUrlForView, queueRowsChanged } from '@/lib/workspace-refresh.mjs';
 
-import { selectReviewCard, reviewSelectionIssue } from "@/lib/erp-review-selection.mjs";
+import { selectReviewCard, reviewSelectionIssue, suggestedReviewCardNumber } from "@/lib/erp-review-selection.mjs";
 import { reviewerCardSuggestion } from "@/lib/reviewer-card-suggestion.mjs";
+import { quantityUnitWarning } from "@/lib/quantity-unit.mjs";
 import ErpRejectionPopup from "@/components/ErpRejectionPopup";
 import ErpGroups from "@/components/ErpGroups";
+import ErpJobCardSelect from "@/components/ErpJobCardSelect";
 import GroupReview from "@/components/GroupReview";
 import { groupReviewBlock, groupReviewGroups, groupReviewKey, groupConfirmationValid } from "@/lib/group-review.mjs";
 import IssuePopup from '@/components/IssuePopup';
@@ -31,13 +33,14 @@ import GroupAiCostSettings from "@/components/GroupAiCostSettings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { pdfViewPaths, pdfViewForPath } from "@/lib/pdf-navigation.mjs";
-import { chooseMachine, chooseOperation, jobNumberFromText, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
+import { chooseMachine, chooseOperation, sourceJobNumber, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
 import PdfPageViewer from "@/components/PdfPageViewer";
+import PdfRowReference from "@/components/PdfRowReference";
 import SidebarIcon from "@/components/SidebarIcon";
 import LoginPage from "@/components/LoginPage";
 import { rankOperationCandidates, suggestMissingSourceOperation } from "@/lib/operation-matcher.mjs";
 import { dateFromEvidence, normalizeProductionDate, productionDateNeedsConfirmation } from "@/lib/production-date.mjs";
-import { operationAvailability } from "@/lib/job-card-match.mjs";
+import { operationAvailability, hasJobNumber, matchesJobNumber } from "@/lib/job-card-match.mjs";
 import { productionRowTitle, sourcePdfOptions, suppliedProductionFiles, suppliedSourceSpecs, jsonOnlySource } from "@/lib/production-view.mjs";
 import { approvedSaveRows, saveBlock } from "@/lib/save-eligibility.mjs";
 import { bulkReviewEligibility } from "@/lib/bulk-review.mjs";
@@ -172,6 +175,7 @@ export default function Dashboard({ session }) {
   const [draft, setDraft] = useState({});
   const [reviewError, setReviewError] = useState("");
   const [cardSearchMessage, setCardSearchMessage] = useState("");
+  const [manualCardSearch, setManualCardSearch] = useState("");
   const [readinessBusy, setReadinessBusy] = useState(false);
   const [workflowFilter, setWorkflowFilter] = useState("all");
   const [jobCardFilter, setJobCardFilter] = useState("");
@@ -196,6 +200,7 @@ export default function Dashboard({ session }) {
   const [driveScanStatus, setDriveScanStatus] = useState("");
   const driveScanRunning = useRef(false);
   const [sharedRead] = useState(() => createReadRequestDeduper(requestJson));
+  const [workspaceLoadError, setWorkspaceLoadError] = useState('');
   const driveFolders = [...new Set([...(data.configured.driveFolders || []), ...scannedDriveFolders(data.files)])];
   const documentFetchLink = documentDriveLink ?? driveFolderLink(driveLink) ?? driveFolders[0] ?? "";
   const automaticDriveFolder = driveFolderLink(documentFetchLink);
@@ -226,8 +231,12 @@ export default function Dashboard({ session }) {
         if (workspaceUrl === '/api/imports') setFullWorkspaceLoaded(true);
         setWorkspaceSummaryLoaded(true);
         setData(current => mergeWorkspaceSnapshot(current, body, workspaceUrl));
+        setWorkspaceLoadError('');
       }
       return body;
+    } catch (error) {
+      if (ticket === loadSequence.current && currentWorkspaceUrl.current === workspaceUrl) setWorkspaceLoadError(error.message);
+      throw error;
     } finally { if (loadingTicket !== null && loadingTicket === foregroundLoad.current) setQueueLoading(false); }
   }, [jsonCall, workspaceUrl]);
   const latestRefresh = useRef(refresh);
@@ -289,6 +298,7 @@ export default function Dashboard({ session }) {
         // the same expensive query when the user returns to another tab.
         if (workspaceUrl === '/api/imports') setFullWorkspaceRequested(true);
         setQueueLoading(true);
+        setWorkspaceLoadError('');
         setMessage("");
       }
     });
@@ -324,6 +334,7 @@ export default function Dashboard({ session }) {
         if (active && ticket === loadSequence.current) {
           if (workspaceUrl === '/api/imports') setFullWorkspaceLoaded(true);
           setWorkspaceSummaryLoaded(true);
+          setWorkspaceLoadError('');
           currentWorkspaceReady.current = true;
           setData(current => mergeWorkspaceSnapshot(current, body, workspaceUrl));
         }
@@ -334,7 +345,7 @@ export default function Dashboard({ session }) {
           setSessionExpired(true);
           setData(initial);
           window.location.replace("/");
-        } else setMessage(error.message);
+        } else { setWorkspaceLoadError(error.message); setMessage(error.message); }
       }).finally(() => { if (active && loadingTicket === foregroundLoad.current) setQueueLoading(false); });
     return () => { active = false; controller.abort(); };
   }, [workspaceUrl]);
@@ -631,6 +642,8 @@ export default function Dashboard({ session }) {
       ["actualMachineId", entry.actualMachineId ?? entry.learnedRuleSuggestions?.machineId ?? entry.autoReadiness?.suggestedMachineId ?? ""], ["remarks", entry.remarks || defaultRemarks(entry)],
       ["reviewNote", entry.reviewNote || "PDF page and ERP mapping confirmed."],
       ["learnedRuleSuggestions", entry.learnedRuleSuggestions || {}],
+      ["previousJobCardNumber", entry.jobCardNumber || entry.autoReadiness?.suggestedJobCardNumber || entry.learnedRuleSuggestions?.jobCardNumber || ""],
+      ["previousJobCardKey", entry.jobCardKey || entry.autoReadiness?.suggestedJobCardKey || ""],
     ]));
     nextDraft.jobCardSelectionConfirmed = Boolean(entry.reviewed && entry.jobCardNumber);
     nextDraft.operationSelectionManual = Boolean(entry.reviewed && entry.selectedOperationId);
@@ -644,7 +657,7 @@ export default function Dashboard({ session }) {
     }
     nextDraft.workDate = normalizeProductionDate(entry.workDate) || dateFromEvidence(entry.rawText) || "";
     nextDraft.shift = entry.shift || headerShift(entry.rawText) || "Day";
-    const visibleJobNumber = jobNumberFromText(entry.rawText);
+    const visibleJobNumber = sourceJobNumber(entry);
     if (visibleJobNumber && Number(nextDraft.jobNumber) !== visibleJobNumber) {
       nextDraft.jobNumber = visibleJobNumber;
       nextDraft.jobCardNumber = "";
@@ -659,6 +672,10 @@ export default function Dashboard({ session }) {
       nextDraft.jobCardSelectionConfirmed = false;
       nextDraft.selectedOperationId = '';
     }
+    if (!entry.reviewed) {
+      // Readiness is a cached suggestion, never a confirmed review selection.
+      Object.assign(nextDraft, selectReviewCard(nextDraft, null));
+    }
     // The visible page/header process is more specific than the document's
     // broad filename category (for example, FOLDING inside binding-2-v2.pdf).
     nextDraft.reviewSequence = reviewSequence.current;
@@ -666,6 +683,7 @@ export default function Dashboard({ session }) {
     setDraft(nextDraft);
     setReviewError("");
     setCardSearchMessage("");
+    setManualCardSearch("");
     setCards([]);
     setOptions({ card: null, operations: [], machines: [] });
     if (configured.erpLoggedIn) loadMachines(nextDraft);
@@ -683,7 +701,9 @@ export default function Dashboard({ session }) {
       const params = new URLSearchParams({ search: lookup });
       if (source.jobName) params.set("jobName", source.jobName);
       if (source.jobNameSearch) params.set("jobNameSearch", source.jobNameSearch);
-      if (source.clientName) params.set("clientName", source.learnedRuleSuggestions?.partyName || source.clientName);
+      if (source.clientName) params.set("clientName", source.clientName);
+      if (source.previousJobCardNumber) params.set('previousJobCardNumber', source.previousJobCardNumber);
+      if (source.previousJobCardKey) params.set('previousJobCardKey', source.previousJobCardKey);
       if (source.reference) params.set("reference", source.reference);
       if (source.processType) params.set("processType", source.processType);
       if (source.workDate) params.set("workDate", source.workDate);
@@ -692,13 +712,16 @@ export default function Dashboard({ session }) {
       setOptions(value => ({ ...value, card: null, operations: [] }));
       setCards(body.cards);
       const match = reviewerCardSuggestion(body, source);
+      const recommendation = match
+        ? `JC ${match.jobCardNumber} selected by default${match.score != null ? ` · ${Math.round(Number(match.score) * 100)}% text match` : ''}. Check it against the PDF; you can change it before saving.`
+        : 'Compare the suggestions below and choose the correct card.';
       const resultMessage = body.cards.length
-        ? `${body.matchMethod?.startsWith('ai') ? 'AI' : 'ERP text matching'} recommends JC ${body.suggestedJobCardNumber || body.cards[0].jobCardNumber}${body.jobNameMatchScore ? ` · ${body.jobNameMatchScore}% match` : ''}. ${match ? 'Prefilled for your review; check it against the PDF.' : 'Compare the suggestions below and choose the correct card.'}${body.matchReason ? ` ${body.matchReason}` : ''}${body.aiNote ? ` ${body.aiNote}` : ''}`
-        : `No ERP Job Card matches found.${body.aiNote ? ` ${body.aiNote}` : ''}`;
+        ? `${recommendation}${body.matchReason ? ` ${body.matchReason}` : ''}${body.aiNote ? ` ${body.aiNote}` : ''}`
+        : `No ERP Job Card matches found.${body.matchReason ? ` ${body.matchReason}` : ''}${body.aiNote ? ` ${body.aiNote}` : ''}`;
       setMessage(resultMessage);
       setCardSearchMessage(resultMessage);
       if (match) {
-        const next = selectReviewCard(source, match, false);
+        const next = selectReviewCard(source, match);
         setDraft(next);
         await loadOptions(match.jobCardNumber, next, filename);
       } else {
@@ -706,6 +729,54 @@ export default function Dashboard({ session }) {
       }
     } catch (error) { if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) { setMessage(error.message); setReviewError(error.message); setCardSearchMessage(error.message); } }
     finally { if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) setBusy(false); }
+  }
+
+  async function searchCardsManually(text) {
+    const query = text.trim();
+    if (!query || !configured.erpLoggedIn) return;
+    const currentReview = ++reviewSequence.current;
+    const requestSequence = ++cardSearchSequence.current;
+    setDraft(value => ({ ...value, reviewSequence: currentReview }));
+    setBusy(true);
+    setReviewError("");
+    setCardSearchMessage(`Searching ERP for “${query}”…`);
+    try {
+      const params = new URLSearchParams({ search: query, manual: '1' });
+      for (const key of ['jobNumber', 'jobName', 'jobNameSearch', 'clientName', 'reference', 'processType']) {
+        if (draft[key]) params.set(key, draft[key]);
+      }
+      const body = await jsonCall(`/api/erp/job-cards?${params}`, { cache: 'no-store' });
+      if (requestSequence !== cardSearchSequence.current || currentReview !== reviewSequence.current) return;
+      setCards(current => {
+        const selectedCard = draft.jobCardSelectionConfirmed ? current.find(card => card.cardKey === draft.jobCardKey) : null;
+        return selectedCard && !body.cards.some(card => card.cardKey === selectedCard.cardKey) ? [...body.cards, selectedCard] : body.cards;
+      });
+      if (!draft.jobCardSelectionConfirmed) {
+        setDraft(value => ({ ...selectReviewCard(value, null), previousJobCardNumber: '', previousJobCardKey: '' }));
+        setOptions(value => ({ ...value, card: null, operations: [] }));
+      }
+      setCardSearchMessage(body.cards.length
+        ? `${body.total ?? body.cards.length} ERP Job Cards found for “${query}”.${body.total > body.cards.length ? ` Showing the first ${body.cards.length}; type more to narrow the search.` : ''} Choose a card from the dropdown to load its operations.`
+        : `No ERP Job Cards found for “${query}”. Try another JC number, job name or party.`);
+    } catch (error) {
+      if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) {
+        setCardSearchMessage(error.message); setReviewError(error.message);
+      }
+    } finally { if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) setBusy(false); }
+  }
+
+  function changeReviewField(key, value) {
+    const identityChanged = ['jobNumber', 'jobName', 'jobNameSearch', 'clientName', 'reference', 'processType'].includes(key);
+    if (identityChanged) {
+      reviewSequence.current += 1;
+      cardSearchSequence.current += 1;
+      setCards([]);
+      setOptions(current => ({ ...current, card: null, operations: [] }));
+      setCardSearchMessage('Source changed. Find Job Card again to verify the mapping.');
+      setBusy(false);
+    }
+    setDraft(current => ({ ...(identityChanged ? { ...selectReviewCard(current, null), previousJobCardNumber: '', previousJobCardKey: '' } : current), [key]: value, reviewSequence: reviewSequence.current }));
+    setReviewError('');
   }
 
   async function loadMachines(source) {
@@ -724,7 +795,8 @@ export default function Dashboard({ session }) {
     cardSearchSequence.current += 1;
     reviewSequence.current += 1;
     const next = { ...selectReviewCard(draft, card), reviewSequence: reviewSequence.current };
-    setDraft(next); setReviewError('');
+    if (!card) { next.previousJobCardNumber = ''; next.previousJobCardKey = ''; }
+    setDraft(next); setReviewError(''); setManualCardSearch('');
     setOptions(value => ({ ...value, card: null, operations: [] }));
     if (card) loadOptions(card.jobCardNumber, next);
   }
@@ -828,6 +900,7 @@ export default function Dashboard({ session }) {
   }
 
   const configured = data.configured || {};
+  const reviewSuggestionNumber = suggestedReviewCardNumber(draft);
   const extractionBanner = extractionStatus(data.files, { activeFile: automaticFile, error: extractionError, configured });
   const extractionActive = Boolean(automaticFile || data.files.some(file => file.status === "EXTRACTING"));
   const displayedSkills = skillsDraft || data.skills || emptySkills;
@@ -919,6 +992,8 @@ export default function Dashboard({ session }) {
     learnedOperationAliases: reviewSkills.learnedOperationAliases,
   }) : null;
   const availability = selected && options.card ? operationAvailability(options.operations, { ...draft, ...reviewSkills }) : null;
+  const reviewOperation = options.operations.find(operation => String(operation.operationId) === String(draft.selectedOperationId));
+  const unitWarning = quantityUnitWarning(draft, reviewOperation);
   const dateWarning = selected ? productionDateNeedsConfirmation({ ...selected, workDate: draft.workDate }) : false;
   const reviewMachines = eligibleMachines(options.machines, draft);
   const machineMatch = selected && reviewMachines.length ? rankMachineCandidates(reviewMachines, matchingMachineName(draft), reviewSkills) : null;
@@ -968,6 +1043,7 @@ export default function Dashboard({ session }) {
           <small>{extractionBanner.waiting} waiting · {extractionBanner.extracted} extracted · {extractionBanner.attention.length} need attention</small>
         </div> : null}
         <WorkflowFeedback activity={activity || documentActivity} queueLoading={initialQueueLoading} progress={bulkProgress} blocking={Boolean(activity)} />
+        {workspaceLoadError ? <div className="document-alert" role="alert"><b>Production data could not be loaded.</b> Stored rows are preserved. {workspaceLoadError} <button type="button" className="btn secondary compact-btn" disabled={queueLoading} onClick={() => refresh().catch(() => {})}>Retry loading data</button></div> : null}
         <div className="write-mode-header" aria-label="Current PDF ERP write mode"><span>PDF save mode</span><strong className={`write-mode-badge ${liveModeEnabled(configured.pdfWriteMode) ? 'live' : 'off'}`}>{writeModeBadge(configured.pdfWriteMode).label}</strong><small>{writeModeBadge(configured.pdfWriteMode).description}</small></div>
         {message && !(activeView === "mapping" && /^Save queue/.test(message)) ? <div className="notice" role="status" aria-live="polite"><span className="notice-icon">i</span><span>{message}</span></div> : null}
         {activeView === "save-report" ? <SaveReport entries={data.entries} files={data.files} loading={queueLoading} onRefresh={refresh} /> : null}
@@ -1076,7 +1152,7 @@ export default function Dashboard({ session }) {
               <div className="row-actions">{readiness.action === 'fix-rejection' ? <button className="btn" disabled={busy} onClick={() => { rejectionOpen.current = true; setErpRejection(entry); }}>Fix rejection</button> : readiness.action === 'save' ? <button className="btn" disabled={busy || !configured.erpLoggedIn || !liveModeEnabled(configured.pdfWriteMode)} onClick={() => saveRow(entry.id).catch(() => {})}>Save to ERP</button> : readiness.action === 'verify' ? <button className="btn" disabled={busy || !configured.erpLoggedIn} onClick={() => run(`/api/entries/${entry.id}/verify`, { method: 'POST' }).catch(() => {})}>Verify ERP</button> : readiness.action === 'live-review' ? <button className="btn secondary" disabled={busy || !configured.erpLoggedIn} onClick={() => run(`/api/entries/${entry.id}/re-review-live`, { method: 'POST' }).catch(() => {})}>Prepare live review</button> : readiness.action === 'review' ? <button className="btn" disabled={busy || !configured.erpLoggedIn} onClick={() => openReview(entry)}>{readiness.key === 'blocked' ? 'Fix & save' : 'Review & save'}</button> : <span className="row-action-state">{readiness.key === 'saving' ? 'Saving automatically…' : readiness.key === 'saved' ? '✓ Complete' : 'Excluded from save'}</span>}<button className="row-secondary-action" disabled={busy} onClick={() => { setAnnotationDraft({ ...entry, localJobNumber: entry.localJobNumber || '' }); setIssueDialog({ mode: 'annotation', row: entry, problems: [issue('remark_update', 'Update remark / Job No', 'Updates local history. Saved ERP completions keep their original payload.', 'CONFIRM')] }); }}>Edit remark / Job No</button></div>
               </article>
             </div>; })}
-          </div> : <div className="empty"><b>{data.entries.length ? "No matching rows" : "No extracted rows"}</b>{data.entries.length ? "Change or clear the filters." : "Process a queued PDF to see extracted rows here."}</div>}
+          </div> : <div className="empty"><b>{workspaceLoadError ? "Extracted rows could not be loaded" : !fullWorkspaceLoaded ? "Loading extracted rows…" : data.entries.length ? "No matching rows" : "No extracted rows"}</b>{workspaceLoadError ? "Retry loading data above. Your documents do not need to be re-extracted." : !fullWorkspaceLoaded ? "Fetching saved extraction data." : data.entries.length ? "Change or clear the filters." : "Process a queued PDF to see extracted rows here."}</div>}
         </section> : null}
       </main>
       </div>
@@ -1088,22 +1164,23 @@ export default function Dashboard({ session }) {
 
       {selected ? <div className="modal-backdrop"><section className="modal review-modal" role="dialog" aria-modal="true"><div className="modal-head"><div><h2>Compare PDF line with ERP</h2><p>{selected.fileName} · Page {selected.page} · {selected.sourceRow}</p></div><button className="close" onClick={() => setSelected(null)}>×</button></div>
         <div className="mapping-chips" aria-label="Mapping checks">{[
-          ["Job Card", draft.jobCardNumber, options.card && !cards.find(card => card.cardKey === draft.jobCardKey)?.nameConflict],
+          ["Job Card", draft.jobCardNumber || reviewSuggestionNumber, options.card && (!hasJobNumber(draft) || matchesJobNumber(options.card, draft)) && !cards.find(card => card.cardKey === draft.jobCardKey)?.nameConflict],
           ["Operation", draft.selectedOperationId, availability?.state === "available"],
           ["Machine", draft.actualMachineId, Boolean(draft.actualMachineId)],
           ["Date", draft.workDate, !dateWarning],
         ].map(([label, value, valid]) => <span key={label} className={`mapping-chip ${!value ? "red" : valid ? "green" : "yellow"}`}>{label}: {value || "missing"}{value && label === "Job Card" && !draft.jobCardSelectionConfirmed ? " · suggested, confirm" : ""}</span>)}</div>
         <div className="review-grid">
-          <section className="review-pane source-pane"><div className="pane-heading"><h3>Source PDF page</h3><a className="source-link" target="_blank" rel="noreferrer" href={`/api/imports/${selected.fileId}/pdf#page=${selected.page}`}>Open ↗</a></div><PdfPageViewer url={`/api/imports/${selected.fileId}/pdf`} pageNumber={selected.page} title={`${selected.fileName} page ${selected.page}`} rowEvidence={selected} /><p className="page-hint">Showing PDF page {selected.page}. On mobile, the page is rendered inside the app; use Open to view the original PDF.</p></section>
-          <section className="review-pane extraction-pane"><h3>1. Check PDF data</h3>{selected.rawHeaderText ? <pre className="evidence">Header crop: {selected.rawHeaderText}</pre> : null}{dateWarning ? <p className="field-help error">Check the production date against the PDF before confirming.</p> : null}<pre className="evidence">{selected.originalSource?.rawText || selected.rawText}</pre><div className="form-grid">{extractionFields.map(([key, label, type]) => <label key={key}>{label}<input className="input" type={type} step={type === "number" ? "any" : undefined} value={draft[key] ?? ""} onChange={(event) => setDraft((value) => ({ ...value, [key]: event.target.value, ...(["jobNumber"].includes(key) ? { jobNumberMatchConfirmed: false } : {}) }))} />{key === "clientName" && draft.learnedRuleSuggestions?.partyName ? <span className="field-help">Party alias suggestion: {draft.learnedRuleSuggestions.partyName} — confirm against ERP.</span> : null}</label>)}</div></section>
-          <section className="review-pane erp-pane"><div className="pane-heading"><h3>2. Match ERP & save</h3><button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn} onClick={() => findCards()}>Find Job Card</button></div><label>ERP Job Card<select className="input" value={draft.jobCardSelectionConfirmed ? draft.jobCardKey || "" : ""} onChange={(event) => { chooseReviewCard(cards.find(item => item.cardKey === event.target.value)); }}><option value="">Select Job Card</option>{cards.map((card) => <option key={card.cardKey} value={card.cardKey}>{card.idMatch ? `PDF Job ${draft.jobNumber} → ` : "By name: "}JC {card.jobCardNumber} · FY {card.financialYear} · {card.closed ? "closed" : card.status} · {card.clientName} · {card.jobName}{card.nameConflict ? " · name does not match" : " · suggested — confirm"}</option>)}</select>{cardSearchMessage ? <span className={`field-help search-feedback ${cards.length ? "found" : ""}`}>{cardSearchMessage}</span> : null}</label>
-            {cards.length ? <div className="job-card-recommendations"><strong>Recommended ERP Job Cards</strong><small>Select a suggestion to load its operations. Final confirmation stays on the same save button.</small>{cards.filter(card => !card.closed).slice(0, 3).map(card => <button type="button" key={card.cardKey} disabled={busy} className={draft.jobCardKey === card.cardKey ? 'selected' : ''} onClick={() => { chooseReviewCard(card); }}><span><b>JC {card.jobCardNumber}</b> · {card.financialYear}<small>{card.clientName || 'Party not recorded'} · {card.jobName || 'Job name not recorded'}</small></span><span>{draft.jobCardKey === card.cardKey ? (draft.jobCardSelectionConfirmed ? 'Selected' : 'Suggested — confirm') : `${Math.round(Number(card.score || 0) * 100)}% text match`}</span></button>)}</div> : null}
-            {options.card ? <div className="erp-summary">JC {options.card.jobCardNumber} · Job {options.card.jobNumber || "—"}<br />{options.card.clientName} · {options.card.jobName}{selected.autoReadiness?.matchedBy === "job-name" ? <><br /><strong>Suggested from Job Name · {selected.autoReadiness.jobNameMatchScore}% text match — please confirm</strong></> : null}</div> : null}
+          <section className="review-pane source-pane"><div className="pane-heading"><h3>Source PDF page</h3><a className="source-link" target="_blank" rel="noreferrer" href={`/api/imports/${selected.fileId}/pdf#page=${selected.page}`}>Open ↗</a></div><PdfRowReference entry={selected} /><PdfPageViewer url={`/api/imports/${selected.fileId}/pdf`} pageNumber={selected.page} title={`${selected.fileName} page ${selected.page}`} /><p className="page-hint">Showing PDF page {selected.page}. On mobile, the page is rendered inside the app; use Open to view the original PDF.</p></section>
+          <section className="review-pane extraction-pane"><h3>1. Check PDF data</h3><PdfRowReference entry={selected} compact />{selected.rawHeaderText ? <pre className="evidence">Header crop: {selected.rawHeaderText}</pre> : null}{dateWarning ? <p className="field-help error">Check the production date against the PDF before confirming.</p> : null}<pre className="evidence">{selected.originalSource?.rawText || selected.rawText}</pre><div className="form-grid">{extractionFields.map(([key, label, type]) => <label key={key}>{label}<input className="input" type={type} step={type === "number" ? "any" : undefined} value={draft[key] ?? ""} onChange={(event) => changeReviewField(key, event.target.value)} />{key === "clientName" && draft.learnedRuleSuggestions?.partyName ? <span className="field-help">Party alias suggestion: {draft.learnedRuleSuggestions.partyName} — confirm against ERP.</span> : null}</label>)}</div></section>
+          <section className="review-pane erp-pane"><div className="pane-heading"><h3>2. Match ERP & save</h3><button className="btn secondary compact-btn" disabled={busy || !configured.erpLoggedIn} onClick={() => findCards()}>Find Job Card</button></div><div className="erp-card-field"><label htmlFor="review-erp-card">ERP Job Card{draft.previousJobCardNumber ? <span className="field-help">Previously suggested: JC {draft.previousJobCardNumber}. Check the ERP party, title and FY before saving.</span> : null}</label><ErpJobCardSelect key={selected.id} id="review-erp-card" value={draft.jobCardSelectionConfirmed ? draft.jobCardKey || "" : reviewSuggestionNumber ? "__suggested__" : ""} query={manualCardSearch} onQueryChange={setManualCardSearch} onSearch={searchCardsManually} searchEnabled={configured.erpLoggedIn} loading={busy} onChange={(event) => { chooseReviewCard(cards.find(item => item.cardKey === event.target.value)); }}><option value="">Select Job Card</option>{reviewSuggestionNumber ? <option value="__suggested__" disabled>JC {reviewSuggestionNumber} · Suggested — choose below to confirm</option> : null}{cards.map((card) => <option key={card.cardKey} value={card.cardKey}>{card.idMatch ? `PDF Job ${draft.jobNumber} → ` : "By name: "}JC {card.jobCardNumber} · FY {card.financialYear} · {card.closed ? "closed" : card.status} · {card.clientName} · {card.jobName}{card.nameConflict ? " · name does not match" : card.score != null ? ` · ${Math.round(Number(card.score) * 100)}% match` : ""}</option>)}</ErpJobCardSelect>{cardSearchMessage ? <span className={`field-help search-feedback ${cards.length ? "found" : ""}`}>{cardSearchMessage}</span> : null}</div>
+            {cards.length ? <div className="job-card-recommendations"><strong>ERP Job Card candidates</strong><small>Exact Job No. matches appear first. Different numbers are manual alternatives. Select a candidate to load its operations. Final confirmation stays on the same save button.</small>{cards.filter(card => card.idMatch || card.previousSuggestion || !card.closed).slice(0, 3).map(card => <button type="button" key={card.cardKey} disabled={busy} className={draft.jobCardKey === card.cardKey ? 'selected' : ''} onClick={() => { chooseReviewCard(card); }}><span><b>JC {card.jobCardNumber}</b> · {card.financialYear}{card.previousSuggestion ? " · Previously suggested" : ""}<small>{card.clientName || 'Party not recorded'} · {card.jobName || 'Job name not recorded'}{card.nameConflict ? ' · NAME/PARTY CONFLICT' : ''}{card.closed ? ' · CLOSED' : ''}</small></span><span>{draft.jobCardKey === card.cardKey ? (draft.jobCardSelectionConfirmed ? `Selected${card.score != null ? ` · ${Math.round(Number(card.score) * 100)}% match` : ''}` : 'Suggested — confirm') : card.idMatch ? 'Job No. matches — review details' : `${Math.round(Number(card.score || 0) * 100)}% text match${hasJobNumber(draft) ? ' · manual alternative' : ' · by name, confirm'}`}</span></button>)}</div> : null}
+            {options.card ? <div className="erp-summary">JC {options.card.jobCardNumber} · Job {options.card.jobNumber || "—"}<br />{options.card.clientName} · {options.card.jobName}{hasJobNumber(draft) && matchesJobNumber(options.card, draft) ? <><br /><strong>PDF Job No. matches — verify party, title and FY</strong></> : <><br /><strong>Selected by name/manual choice — verify against the source</strong></>}</div> : null}
             <label>ERP operation {draft.sourceOperationMissing ? <span className="field-help error">Operation not written on PDF — confirm ERP selection</span> : draft.processType ? <span className="auto-note">From PDF: {draft.processType}</span> : null}<select className="input" disabled={!draft.jobCardNumber || !options.operations.length || availability?.state === "operation_not_in_erp"} value={draft.selectedOperationId || ""} onChange={(event) => { setReviewError(""); setDraft((value) => ({ ...value, selectedOperationId: event.target.value, operationSelectionManual: true })); }}><option value="">{draft.jobCardNumber ? "Select exact operation" : "Select Job Card first"}</option>{options.operations.map((operation) => <option key={operation.operationId} value={operation.operationId}>{operation.operationName} · #{operation.operationId} · {operation.component || "—"} · {operation.machineName || "—"} · pending {operation.pendingQty ?? "?"} {operation.unit}{selected.status === "PENDING_REVIEW" && String(operation.operationId) === String(draft.selectedOperationId) ? " · suggested — confirm" : ""}</option>)}</select>{!draft.jobCardNumber ? <span className="field-help">Select a Job Card to see its operation options and suggestions.</span> : null}{draft.sourceOperationMissing && draft.operationSuggestionReason ? <span className="field-help">Auto suggestion: {draft.operationSuggestionReason}</span> : null}</label>
             {availability?.state === "operation_not_in_erp" ? <p className="field-help error">{availability.message}</p> : null}
             {!draft.sourceOperationMissing && availability?.state !== "operation_not_in_erp" && operationMatch && operationMatch.suggestions.length && (operationMatch.confidence !== "high" || operationMatch.ambiguous) ? <div className="operation-suggestions"><strong>{operationMatch.confidence === "low" ? "Check PDF operation" : "Suggested ERP operations"}</strong><small>{operationMatch.pdfTerm ? `PDF term: ${operationMatch.pdfTerm}` : "PDF process missing"} · {operationMatch.ambiguous ? operationMatch.itemMatchReason || "Multiple close matches" : `${operationMatch.confidence} confidence`}</small><div>{operationMatch.suggestions.map((item) => <button key={item.operation.operationId} type="button" onClick={() => setDraft((value) => ({ ...value, selectedOperationId: String(item.operation.operationId), operationSelectionManual: true }))}>{item.operation.operationName} · #{item.operation.operationId} · {item.operation.component || item.operation.jobName || "item unverified"} <b>{Math.round(item.score * 100)}%</b></button>)}</div></div> : null}
             <label>Actual machine <span className="auto-note">From PDF header: {draft.sourceMachineName || "not read"}</span><select className="input" value={draft.actualMachineId || ""} onChange={(event) => { setReviewError(""); setDraft((value) => ({ ...value, actualMachineId: event.target.value })); }}><option value="">Select machine used</option>{reviewMachines.map((machine) => <option key={machine.id} value={machine.id}>{machine.name} (#{machine.id}){selected.status === "PENDING_REVIEW" && String(machine.id) === String(draft.actualMachineId) ? " · suggested — confirm" : ""}</option>)}</select>{!draft.sourceMachineName && selected.rawHeaderText ? <span className="field-help">HEADER_MACHINE_MISSING: top crop “{selected.rawHeaderText}”. ERP options: {reviewMachines.map((machine) => `${machine.name} (#${machine.id})`).join(", ") || "load a Job Card to view machines"}.</span> : null}{!draft.sourceMachineName && draft.actualMachineId ? <span className="field-help">Source: unique machine for operation — confirm</span> : null}{machineMatch ? <span className="field-help">{machineMatch.autoSelected && String(machineMatch.autoSelected.id) === String(draft.actualMachineId) ? `Auto: ${draft.sourceMachineName} → #${machineMatch.autoSelected.id} (${machineMatch.suggestions[0]?.reason === "Saved reviewer correction" ? "learned" : "header alias"})` : machineMatch.ambiguous ? "Several machine matches need review" : "Check the PDF machine against ERP"} · {machineMatch.confidence} confidence</span> : null}</label>
-            <div className="completion-grid"><label>Completed Qty ({options.operations.find((operation) => String(operation.operationId) === String(draft.selectedOperationId))?.unit || draft.unit || "sheets"})<input className="input" type="number" step="any" value={draft.quantity ?? ""} onChange={(event) => setDraft((value) => ({ ...value, quantity: event.target.value }))} /></label><label>Operator<input className="input" value={draft.operator ?? ""} onChange={(event) => setDraft((value) => ({ ...value, operator: event.target.value }))} /></label></div>
+            <div className="completion-grid"><label>Completed Qty ({reviewOperation?.unit || draft.unit || "sheets"})<input className="input" type="number" step="any" value={draft.quantity ?? ""} onChange={(event) => setDraft((value) => ({ ...value, quantity: event.target.value }))} /></label><label>Operator<input className="input" value={draft.operator ?? ""} onChange={(event) => setDraft((value) => ({ ...value, operator: event.target.value }))} /></label></div>
+            {unitWarning ? <p className="field-help error" role="status">{unitWarning} Enter the completed quantity in ERP units above; saving will ask you to confirm this difference.</p> : null}
             <label>Remarks<textarea className="input textarea remarks" value={draft.remarks || ""} onChange={(event) => setDraft((value) => ({ ...value, remarks: event.target.value }))} /></label>
 
 
