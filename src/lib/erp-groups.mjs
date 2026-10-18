@@ -25,7 +25,7 @@ export async function loadGroupRows(db, key) {
     : { $or: [{ fileId: file }, { fileName: file }] } : {};
   const identityProjection = { _id: 1, fileId: 1, fileName: 1, jobNumber: 1, jobName: 1, jobCardNumber: 1, 'autoReadiness.suggestedJobCardNumber': 1, status: 1 };
   const identities = await db.collection('entries').find(query, { projection: identityProjection, maxTimeMS: 5000 }).toArray();
-  const ids = identities.filter(row => erpGroupKey(row) === key && !['REJECTED', 'SUPERSEDED'].includes(row.status)).map(row => row._id);
+  const ids = identities.filter(row => erpGroupKey(row) === key && !['REJECTED', 'CANCELLED', 'IGNORED', 'SUPERSEDED'].includes(row.status)).map(row => row._id);
   if (!ids.length) return [];
   const local = await db.collection('entries').find({ _id: { $in: ids } }, { projection: productionEntryProjection, maxTimeMS: 5000 }).toArray();
   // Unmapped rows cannot match a verified ERP completion. For mapped rows,
@@ -53,7 +53,7 @@ export function erpGroupList(rows, files = []) {
   const sourceFiles = new Map(files.map(file => [String(file._id), file]));
   const groups = new Map();
   for (const row of resolveCompletedRows(rows)) {
-    if (['REJECTED', 'SUPERSEDED'].includes(row.status)) continue;
+    if (['REJECTED', 'CANCELLED', 'IGNORED', 'SUPERSEDED'].includes(row.status)) continue;
     const key = erpGroupKey(row);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);

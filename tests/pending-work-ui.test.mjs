@@ -55,6 +55,40 @@ function harness(Component, props) {
   };
 }
 
+test('By group Ignore requires final confirmation; Cancel keeps the entry pending', async () => {
+  const group = { key: 'ignore', jobCardNumber: 118, pending: 1, fileName: 'unknown-machine.pdf' };
+  const row = { id: 'ignore-row', status: 'PENDING_REVIEW', page: 1, sourceRow: 'Row 1', quantity: 20 };
+  let ignored = false;
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === 'POST') {
+      assert.equal(url, '/api/entries/ignore-row/ignore');
+      ignored = true;
+      return Response.json({ status: 'IGNORED' });
+    }
+    return Response.json(url === '/api/entries/groups' ? { groups: ignored ? [] : [group] } : { rows: ignored ? [] : [row] });
+  };
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, onReview: () => assert.fail('Ignore needs no ERP review'), revision: 0 });
+  try {
+    await h.settle();
+    const button = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Ignore');
+    assert.equal(button.props.disabled, false);
+    await button.props.onClick();
+    assert.equal(ignored, false);
+    assert.match(text(h.render()), /Row 1/);
+    let modal = nodes(h.render()).find(node => node.type === 'IgnoreConfirmation');
+    assert.equal(modal.props.source.id, row.id);
+    modal.props.onClose();
+    assert.equal(nodes(h.render()).some(node => node.type === 'IgnoreConfirmation'), false);
+    assert.equal(ignored, false);
+    await button.props.onClick();
+    modal = nodes(h.render()).find(node => node.type === 'IgnoreConfirmation');
+    await modal.props.onConfirm();
+    await h.settle();
+    assert.equal(ignored, true);
+    assert.doesNotMatch(text(h.render()), /Row 1/);
+  } finally { h.dispose(); }
+});
+
 test('Combine releases its busy state after the write, without waiting for slow group refreshes', async () => {
   const group = { key:'combine', jobCardNumber:1299, pending:2, fileName:'printing.pdf' };
   const rows = [100,200].map((quantity,i) => ({ id:`combine-${i}`, quantity, page:1, sourceRow:`Page 1 Section A Row ${i+1}`, status:'PENDING_REVIEW' }));
@@ -97,7 +131,7 @@ test('group loading keeps the selected row after a late response and clicking th
     chooseB().props.onClick();
     await h.settle();
     assert.match(text(h.render()), /Current B row/);
-    assert.match(text(h.render()), /Already saved by MIS · 1 ERP completions/);
+    assert.doesNotMatch(text(h.render()), /Completed entries/);
     assert.ok(!nodes(h.render()).some(node => ['GroupReview', 'GroupAiSuggestions'].includes(node.type)));
     assert.ok(nodes(h.render()).some(node => node.type === 'button' && text(node) === 'Save row'));
     const before = detailCalls;
@@ -124,7 +158,7 @@ test('Save Report renders a completion once, names MIS, and excludes pending rev
   assert.ok(!nodes(tree).some(node => node.type === 'button' && /Review row|Confirm group/.test(text(node))));
 });
 
-test('By group shows MIS completion history even after the last pending group disappears', async () => {
+test('By group clears completed work and links to Save Report after the last pending group disappears', async () => {
   let finished = false;
   globalThis.fetch = async url => {
     if (url === '/api/entries/groups') return Response.json({
@@ -141,10 +175,8 @@ test('By group shows MIS completion history even after the last pending group di
     await nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Refresh').props.onClick();
     await h.settle();
     const tree = h.render();
-    assert.match(text(tree), /No ERP groups available/);
-    assert.match(text(tree), /Workspace save history · 1 verified ERP completions across all groups/);
-    assert.match(text(tree), /Already saved by MIS · Completion 4731/);
-    assert.match(text(tree), /Completion 4731/);
+    assert.match(text(tree), /No pending entries/);
+    assert.doesNotMatch(text(tree), /Workspace save history|Completion 4731/);
     assert.doesNotMatch(text(tree), /Pending row/);
     assert.ok(nodes(tree).some(node => node.type === 'Link' && node.props.href === '/pdf/save-report'));
   } finally { h.dispose(); }
@@ -254,7 +286,7 @@ test('group-row timeout ends the loader and retry fetches fresh data', async () 
   } finally { h.dispose(); }
 });
 
- test('By group labels completed and mixed groups and exposes verified completion details', async () => {
+ test('By group hides completed groups and shows only remaining work in mixed groups', async () => {
   const completed = { count: 1, authors: ['MIS'], records: [{ id: 'saved', completionId: 4731, savedBy: 'MIS', page: 1, quantity: 950 }] };
   globalThis.fetch = async url => Response.json(url === '/api/entries/groups' ? {
     groups: [{ key: 'done', jobCardNumber: 1173, pending: 0, saved: 1, completed, status: 'Saved' }, { key: 'mixed', jobCardNumber: 768, pending: 1, saved: 1, completed, status: 'Needs decision' }], completed,
@@ -263,10 +295,8 @@ test('group-row timeout ends the loader and retry fetches fresh data', async () 
   try {
     await h.settle();
     const tree = h.render();
-    assert.match(text(tree), /JC 1173 · 0 Pending · 1 Completed/);
-    assert.match(text(tree), /JC 768 · 1 Pending · 1 Completed/);
-    assert.match(text(tree), /Completed entries \(1\)/);
-    assert.match(text(tree), /ERP completion 4731/);
+    assert.doesNotMatch(text(tree), /JC 1173|Completed entries|ERP completion 4731/);
+    assert.match(text(tree), /JC 768 · 1 Pending/);
     const submit = nodes(tree).find(node => node.type === 'button' && text(node) === 'Submit group to ERP');
     assert.equal(submit.props.disabled, true);
   } finally { h.dispose(); }

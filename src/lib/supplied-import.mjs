@@ -1,7 +1,8 @@
 import { ObjectId } from 'mongodb';
 import { importCoverage } from './production-view.mjs';
+import { isExcludedSource } from './handled-source.mjs';
 
-export const protectedImportStatuses = ['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'ALREADY_SAVED', 'TRIAL_SAVED', 'ERP_REJECTED'];
+export const protectedImportStatuses = ['MATCHED', 'SENDING', 'VERIFICATION_REQUIRED', 'SAVED', 'ALREADY_SAVED', 'TRIAL_SAVED', 'ERP_REJECTED', 'IGNORED', 'CANCELLED', 'REJECTED', 'SUPERSEDED', 'DUPLICATE'];
 export const isProtectedImportRow = row => protectedImportStatuses.includes(row.status) || Boolean(row.attemptId || row.completionId || row.trialCompletionId);
 export const processCounts = rows => rows.reduce((counts, row) => {
   const process = row.processType || 'Operation missing';
@@ -19,7 +20,7 @@ export async function prepareSuppliedImport(db, documents, input) {
   const plans = [];
   for (const document of documents) {
     const file = await db.collection('files').findOne({ _id: new ObjectId(fileIds[document.fileName]) });
-    if (file?.status === 'EXTRACTING') throw new Error('PDF processing is in progress. Wait before linking supplied JSON.');
+    if (['EXTRACTING', 'IGNORED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(file?.status)) throw new Error('This PDF is processing or already handled. Supplied JSON cannot replace it.');
     if (!file?.driveFileId) throw new Error(`Selected source PDF is missing a Drive ID: ${document.fileName}.`);
     const expectedPages = Math.max(...document.entries.map(row => row.page));
     const check = sourceChecks[document.fileName];
@@ -29,8 +30,9 @@ export async function prepareSuppliedImport(db, documents, input) {
     const previous = await db.collection('entries').find({ fileId: file._id }).toArray();
     const protectedRows = previous.filter(isProtectedImportRow);
     const approved = new Set(preserveProtectedIds[document.fileName] || []);
-    const unapproved = protectedRows.filter(row => !approved.has(String(row._id)));
+    const unapproved = protectedRows.filter(row => !isExcludedSource(row) && !approved.has(String(row._id)));
     const conflicts = protectedRows.filter(row => {
+      if (isExcludedSource(row)) return false;
       const matches = document.entries.filter(entry => location(entry) === location(row));
       return matches.length !== 1 || matches[0].quantity !== row.quantity;
     });
@@ -46,7 +48,7 @@ function coverageRows(plan, loaded, protectedRows = plan.protectedRows) {
   const protectedIds = new Set(protectedRows.map(row => String(row._id)));
   return loaded.map(row => {
     if (!protectedIds.has(String(row._id))) return row;
-    const matches = plan.document.entries.filter(source => location(source) === location(row) && source.quantity === row.quantity);
+    const matches = plan.document.entries.filter(source => location(source) === location(row) && (isExcludedSource(row) || source.quantity === row.quantity));
     return matches.length === 1 ? matches[0] : row;
   });
 }
@@ -65,6 +67,7 @@ export async function commitSuppliedImport(db, plan, makeEntry, version, signatu
       // or save racing this import produces a conflict rather than a lost row.
       const files = db.collection('files'), entries = db.collection('entries');
       const currentFile = await files.findOne({ _id: plan.file._id }, { session });
+      if (['EXTRACTING', 'IGNORED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(currentFile?.status)) throw new Error('Document is processing or already handled; import stopped.');
       if (String(currentFile?.driveFileId) !== String(plan.file.driveFileId)) throw new Error('Source PDF changed; run import preflight again.');
       const previous = await entries.find({ fileId: plan.file._id }, { session }).toArray();
       const protectedRows = previous.filter(isProtectedImportRow);
@@ -84,7 +87,7 @@ export async function commitSuppliedImport(db, plan, makeEntry, version, signatu
       const loaded = await entries.find({ fileId: plan.file._id }, { session }).toArray();
       const coverage = importCoverage(plan.document, coverageRows(plan, loaded, protectedRows));
       if (coverage.loaded !== coverage.expected || coverage.missing.length || coverage.extra.length) throw new Error('Stored row count/location mismatch. Import rolled back.');
-      await files.updateOne({ _id: plan.file._id }, { $set: { status: 'EXTRACTED', error: null, entryCount: loaded.length, documentComplete: plan.document.complete, warnings: plan.document.warnings, sourceDocument: plan.document.fileName, sourceSignature: signatureFor(loaded), suppliedJsonOnly: true, sourcePageCount: plan.sourcePages, sourcePageCountEvidence: plan.pageCountEvidence, extractorVersion: version, preExtractedImportedAt: now, lastImportBackupId: backup.insertedId, updatedAt: now } }, { session });
+      await files.updateOne({ _id: plan.file._id }, { $set: { ...(plan.contentHash ? { contentHash: plan.contentHash } : {}), status: 'EXTRACTED', error: null, entryCount: loaded.length, documentComplete: plan.document.complete, warnings: plan.document.warnings, sourceDocument: plan.document.fileName, sourceSignature: signatureFor(loaded), suppliedJsonOnly: true, sourcePageCount: plan.sourcePages, sourcePageCountEvidence: plan.pageCountEvidence, extractorVersion: version, preExtractedImportedAt: now, lastImportBackupId: backup.insertedId, updatedAt: now } }, { session });
       report = { ...suppliedImportReport(plan, loaded), status: 'IMPORTED', rows: replacements.length, preserved: protectedRows.length, backupId: String(backup.insertedId) };
     });
     return report;

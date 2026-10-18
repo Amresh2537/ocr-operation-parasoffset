@@ -1,3 +1,4 @@
+import { isExcludedSource } from './handled-source.mjs';
 import { isAlreadySaved, completedLabel } from "./completed-work.mjs";
 import { reviewSelectionIssue } from './erp-review-selection.mjs';
 import { groupConfirmationValid } from './group-review.mjs';
@@ -12,6 +13,7 @@ export function missingSourceIdentity(entry) {
 export function saveBlock(entry, { queueJobId } = {}) {
   if (!entry) return { reasonCode: 'row_not_found', reason: 'Row was not found.' };
   if (['QUEUED', 'RUNNING'].includes(entry.saveQueue?.status) && entry.saveQueue.jobId !== queueJobId) return { reasonCode: 'already_queued', reason: 'Saving... This row is already in the durable save queue.' };
+  if (isExcludedSource(entry)) return { reasonCode: 'source_already_handled', reason: `Source entry is ${entry.status.toLowerCase()}; no ERP write is allowed.` };
   if (entry.status === 'TRIAL_SAVED' || (entry.trialCompletionId && !entry.liveReReviewAt)) return { reasonCode: 'already_saved_in_trial', reason: 'Re-review for live is required for this historical trial row.' };
   if (isAlreadySaved(entry)) return { reasonCode: 'already_saved_in_erp', reason: completedLabel(entry) };
   if (entry.status === 'SAVED') return { reasonCode: 'already_saved_in_erp', reason: 'Already verified in ERP.' };

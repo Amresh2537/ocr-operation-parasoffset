@@ -1,3 +1,4 @@
+import { isExcludedSource } from './handled-source.mjs';
 import { isCompletedWork, completedLabel } from "./completed-work.mjs";
 import { rejectionReason, definiteRejection } from './erp-rejection.mjs';
 import { saveBlock } from './save-eligibility.mjs';
@@ -22,7 +23,7 @@ export function mappingWorkflow(entry) {
   if (entry.status === 'VERIFICATION_REQUIRED' || entry.status === 'ERP_REJECTED') return state('verify', entry.error || 'An ERP write was attempted; its outcome needs checking.', 'Verify the existing attempt before retrying.', 'verify');
   if (['PREPARING', 'QUEUED', 'RUNNING'].includes(entry.saveQueue?.status)) return state('saving', entry.saveQueue.status === 'RUNNING' ? 'ERP save is running. The result is checked automatically.' : 'This row is queued for saving.', 'Wait; you can review another row.', null);
   if (entry.attemptId || entry.status === 'SENDING') return state('verify', entry.error || 'An ERP write was attempted.', 'Verify the existing attempt before retrying.', 'verify');
-  if (entry.status === 'DUPLICATE' || entry.status === 'REJECTED') return state('closed', entry.duplicateBlockedReason || entry.duplicateReason || entry.rejectionReason || entry.error || (entry.status === 'DUPLICATE' ? 'This row already exists.' : 'Rejected by reviewer.'), 'No ERP save will be made.', null);
+  if (isExcludedSource(entry)) return state('closed', entry.duplicateBlockedReason || entry.duplicateReason || entry.ignoreReason || entry.rejectionReason || entry.error || (entry.status === 'DUPLICATE' ? 'This row already exists.' : 'Rejected by reviewer.'), 'No ERP save will be made.', null);
   if (entry.status === 'TRIAL_SAVED') return state('review', 'This is a historical trial record.', 'Prepare this row for live review.', 'live-review');
   const failure = ['BLOCKED', 'SKIPPED', 'FAILED'].includes(entry.saveQueue?.status) ? entry.saveQueue.result?.reason || entry.saveQueue.result?.message : null;
   if (failure || entry.lastValidationError || entry.duplicateBlockedReason || entry.autoReadiness?.state === 'operation_not_in_erp') return state('blocked', failure || entry.lastValidationError || entry.duplicateBlockedReason || entry.autoReadiness?.remarks?.join(' ') || 'The required operation is missing in ERP.', 'Open the row and correct the values shown.', 'review');

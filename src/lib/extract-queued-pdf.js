@@ -68,7 +68,6 @@ export async function extractQueuedPdf(request, { params }) {
     if (!reextract && !resetRetries && ["FAILED", "PARTIAL"].includes(previousStatus) && existingFile.extractionMode === "page-checkpoint-v1" && Number(existingFile.pageAttempts || 0) >= MAX_EXTRACTION_ATTEMPTS) {
       return Response.json({ error: `Retry limit reached after ${MAX_EXTRACTION_ATTEMPTS} extraction attempts. Review the source PDF before trying again.` }, { status: 409 });
     }
-    const aiConnection = await requireAiConnection();
     queueLocked = await acquireExtractionLock(db, claimId);
     if (!queueLocked || await db.collection("files").findOne({ status: "EXTRACTING" }, { projection: { _id: 1 } })) {
       return Response.json({ error: "Another PDF is extracting. This PDF will wait in the queue.", code: "EXTRACTION_BUSY" }, { status: 409 });
@@ -95,19 +94,25 @@ export async function extractQueuedPdf(request, { params }) {
     const duplicateFile = await db.collection("files").findOne({
       _id: { $ne: objectId },
       contentHash,
-      status: { $in: ["EXTRACTED", "DUPLICATE"] },
+      status: { $in: ["EXTRACTED", "DUPLICATE", "IGNORED", "REJECTED", "CANCELLED", "PARTIAL", "QUEUED", "FAILED"] },
+      // Upload aliases must never block the original's unfinished pages.
+      $or: [{ status: { $ne: 'DUPLICATE' } }, { duplicateOfFileId: { $exists: false } }],
     });
-    if (duplicateFile && !reextract) {
-      const duplicateReason = `Already uploaded as ${duplicateFile.name || duplicateFile.driveFileId}.`;
+    if (duplicateFile) {
+      const duplicateReason = `Already uploaded as ${duplicateFile.name || duplicateFile.driveFileId} (${duplicateFile.status.toLowerCase()}). Continue using the original document; no new processing is required.`;
       // A retry can still have durable reviewed/write-progress rows. Keep them.
       await db.collection("files").updateOne({ _id: objectId, status: "EXTRACTING", extractionClaimId: claimId }, {
         $set: { contentHash, status: "DUPLICATE", error: duplicateReason,
-          duplicateOfFileId: duplicateFile._id, updatedAt: new Date() },
+          duplicateOfFileId: duplicateFile._id, previousAction: duplicateFile.status, updatedAt: new Date() },
         $unset: { extractionClaimId: "" },
       });
       timer.finish();
       return Response.json({ message: duplicateReason });
     }
+    // Retain identity even when OCR fails or only part of the PDF completes.
+    await db.collection("files").updateOne({ _id: objectId, extractionClaimId: claimId }, { $set: { contentHash } });
+    // Known uploads are handled even when no AI provider is connected.
+    const aiConnection = await requireAiConnection();
     let checkpointPage = 1;
     while (!reextract && (file.completedPages || []).includes(checkpointPage)) checkpointPage++;
     const checkpoint = !reextract ? await db.collection("pdf_extraction_pages").findOne({ fileId: objectId, runId: file.extractionRunId, contentHash, page: checkpointPage, "result.complete": true }) : null;
@@ -144,7 +149,7 @@ export async function extractQueuedPdf(request, { params }) {
     const priorFiles = documentComplete && result.totalPages === 1 ? await db.collection("files").find({
       _id: { $ne: objectId },
       sourceSignature: signature,
-      status: { $in: ["EXTRACTED", "DUPLICATE"] },
+      status: { $in: ["EXTRACTED", "DUPLICATE", "IGNORED", "REJECTED", "CANCELLED"] },
     }).limit(1).toArray() : [];
     const jobNumbers = [...new Set(extracted.map((entry) => entry.jobNumber).filter(Boolean))];
     const quantities = [...new Set(extracted.map((entry) => entry.quantity).filter((value) => Number.isFinite(value)))];

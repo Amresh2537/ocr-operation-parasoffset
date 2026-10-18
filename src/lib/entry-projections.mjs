@@ -5,6 +5,15 @@ import { completionProjection } from './completed-work.mjs';
 // endpoint; these inventories are not used for approvals or save protection.
 export const productionEntryProjection = { 'autoReadiness.candidates': 0 };
 
+// Listing/report views need history labels, remarks and dates, but not repeated
+// historical validation snapshots or private save caches/payloads. Review/save
+// endpoints keep productionEntryProjection and read their full approval evidence.
+export const workspaceEntryProjection = {
+  ...productionEntryProjection,
+  savePrevalidation: 0, payload: 0,
+  'resolutionHistory.snapshot': 0, 'resolutionHistory.confirmedValues': 0,
+};
+
 export function readinessCandidateSummaries(cards) {
   // Keep a bounded diagnostic shortlist, including exact-number alternatives.
   // Names/descriptions and nested ERP inventories remain in live search results.

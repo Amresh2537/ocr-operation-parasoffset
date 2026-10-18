@@ -1,3 +1,4 @@
+import { isExcludedSource } from './handled-source.mjs';
 import { findErpDuplicate, localShift, productionDuplicateKey } from './production-duplicate.mjs';
 import { savedUserLabel, savedUserName } from './saved-user-display.mjs';
 
@@ -7,7 +8,7 @@ export function isAlreadySaved(row) {
     && row.existingCompletion.key === productionDuplicateKey(row);
 }
 export const isCompletedWork = row => (row.status === 'SAVED' && Boolean(row.completionId)) || isAlreadySaved(row);
-export const needsWork = row => !isCompletedWork(row) && !['REJECTED', 'SUPERSEDED', 'DUPLICATE'].includes(row.status);
+export const needsWork = row => !isCompletedWork(row) && !isExcludedSource(row);
 export const completionProjection = Object.fromEntries(['_id', 'fileId', 'fileName', 'jobCardNumber', 'selectedOperationId', 'quantity', 'workDate', 'shift', 'shiftDefaultedToDay', 'status', 'completionId', 'savedAt', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'existingCompletion', 'attemptId', 'saveQueue.status', 'reviewed', 'page', 'sourceRow', 'rowIndex', 'jobName', 'jobNumber', 'actualMachineId', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
 export function completedSummary(rows) {
   const completed = rows.filter(isCompletedWork);
@@ -58,7 +59,7 @@ export function resolveCompletedRows(rows, savedRows = rows) {
     if (key && (!known.has(key) || row.status === 'SAVED')) known.set(key, row);
   }
   return rows.map(row => {
-    if (isCompletedWork(row) || row.attemptId || ['SENDING', 'VERIFICATION_REQUIRED', 'ERP_REJECTED', 'REJECTED', 'SUPERSEDED', 'TRIAL_SAVED'].includes(row.status)
+    if (isCompletedWork(row) || row.attemptId || ['SENDING', 'VERIFICATION_REQUIRED', 'ERP_REJECTED', 'IGNORED', 'CANCELLED', 'DUPLICATE', 'REJECTED', 'SUPERSEDED', 'TRIAL_SAVED'].includes(row.status)
       || ['PREPARING', 'QUEUED', 'RUNNING'].includes(row.saveQueue?.status)) return row;
     const duplicate = known.get(productionDuplicateKey(row));
     if (!duplicate || String(duplicate._id || duplicate.id) === String(row._id || row.id)) return row;

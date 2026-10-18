@@ -1,0 +1,73 @@
+{
+  "checkedAt": "2026-10-18T16:09:37.030Z",
+  "scope": "Read-only database and ERP GETs; no ERP writes, workers, index changes or OCR.",
+  "measurements": {
+    "databaseConnection": {
+      "ms": 714
+    },
+    "databasePing": {
+      "ms": 78
+    },
+    "groupListRead": {
+      "ms": 8021,
+      "rows": 1046,
+      "bytes": 748190
+    },
+    "workspaceSummaryRead": {
+      "ms": 7210,
+      "rows": 1046,
+      "bytes": 691701
+    },
+    "fullWorkspaceRead": {
+      "ms": 24706,
+      "rows": 1046,
+      "bytes": 10668170,
+      "pendingRows": 559
+    },
+    "erpOperationGet1": {
+      "ms": 1128
+    },
+    "erpOperationGet2": {
+      "ms": 821
+    }
+  },
+  "historicalSaveTimings": {
+    "totalMs": {
+      "samples": 200,
+      "medianMs": 2762,
+      "p90Ms": 3579,
+      "maxMs": 14825
+    },
+    "validationMs": {
+      "samples": 200,
+      "medianMs": 335,
+      "p90Ms": 660,
+      "maxMs": 12480
+    },
+    "duplicateLookupMs": {
+      "samples": 200,
+      "medianMs": 221,
+      "p90Ms": 494,
+      "maxMs": 1416
+    },
+    "writeMs": {
+      "samples": 200,
+      "medianMs": 312,
+      "p90Ms": 378,
+      "maxMs": 6092
+    },
+    "readbackMs": {
+      "samples": 200,
+      "medianMs": 167,
+      "p90Ms": 198,
+      "maxMs": 1375
+    }
+  },
+  "pendingGroups": 349,
+  "historicalWindow": {
+    "samples": 200,
+    "newest": "2026-10-17T09:38:08.983Z",
+    "oldest": "2026-10-16T05:59:56.754Z"
+  },
+  "activeQueue": []
+}

@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ObjectId } from 'mongodb';
+import { matches } from './helpers/memory-save-db.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { suppliedProductionFiles, suppliedSourceSpecs, jsonOnlySource } from '../src/lib/production-view.mjs';
 const data = JSON.parse(readFileSync(new URL('../public/pdf-extraction-3-files.json', import.meta.url)));
 let state, rollback = false;
-const matches = (row, q) => Object.entries(q).every(([key, value]) => value && typeof value === 'object' && !(value instanceof ObjectId) ? ('$in' in value ? value.$in.some(v => String(v) === String(row[key])) : true) : String(row[key]) === String(value));
+
 const db = { client: { startSession: () => ({ withTransaction: async callback => { const before = structuredClone(state); try { await callback(); } catch (error) { state = before; throw error; } }, endSession: async () => {} }) }, collection: name => ({
   findOne: async q => state[name].find(row => matches(row, q)),
   find: q => ({ limit() { return this; }, toArray: async () => state[name].filter(row => matches(row, q)) }),
@@ -15,7 +16,7 @@ const db = { client: { startSession: () => ({ withTransaction: async callback =>
   deleteMany: async q => { state[name] = state[name].filter(row => !matches(row, q)); },
   updateOne: async (q, update) => { Object.assign(state[name].find(row => matches(row, q)), update.$set); return { modifiedCount: 1 }; },
 }) };
-const { POST } = await applicationModule('src/app/api/imports/pre-extracted/route.js', { database: async () => db, hasErpSession: async () => true, errorResponse: e => Response.json({ error: e.message }, { status: 400 }) }, new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/http.js']));
+const { POST } = await applicationModule('src/app/api/imports/pre-extracted/route.js', { database: async () => db, hasErpSession: async () => true, acquireExtractionLock: async () => true, releaseExtractionLock: async () => {}, downloadDrivePdf: async id => Buffer.from(`pdf-${id}`), errorResponse: e => Response.json({ error: e.message }, { status: 400 }) }, new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/http.js', 'src/lib/drive.js', 'src/lib/auto-extraction.mjs']));
 function reset() {
   rollback = false;
   state = { files: suppliedSourceSpecs.map((spec, i) => ({ _id: new ObjectId(`507f1f77bcf86cd79943901${i}`), name: spec.target, driveFileId: `drive-${i}` })), entries: [], import_backups: [], learned_rules: [] };
@@ -29,6 +30,20 @@ test('bundled JSON and explicit source selectors match the current public JSON',
 test('selection is mandatory; matching filenames cannot trigger an import', async () => {
   const input = reset(); delete input.fileIds[suppliedSourceSpecs[0].document];
   assert.equal((await call(input)).status, 400); assert.equal(state.import_backups.length, 0);
+});
+test('supplied JSON preserves ignored/cancelled/rejected rows without asking to approve them again', async () => {
+  const input = reset();
+  const existing = ['IGNORED', 'REJECTED', 'CANCELLED'].map((status, index) => ({
+    ...data.documents[0].entries[index], _id: new ObjectId(), fileId: state.files[0]._id,
+    rowIndex: index, status, ignoredBy: 'shivani',
+  }));
+  state.entries.push(...existing);
+  const response = await call({ ...input, sourceDocuments: ['printing__1_.pdf'] });
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.equal(body.importedRows, 42);
+  assert.equal(body.results[0].preserved, 3);
+  for (const row of existing) assert.equal(state.entries.find(value => String(value._id) === String(row._id)), row);
 });
 test('wrong/missing page count, wrong row count and reused source block before mutation', async () => {
   for (const mutation of [x => x.sourceChecks[suppliedSourceSpecs[0].document].pageCount = 9, x => x.sourceChecks[suppliedSourceSpecs[0].document].confirmed = false, x => x.sourceChecks[suppliedSourceSpecs[0].document].rowCount = 50, x => x.fileIds[suppliedSourceSpecs[1].document] = x.fileIds[suppliedSourceSpecs[0].document]]) {
@@ -71,7 +86,7 @@ test('real extraction route blocks supplied sources before claiming rows or invo
     recoverStaleExtractions: async () => {},
     requireAiConnection: async () => { throw new Error('Must not invoke AI'); },
     errorResponse: e => Response.json({ error: e.message }, { status: 500 }),
-  }, new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/extraction-policy.js', 'src/lib/ai-settings.js', 'src/lib/http.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/extraction-policy.js', 'src/lib/ai-settings.js', 'src/lib/http.js', 'src/lib/drive.js', 'src/lib/auto-extraction.mjs']));
   for (const body of [{}, { reextract: true }]) {
     const response = await extract(new Request('http://mock/extract', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), { params: Promise.resolve({ id: String(state.files[0]._id) }) });
     assert.equal(response.status, 409); assert.match((await response.json()).error, /supplied JSON only/);

@@ -228,7 +228,7 @@ test('By group has its own route and preserves the ERP mapping route', () => {
   assert.equal(pdfViewForPath('/pdf/by-group/'), 'by-group');
 });
 
- test('completed groups stay visible and queued or unverified writes remain pending', () => {
+ test('history aggregation retains completed outcomes while queued or unverified writes remain pending', () => {
   const completed = row({ jobNumber: 901, status: 'SAVED', completionId: 4721 });
   const queued = row({ jobNumber: 902, saveQueue: { status: 'QUEUED' } });
   const uncertain = row({ jobNumber: 903, status: 'VERIFICATION_REQUIRED' });

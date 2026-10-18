@@ -59,6 +59,8 @@ test('route saves incomplete rows, resumes one page, keeps earlier pages, and co
   assert.deepEqual(state.files[0].completedPages, [1]);
   assert.equal(state.entries.length, 1);
   state.files.pop();
+  state.files.push({ _id: new ObjectId(), status: 'DUPLICATE', contentHash: state.files[0].contentHash,
+    duplicateOfFileId: fileId, name: 'reuploaded-copy.pdf' });
   response = await call();
   assert.equal(response.status, 200, JSON.stringify(await response.json()));
   assert.equal(state.files[0].status, 'EXTRACTED');

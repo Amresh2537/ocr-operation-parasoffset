@@ -43,7 +43,7 @@ export async function POST(request) {
         confirmedBy: String(actor.user.userId), confirmedAt: now,
       }));
       const sectionRows = await entries.find({ fileId: rows[0].fileId, page: rows[0].page, status: { $ne: 'SUPERSEDED' } }, options).toArray();
-      const members = sectionRows.filter(row => sectionTotalKey(row) === sectionTotalKey(rows[0]) && !['SAVED', 'ALREADY_SAVED', 'REJECTED'].includes(row.status));
+      const members = sectionRows.filter(row => sectionTotalKey(row) === sectionTotalKey(rows[0]) && !['SAVED', 'ALREADY_SAVED', 'REJECTED', 'IGNORED', 'CANCELLED', 'DUPLICATE'].includes(row.status));
       if (members.length !== rows.length || members.some(row => !input.rows.some(submitted => submitted.id === String(row._id)))) throw new Error('Select every unsaved source row for this PDF section/job group and side. Rows already reviewed or saved must be checked before creating a total.');
       for (const row of rows) {
         const primary = String(row._id) === String(included[0]._id);

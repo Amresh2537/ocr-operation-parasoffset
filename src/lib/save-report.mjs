@@ -1,9 +1,10 @@
 import { isAlreadySaved } from "./completed-work.mjs";
 import { resolutionLines } from './review-issues.mjs';
 import { savedUserLabel } from "./saved-user-display.mjs";
-export const reportStatuses = ['all', 'saved', 'trial_saved', 'pending', 'needs_verify', 'rejected', 'duplicate_blocked', 'operation_not_in_erp'];
+export const reportStatuses = ['all', 'saved', 'trial_saved', 'pending', 'needs_verify', 'rejected', 'ignored', 'duplicate_blocked', 'operation_not_in_erp'];
 
 export function reportStatus(entry) {
+  if (entry.status === 'IGNORED') return 'ignored';
   if (entry.status === 'TRIAL_SAVED') return 'trial_saved';
   if (isAlreadySaved(entry)) return 'saved';
   if (entry.status === 'ALREADY_SAVED') return 'needs_verify';
@@ -60,7 +61,7 @@ export function uniqueLiveRecords(entries) {
 }
 
 export function reportSummary(entries) {
-  const summary = { saved: 0, trial_saved: 0, pending: 0, needs_verify: 0, rejected: 0, duplicate_blocked: 0, operation_not_in_erp: 0 };
+  const summary = { saved: 0, trial_saved: 0, pending: 0, needs_verify: 0, rejected: 0, ignored: 0, duplicate_blocked: 0, operation_not_in_erp: 0 };
   for (const entry of reportRecords(entries)) summary[reportStatus(entry)] += 1;
   return summary;
 }
@@ -73,7 +74,7 @@ export function reportRows(entries, { file = '', status = 'all', mode = 'all', d
 }
 
 export function orderedReportRows(entries) {
-  const order = ['saved', 'needs_verify', 'trial_saved', 'operation_not_in_erp', 'pending', 'rejected', 'duplicate_blocked'];
+  const order = ['saved', 'needs_verify', 'trial_saved', 'operation_not_in_erp', 'pending', 'rejected', 'ignored', 'duplicate_blocked'];
   return [...entries].sort((left, right) => {
     const category = order.indexOf(reportStatus(left)) - order.indexOf(reportStatus(right));
     if (category) return category;

@@ -70,7 +70,7 @@ export async function POST(request, { params }) {
     objectId = new ObjectId(id);
     entry = await db.collection("entries").findOne({ _id: objectId }, { projection: productionEntryProjection });
     if (!entry) throw new Error("Extracted entry not found.");
-    if (["QUEUED", "RUNNING"].includes(entry.saveQueue?.status) || entry.attemptId || ["SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
+    if (["QUEUED", "RUNNING"].includes(entry.saveQueue?.status) || entry.attemptId || ["SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "CANCELLED", "IGNORED", "SUPERSEDED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
     const { deferSaveWarnings, resolutions, reviewNote, warningAccepted, jobNumberMatchConfirmed, conflictResolutionNote, ...editable } = input;
     const visibleJobNumber = sourceJobNumber(entry);
     if (visibleJobNumber && Number(editable.jobNumber) !== visibleJobNumber) throw new Error(`PDF row says Job No. ${visibleJobNumber}, but selected PDF Job No. is ${editable.jobNumber || "missing"}. Correct the row before matching ERP.`);

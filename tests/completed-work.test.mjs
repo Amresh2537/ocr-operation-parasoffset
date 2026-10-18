@@ -141,14 +141,12 @@ test('opening a stale duplicate row resolves its saved state instead of asking f
   assert.equal(duplicate.status, 'MATCHED');
 });
 
-test('completed groups retain the MIS summary when no pending groups remain', async () => {
+test('completed groups leave pending work while their saved history stays available', async () => {
   db = memorySaveDb({ entries: [source, copy()] });
   const response = await GET(new Request('https://desk.test/api/entries/groups'));
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(body.groups.length, 1);
-  assert.equal(body.groups[0].pending, 0);
-  assert.equal(body.groups[0].status, 'Saved');
+  assert.deepEqual(body.groups, []);
   assert.equal(body.completed.count, 1);
   assert.deepEqual(body.completed.authors, ['MIS']);
   assert.equal(body.completed.records[0].completionId, 4731);

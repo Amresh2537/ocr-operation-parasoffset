@@ -35,6 +35,6 @@ export async function GET(request) {
       db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 } }).toArray(),
     ]);
     const entries = resolveCompletedRows(sourceRows);
-    return Response.json({ groups: erpGroupList(entries, files), completed: completedSummary(entries) });
+    return Response.json({ groups: erpGroupList(entries, files).filter(group => group.pending > 0), completed: completedSummary(entries) });
   } catch (error) { return errorResponse(error, 400); }
 }

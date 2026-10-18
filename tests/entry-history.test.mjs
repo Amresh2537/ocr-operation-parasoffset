@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { entryStatusFilters, entryMatchesStatus, savedHistory } from '../src/lib/entry-history.mjs';
 test('status filters cover all requested states; trial is never reported as saved in ERP', () => {
-  assert.deepEqual(entryStatusFilters.map(([, label]) => label), ['All', 'Pending', 'Saved', 'Needs Verify', 'Rejected']);
+  assert.deepEqual(entryStatusFilters.map(([, label]) => label), ['All', 'Pending', 'Saved', 'Needs Verify', 'Rejected', 'Ignored']);
   for (const status of ['PENDING_REVIEW', 'MATCHED']) assert.equal(entryMatchesStatus({ status }, 'pending'), true);
   for (const status of ['SENDING', 'VERIFICATION_REQUIRED']) assert.equal(entryMatchesStatus({ status }, 'needs_verify'), true);
   for (const status of ['REJECTED', 'ERP_REJECTED']) assert.equal(entryMatchesStatus({ status }, 'rejected'), true);

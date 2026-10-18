@@ -12,6 +12,36 @@ function setup(count = 10) {
   const dependencies = { db, actor: 'reviewer', recordSkipped: async (id, failure) => skipped.push({ id, ...failure }), save: async id => { calls.push(id); return { status: 'VERIFICATION_REQUIRED', message: 'Needs Verify' }; } };
   return { state, db, ids, dependencies, calls, skipped, queue: createSaveQueue(dependencies) };
 }
+test('save-status polls scope completion history to unresolved operations and skip it for empty queues', async () => {
+  const x = setup(1);
+  const historyQueries = [];
+  const tracedDb = { collection(name) {
+    const target = x.db.collection(name);
+    if (name === 'entries') {
+      const find = target.find;
+      target.find = (query, options) => {
+        if (query.status?.$in?.includes('SAVED')) historyQueries.push(query);
+        return find(query, options);
+      };
+    }
+    return target;
+  } };
+  const queue = createSaveQueue({ ...x.dependencies, db: tracedDb });
+  await queue.snapshot();
+  assert.equal(historyQueries.length, 0, 'An empty queue must not read saved history');
+  await queue.enqueue(x.ids);
+  x.state.production_save_queue[0].status = 'BLOCKED';
+  x.state.entries[0].saveQueue.status = 'BLOCKED';
+  x.state.entries.push({ ...x.state.entries[0], _id: new ObjectId(), saveQueue: undefined,
+    status: 'SAVED', completionId: 77, savedBy: 'original-reviewer' });
+  x.state.entries.push({ ...x.state.entries[0], _id: new ObjectId(), jobCardNumber: 999,
+    saveQueue: undefined, status: 'SAVED', completionId: 88 });
+  const snapshot = await queue.snapshot();
+  assert.equal(historyQueries.length, 1);
+  assert.deepEqual(historyQueries[0].$or, [{ jobCardNumber: { $in: [100, '100'] }, selectedOperationId: { $in: [1, '1'] } }]);
+  assert.equal(snapshot.entries[0].status, 'ALREADY_SAVED');
+  assert.equal(snapshot.entries[0].existingCompletion.completionId, 77);
+});
 test('enqueue persists before any save, reload restores progress, and duplicate queue requests are blocked', async () => {
   const x = setup(2); const result = await x.queue.enqueue(x.ids);
   assert.equal(result.queued, 2); assert.equal(x.calls.length, 0);

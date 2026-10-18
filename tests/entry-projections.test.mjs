@@ -1,10 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
-import { productionEntryProjection, readinessCandidateSummaries } from '../src/lib/entry-projections.mjs';
+import { productionEntryProjection, workspaceEntryProjection, readinessCandidateSummaries } from '../src/lib/entry-projections.mjs';
+import { resolutionLines } from '../src/lib/review-issues.mjs';
+import { groupReviewSnapshot } from '../src/lib/group-review.mjs';
 import { validationFingerprint } from '../src/lib/save-prevalidation.mjs';
 import { createSaveQueue } from '../src/lib/save-queue.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
+
+test('workspace payload keeps audit display and current approvals while omitting server-only history snapshots', async () => {
+  const history = { code: 'source_review', title: 'PDF checked', reviewerName: 'Reviewer', at: '2026-10-18T08:00:00Z', remark: 'Checked PDF', snapshot: 'x'.repeat(10000), confirmedValues: { source: 'x'.repeat(10000) } };
+  const row = { _id: new ObjectId(), fileId: 'file', jobNumber: 10, quantity: 100,
+    originalSource: { quantity: 100 }, rawText: 'Job 10 Night', issueResolutions: [history],
+    resolutionHistory: [history, { ...history, code: 'remark_update' }],
+    savePrevalidation: { fingerprint: 'server-cache' }, sourceReviewApproval: { snapshot: 'source-approval' }, payload: { completedQty: 100 } };
+  const db = memorySaveDb({ entries: [row] });
+  const listed = await db.collection('entries').findOne({ _id: row._id }, { projection: workspaceEntryProjection });
+  assert.equal(listed.savePrevalidation, undefined);
+  assert.equal(listed.payload, undefined);
+  assert.ok(listed.resolutionHistory.every(value => !('snapshot' in value) && !('confirmedValues' in value)));
+  assert.deepEqual(listed.issueResolutions, row.issueResolutions);
+  assert.deepEqual(listed.sourceReviewApproval, row.sourceReviewApproval);
+  assert.deepEqual(resolutionLines(listed), resolutionLines(row));
+  assert.equal(groupReviewSnapshot(listed), groupReviewSnapshot(row));
+  const reviewed = await db.collection('entries').findOne({ _id: row._id }, { projection: productionEntryProjection });
+  assert.deepEqual(reviewed, row, 'Review/save still loads all original validation evidence');
+});
 
 test('review projection removes a historical inventory while retaining source and validation evidence', async () => {
   const row = { _id: new ObjectId(), originalSource: { quantity: 100 }, rawText: 'Job 10 Night',

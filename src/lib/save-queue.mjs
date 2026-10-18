@@ -1,5 +1,6 @@
 import { productionEntryProjection, saveQueueEntryProjection } from "./entry-projections.mjs";
-import { isAlreadySaved, resolveCompletedRows, completionProjection } from "./completed-work.mjs";
+import { isAlreadySaved, isCompletedWork, resolveCompletedRows, completionProjection } from "./completed-work.mjs";
+import { productionDuplicateKey } from './production-duplicate.mjs';
 import { processingOutcome, processingSummary, temporaryFailure, logProcessing } from './processing-outcome.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
@@ -108,8 +109,18 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
       }
       const sourceRows = await entries.find({ _id: { $in: [...new Set(rows.map(job => job.entryId))].map(id => new ObjectId(id)) } }, { projection: saveQueueEntryProjection }).toArray();
       const namedRows = await resolveNames(sourceRows);
-      const knownSaved = await entries.find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] } }, { projection: completionProjection }).toArray();
-      const entryStates = resolveCompletedRows(namedRows, knownSaved).map(row => ({ id: String(row._id), status: row.status, saveQueue: row.saveQueue, savedAt: row.savedAt, savedBy: row.savedBy, savedByDisplayName: row.savedByDisplayName, savedByNameStatus: row.savedByNameStatus, completionId: row.completionId, existingCompletion: row.existingCompletion, duplicateBlockedReason: row.duplicateBlockedReason, overQuantity: row.overQuantity, error: row.error, duplicateBlockedReason: row.duplicateBlockedReason }));
+      // Polls must not transfer the entire saved register on every tick. Only
+      // unresolved source operations can need an existing completion lookup.
+      const pairs = new Map(namedRows.filter(row => !isCompletedWork(row) && productionDuplicateKey(row)).map(row => {
+        const pair = { jobCardNumber: Number(row.jobCardNumber), selectedOperationId: Number(row.selectedOperationId || row.operationId) };
+        return [JSON.stringify(pair), pair];
+      }));
+      const historyQueries = [...pairs.values()].map(pair => ({
+        jobCardNumber: { $in: [pair.jobCardNumber, String(pair.jobCardNumber)] },
+        selectedOperationId: { $in: [pair.selectedOperationId, String(pair.selectedOperationId)] },
+      }));
+      const knownSaved = historyQueries.length ? await entries.find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] }, $or: historyQueries }, { projection: completionProjection }).toArray() : [];
+      const entryStates = resolveCompletedRows(namedRows, knownSaved).map(row => ({ id: String(row._id), status: row.status, saveQueue: row.saveQueue, savedAt: row.savedAt, savedBy: row.savedBy, savedByDisplayName: row.savedByDisplayName, savedByNameStatus: row.savedByNameStatus, completionId: row.completionId, existingCompletion: row.existingCompletion, duplicateBlockedReason: row.duplicateBlockedReason, overQuantity: row.overQuantity, error: row.error }));
       return { active: rows.filter(job => queueActive(job.status)).length, batches: [...batches.values()], entries: entryStates, summary: processingSummary(rows.map(job => ({ status: job.status, retried: job.attempts > 1 }))), results: rows.map(job => ({ id: job.entryId, jobId: job._id, batchId: job.batchId, status: job.status, attempts: job.attempts || 0, retried: job.attempts > 1, ...(job.result || {}) })) };
     },
     async drain() {

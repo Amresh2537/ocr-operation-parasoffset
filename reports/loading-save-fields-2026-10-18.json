@@ -1,0 +1,79 @@
+{
+  "checkedAt": "2026-10-18T16:08:09.207Z",
+  "scope": "Read-only database and ERP GETs; no ERP writes, workers, index changes or OCR.",
+  "measurements": {
+    "databaseConnection": {
+      "ms": 698
+    },
+    "databasePing": {
+      "ms": 83
+    }
+  },
+  "historicalSaveTimings": {},
+  "topWorkspaceFields": [
+    {
+      "_id": "resolutionHistory",
+      "bytes": 2622619
+    },
+    {
+      "_id": "issueResolutions",
+      "bytes": 2504193
+    },
+    {
+      "_id": "originalSource",
+      "bytes": 1025422
+    },
+    {
+      "_id": "autoReadiness",
+      "bytes": 938982
+    },
+    {
+      "_id": "savePrevalidation",
+      "bytes": 934231
+    },
+    {
+      "_id": "saveQueue",
+      "bytes": 638071
+    },
+    {
+      "_id": "documentWarnings",
+      "bytes": 365265
+    },
+    {
+      "_id": "sectionTotal",
+      "bytes": 297603
+    },
+    {
+      "_id": "rawText",
+      "bytes": 202302
+    },
+    {
+      "_id": "acceptedSaveWarnings",
+      "bytes": 201731
+    },
+    {
+      "_id": "events",
+      "bytes": 175186
+    },
+    {
+      "_id": "uncertainties",
+      "bytes": 147975
+    },
+    {
+      "_id": "automaticProcessing",
+      "bytes": 97828
+    },
+    {
+      "_id": "sourceReviewApproval",
+      "bytes": 96386
+    },
+    {
+      "_id": "payload",
+      "bytes": 95380
+    },
+    {
+      "_id": "jobIdentityResolution",
+      "bytes": 89615
+    }
+  ]
+}

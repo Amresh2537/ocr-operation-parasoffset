@@ -51,7 +51,7 @@ test('Save Report separates trial/live, filters, counts and safely exports CSV',
     { id: '4', fileName: 'b.pdf', status: 'REJECTED' },
     { id: '5', fileName: 'b.pdf', status: 'DUPLICATE' },
   ];
-  assert.deepEqual(reportSummary(entries), { saved: 1, trial_saved: 1, pending: 0, needs_verify: 1, rejected: 1, duplicate_blocked: 1, operation_not_in_erp: 0 });
+  assert.deepEqual(reportSummary(entries), { saved: 1, trial_saved: 1, pending: 0, needs_verify: 1, rejected: 1, ignored: 0, duplicate_blocked: 1, operation_not_in_erp: 0 });
   assert.deepEqual(reportRows(entries, { mode: 'trial' }).map(entry => entry.id), ['1']);
   assert.deepEqual(reportRows(entries, { file: 'a.pdf', status: 'saved', date: '2026-10-03' }).map(entry => entry.id), ['2']);
   assert.equal(reportMode(entries[0]), 'trial');

@@ -1,4 +1,4 @@
-import { productionEntryProjection } from "@/lib/entry-projections.mjs";
+import { workspaceEntryProjection } from "@/lib/entry-projections.mjs";
 import { loadWorkspaceEntries } from "@/lib/workspace-entries.mjs";
 import { completedSummary, completionProjection, resolveCompletedRows, needsWork } from "@/lib/completed-work.mjs";
 import { resolveSavedUserRows } from "@/lib/saved-user-display.mjs";
@@ -62,7 +62,7 @@ export async function GET(request) {
       filesPromise,
       // A supplied multi-process register set can contain 150+ physical rows.
       // Return the complete review batch so readiness progress and filters are accurate.
-      includeEntries ? loadWorkspaceEntries(db.collection("entries"), productionEntryProjection)
+      includeEntries ? loadWorkspaceEntries(db.collection("entries"), workspaceEntryProjection)
         : db.collection("entries").find({}, { projection: completionProjection }).toArray(),
       filesPromise.then(files => {
         const counts = new Map();

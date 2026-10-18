@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { randomUUID } from 'node:crypto';
+import { acquireExtractionLock, releaseExtractionLock } from '@/lib/auto-extraction.mjs';
 import { prepareSuppliedImport, commitSuppliedImport, suppliedImportReport } from "@/lib/supplied-import.mjs";
 import bundledData from "@/data/pre-extracted-production.json";
 import { database } from "@/lib/mongodb";
 import { errorResponse } from "@/lib/http";
 import { extractionResultSchema } from "@/lib/extraction-schema";
-import { sourceFingerprint, sourceSignature } from "@/lib/duplicate-detection";
+import { pdfContentHash, sourceFingerprint, sourceSignature } from "@/lib/duplicate-detection";
+import { downloadDrivePdf } from "@/lib/drive";
 import { repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
 import { hasErpSession } from "@/lib/erp";
 import { propagateProductionDates } from "@/lib/production-date.mjs";
@@ -44,6 +47,8 @@ function parsedDocument(document) {
 }
 
 export async function POST(request) {
+  let db, locked = false;
+  const owner = randomUUID();
   try {
     if (!(await hasErpSession())) return Response.json({ error: "Paras ERP login required." }, { status: 401 });
     const input = z.object({
@@ -53,10 +58,22 @@ export async function POST(request) {
       preflight: z.boolean().optional(),
       sourceDocuments: z.array(z.enum(["printing__1_.pdf", "post_press__1_.pdf", "binding__2_.pdf"])).min(1).optional(),
     }).parse(await request.json());
-    const db = await database();
+    db = await database();
     const documents = bundledData.documents.filter(document => !input.sourceDocuments || input.sourceDocuments.includes(document.fileName)).map(document => ({ ...document, ...parsedDocument(document) }));
     const plans = await prepareSuppliedImport(db, documents, input);
     if (input.preflight) return Response.json({ results: plans.map(plan => suppliedImportReport(plan)), message: "Preflight complete. No rows changed." });
+    locked = await acquireExtractionLock(db, owner);
+    if (!locked) return Response.json({ error: 'A PDF is processing. Wait for its current page to finish before importing JSON.' }, { status: 409 });
+    // Supplied JSON is another entry point: retain the same binary identity as
+    // OCR imports, and never use this route to reopen a duplicate source PDF.
+    const hashes = new Set();
+    for (const plan of plans.filter(plan => plan.status === 'READY')) {
+      plan.contentHash = plan.file.contentHash || pdfContentHash(await downloadDrivePdf(plan.file.driveFileId, { reuseVerified: true }));
+      const duplicate = await db.collection('files').findOne({ _id: { $ne: plan.file._id }, contentHash: plan.contentHash,
+        $or: [{ status: { $ne: 'DUPLICATE' } }, { duplicateOfFileId: { $exists: false } }] });
+      if (duplicate || hashes.has(plan.contentHash)) throw new Error(`This document was already uploaded${duplicate?.name ? ` as ${duplicate.name}` : ''}. Use the original document; no repeated entries will be imported.`);
+      hashes.add(plan.contentHash);
+    }
     const ruleGroups = { 'printing__1_.pdf': 'printing', 'post_press__1_.pdf': 'post-press', 'binding__2_.pdf': 'binding' };
     const storedRules = await db.collection('learned_rules').find({ active: true, group: { $in: Object.values(ruleGroups) } }).limit(2000).toArray();
     const results = [];
@@ -77,5 +94,5 @@ export async function POST(request) {
     return Response.json({ importedRows, results, message: `${importedRows} JSON rows imported; protected rows preserved. No AI extraction used.` });
   } catch (error) {
     return errorResponse(error, 400);
-  }
+  } finally { if (locked) await releaseExtractionLock(db, owner); }
 }

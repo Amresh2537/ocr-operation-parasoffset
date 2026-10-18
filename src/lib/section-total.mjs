@@ -73,7 +73,7 @@ export function sectionTotalOptions(rows) {
   const groups = new Map();
   for (const row of rows) {
     const key = sectionTotalKey(row);
-    if (!key || row.sectionTotal || ['SAVED', 'ALREADY_SAVED', 'SUPERSEDED', 'REJECTED'].includes(row.status)) continue;
+    if (!key || row.sectionTotal || ['SAVED', 'ALREADY_SAVED', 'SUPERSEDED', 'REJECTED', 'IGNORED', 'CANCELLED', 'DUPLICATE'].includes(row.status)) continue;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row);
   }

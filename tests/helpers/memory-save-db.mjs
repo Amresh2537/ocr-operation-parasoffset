@@ -48,7 +48,15 @@ function project(row, projection) {
     return result;
   }
   const result = cloneDocument(row);
-  update(result, { $unset: projection });
+  // Mongo exclusion projections traverse every element of embedded arrays.
+  const omit = (value, parts) => {
+    if (Array.isArray(value)) { value.forEach(item => omit(item, parts)); return; }
+    if (!value || typeof value !== 'object') return;
+    const [head, ...tail] = parts;
+    if (tail.length) omit(value[head], tail);
+    else delete value[head];
+  };
+  for (const key of Object.keys(projection)) omit(result, key.split('.'));
   return result;
 }
 function update(row, change) {
