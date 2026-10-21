@@ -1,0 +1,593 @@
+{
+  "checkedAt": "2026-10-21T09:42:23.408Z",
+  "scope": "Mongo find and ERP GET only; no remote writes",
+  "matches": [],
+  "uncertainMatches": [
+    {
+      "id": "6abfe8349bf718d891da91ef",
+      "fileName": "printing (6).pdf",
+      "page": 7,
+      "sourceRow": "Page 7 Row 1",
+      "jobCardNumber": 1175,
+      "operationId": 17761,
+      "quantity": 5250,
+      "workDate": "2026-09-28",
+      "status": "MATCHED",
+      "completionId": 4481,
+      "completionDate": "2026-09-28T00:00:00.000Z",
+      "dateUnverified": false,
+      "shiftUnverified": true
+    },
+    {
+      "id": "6abfe8349bf718d891da91f4",
+      "fileName": "printing (6).pdf",
+      "page": 8,
+      "sourceRow": "Page 8 Row 3",
+      "jobCardNumber": 1146,
+      "operationId": 17681,
+      "quantity": 7000,
+      "workDate": "2026-09-28",
+      "status": "MATCHED",
+      "completionId": 4485,
+      "completionDate": "2026-09-28T00:00:00.000Z",
+      "dateUnverified": false,
+      "shiftUnverified": true
+    },
+    {
+      "id": "6abfe8349bf718d891da91f5",
+      "fileName": "printing (6).pdf",
+      "page": 8,
+      "sourceRow": "Page 8 Row 4",
+      "jobCardNumber": 1155,
+      "operationId": 17571,
+      "quantity": 3700,
+      "workDate": "2026-09-28",
+      "status": "MATCHED",
+      "completionId": 4486,
+      "completionDate": "2026-09-28T00:00:00.000Z",
+      "dateUnverified": false,
+      "shiftUnverified": true
+    },
+    {
+      "id": "6ac06b199baa7f917b4bcfdf",
+      "fileName": "post press (2).pdf",
+      "page": 8,
+      "sourceRow": "Page 8 Night Row 1",
+      "jobCardNumber": 1035,
+      "operationId": 17533,
+      "quantity": 8030,
+      "workDate": "2026-09-28",
+      "status": "MATCHED",
+      "completionId": 4502,
+      "completionDate": "2026-09-28T00:00:00.000Z",
+      "dateUnverified": false,
+      "shiftUnverified": true
+    },
+    {
+      "id": "6ac06b199baa7f917b4bcfe2",
+      "fileName": "post press (2).pdf",
+      "page": 8,
+      "sourceRow": "Page 8 Night Row 4",
+      "jobCardNumber": 1035,
+      "operationId": 17528,
+      "quantity": 2230,
+      "workDate": "2026-09-28",
+      "status": "MATCHED",
+      "completionId": 4505,
+      "completionDate": "2026-09-28T00:00:00.000Z",
+      "dateUnverified": false,
+      "shiftUnverified": true
+    },
+    {
+      "id": "6ac06b199baa7f917b4bcfbd",
+      "fileName": "post press (2).pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Table Row 1",
+      "jobCardNumber": 1176,
+      "operationId": 17772,
+      "quantity": 1550,
+      "workDate": "2026-09-28",
+      "status": "MATCHED",
+      "completionId": 4489,
+      "completionDate": "2026-09-28T00:00:00.000Z",
+      "dateUnverified": false,
+      "shiftUnverified": true
+    }
+  ],
+  "failures": [],
+  "uncheckable": [
+    {
+      "id": "6acd04a7a779cdf6ed795e96",
+      "fileName": "printing 8,9_10_26.pdf",
+      "page": 6,
+      "sourceRow": "Page 6 Section C Row 3",
+      "jobCardNumber": null,
+      "quantity": 12050,
+      "workDate": "2026-10-08",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acd0529a779cdf6ed795eab",
+      "fileName": "printing 8,9_10_26.pdf",
+      "page": 8,
+      "sourceRow": "Page 8 Section A Row 1",
+      "jobCardNumber": null,
+      "quantity": 12030,
+      "workDate": "2026-10-09",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acd05c1a779cdf6ed795ebb",
+      "fileName": "printing 8,9_10_26.pdf",
+      "page": 11,
+      "sourceRow": "Page 11 Section A Row 2",
+      "jobCardNumber": null,
+      "quantity": null,
+      "workDate": "2026-10-09",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acd05eaa779cdf6ed795ebd",
+      "fileName": "printing 8,9_10_26.pdf",
+      "page": 12,
+      "sourceRow": "Page 12 Row 1",
+      "jobCardNumber": null,
+      "quantity": 40000,
+      "workDate": "2026-10-09",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde3f29246cc117c5e8305",
+      "fileName": "post press 11-10-26.pdf",
+      "page": 6,
+      "sourceRow": "Page 6 Section II Row 1",
+      "jobCardNumber": null,
+      "quantity": 34101,
+      "workDate": "2026-10-12",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde42b9246cc117c5e8307",
+      "fileName": "post press 11-10-26.pdf",
+      "page": 7,
+      "sourceRow": "Page 7 Section 10-10-26 Row 1",
+      "jobCardNumber": null,
+      "quantity": 3150,
+      "workDate": "2026-10-10",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde42b9246cc117c5e8308",
+      "fileName": "post press 11-10-26.pdf",
+      "page": 7,
+      "sourceRow": "Page 7 Section 11-10-26 Row 1",
+      "jobCardNumber": null,
+      "quantity": null,
+      "workDate": "2026-10-11",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde42b9246cc117c5e8309",
+      "fileName": "post press 11-10-26.pdf",
+      "page": 7,
+      "sourceRow": "Page 7 Section 11-10-026 Row 1",
+      "jobCardNumber": null,
+      "quantity": 3150,
+      "workDate": "2026-10-11",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde6259f9cbde6ffc4a31e",
+      "fileName": "post press 11-10-26.pdf",
+      "page": 9,
+      "sourceRow": "Page 9 Row 4",
+      "jobCardNumber": null,
+      "quantity": 2000,
+      "workDate": "2026-10-12",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde670d262be37be53b032",
+      "fileName": "printing 11-10-26.pdf",
+      "page": 1,
+      "sourceRow": "Page 1 Section D Row 6",
+      "jobCardNumber": null,
+      "quantity": 5620,
+      "workDate": "2026-10-12",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde6d8d262be37be53b042",
+      "fileName": "printing 11-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section A Row 12",
+      "jobCardNumber": null,
+      "quantity": 8001,
+      "workDate": "2026-10-12",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde7179f9cbde6ffc4a32b",
+      "fileName": "printing 11-10-26.pdf",
+      "page": 4,
+      "sourceRow": "Page 4 Section A Row 1",
+      "jobCardNumber": null,
+      "quantity": 9670,
+      "workDate": "2026-10-12",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acde7179f9cbde6ffc4a32c",
+      "fileName": "printing 11-10-26.pdf",
+      "page": 4,
+      "sourceRow": "Page 4 Section A Row 2",
+      "jobCardNumber": null,
+      "quantity": 14700,
+      "workDate": "2026-10-12",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acf17374659fa52faef61fd",
+      "fileName": "printing 13-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section B Row 3",
+      "jobCardNumber": 1250,
+      "quantity": 12940,
+      "workDate": "2026-10-13",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acf17374659fa52faef6203",
+      "fileName": "printing 13-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section D Row 9",
+      "jobCardNumber": null,
+      "quantity": 3790,
+      "workDate": "2026-10-13",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acf17374659fa52faef6207",
+      "fileName": "printing 13-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section D Row 13",
+      "jobCardNumber": 60,
+      "quantity": 2130,
+      "workDate": "2026-10-13",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6acf17a94659fa52faef6219",
+      "fileName": "printing 13-10-26.pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Section A Row 2",
+      "jobCardNumber": null,
+      "quantity": 7192,
+      "workDate": "2026-10-13",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad30e178707824d26290221",
+      "fileName": "binding 16-10-26.pdf",
+      "page": 6,
+      "sourceRow": "Page 6 Section A Row 1",
+      "jobCardNumber": null,
+      "quantity": 4000,
+      "workDate": "2026-10-16",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad30e178707824d26290222",
+      "fileName": "binding 16-10-26.pdf",
+      "page": 6,
+      "sourceRow": "Page 6 Section A Row 2",
+      "jobCardNumber": null,
+      "quantity": 4000,
+      "workDate": "2026-10-16",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad3121fc3e0ab565f929691",
+      "fileName": "binding 16-10-26.pdf",
+      "page": 10,
+      "sourceRow": "Page 10 Row 2",
+      "jobCardNumber": null,
+      "quantity": 1080,
+      "workDate": "2026-10-16",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad3121fc3e0ab565f929693",
+      "fileName": "binding 16-10-26.pdf",
+      "page": 10,
+      "sourceRow": "Page 10 Row 4",
+      "jobCardNumber": null,
+      "quantity": 1080,
+      "workDate": "2026-10-16",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad3121fc3e0ab565f929695",
+      "fileName": "binding 16-10-26.pdf",
+      "page": 10,
+      "sourceRow": "Page 10 Row 6",
+      "jobCardNumber": null,
+      "quantity": 1085,
+      "workDate": "2026-10-16",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad3121fc3e0ab565f929697",
+      "fileName": "binding 16-10-26.pdf",
+      "page": 10,
+      "sourceRow": "Page 10 Row 8",
+      "jobCardNumber": null,
+      "quantity": 1040,
+      "workDate": "2026-10-16",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad3121fc3e0ab565f929699",
+      "fileName": "binding 16-10-26.pdf",
+      "page": 10,
+      "sourceRow": "Page 10 Row 10",
+      "jobCardNumber": null,
+      "quantity": 1090,
+      "workDate": "2026-10-16",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad8495ece8e30f22b017951",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section A Row 1",
+      "jobCardNumber": null,
+      "quantity": 7460,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad8495ece8e30f22b01795b",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section D Row 11",
+      "jobCardNumber": null,
+      "quantity": 1100,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad8495ece8e30f22b01795d",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section D Row 13",
+      "jobCardNumber": null,
+      "quantity": 1090,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad8495ece8e30f22b01795e",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section D Row 14",
+      "jobCardNumber": 1276,
+      "quantity": 2175,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad8495ece8e30f22b01795f",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 2,
+      "sourceRow": "Page 2 Section D Row 15",
+      "jobCardNumber": null,
+      "quantity": 1082,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84a9571ac231ba5ae07a4",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Section A Row 2",
+      "jobCardNumber": null,
+      "quantity": 6300,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84a9571ac231ba5ae07a5",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Section A Row 3",
+      "jobCardNumber": null,
+      "quantity": 6300,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84a9571ac231ba5ae07a6",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Section A Row 4",
+      "jobCardNumber": null,
+      "quantity": 6280,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84a9571ac231ba5ae07a8",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Section A Row 6",
+      "jobCardNumber": null,
+      "quantity": 6300,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84b01fc60442004780350",
+      "fileName": "binding 19-10-26.pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Section B Row 1",
+      "jobCardNumber": null,
+      "quantity": 2184,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84b01fc60442004780352",
+      "fileName": "binding 19-10-26.pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Section C Row 1",
+      "jobCardNumber": null,
+      "quantity": 1600,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84d332ed8be7b7fcfb84a",
+      "fileName": "post press 19_10-26.pdf",
+      "page": 3,
+      "sourceRow": "Page 3 Row 1",
+      "jobCardNumber": null,
+      "quantity": 4200,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84dfa2ed8be7b7fcfb84d",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 4,
+      "sourceRow": "Page 4 Section A Row 1",
+      "jobCardNumber": 570,
+      "quantity": 4010,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84dfa2ed8be7b7fcfb84e",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 4,
+      "sourceRow": "Page 4 Section A Row 2",
+      "jobCardNumber": null,
+      "quantity": 280,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84dfa2ed8be7b7fcfb851",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 4,
+      "sourceRow": "Page 4 Section A Row 5",
+      "jobCardNumber": null,
+      "quantity": 250,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84dfa2ed8be7b7fcfb852",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 4,
+      "sourceRow": "Page 4 Section A Row 6",
+      "jobCardNumber": null,
+      "quantity": 225,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84dfa2ed8be7b7fcfb854",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 4,
+      "sourceRow": "Page 4 Section A Row 8",
+      "jobCardNumber": null,
+      "quantity": 1475,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84dfa2ed8be7b7fcfb857",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 4,
+      "sourceRow": "Page 4 Section A Row 11",
+      "jobCardNumber": null,
+      "quantity": 200,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84f3672f7f725616b3f20",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 5,
+      "sourceRow": "Page 5 Section A Row 1",
+      "jobCardNumber": null,
+      "quantity": 39580,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad84ffd72f7f725616b3f28",
+      "fileName": "post press 19_10-26.pdf",
+      "page": 5,
+      "sourceRow": "Page 5 Row 1",
+      "jobCardNumber": null,
+      "quantity": 1992,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad8532b1d00a441e6a57c52",
+      "fileName": "binding 19-10-26.pdf",
+      "page": 8,
+      "sourceRow": "Page 8 Section A Row 1",
+      "jobCardNumber": null,
+      "quantity": 31320,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad8532b1d00a441e6a57c57",
+      "fileName": "binding 19-10-26.pdf",
+      "page": 8,
+      "sourceRow": "Page 8 Section B Row 1",
+      "jobCardNumber": null,
+      "quantity": 63247,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad853dd1d00a441e6a57c61",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 9,
+      "sourceRow": "Page 9 Row 1",
+      "jobCardNumber": null,
+      "quantity": 6350,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad853dd1d00a441e6a57c63",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 9,
+      "sourceRow": "Page 9 Row 3",
+      "jobCardNumber": null,
+      "quantity": 5480,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    },
+    {
+      "id": "6ad854f380c04f4c45ad4485",
+      "fileName": "printing 19-10-26.pdf",
+      "page": 10,
+      "sourceRow": "Page 10 Row 1",
+      "jobCardNumber": null,
+      "quantity": 3200,
+      "workDate": "2026-10-19",
+      "status": "PENDING_REVIEW"
+    }
+  ],
+  "pendingRows": 188,
+  "operations": 94,
+  "checkedRows": 139
+}
