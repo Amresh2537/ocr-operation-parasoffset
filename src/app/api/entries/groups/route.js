@@ -1,4 +1,5 @@
-import { completedSummary, completionProjection, resolveCompletedRows, needsWork } from "@/lib/completed-work.mjs";
+import { reconcileCompletedWork } from '@/lib/reconcile-completed-work.mjs';
+import { completedSummary, completionProjection, needsWork } from "@/lib/completed-work.mjs";
 import { productionEntryProjection } from "@/lib/entry-projections.mjs";
 import { ObjectId } from 'mongodb';
 import { database } from '@/lib/mongodb';
@@ -17,10 +18,12 @@ export async function GET(request) {
       const row = await db.collection('entries').findOne({ _id: new ObjectId(rowId) }, { projection: productionEntryProjection });
       if (!row) return Response.json({ error: 'Row not found.' }, { status: 404 });
       const known = row.jobCardNumber && row.selectedOperationId ? await db.collection('entries').find({
-        jobCardNumber: row.jobCardNumber, selectedOperationId: row.selectedOperationId,
+        jobCardNumber: { $in: [Number(row.jobCardNumber), String(row.jobCardNumber)] },
+        selectedOperationId: { $in: [Number(row.selectedOperationId), String(row.selectedOperationId)] },
         status: { $in: ['SAVED', 'ALREADY_SAVED'] },
       }, { projection: completionProjection }).toArray() : [];
-      const resolved = resolveCompletedRows([row], known)[0];
+      const [resolved] = await reconcileCompletedWork(db, [row], known);
+      if (!resolved) return Response.json({ error: 'Row not found.' }, { status: 404 });
       return Response.json({ row: { ...resolved, id: String(row._id), fileId: String(row.fileId || '') } });
     }
     const key = params.get('key');
@@ -34,7 +37,7 @@ export async function GET(request) {
       db.collection('entries').find({}, { projection: groupListProjection }).toArray(),
       db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 } }).toArray(),
     ]);
-    const entries = resolveCompletedRows(sourceRows);
+    const entries = await reconcileCompletedWork(db, sourceRows);
     return Response.json({ groups: erpGroupList(entries, files).filter(group => group.pending > 0), completed: completedSummary(entries) });
   } catch (error) { return errorResponse(error, 400); }
 }

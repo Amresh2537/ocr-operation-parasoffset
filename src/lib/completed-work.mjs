@@ -9,7 +9,7 @@ export function isAlreadySaved(row) {
 }
 export const isCompletedWork = row => (row.status === 'SAVED' && Boolean(row.completionId)) || isAlreadySaved(row);
 export const needsWork = row => !isCompletedWork(row) && !isExcludedSource(row);
-export const completionProjection = Object.fromEntries(['_id', 'fileId', 'fileName', 'jobCardNumber', 'selectedOperationId', 'quantity', 'workDate', 'shift', 'shiftDefaultedToDay', 'status', 'completionId', 'savedAt', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'existingCompletion', 'attemptId', 'saveQueue.status', 'reviewed', 'page', 'sourceRow', 'rowIndex', 'jobName', 'jobNumber', 'actualMachineId', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
+export const completionProjection = Object.fromEntries(['updatedAt', 'operationId', 'sectionLabel', '_id', 'fileId', 'fileName', 'jobCardNumber', 'selectedOperationId', 'quantity', 'workDate', 'shift', 'shiftDefaultedToDay', 'status', 'completionId', 'savedAt', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'existingCompletion', 'attemptId', 'saveQueue.status', 'reviewed', 'page', 'sourceRow', 'rowIndex', 'jobName', 'jobNumber', 'actualMachineId', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
 export function completedSummary(rows) {
   const completed = rows.filter(isCompletedWork);
   const references = new Map();

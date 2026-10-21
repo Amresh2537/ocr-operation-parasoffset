@@ -138,7 +138,10 @@ test('opening a stale duplicate row resolves its saved state instead of asking f
   const body = await (await GET(new Request(`https://desk.test/api/entries/groups?rowId=${duplicate._id}`))).json();
   assert.equal(body.row.status, 'ALREADY_SAVED');
   assert.equal(completedLabel(body.row), 'Already saved by MIS');
-  assert.equal(duplicate.status, 'MATCHED');
+  assert.equal(duplicate.status, 'ALREADY_SAVED');
+  assert.equal(duplicate.events.length, 1);
+  await GET(new Request(`https://desk.test/api/entries/groups?rowId=${duplicate._id}`));
+  assert.equal(duplicate.events.length, 1, 'Repeated reads must not append duplicate completion events');
 });
 
 test('completed groups leave pending work while their saved history stays available', async () => {
@@ -150,4 +153,5 @@ test('completed groups leave pending work while their saved history stays availa
   assert.equal(body.completed.count, 1);
   assert.deepEqual(body.completed.authors, ['MIS']);
   assert.equal(body.completed.records[0].completionId, 4731);
+  assert.equal(db.state.entries[1].status, 'ALREADY_SAVED', 'Group listing persists the completed duplicate');
 });

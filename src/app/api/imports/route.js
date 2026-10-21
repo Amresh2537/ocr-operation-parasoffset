@@ -1,6 +1,7 @@
+import { reconcileCompletedWork } from '@/lib/reconcile-completed-work.mjs';
 import { workspaceEntryProjection } from "@/lib/entry-projections.mjs";
 import { loadWorkspaceEntries } from "@/lib/workspace-entries.mjs";
-import { completedSummary, completionProjection, resolveCompletedRows, needsWork } from "@/lib/completed-work.mjs";
+import { completedSummary, completionProjection, needsWork } from "@/lib/completed-work.mjs";
 import { resolveSavedUserRows } from "@/lib/saved-user-display.mjs";
 import { withLearnedSuggestions } from "@/lib/learned-rules.mjs";
 import { getAiPublicState } from "@/lib/ai-settings";
@@ -75,7 +76,7 @@ export async function GET(request) {
     // Stored saver evidence is enough for the listing. Do not fan out ERP
     // history reads on every navigation or refresh.
     const namedEntries = await resolveSavedUserRows(entries, { db, sessionUser: session.user });
-    const resolved = resolveCompletedRows(namedEntries);
+    const resolved = await reconcileCompletedWork(db, namedEntries);
     const visibleEntries = includeEntries ? (entryMode === "work" ? resolved.filter(needsWork) : resolved) : [];
     const entryStats = { review: resolved.filter(row => needsWork(row) && (!row.status || row.status === "PENDING_REVIEW")).length,
       saved: completedSummary(resolved).count, total: resolved.length };

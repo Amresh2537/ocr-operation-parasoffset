@@ -1,3 +1,4 @@
+import { reconcileCompletedWork } from './reconcile-completed-work.mjs';
 import { automaticSourceIssues } from './automatic-source.mjs';
 import { processingOutcome, processingSummary } from './processing-outcome.mjs';
 import { ObjectId } from 'mongodb';
@@ -11,7 +12,7 @@ import { productionDuplicateKey } from './production-duplicate.mjs';
 import { sourcePageComplete } from './source-page-completion.mjs';
 import { productionEntryProjection } from './entry-projections.mjs';
 
-export const groupListProjection = Object.fromEntries(['_id', 'fileId', 'fileName', 'jobNumber', 'jobName', 'page', 'rowIndex', 'createdAt', 'jobCardNumber', 'quantity', 'status', 'reviewed', 'groupConfirmation.reviewer', 'autoReadiness.suggestedJobCardNumber', 'saveQueue.status', 'groupReviewHolds.code', 'duplicateBlockedReason', 'selectedOperationId', 'workDate', 'shift', 'completionId', 'existingCompletion', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'savedAt', 'attemptId', 'sourceRow', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
+export const groupListProjection = Object.fromEntries(['updatedAt', 'operationId', 'sectionLabel', '_id', 'fileId', 'fileName', 'jobNumber', 'jobName', 'page', 'rowIndex', 'createdAt', 'jobCardNumber', 'quantity', 'status', 'reviewed', 'groupConfirmation.reviewer', 'autoReadiness.suggestedJobCardNumber', 'saveQueue.status', 'groupReviewHolds.code', 'duplicateBlockedReason', 'selectedOperationId', 'workDate', 'shift', 'completionId', 'existingCompletion', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'savedAt', 'attemptId', 'sourceRow', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
 export function erpGroupKey(row) {
   return groupReviewKey(row) || JSON.stringify([String(row.fileId || row.fileName || ''), ['individual'], null]);
 }
@@ -39,7 +40,7 @@ export async function loadGroupRows(db, key) {
     selectedOperationId: { $in: [pair.selectedOperationId, String(pair.selectedOperationId)] },
   }));
   const known = pairs.size ? await db.collection('entries').find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] }, $or: historyQueries }, { projection: completionProjection, maxTimeMS: 5000 }).toArray() : [];
-  return resolveCompletedRows(local, known).filter(row => erpGroupKey(row) === key);
+  return (await reconcileCompletedWork(db, local, known)).filter(row => erpGroupKey(row) === key);
 }
 const active = row => ['QUEUED', 'RUNNING'].includes(row.saveQueue?.status) || row.status === 'SENDING';
 const saved = isCompletedWork;
