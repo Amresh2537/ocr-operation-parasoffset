@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { configPath, loadConfig, rotateToken, saveConfig } from "./config.mjs";
 import { readChangedVouchers, sendBatch, testTally } from "./tally.mjs";
+import { voucherBatches } from "./batches.mjs";
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.TALLY_BRIDGE_PORT || 8787);
@@ -61,13 +62,15 @@ async function performSync(trigger = "manual", mode = "LIVE") {
     let watermark = reconciliation ? 0 : Number(config.watermark) || 0;
     let result = null;
     let uploaded = 0;
-    for (let start = 0; start < documents.length || (start === 0 && !documents.length); start += 250) {
-      const chunk = documents.slice(start, start + 250);
-      const last = start + 250 >= documents.length;
+    const chunks = voucherBatches(documents);
+    for (let index = 0; index < chunks.length; index += 1) {
+      const chunk = chunks[index];
+      const last = index === chunks.length - 1;
       const nextMax = last ? batch.maxAlterId : chunk.at(-1).alterId;
       result = await sendBatch(config, { ...batch, syncId: randomUUID(), syncMode: mode, reportOnly: reconciliation || config.reportOnly !== false, previousAlterId: watermark, maxAlterId: nextMax, documents: chunk });
       watermark = nextMax;
       uploaded += chunk.length;
+      console.log(`[sync] Uploaded batch ${index + 1}/${chunks.length}; ${uploaded}/${documents.length} source vouchers acknowledged.`);
       if (!reconciliation) await saveConfig({ ...config, watermark, companyIdentity: batch.companyIdentity });
     }
     let maintenance = null;

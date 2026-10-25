@@ -40,6 +40,26 @@ NORMAL OPERATION
 - Tally uses port 9000. This local control panel uses port 8787.
 - Configuration, token, and ALTERID watermark are stored in bridge-data\config.json.
   Back up that file and never send its token publicly.
+- Each Tally request waits up to 300 seconds (5 minutes), including company tests
+  and voucher reads. For a slower first read, stop the bridge and set
+  "tallyTimeoutSeconds": 600 in bridge-data\config.json, then restart it.
+  Supported values are 25 to 3600 seconds. Existing configs default to 300.
+  A longer timeout does not bypass company login or a blocking Tally dialog.
+- Uploads contain at most 20 vouchers and normally at most 100 inventory lines.
+  A single large voucher remains intact. The terminal logs acknowledged progress.
+  Update the hosted app together with this bridge: report-only ingestion saves
+  source data first; ERP matching runs separately in small maintenance batches.
+  Matching can remain pending after source upload finishes and continues on
+  later maintenance calls/syncs. Keep report-only enabled while reviewing it.
+- Each hosted upload has a 290-second timeout. Failed uploads or incomplete
+  acknowledgements leave the local watermark unchanged for retry at the next
+  interval. Keep this bridge running for automatic retries.
+
+UPDATING AN EXISTING INSTALLATION
+--------------------------------
+Stop the bridge before replacing program files from a newer package. Preserve
+the existing bridge-data folder: it contains the token, settings, and watermark.
+Restart the bridge after copying the updated program files.
 
 TO REMOVE AUTO-START
 --------------------

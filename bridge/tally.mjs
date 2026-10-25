@@ -59,9 +59,13 @@ function stableLineIdentity(block, itemName, occurrence) {
   return `derived:${createHash("sha256").update(`${itemName.trim().toLowerCase()}|${occurrence}`).digest("hex").slice(0, 24)}`;
 }
 
-async function postTally(tallyUrl, xml) {
+async function postTally(tallyUrl, xml, configuredTimeoutSeconds) {
+  const requestedTimeout = Number(configuredTimeoutSeconds);
+  const timeoutSeconds = Number.isFinite(requestedTimeout) && requestedTimeout >= 25
+    ? Math.min(3600, requestedTimeout)
+    : 300;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25_000);
+  const timeout = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
   try {
     const response = await fetch(tallyUrl, { method: "POST", headers: { "Content-Type": "text/xml; charset=utf-8" }, body: xml, signal: controller.signal });
     const body = await response.text();
@@ -70,7 +74,7 @@ async function postTally(tallyUrl, xml) {
     if (error) throw new Error(`Tally: ${error}`);
     return body;
   } catch (error) {
-    if (error.name === "AbortError") throw new Error("Tally did not respond within 25 seconds.");
+    if (error.name === "AbortError") throw new Error(`Tally did not respond within ${timeoutSeconds} seconds. Check that company login is complete and no Tally dialog is blocking requests.`);
     if (/fetch failed/i.test(error.message)) throw new Error(`Cannot reach Tally at ${tallyUrl}. Start Tally Prime and enable its HTTP server.`);
     throw error;
   } finally { clearTimeout(timeout); }
@@ -86,7 +90,7 @@ function collectionRequest(companyName, watermark = 0, companies = false) {
 }
 
 export async function testTally(config) {
-  const xml = await postTally(config.tallyUrl, collectionRequest("", 0, true));
+  const xml = await postTally(config.tallyUrl, collectionRequest("", 0, true), config.tallyTimeoutSeconds);
   const companies = blocks(xml, "COMPANY").map((block) => ({ name: tagValue(block, "NAME"), guid: tagValue(block, "GUID"), alterId: Number(tagValue(block, "ALTERID")) || 0 })).filter((item) => item.name);
   return { ok: true, companies };
 }
@@ -97,7 +101,7 @@ export async function readChangedVouchers(config) {
   const company = companyResult.companies.find((item) => item.name.trim().toLowerCase() === config.companyName.trim().toLowerCase());
   if (!company) throw new Error(`Company “${config.companyName}” is not open or was not returned by Tally.`);
   if (!company.guid && config.reportOnly === false) throw new Error("Tally did not expose a stable company GUID. Live dispatch sync is blocked until the XML/TDL feed supplies it.");
-  const xml = await postTally(config.tallyUrl, collectionRequest(config.companyName, config.watermark));
+  const xml = await postTally(config.tallyUrl, collectionRequest(config.companyName, config.watermark), config.tallyTimeoutSeconds);
   const acceptedTypes = new Set(config.voucherTypes.map((item) => item.trim().toLowerCase()).filter(Boolean));
   const allVouchers = blocks(xml, "VOUCHER");
   let maxAlterId = Number(config.watermark) || 0;
@@ -158,12 +162,20 @@ export async function readChangedVouchers(config) {
 export async function sendBatch(config, batch) {
   if (!config.appUrl.trim()) throw new Error("Hosted application URL is missing.");
   const target = new URL("/api/dispatch/bridge/ingest", config.appUrl).toString();
-  const response = await fetch(target, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.token}` }, body: JSON.stringify(batch) });
-  const body = await response.json().catch(() => ({}));
+  const response = await fetch(target, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.token}` }, body: JSON.stringify(batch), signal: AbortSignal.timeout(290_000) });
+  let body;
+  try { body = await response.json(); }
+  catch {
+    throw new Error(`Hosted application returned an invalid acknowledgement (HTTP ${response.status}). The upload will be retried without advancing the watermark.`);
+  }
   if (!response.ok) {
     const error = new Error(body.error || `Hosted application returned HTTP ${response.status}.`);
     error.code = body.code;
     throw error;
+  }
+  const acknowledgedCounts = body && [body.documentsRecorded, body.staleDocuments ?? 0, body.alreadyKnownDocuments ?? 0];
+  if (!body || typeof body !== "object" || Array.isArray(body) || !acknowledgedCounts.every((count) => Number.isInteger(count) && count >= 0) || !Number.isInteger(body.linesRecorded) || acknowledgedCounts.reduce((sum, count) => sum + count, 0) !== batch.documents?.length || body.linesRecorded < 0) {
+    throw new Error("Hosted application did not acknowledge all source vouchers. The upload will be retried without advancing the watermark.");
   }
   return body;
 }

@@ -49,7 +49,40 @@ test("sends a batch with the locally generated bearer token", async (context) =>
     response.end('{"documentsRecorded":1,"linesRecorded":2}');
   });
   context.after(() => server.close());
-  const result = await sendBatch({ appUrl: url, token: "tly_test_token" }, { syncId: "test" });
+  const result = await sendBatch({ appUrl: url, token: "tly_test_token" }, { syncId: "test", documents: [{}] });
   assert.equal(authorization, "Bearer tly_test_token");
   assert.equal(result.linesRecorded, 2);
+});
+
+test("upload timeout aborts the request and allows a later retry", async (context) => {
+  let attempts = 0;
+  context.mock.method(AbortSignal, "timeout", (milliseconds) => {
+    assert.equal(milliseconds, 290_000);
+    return AbortSignal.abort(new DOMException("Upload timed out", "TimeoutError"));
+  });
+  context.mock.method(globalThis, "fetch", async (_url, options) => {
+    attempts += 1;
+    if (attempts === 1) options.signal.throwIfAborted();
+    return Response.json({ documentsRecorded: 1, linesRecorded: 2 });
+  });
+  const config = { appUrl: "https://app.example", token: "test" };
+  const batch = { documents: [{}] };
+  await assert.rejects(sendBatch(config, batch), { name: "TimeoutError" });
+  assert.equal((await sendBatch(config, batch)).documentsRecorded, 1);
+});
+
+test("invalid or incomplete acknowledgements cannot advance the sync", async (context) => {
+  const replies = [
+    new Response("<html>proxy error</html>"),
+    Response.json({}),
+    Response.json({ documentsRecorded: 0, linesRecorded: 0 }),
+    Response.json({ duplicate: true, status: "RECEIVING" }),
+    Response.json({ documentsRecorded: 1, linesRecorded: 0, staleDocuments: 1, alreadyKnownDocuments: 1 }),
+  ];
+  context.mock.method(globalThis, "fetch", async () => replies.shift());
+  const config = { appUrl: "https://app.example", token: "test" };
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await assert.rejects(sendBatch(config, { documents: [{}, {}, {}] }), /acknowledge|acknowledgement/);
+  }
+  assert.equal((await sendBatch(config, { documents: [{}, {}, {}] })).alreadyKnownDocuments, 1);
 });

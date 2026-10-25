@@ -6,6 +6,7 @@ const bridgeDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(bridgeDirectory, "..");
 const outputDirectory = path.join(projectDirectory, "release", "paras-tally-bridge");
 const bridgeFiles = [
+  "batches.mjs",
   "config.mjs",
   "controls.js",
   "index.html",

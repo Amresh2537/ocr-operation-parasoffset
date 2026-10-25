@@ -20,6 +20,7 @@ function defaults() {
     token: generatedToken(),
     appUrl: "http://localhost:3000",
     tallyUrl: "http://127.0.0.1:9000",
+    tallyTimeoutSeconds: 300,
     companyName: "",
     voucherTypes: ["Delivery Note", "Sales"],
     reportOnly: true,

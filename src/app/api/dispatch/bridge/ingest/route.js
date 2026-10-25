@@ -127,7 +127,10 @@ export async function POST(request) {
       { upsert: true },
     );
     await db.collection("dispatch_sync_runs").updateOne({ syncId: batch.syncId }, { $set: { status: "RECORDED", documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, completedAt: now } });
-    const results = await processDispatchLines(db, lineIdsToProcess.filter(Boolean).slice(0, 25), { autoPost: false });
+    // Report-only imports acknowledge durable source storage before ERP lookups.
+    // Maintenance picks up UNPROCESSED lines in separate, smaller requests.
+    const deferredEvaluation = batch.reportOnly || batch.syncMode === "RECONCILIATION";
+    const results = deferredEvaluation ? [] : await processDispatchLines(db, lineIdsToProcess.filter(Boolean).slice(0, 25), { autoPost: false });
     const posted = [];
     if (batch.syncMode === "LIVE" && !batch.reportOnly && dispatchWritesEnabled()) {
       for (const voucherGuid of [...new Set(batch.documents.map((document) => document.voucherGuid))]) {
@@ -142,8 +145,8 @@ export async function POST(request) {
         }
       }
     }
-    await db.collection("dispatch_sync_runs").updateOne({ syncId: batch.syncId }, { $set: { status: "EVALUATED", evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, processingErrors: results.filter((item) => item.state === "ERROR").length + posted.filter((item) => item.state === "ERROR").length, evaluationCompletedAt: new Date() } });
-    return Response.json({ message: "Tally batch recorded and evaluated.", syncId: batch.syncId, documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, watermark: batch.syncMode === "RECONCILIATION" ? Number(setting?.watermark || 0) : batch.maxAlterId });
+    if (!deferredEvaluation) await db.collection("dispatch_sync_runs").updateOne({ syncId: batch.syncId }, { $set: { status: "EVALUATED", evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, processingErrors: results.filter((item) => item.state === "ERROR").length + posted.filter((item) => item.state === "ERROR").length, evaluationCompletedAt: new Date() } });
+    return Response.json({ message: deferredEvaluation ? "Tally batch recorded; ERP evaluation queued for maintenance." : "Tally batch recorded and evaluated.", evaluationPending: deferredEvaluation, syncId: batch.syncId, documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, watermark: batch.syncMode === "RECONCILIATION" ? Number(setting?.watermark || 0) : batch.maxAlterId });
   } catch (error) {
     if (db && syncId) await db.collection("dispatch_sync_runs").updateOne({ syncId }, { $set: { status: "FAILED", error: String(error.message || error).slice(0, 1000), completedAt: new Date() } });
     return errorResponse(error, 400);

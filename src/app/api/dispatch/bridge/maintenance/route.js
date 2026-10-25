@@ -10,7 +10,7 @@ export async function POST(request) {
   if (!authenticateBridgeRequest(request)) return Response.json({ error: "Invalid Tally bridge token." }, { status: 401 });
   try {
     const mode = new URL(request.url).searchParams.get("mode");
-    const result = await runDispatchMaintenance(await database(), { limit: 25, allowPost: mode !== "RECONCILIATION" });
+    const result = await runDispatchMaintenance(await database(), { limit: 3, allowPost: mode !== "RECONCILIATION" });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return errorResponse(error); }
 }
