@@ -233,3 +233,17 @@ controls share one sticky navigation bar.
 Review normalizes nullable/default fields when comparing confirmed rows. Scoped
 requests preserve confirmed siblings from storage rather than comparing stale
 browser copies. Confirmed rows explicitly targeted for edits remain immutable.
+
+## Colour and form counts
+
+New extractions count one plate per colour on each clearly identified form.
+`1A: 4 col; 2-A: 2 col C+K; 3-A: BK only` produces 4 + 2 + 1 = 7 plates.
+The form numbers identify forms; they do not multiply the colour counts.
+`1 set 4 col; 1 set spot white` produces 4 + 1 = 5 plates. BK only and a
+single spot white each mean one colour. Cancelled/crossed-out output stays excluded.
+
+An underlined total such as “7 Plates” cross-checks its job's component sum; it
+is never another component or copied into every form. Disagreements and unclear
+allocation are flagged for review. Set-152 and numbered list entries still do
+not imply a set quantity. Existing extracted rows and reviewer corrections stay
+as saved; these instructions apply when AI extracts a new register.
