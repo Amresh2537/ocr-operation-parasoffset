@@ -11,7 +11,14 @@ const nextConfig = {
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-    ] }];
+    ] }, {
+      // The plate workspace embeds its authenticated source PDF in an iframe.
+      // This rule must follow the global DENY rule so it overrides that header.
+      source: '/api/plates/imports/:id/source', headers: [
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+      ],
+    }];
   },
 };
 
