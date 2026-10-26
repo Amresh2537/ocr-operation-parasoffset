@@ -9,8 +9,19 @@ const record = { _id: 'register', status: 'approved', contentHash: 'sourcehash',
 test('plate date accepts ISO and endpoint format and rejects impossible/missing dates', () => {
   assert.equal(plateDate('2026-07-05'), '05/07/2026');
   assert.equal(plateDate('05/07/2026'), '05/07/2026');
-  for (const date of ['2026-02-29', '2026-04-31', '05/07/26', '7/5/2026', null]) assert.throws(() => plateDate(date));
+  for (const date of ['2026-02-29', '2026-04-31', '05/07/26', '2026/07/05', '05-07/2026', '2026-07-05T00:00:00Z', '13/31/2026', null]) assert.throws(() => plateDate(date));
   assert.equal(plateDate('2028-02-29'), '29/02/2028');
+});
+
+test('typed and pasted register dates normalize without changing day/month order', () => {
+  for (const date of ['05-07-2026', '5-7-2026', '5 - 07 - 2026', '5/7/2026', '2026-7-5', ' 5 / 07 / 2026 ', '2026 - 7 - 05', '2026\u201107\u201105', '\u200e05/07/2026\u200f', '05\u204407\u20442026', '\uff10\uff15/\uff10\uff17/\uff12\uff10\uff12\uff16']) {
+    assert.equal(plateDate(date), '05/07/2026', date);
+    assert.equal(plateWritePlan(record, { ...row, workDate: date }, candidate).payload.date, '05/07/2026');
+  }
+  assert.equal(plateDate('7/5/2026'), '07/05/2026');
+  assert.equal(plateDate('26-10-2026'), '26/10/2026');
+  assert.equal(plateDate('7-5-2026'), '07/05/2026');
+  for (const date of ['31-02-2026', '31 / 4 / 2026', '2026\u20112\u201129', '0/7/2026', '5/0/2026']) assert.throws(() => plateDate(date), /valid calendar date/);
 });
 test('exact endpoint names and FMS identities are preserved, including FMS job number', () => {
   const items = exactPlateItems({ jobCardId: 1325, jobNames: [{ name: 'SET-152 SURBHI THF 1KG ASSORTED KAJU KATLI', fmsEntryId: 15975, jobNo: 2440, sentToPrinting: 'YES', sentToPrintingDate: '30/09/2026' }] }, 1325, { jobDescription: 'Surbhi THF 1kg' });

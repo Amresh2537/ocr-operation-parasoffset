@@ -46,6 +46,14 @@ test('uncertainty cannot silently disappear during approval', () => {
   assert.equal(plateValidation({ ...selectedRow, uncertainties: ['Unclear ditto mark'] }, candidate).canApprove, false);
 });
 
+test('date errors distinguish a missing date from the exact rejected field value', () => {
+  const validate = workDate => plateValidation({ ...selectedRow, workDate }, candidate, { confirmed: true });
+  assert.ok(validate(null).pendingIssues.some(issue => issue.includes('Register date is missing')));
+  assert.ok(validate('26-10-26').pendingIssues.some(issue => issue.includes('Entered register date: "26-10-26"')));
+  assert.ok(validate('31/02/2026').pendingIssues.some(issue => issue.includes('valid calendar date')));
+  assert.equal(validate('2026-10-26').canApprove, true);
+});
+
 test('approval only lists pending actions after transcription has been reviewed', () => {
   const pending = { ...selectedRow, rowId: 'point-1', included: true, sets: null, uncertainties: ['Cropped description'], reviewed: true };
   assert.deepEqual(plateApprovalIssues([pending])[0].issues, ['Enter plate quantity, or sets and colours, for this item.']);

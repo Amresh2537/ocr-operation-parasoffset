@@ -40,7 +40,12 @@ export function plateValidation(row, candidate, { verifyMatch = true, confirmed 
   const cancelled = row.action === 'cancelled';
   let invalidDate = false;
   if (!cancelled) {
-    try { plateDate(row.workDate); } catch (error) { invalidDate = true; issues.push(error.message); }
+    try { plateDate(row.workDate); } catch (error) {
+      invalidDate = true;
+      issues.push(row.workDate?.trim()
+        ? `${error.message} Entered register date: ${JSON.stringify(row.workDate)}.`
+        : 'Register date is missing. Enter the date from the original register or select it from the calendar.');
+    }
   }
   const quantityMissing = calculatedPlates === null && !(Number.isSafeInteger(row.writtenPlates) && row.writtenPlates > 0);
   if (!cancelled && quantityMissing) issues.push('Enter plate quantity, or sets and colours, for this item.');

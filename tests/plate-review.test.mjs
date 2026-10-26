@@ -57,6 +57,16 @@ test('approval rejects missing or impossible dates for plate additions', async (
   reset(); assert.equal((await submit({ workDate: null })).status, 400);
   reset(); assert.equal((await submit({ workDate: '2026-02-30' })).status, 400);
 });
+
+test('approval accepts corrected register dates in either supported order', async () => {
+  for (const workDate of ['26-10-2026', '5-7-2026', '5 / 7 / 2026', '2026 - 7 - 5', '\u200e2026\u201107\u201105']) {
+    reset();
+    const response = await submit({ workDate }, { confirmed: true });
+    assert.equal(response.status, 200, workDate);
+    assert.equal(record.rows[0].workDate, workDate);
+    assert.equal(record.status, 'approved');
+  }
+});
 test('missing quantities and matches identify every blocked point before any ERP request', async () => {
   reset(); const second = { ...row, rowId: '592a9ca8-471b-4429-941f-0715778af842', component: 'Pocket', cardKey: '', itemKey: '' };
   record.rows.push(second);

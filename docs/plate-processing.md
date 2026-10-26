@@ -124,8 +124,14 @@ this switch is independent of `PDF_ERP_WRITE_MODE`. No production ERP records
 were created while validating the implementation; live endpoint validation used
 GET requests only.
 
-Approval requires a real register date. ISO YYYY-MM-DD and DD/MM/YYYY inputs are
-accepted and checked as calendar dates. Written plate quantities take priority
+Approval requires a real register date. DD-MM-YYYY, DD/MM/YYYY and ISO YYYY-MM-DD inputs are
+accepted and checked as calendar dates. Single-digit days/months, spaces around
+separators and pasted typographic separators are normalized; slash dates always
+use day/month/year. Missing or impossible dates still block submission.
+The calendar control replaces the row's register date with a valid ISO value;
+the text field remains available for typing either supported date format.
+Validation identifies a missing date or includes the rejected value in the error.
+Written plate quantities take priority
 when supplied and reviewed; otherwise sets × colours is saved. The screen shows
 both calculated quantities and the quantities to save. Cancelled entries never
 become positive plate additions; their cancellation handling remains a separate

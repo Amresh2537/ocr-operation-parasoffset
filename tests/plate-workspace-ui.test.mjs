@@ -15,6 +15,7 @@ let source = readFileSync(new URL('src/components/PlateDashboard.js', root), 'ut
   .replace(/import (\w+) from ['"](?:@\/components\/[^'"]+|next\/image|next\/link)['"];/g, (_, name) => `const ${name} = '${name}';`)
   .replace("'@/lib/plate-progress.mjs'", JSON.stringify(new URL('src/lib/plate-progress.mjs', root).href))
   .replace("'@/lib/plate-rules.mjs'", JSON.stringify(new URL('src/lib/plate-rules.mjs', root).href))
+  .replace("'@/lib/plate-erp-rules.mjs'", JSON.stringify(new URL('src/lib/plate-erp-rules.mjs', root).href))
   .replace("'@/lib/drive-folder-selection.mjs'", JSON.stringify(new URL('src/lib/drive-folder-selection.mjs', root).href))
   .replace("import { startPlateAutomation } from '@/lib/plate-automation-client.mjs';", 'const { startPlateAutomation } = globalThis.__plateUi;');
 const compiled = await transform(source, { filename: 'PlateDashboard.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
@@ -183,6 +184,39 @@ test('one confirm and submit click confirms all five points and submits ERP exac
   assert.ok(h.nodes().some(node => text(node).includes('Register saved in ERP')));
   assert.equal(h.calls.filter(call => call.url.endsWith('/save')).length, 1);
   assert.ok(h.calls.findIndex(call => call.url.endsWith('/review')) < h.calls.findIndex(call => call.url.endsWith('/save')));
+});
+
+test('correcting an invalid date in either format reaches approval and submission', async () => {
+  for (const workDate of ['26-10-2026', '5 / 7 / 2026', '2026 - 7 - 5']) {
+    const record = { ...pending, rows: [{ ...pending.rows[0], workDate: 'unclear', cardKey: '42:2026', itemKey: 'fms:17' }] };
+    const h = harness([record]); await h.mount(); h.button(record.name).props.onClick(); await flush();
+    h.button('Job 1226 · Front').props.onClick();
+    await h.submit('Confirm & submit this row');
+    assert.ok(h.nodes().some(node => text(node).includes('Confirm register date')));
+    assert.ok(!h.calls.some(call => call.url.endsWith('/review') || call.url.endsWith('/save')));
+    h.button('OK').props.onClick();
+    const input = h.nodes().find(node => node.type === 'input' && node.props.placeholder === 'DD-MM-YYYY / DD/MM/YYYY / YYYY-MM-DD');
+    input.props.onChange({ target: { value: workDate } });
+    await h.submit('Confirm & submit this row');
+    assert.equal(h.calls.find(call => call.url.endsWith('/review')).body.rows[0].workDate, workDate);
+    assert.equal(h.calls.filter(call => call.url.endsWith('/save')).length, 1);
+  }
+});
+
+test('calendar correction replaces missing or malformed dates and submits the selected value', async () => {
+  for (const workDate of [null, '26-10-26', '05/07/2026']) {
+    const record = { ...pending, rows: [{ ...pending.rows[0], workDate, cardKey: '42:2026', itemKey: 'fms:17' }] };
+    const h = harness([record]); await h.mount(); h.button(record.name).props.onClick(); await flush();
+    h.button('Job 1226 · Front').props.onClick();
+    const calendar = h.nodes().find(node => node.type === 'input' && node.props.type === 'date' && node.props.min === '2000-01-01');
+    assert.equal(calendar.props.value, workDate === '05/07/2026' ? '2026-07-05' : '');
+    calendar.props.onChange({ target: { value: '2026-10-26' } });
+    const textInput = h.nodes().find(node => node.type === 'input' && node.props.placeholder === 'DD-MM-YYYY / DD/MM/YYYY / YYYY-MM-DD');
+    assert.equal(textInput.props.value, '2026-10-26');
+    await h.submit('Confirm & submit this row');
+    assert.equal(h.calls.find(call => call.url.endsWith('/review')).body.rows[0].workDate, '2026-10-26');
+    assert.equal(h.calls.filter(call => call.url.endsWith('/save')).length, 1);
+  }
 });
 
 test('single submission stops before ERP save when required quantity is missing', async () => {

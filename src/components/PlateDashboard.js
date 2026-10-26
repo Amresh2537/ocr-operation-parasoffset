@@ -7,6 +7,7 @@ import SidebarIcon from '@/components/SidebarIcon';
 import PlateConnections from '@/components/PlateConnections';
 import { plateRowDone, plateRowApproved, plateVisibleRows } from '@/lib/plate-progress.mjs';
 import { plateValidation, plateApprovalIssues } from '@/lib/plate-rules.mjs';
+import { plateDate } from '@/lib/plate-erp-rules.mjs';
 import { startPlateAutomation } from '@/lib/plate-automation-client.mjs';
 
 async function api(url, options) {
@@ -19,6 +20,12 @@ const editableFields = [['jobNumber', 'Register Job No.'], ['jobDescription', 'J
 const numericFields = new Set(['sets', 'colours', 'writtenPlates']);
 const matchSourceKey = row => JSON.stringify([row.jobNumber, row.jobDescription, row.component, row.rawText, row.specifications, row.action]);
 const savedInErp = record => record?.status === 'approved' && record?.erpStatus === 'saved';
+function calendarDate(value) {
+  try {
+    const [day, month, year] = plateDate(value).split('/');
+    return `${year}-${month}-${day}`;
+  } catch { return ''; }
+}
 export default function PlateDashboard({ session, view = 'registers' }) {
   const router = useRouter();
   const [configured, setConfigured] = useState(null), [menuSearch, setMenuSearch] = useState('');
@@ -314,7 +321,8 @@ export default function PlateDashboard({ session, view = 'registers' }) {
         return <article key={row.rowId} className={`plate-panel plate-row ${row.included ? '' : 'excluded'}`}>
           <div className="plate-row-title"><h3>{index + 1}. {row.component || 'Unclear component'} · Page {row.page}</h3><button className="btn secondary" onClick={() => setActivePage(row.page)}>View page</button></div>
           <label><input type="checkbox" checked={row.included} disabled={locked || Boolean(busy)} onChange={event => edit(row.rowId, 'included', event.target.checked)} /> Include in submission</label>
-          <fieldset disabled={locked || Boolean(busy)}><div className="plate-field-grid">{editableFields.map(([key, label]) => <label key={key}>{label}<input type={numericFields.has(key) ? 'number' : 'text'} min={numericFields.has(key) ? 1 : undefined} step={numericFields.has(key) ? 1 : undefined} value={(key === 'writtenPlates' ? row.writtenPlates ?? (row.sets && row.colours ? row.sets * row.colours : null) : row[key]) ?? ''} onChange={event => edit(row.rowId, key, event.target.value === '' ? null : numericFields.has(key) ? Number(event.target.value) : event.target.value)} /></label>)}
+          <fieldset disabled={locked || Boolean(busy)}><div className="plate-field-grid">{editableFields.map(([key, label]) => <label key={key}>{label}<input type={numericFields.has(key) ? 'number' : 'text'} min={numericFields.has(key) ? 1 : undefined} step={numericFields.has(key) ? 1 : undefined} placeholder={key === 'workDate' ? 'DD-MM-YYYY / DD/MM/YYYY / YYYY-MM-DD' : undefined} aria-describedby={key === 'workDate' ? `plate-date-help-${row.rowId}` : undefined} value={(key === 'writtenPlates' ? row.writtenPlates ?? (row.sets && row.colours ? row.sets * row.colours : null) : row[key]) ?? ''} onChange={event => edit(row.rowId, key, event.target.value === '' ? null : numericFields.has(key) ? Number(event.target.value) : event.target.value)} />{key === 'workDate' && <small id={`plate-date-help-${row.rowId}`}>Use 05-07-2026, 05/07/2026 or 2026-07-05 for 5 July 2026, or select from the calendar.</small>}</label>)}
+            <label>Choose register date from calendar<input type="date" min="2000-01-01" max="2100-12-31" value={calendarDate(row.workDate)} onChange={event => edit(row.rowId, 'workDate', event.target.value || null)} /><small>Selecting a date updates the Register date field above.</small></label>
             <label>Plate entry type<select value={row.action} onChange={event => edit(row.rowId, 'action', event.target.value)}><option value="made">Made</option><option value="remade">Remade</option><option value="cancelled">Cancelled</option><option value="unclear">Needs confirmation</option></select></label></div>
           <details><summary>Sets / colours (optional)</summary><div className="plate-field-grid">{[['sets', 'Sets'], ['colours', 'Colours']].map(([key, label]) => <label key={key}>{label}<input type="number" min={1} step={1} value={row[key] ?? ''} onChange={event => { edit(row.rowId, key, event.target.value === '' ? null : Number(event.target.value)); edit(row.rowId, 'writtenPlates', null); }} /></label>)}</div></details>
           <p><b>{row.action === 'cancelled' ? 'Cancelled · excluded from plate additions' : `${view === 'saved' ? 'Saved plates' : 'Plates to submit'}: ${row.writtenPlates ?? validation.calculatedPlates ?? 'Enter plate quantity'}`}</b></p>

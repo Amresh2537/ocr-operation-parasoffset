@@ -1,10 +1,17 @@
 import { tokenJobScore } from './job-card-match.mjs';
 
 export function plateDate(value) {
-  const text = String(value || '').trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  const local = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
-  if (!iso && !local) throw new Error('Confirm register date as YYYY-MM-DD or DD/MM/YYYY.');
+  // Pasted/OCR dates may contain typographic separators or invisible marks.
+  // Keep the date order explicit; never guess with the locale-dependent Date parser.
+  const text = String(value || '').normalize('NFKC')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u2044\u2215]/g, '/')
+    .replace(/\s*([-\/])\s*/g, '$1').trim();
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+  const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text)
+    || /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(text);
+  if (!iso && !local) throw new Error('Confirm register date as DD-MM-YYYY, DD/MM/YYYY or YYYY-MM-DD.');
   const year = Number(iso?.[1] || local[3]), month = Number(iso?.[2] || local[2]), day = Number(iso?.[3] || local[1]);
   const date = new Date(Date.UTC(year, month - 1, day));
   if (year < 2000 || year > 2100 || date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) throw new Error('Register date is not a valid calendar date.');
