@@ -1601,3 +1601,42 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .ignore-confirmation-actions .btn { min-width:112px; justify-content:center; padding:11px 16px; font-size:13px; }
 .ignore-confirmation button:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
 @media (max-width:480px) { .ignore-confirmation { padding:22px; } .ignore-confirmation-actions .btn { flex:1; min-width:0; } }
+
+/* Dispatch: source bill and entry review in one place. */
+.dispatch-health-compact { min-height:80px; padding:16px 20px; margin-bottom:16px; }
+.dispatch-health-compact .dispatch-health-copy p { display:none; }
+.dispatch-health-compact .dispatch-health-copy h2 { font-size:18px; }
+.dispatch-health-compact .dispatch-health-copy > span { font-size:12px; margin-top:5px; }
+.dispatch-health-compact .dispatch-health-state { min-width:150px; padding:10px; }
+.dispatch-entry-actions { align-items:center; margin-bottom:16px; }
+.dispatch-entry-actions > span { color:#526d79; font-size:13px; }
+.dispatch-review-layout { grid-template-columns:260px minmax(0,1fr); }
+.dispatch-bill-review { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr); min-width:0; align-items:start; }
+.dispatch-source-panel { min-width:0; padding:20px; border-right:1px solid #dce4e8; }
+.dispatch-source-panel h3 { margin:0 0 8px; font-size:18px; }
+.dispatch-source-panel p { font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.dispatch-source-panel summary,.dispatch-sync-details > summary { cursor:pointer; padding:12px 0; font-size:13px; font-weight:700; }
+.dispatch-source-toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:12px 0; font-size:12px; }
+.dispatch-source-toolbar > span { overflow-wrap:anywhere; }
+.dispatch-source-toolbar a { color:#17677f; text-decoration:underline; }
+.dispatch-source-toolbar button,.dispatch-source-upload button,.dispatch-line-title button,.dispatch-audit-detail button { padding:7px 10px; border:1px solid #b6cbd4; border-radius:6px; color:#215668; background:#eef5f7; cursor:pointer; }
+.dispatch-source-upload { display:grid; gap:12px; padding:10px 0; font-size:13px; }
+.dispatch-source-upload label { display:block; line-height:1.6; }
+.dispatch-source-upload input[type=file] { display:block; max-width:100%; margin-top:8px; }
+.dispatch-source-upload input[type=checkbox] { margin-right:6px; }
+.dispatch-source-upload button:disabled,.dispatch-source-toolbar button:disabled { opacity:.5; cursor:not-allowed; }
+.dispatch-source-items article { padding:12px; border-bottom:1px solid #dce4e8; font-size:13px; overflow-wrap:anywhere; }
+.dispatch-source-items article.selected { background:#eaf4f7; border-left:3px solid #28738a; }
+.dispatch-source-items p { margin:5px 0; }
+.dispatch-source-panel .dispatch-contract-note b,.dispatch-source-panel .dispatch-contract-note span { font-size:13px; }
+.dispatch-bill-review .dispatch-line-detail { padding:20px; min-width:0; }
+.dispatch-bill-review .dispatch-line-detail > p,.dispatch-bill-review .dispatch-line-detail dd { font-size:13px; }
+.dispatch-bill-review .dispatch-line-detail dt { font-size:11px; }
+.dispatch-bill-review .dispatch-status { font-size:10px; }
+.dispatch-review-list b { font-size:13px; }
+.dispatch-review-list small,.dispatch-review-list em { font-size:11px; }
+.dispatch-audit-list article { font-size:13px; }
+.dispatch-audit-list .dispatch-status { font-size:10px; }
+.dispatch-sync-details { padding:0 18px 16px; }
+@media (max-width:1250px) { .dispatch-review-layout { grid-template-columns:210px minmax(0,1fr); } .dispatch-bill-review { grid-template-columns:minmax(0,1fr); } .dispatch-source-panel { border-right:0; border-bottom:1px solid #dce4e8; } }
+@media (max-width:760px) { .dispatch-review-layout { grid-template-columns:minmax(0,1fr); } .dispatch-health-compact { flex-wrap:wrap; gap:12px; } }

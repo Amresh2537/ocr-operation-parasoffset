@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { ObjectId } from "mongodb";
+import { Readable, Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+const source = (await readFile(new URL("../src/app/api/dispatch/lines/[id]/source/route.js", import.meta.url), "utf8"))
+  .replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
+const lineId = new ObjectId();
+const documentId = new ObjectId();
+function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false } = {}) {
+  const uploads = [], lookups = [];
+  const line = { _id: lineId, companyKey: "paras", voucherGuid: "voucher-a", sourceAlterId: 7, lineIdentity: "item-2" };
+  const document = { _id: documentId, alterId: currentAlterId, voucherNumber: "INV/7", partyName: "Buyer", voucherDate: "2026-10-26", lines: [{ lineIdentity: "item-1" }, { lineIdentity: "item-2" }] };
+  const db = { collection(name) { return { async findOne(filter) {
+    lookups.push({ name, filter });
+    if (name === "dispatch_lines") return line;
+    if (name === "dispatch_documents") return document;
+    if (name === "dispatch_pdfs.files" && hasPdf && filter["metadata.alterId"] === pdfAlterId) return { _id: new ObjectId(), filename: "bill.pdf", uploadDate: new Date() };
+    return null;
+  } }; } };
+  class GridFSBucket {
+    openUploadStream(filename, options) {
+      const result = { filename, ...options, chunks: [] }; uploads.push(result);
+      const stream = new Writable({ write(chunk, encoding, callback) { result.chunks.push(chunk); callback(); } });
+      stream.id = new ObjectId(); return stream;
+    }
+    openDownloadStream() { return Readable.from([Buffer.from("%PDF-test")]); }
+  }
+  const deps = { GridFSBucket, ObjectId, Readable, pipeline, database: async () => db, canAccessDispatch: async () => allowed, erpSession: async () => ({ user: { userId: "reviewer" } }), errorResponse: error => Response.json({ error: error.message }, { status: error.status || 500 }) };
+  return { ...new Function(...Object.keys(deps), `${source}\nreturn { GET, POST };`)(...Object.values(deps)), uploads, lookups };
+}
+const params = { params: Promise.resolve({ id: String(lineId) }) };
+function uploadRequest({ alterId = "7", confirmed = "true", content = "%PDF-1.7\nexample" } = {}) {
+  const body = new FormData();
+  body.set("file", new Blob([content], { type: "application/pdf" }), "bill.pdf");
+  body.set("alterId", alterId); body.set("confirmed", confirmed);
+  return new Request("http://localhost/source", { method: "POST", body });
+}
+
+test("source endpoints require dispatch access before reading data or files", async () => {
+  const app = harness({ allowed: false });
+  assert.equal((await app.GET(new Request("http://localhost/source"), params)).status, 403);
+  assert.equal((await app.POST(uploadRequest(), params)).status, 403);
+  assert.equal(app.lookups.length, 0); assert.equal(app.uploads.length, 0);
+});
+test("source lookup scopes document by company and voucher and PDF by version", async () => {
+  const app = harness({ hasPdf: true });
+  const response = await app.GET(new Request("http://localhost/source"), params);
+  const body = await response.json();
+  assert.equal(response.status, 200); assert.equal(body.pdf.name, "bill.pdf");
+  assert.equal(body.lines.length, 2); assert.equal(body.selectedLineIdentity, "item-2");
+  assert.deepEqual(app.lookups[1].filter, { companyKey: "paras", voucherGuid: "voucher-a" });
+  assert.equal(app.lookups[2].filter["metadata.documentId"], documentId);
+  assert.equal(app.lookups[2].filter["metadata.alterId"], 7);
+});
+test("a PDF from a different Tally version is never presented as current evidence", async () => {
+  const app = harness({ hasPdf: true, pdfAlterId: 6 });
+  const metadata = await app.GET(new Request("http://localhost/source"), params);
+  assert.equal((await metadata.json()).pdf, null);
+  assert.equal((await app.GET(new Request("http://localhost/source?format=pdf"), params)).status, 404);
+});
+test("source response does not mix current voucher items into an older line version", async () => {
+  const app = harness({ currentAlterId: 8 });
+  const response = await app.GET(new Request("http://localhost/source"), params);
+  assert.deepEqual((await response.json()).lines, []);
+  assert.equal((await app.POST(uploadRequest(), params)).status, 409);
+  assert.equal(app.uploads.length, 0);
+});
+test("PDF attachment requires matching version, user confirmation and PDF bytes", async () => {
+  for (const options of [{ alterId: "6" }, { confirmed: "false" }, { content: "not a pdf" }]) {
+    const app = harness();
+    assert.ok((await app.POST(uploadRequest(options), params)).status >= 400);
+    assert.equal(app.uploads.length, 0);
+  }
+});
+test("PDF attaches once to the voucher version, retaining reviewer identity", async () => {
+  const app = harness();
+  assert.equal((await app.POST(uploadRequest(), params)).status, 201);
+  assert.equal(app.uploads.length, 1);
+  assert.equal(app.uploads[0].metadata.documentId, documentId);
+  assert.equal(app.uploads[0].metadata.alterId, 7);
+  assert.equal(app.uploads[0].metadata.userId, "reviewer");
+  assert.equal(Buffer.concat(app.uploads[0].chunks).toString(), "%PDF-1.7\nexample");
+});
+test("source PDF is served privately with PDF content type", async () => {
+  const app = harness({ hasPdf: true });
+  const response = await app.GET(new Request("http://localhost/source?format=pdf"), params);
+  assert.equal(response.headers.get("content-type"), "application/pdf");
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal(await response.text(), "%PDF-test");
+});

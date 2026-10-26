@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-export default function PdfPageViewer({ url, pageNumber, title }) {
+export default function PdfPageViewer({ url, pageNumber, title, onPageCount }) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const [width, setWidth] = useState(0);
@@ -32,6 +32,8 @@ export default function PdfPageViewer({ url, pageNumber, title }) {
       pdfjs.GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
       loadingTask = pdfjs.getDocument({ url });
       document = await loadingTask.promise;
+      if (!active) return;
+      onPageCount?.(document.numPages);
       const page = await document.getPage(Math.min(Math.max(Number(pageNumber) || 1, 1), document.numPages));
       const initial = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: Math.max((width - 4) / initial.width, 0.1) * zoom });
@@ -61,7 +63,7 @@ export default function PdfPageViewer({ url, pageNumber, title }) {
       loadingTask?.destroy();
       document?.destroy();
     };
-  }, [pageNumber, url, width, previewRevision, zoom]);
+  }, [pageNumber, url, width, previewRevision, zoom, onPageCount]);
 
   return (
     <div className="pdf-preview">
