@@ -155,6 +155,25 @@ test('failed matching opens manual controls and offers a batch retry for all unm
   assert.equal(retry.body.retryAi, true);
   assert.equal(retry.body.rows.length, 2);
 });
+
+test('a plate row with no AI candidates supports a manual card and exact item selection', async () => {
+  const h = harness([pending]);
+  await h.mount(); h.button(pending.name).props.onClick(); await flush();
+  h.button('Job 1226 · Front').props.onClick();
+  const select = h.nodes().find(node => node.type === 'PlateJobCardSelect');
+  assert.deepEqual(select.props.candidates, []);
+  const card = { cardKey: 'manual:2026', cardId: '42', jobCardNumber: 42, financialYear: '2026-27', jobName: 'Manual card', items: [{ key: 'fms:17', name: 'Exact cover', score: 0 }] };
+  select.props.onSelect(card);
+  assert.equal(h.nodes().find(node => node.type === 'PlateJobCardSelect').props.value, card.cardKey);
+  const item = h.nodes().find(node => node.type === 'select' && visible(node).some(child => child.type === 'option' && child.props.value === 'fms:17'));
+  assert.ok(item);
+  assert.equal(item.props.value, '', 'Changing cards clears the previous item');
+  item.props.onChange({ target: { value: 'fms:17' } });
+  assert.ok(h.nodes().some(node => node.type === 'strong' && text(node) === 'Exact cover'));
+  h.button('Refresh suggestion').props.onClick(); await flush();
+  assert.equal(h.nodes().find(node => node.type === 'PlateJobCardSelect').props.value, card.cardKey);
+  assert.ok(h.nodes().some(node => node.type === 'strong' && text(node) === 'Exact cover'), 'An empty AI refresh preserves manual selection and items');
+});
 test('single-confirmation UI removes point checkboxes and keeps missing quantity visible', async () => {
   const record = { ...pending, rows: [{ ...pending.rows[0], cardKey: '42:2026', itemKey: 'fms:17', sets: null, uncertainties: ['Cropped description'] }] };
   const h = harness([record]); await h.mount(); h.button(record.name).props.onClick(); await flush();

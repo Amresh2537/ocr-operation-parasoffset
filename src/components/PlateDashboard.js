@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SidebarIcon from '@/components/SidebarIcon';
 import PlateConnections from '@/components/PlateConnections';
+import PlateJobCardSelect from '@/components/PlateJobCardSelect';
 import { plateRowDone, plateRowApproved, plateVisibleRows } from '@/lib/plate-progress.mjs';
 import { plateValidation, plateApprovalIssues } from '@/lib/plate-rules.mjs';
 import { plateDate } from '@/lib/plate-erp-rules.mjs';
@@ -46,7 +47,7 @@ export default function PlateDashboard({ session, view = 'registers' }) {
     for (const row of snapshots) {
       const cached = matchCache.current.get(matchSourceKey(row));
       if (!cached || activeRegisterId.current !== registerId || sourceIdentities.current.get(row.rowId) !== matchSourceKey(row)) continue;
-      setMatches(previous => ({ ...previous, [row.rowId]: cached.candidates }));
+      setMatches(previous => ({ ...previous, [row.rowId]: manualMatches.current.has(row.rowId) ? [...new Map([...cached.candidates, ...(previous[row.rowId] || [])].map(card => [card.cardKey, card])).values()] : cached.candidates }));
       setMatchSelections(previous => ({ ...previous, [row.rowId]: cached.selection }));
       if (cached.selection?.autoSelected) setRows(previous => previous.map(currentRow => currentRow.rowId === row.rowId && matchSourceKey(currentRow) === matchSourceKey(row) && !currentRow.cardKey && !currentRow.itemKey && !manualMatches.current.has(row.rowId) ? { ...currentRow, cardKey: cached.selection.cardKey, itemKey: cached.selection.itemKey, reviewed: false } : currentRow));
     }
@@ -62,7 +63,7 @@ export default function PlateDashboard({ session, view = 'registers' }) {
           const result = body.matches[index];
           matchCache.current.set(matchSourceKey(row), result);
           if (activeRegisterId.current !== registerId || sourceIdentities.current.get(row.rowId) !== matchSourceKey(row)) continue;
-          setMatches(previous => ({ ...previous, [row.rowId]: result.candidates }));
+          setMatches(previous => ({ ...previous, [row.rowId]: manualMatches.current.has(row.rowId) ? [...new Map([...result.candidates, ...(previous[row.rowId] || [])].map(card => [card.cardKey, card])).values()] : result.candidates }));
           setMatchSelections(previous => ({ ...previous, [row.rowId]: result.selection }));
           setMatchErrors(previous => ({ ...previous, [row.rowId]: '' }));
           if (result.selection?.autoSelected) {
@@ -335,7 +336,10 @@ export default function PlateDashboard({ session, view = 'registers' }) {
             {!row.itemKey && matchSelections[row.rowId]?.itemKey && <button className="btn secondary compact-btn" onClick={() => { edit(row.rowId, 'cardKey', matchSelections[row.rowId].cardKey); edit(row.rowId, 'itemKey', matchSelections[row.rowId].itemKey); }}>Use suggested match</button>}
             {!row.cardKey || !row.itemKey ? <p className="help">No complete ERP match selected yet. Wait for matching, use a verified suggestion, or choose the Job Card and item below.</p> : null}
             <details open={!row.cardKey || !row.itemKey || matchSelections[row.rowId]?.aiStatus === 'failed' || Boolean(matchErrors[row.rowId])}><summary>Change ERP job / item</summary>
-          <label>ERP Job Card<select value={candidates.some(candidate => candidate.cardKey === row.cardKey) ? row.cardKey : ''} onChange={event => { edit(row.rowId, 'cardKey', event.target.value); edit(row.rowId, 'itemKey', ''); }}><option value="">{row.cardKey ? 'Recheck ERP match to load selected card' : 'Select matched Job Card'}</option>{candidates.map(candidate => <option key={candidate.cardKey} value={candidate.cardKey}>JC {candidate.jobCardNumber} · Job {candidate.jobNumber || '—'} · {candidate.financialYear} · {candidate.jobName}{candidate.nameConflict ? ' · NAME CONFLICT' : ''}{candidate.closed ? ' · CLOSED' : ''}</option>)}</select></label>
+          <div><label htmlFor={`plate-job-card-${row.rowId}`}>ERP Job Card</label><PlateJobCardSelect key={`${current.id}:${row.rowId}:${matchSourceKey(row)}`} id={`plate-job-card-${row.rowId}`} value={row.cardKey} candidates={candidates} onSelect={card => {
+            setMatches(previous => ({ ...previous, [row.rowId]: [...new Map([...(previous[row.rowId] || []), card].map(candidate => [candidate.cardKey, candidate])).values()] }));
+            edit(row.rowId, 'cardKey', card.cardKey); edit(row.rowId, 'itemKey', '');
+          }} /></div>
           <label>ERP item<select value={selected ? row.itemKey : ''} onChange={event => edit(row.rowId, 'itemKey', event.target.value)}><option value="">Select item</option>{selected?.items.map(item => <option key={item.key} value={item.key}>{item.name} · FMS Job {item.jobNumber || '—'} · {Math.round(item.score * 100)}% description match</option>)}</select></label>
             <button className="btn secondary compact-btn" disabled={Boolean(matchLoading[row.rowId])} onClick={() => { matchCache.current.delete(matchSourceKey(row)); void loadMatches([row], current.id); }}>Refresh suggestion</button>
             </details>

@@ -2,7 +2,7 @@
 
 import { Children, useEffect, useRef, useState } from "react";
 
-export default function ErpJobCardSelect({ id, value, children, query, onQueryChange, onChange, onSearch, searchEnabled, loading }) {
+export default function ErpJobCardSelect({ id, value, children, query, onQueryChange, onChange, onSearch, onOpen, searchEnabled, loading }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const input = useRef(null);
@@ -11,11 +11,20 @@ export default function ErpJobCardSelect({ id, value, children, query, onQueryCh
   const options = Children.toArray(children).map(option => ({
     value: option.props.value,
     label: Children.toArray(option.props.children).join(""),
+    searchText: option.props["data-search-text"] || "",
     disabled: option.props.disabled,
   }));
   const selected = options.find(option => option.value === value);
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const visible = options.filter(option => option.value && !option.disabled && terms.every(term => option.label.toLocaleLowerCase().includes(term)));
+  const normalize = text => String(text).normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
+  const normalized = normalize(query);
+  const number = /^(?:jc\s*)?(\d+)$/.exec(normalized)?.[1]?.replace(/^0+(?=\d)/, "");
+  const terms = normalized.split(" ").filter(Boolean);
+  const visible = options.filter(option => {
+    if (!option.value || option.disabled) return false;
+    const text = normalize(`${option.label} ${option.searchText}`);
+    return number ? text.split(" ").some(term => /^\d+$/.test(term) && term.replace(/^0+(?=\d)/, "").includes(number))
+      : terms.every(term => text.includes(term));
+  });
   const highlighted = visible[active];
 
   useEffect(() => {
@@ -36,8 +45,8 @@ export default function ErpJobCardSelect({ id, value, children, query, onQueryCh
 
   function choose(option) {
     clearTimeout(timer.current);
-    onChange({ target: { value: option.value } });
     onQueryChange("");
+    onChange({ target: { value: option.value } });
     setOpen(false);
     setActive(-1);
   }
@@ -57,7 +66,7 @@ export default function ErpJobCardSelect({ id, value, children, query, onQueryCh
         aria-activedescendant={open && highlighted ? `${id}-option-${active}` : undefined}
         placeholder="Type JC number, job name or party"
         value={open ? query : value ? selected?.label || "" : query}
-        onFocus={() => setOpen(true)}
+        onFocus={() => { setOpen(true); onOpen?.(); }}
         onChange={event => {
           const text = event.target.value;
           onQueryChange(text); setOpen(true); setActive(-1);
@@ -82,6 +91,8 @@ export default function ErpJobCardSelect({ id, value, children, query, onQueryCh
           if (open) close(); else { input.current?.focus(); setOpen(true); }
         }}>⌄</button>
     </div>
+    <button type="button" className="btn secondary compact-btn" disabled={!searchEnabled || !query.trim()}
+      onClick={() => { setOpen(true); setActive(-1); search(); }}>Search ERP by job number / name</button>
     {open ? <div className="erp-card-combobox-popup">
       <div id={`${id}-options`} ref={list} role="listbox" aria-label="ERP Job Cards" aria-busy={loading}>
         {visible.map((option, index) => <div key={option.value} id={`${id}-option-${index}`} role="option"

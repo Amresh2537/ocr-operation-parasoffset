@@ -5,10 +5,11 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 
 const id = new ObjectId();
 let failure, denied, downloaded;
+let filename = 'Production.pdf';
 const bytes = Buffer.from('%PDF-1.7 source');
 const services = {
   requireErpSession: async () => { if (denied) throw Object.assign(new Error('Login required'), {status:401}); },
-  database: async () => ({collection:()=>({findOne:async()=>({_id:id,driveFileId:'source-drive',name:'Production.pdf'})})}),
+  database: async () => ({collection:()=>({findOne:async()=>({_id:id,driveFileId:'source-drive',name:filename})})}),
   downloadDrivePdf: async (fileId, options) => { downloaded={fileId,options}; if(failure) throw failure; return bytes; },
 };
 const {GET}=await applicationModule('src/app/api/imports/[id]/pdf/route.js',services,new Set(['src/lib/erp.js','src/lib/mongodb.js','src/lib/drive.js']));
@@ -35,4 +36,14 @@ test('PDF timeouts are retryable gateway errors, not missing documents; authenti
   assert.equal((await open()).status,401);
   assert.equal(downloaded,null);
   failure=null;denied=false;
+});
+
+test('Unicode PDF filenames produce valid response headers and retain the original name', async () => {
+  filename = 'प्रोडक्शन रजिस्टर.pdf';
+  try {
+    const response = await open();
+    assert.equal(response.status, 200);
+    assert.ok(response.headers.get('content-disposition').includes(`filename*=UTF-8''${encodeURIComponent(filename)}`));
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  } finally { filename = 'Production.pdf'; }
 });

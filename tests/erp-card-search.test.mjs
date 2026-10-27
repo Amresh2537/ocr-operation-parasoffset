@@ -44,3 +44,17 @@ test('empty and unmatched searches do not invent cards; ERP failures remain erro
   assert.deepEqual(await searchErpJobCards('Not Present', {}, read), { cards: [], total: 0 });
   await assert.rejects(searchErpJobCards('1205', {}, async () => ({ code: 401, body: [] })), /HTTP 401/);
 });
+
+test('manual number search verifies the exact job when ERP only returns partial matches', async () => {
+  const calls = [];
+  const exact = { id: 'exact', jobCardNumber: 42, jobNumber: 1205, title: 'Other title' };
+  const partial = { id: 'partial', jobCardNumber: 12050, title: 'Partial result' };
+  const result = await searchErpJobCards('JC-001205', source, async path => {
+    calls.push(path);
+    return { code: 200, body: path === '/api/job-cards' ? [exact, partial] : [partial] };
+  });
+  assert.equal(new URL(calls[0], 'http://erp').searchParams.get('search'), '1205');
+  assert.ok(calls.includes('/api/job-cards'));
+  assert.equal(result.cards[0].jobCardNumber, 42);
+  assert.equal(result.total, 2);
+});

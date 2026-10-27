@@ -16,12 +16,15 @@ export async function GET(_request, { params }) {
     const file = await (await database()).collection("files").findOne({ _id: new ObjectId(id) });
     if (!file) throw new Error("PDF queue item not found.");
     const buffer = await downloadDrivePdf(file.driveFileId, { reuseVerified: true, timeoutMs: 120_000 });
-    const safeName = String(file.name || "source.pdf").replace(/["\r\n]/g, "");
+    const name = String(file.name || "source.pdf").replace(/["\r\n]/g, "");
+    // Headers must be Latin-1; preserve Hindi and other Unicode names via RFC 5987.
+    const safeName = name.replace(/[^\x20-\x7e]|\\/g, "_");
+    const encodedName = encodeURIComponent(name).replace(/['()*]/g, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
     return new Response(buffer, {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Length": String(buffer.length),
-        "Content-Disposition": `inline; filename="${safeName}"`,
+        "Content-Disposition": `inline; filename="${safeName}"; filename*=UTF-8''${encodedName}`,
         "Cache-Control": "private, no-store",
       },
     });

@@ -25,13 +25,21 @@ export default function PdfPageViewer({ url, pageNumber, title, onPageCount }) {
     let active = true;
     let loadingTask;
     let renderTask;
-    let document;
+    const controller = new AbortController();
     queueMicrotask(() => { if (active) setState({ loading: true, error: "" }); });
     (async () => {
       const pdfjs = await import("pdfjs-dist");
+      if (!active) return;
       pdfjs.GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-      loadingTask = pdfjs.getDocument({ url });
-      document = await loadingTask.promise;
+      const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: controller.signal });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || `PDF download failed (HTTP ${response.status}).`);
+      }
+      const data = new Uint8Array(await response.arrayBuffer());
+      if (!active) return;
+      loadingTask = pdfjs.getDocument({ data });
+      const document = await loadingTask.promise;
       if (!active) return;
       onPageCount?.(document.numPages);
       const page = await document.getPage(Math.min(Math.max(Number(pageNumber) || 1, 1), document.numPages));
@@ -54,14 +62,14 @@ export default function PdfPageViewer({ url, pageNumber, title, onPageCount }) {
       if (active) setState({ loading: false, error: "" });
     })().catch((error) => {
       if (active && error?.name !== "RenderingCancelledException") {
-        setState({ loading: false, error: "The PDF preview could not be loaded. Use the Open PDF button." });
+        setState({ loading: false, error: `The PDF preview could not be loaded. ${error?.message || "Use the Open PDF button."}` });
       }
     });
     return () => {
       active = false;
+      controller.abort();
       renderTask?.cancel();
-      loadingTask?.destroy();
-      document?.destroy();
+      void loadingTask?.destroy().catch(() => {});
     };
   }, [pageNumber, url, width, previewRevision, zoom, onPageCount]);
 

@@ -106,3 +106,27 @@ test('offline dropdown still allows an explicit choice without requesting ERP', 
  assert.deepEqual(h.selections, ['1118:2026']);
  h.dispose();
 });
+
+test('JC prefixes and leading zeros keep ERP results selectable; manual search has a visible button', t => {
+ t.mock.timers.enable({ apis: ['setTimeout'] });
+ const h = harness();
+ for (const query of ['JC 1205', 'JC1205', '001205', 'JC-001205']) {
+  h.type(query);
+  assert.equal(h.options().length, 2, query);
+ }
+ const search = nodes(h.render()).find(node => node.type === 'button' && node.props.children === 'Search ERP by job number / name');
+ assert.equal(search.props.disabled, false);
+ search.props.onClick();
+ assert.deepEqual(h.searches, ['JC-001205']);
+ h.options()[0].props.onClick();
+ assert.deepEqual(h.selections, ['1205:2026']);
+ h.dispose();
+});
+
+test('ERP production job numbers and references remain selectable even when absent from the label', t => {
+ t.mock.timers.enable({ apis: ['setTimeout'] });
+ const h = harness({ children: [createElement('option', { value: 'jc', 'data-search-text': '9876 REF-441' }, 'JC 1205 · Book')] });
+ h.type('009876'); assert.equal(h.options().length, 1);
+ h.type('REF-441'); assert.equal(h.options().length, 1);
+ h.dispose();
+});
