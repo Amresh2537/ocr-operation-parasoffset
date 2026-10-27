@@ -31,7 +31,9 @@ export async function GET(request, { params }) {
       return new Response(Readable.toWeb(bucket.openDownloadStream(pdf._id)), { headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline; filename=\"bill.pdf\"", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
     }
     return Response.json({
-      voucherNumber: document.voucherNumber, partyName: document.partyName, voucherDate: document.voucherDate,
+      voucherNumber: document.voucherNumber, voucherTypeName: document.voucherTypeName,
+      partyName: document.partyName, voucherDate: document.voucherDate,
+      reference: document.reference, challanNo: document.challanNo, linkedDnNos: document.linkedDnNos,
       alterId: line.sourceAlterId, currentAlterId: document.alterId,
       lines: document.alterId === line.sourceAlterId ? document.lines : [],
       selectedLineIdentity: line.lineIdentity,

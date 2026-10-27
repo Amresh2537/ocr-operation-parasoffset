@@ -50,6 +50,7 @@ export async function database() {
     db.collection("dispatch_documents").createIndex({ voucherDate: -1, voucherTypeName: 1 }),
     db.collection("dispatch_lines").createIndex({ companyKey: 1, voucherGuid: 1, lineIdentity: 1 }, { unique: true }),
     db.collection("dispatch_lines").createIndex({ processingState: 1, updatedAt: -1 }),
+    db.collection("dispatch_lines").createIndex({ voucherDate: -1, sourcePresent: 1 }),
     db.collection("dispatch_sync_runs").createIndex({ syncId: 1 }, { unique: true }),
     db.collection("dispatch_sync_runs").createIndex({ bridgeId: 1, startedAt: -1 }),
     db.collection("dispatch_audit").createIndex({ timestamp: -1 }),

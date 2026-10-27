@@ -4,6 +4,9 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import DispatchSource from "@/components/DispatchSource";
+import DispatchPipeline from "@/components/DispatchPipeline";
+import DispatchErpPreview from "@/components/DispatchErpPreview";
+import { needsDispatchReview } from "@/lib/dispatch-pipeline.mjs";
 import SidebarIcon from "@/components/SidebarIcon";
 
 const empty = {
@@ -20,8 +23,11 @@ const empty = {
 };
 
 const views = [
+  { id: "daily", label: "Daily dashboard", icon: "home" },
   { id: "entries", label: "Entries", icon: "document" },
-  { id: "review", label: "? Needs review", icon: "review" },
+  { id: "review", label: "Review queue", icon: "review" },
+  { id: "gaps", label: "Sequential gaps", icon: "document" },
+  { id: "runs", label: "Run history", icon: "activity" },
   { id: "activity", label: "Entry log", icon: "activity" },
   { id: "setup", label: "Connection settings", icon: "settings" },
 ];
@@ -69,7 +75,7 @@ function EmptyState({ title, copy }) {
 
 export default function DispatchDashboard({ user, admin = false }) {
   const router = useRouter();
-  const [activeView, setActiveView] = useState("entries");
+  const [activeView, setActiveView] = useState("daily");
   const [menuSearch, setMenuSearch] = useState("");
   const [data, setData] = useState(empty);
   const [loading, setLoading] = useState(true);
@@ -87,6 +93,8 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [fix, setFix] = useState({ challanNo: "", jobCardNo: "", orderId: "", confirmQuantityException: false, note: "", reason: "" });
   const [jobLookup, setJobLookup] = useState(null);
   const [splits, setSplits] = useState({});
+  const [actionMessage, setActionMessage] = useState("");
+  const [focusedRow, setFocusedRow] = useState(null);
   const [logSourceId, setLogSourceId] = useState("");
 
   const loadStatus = useCallback(async ({ quiet = false } = {}) => {
@@ -146,15 +154,17 @@ export default function DispatchDashboard({ user, admin = false }) {
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return (activeView === "entries" ? data.entryRows : data.reviewRows).filter((row) => {
-      if (activeView === "review" && ["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_OPTIONAL"].includes(row.processingState) && !row.flags?.some(flag => flag.severity === "visibility")) return false;
+    const rows = activeView === "entries" ? data.entryRows : data.reviewRows;
+    const candidates = focusedRow && !rows.some(row => row.id === focusedRow.id) ? [focusedRow, ...rows] : rows;
+    return candidates.filter((row) => {
+      if (activeView === "review" && !needsDispatchReview(row)) return false;
       if (stateFilter !== "ALL" && row.processingState !== stateFilter) return false;
       if (clientSearch.trim() && !String(row.partyName || "").toLowerCase().includes(clientSearch.trim().toLowerCase())) return false;
       if (!query) return true;
       return [row.voucherNumber, row.partyName, row.itemName, row.description, row.jobReference, row.poNumber, row.lotReference, row.serialReference]
         .some((value) => String(value || "").toLowerCase().includes(query));
     }).sort((left, right) => (dateSort === "desc" ? -1 : 1) * String(left.voucherDate || left.updatedAt || "").localeCompare(String(right.voucherDate || right.updatedAt || "")));
-  }, [data.entryRows, data.reviewRows, search, clientSearch, stateFilter, dateSort, activeView]);
+  }, [data.entryRows, data.reviewRows, search, clientSearch, stateFilter, dateSort, activeView, focusedRow]);
 
   const filteredAudit = useMemo(() => data.auditRows.filter((entry) => [entry.docNo, entry.client, entry.outcome, entry.ruleResult, entry.message, entry.transactionId, entry.syncId, entry.lineItemRef, ...(entry.flags || []).map((flag) => flag.code)].some((value) => String(value || "").toLowerCase().includes(auditSearch.trim().toLowerCase()))), [data.auditRows, auditSearch]);
 
@@ -178,9 +188,32 @@ export default function DispatchDashboard({ user, admin = false }) {
   const orderOptions = [...(selectedRow?.candidateOrders || []), ...(jobLookup?.orders || [])].filter((order, index, rows) => rows.findIndex((item) => String(item.id) === String(order.id)) === index);
   const chooseRow = (row) => {
     setSelectedLineId(row.id);
-    setFix({ challanNo: row.overrides?.values?.challanNo || row.challanNo || "", jobCardNo: row.overrides?.values?.jobCardNo || row.jobReference || "", orderId: row.overrides?.values?.orderId || "", confirmQuantityException: Boolean(row.overrides?.confirmQuantityException), note: row.overrides?.note || "", reason: "" });
+    setFix({ challanNo: row.overrides?.values?.challanNo || row.challanNo || "", jobCardNo: row.overrides?.values?.jobCardNo || row.jobReference || "", orderId: String(row.overrides?.values?.orderId || ""), confirmQuantityException: Boolean(row.overrides?.confirmQuantityException), note: row.overrides?.note || "", reason: "", serialReference: row.overrides?.values?.serialReference ?? row.serialReference ?? "", linkedDnNos: row.overrides?.values?.linkedDnNos ?? row.linkedDnNos ?? "" });
     setJobLookup(null);
     setSplits(Object.fromEntries((row.overrides?.quantitySplits || []).map((item) => [String(item.orderId), String(item.quantity)])));
+  };
+
+  const openReview = async (id) => {
+    setActiveView("review"); setSearch(""); setClientSearch(""); setStateFilter("ALL");
+    setSelectedLineId(""); setFocusedRow(null);
+    if (!id) return;
+    const known = [...data.reviewRows, ...data.entryRows].find(row => row.id === id);
+    if (known) { setFocusedRow(known); chooseRow(known); return; }
+    setBusyAction(true); setError("");
+    try {
+      const response = await fetch(`/api/dispatch/lines/${id}`, { cache: "no-store" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not load the selected entry.");
+      setFocusedRow(body); chooseRow(body);
+    } catch (error) { setError(error.message); }
+    finally { setBusyAction(false); }
+  };
+
+  const skipNext = () => {
+    const index = filteredRows.findIndex(row => row.id === selectedLineId);
+    const next = filteredRows[(index + 1) % filteredRows.length];
+    if (next && next.id !== selectedLineId) chooseRow(next);
+    setActionMessage("Skipped for now. This entry remains in the review queue.");
   };
 
   const lookupJob = async () => {
@@ -203,21 +236,43 @@ export default function DispatchDashboard({ user, admin = false }) {
     try {
       const values = {};
       if (fix.challanNo.trim() && fix.challanNo.trim() !== (selectedRow.challanNo || "")) values.challanNo = fix.challanNo.trim();
-      if (fix.jobCardNo.trim() && fix.jobCardNo.trim() !== (selectedRow.jobReference || "")) {
+      if (fix.jobCardNo.trim() && fix.jobCardNo.trim() !== String(selectedRow.overrides?.values?.jobCardNo || selectedRow.jobReference || "")) {
         if (!jobLookup?.confirmed || jobLookup.jobCardNo !== fix.jobCardNo.trim()) throw new Error("Confirm the job card with the live ERP lookup first.");
         values.jobCardNo = fix.jobCardNo.trim();
       }
+      for (const field of ["serialReference", "linkedDnNos"]) {
+        if (fix[field]?.trim() !== String(selectedRow.overrides?.values?.[field] ?? selectedRow[field] ?? "")) values[field] = fix[field]?.trim() || "";
+      }
       if (fix.orderId) values.orderId = Number(fix.orderId);
+      else if (selectedRow.overrides?.values?.orderId) values.orderId = null;
       const quantitySplits = Object.entries(splits).filter(([, quantity]) => quantity !== "" && Number(quantity) > 0).map(([orderId, quantity]) => ({ orderId: Number(orderId), quantity: Number(quantity) }));
       if (quantitySplits.length && Math.abs(quantitySplits.reduce((sum, item) => sum + item.quantity, 0) - Number(selectedRow.quantity)) > 0.000001) throw new Error(`Split quantities must total ${selectedRow.quantity}.`);
-      const payload = action === "override" ? { action, version: Number(selectedRow.version || 0), values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, note: fix.note, processWithUpload: !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled } :
+      const uploadEnabled = !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled;
+      const recheckOnly = action === "override" && !Object.keys(values).length && !quantitySplits.length && !fix.confirmQuantityException;
+      const payload = recheckOnly ? { action: "evaluate" } : action === "override" ? { action, version: Number(selectedRow.version || 0), values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, note: fix.note, processWithUpload: !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled } :
         action === "post" || action === "reject" ? { action, version: Number(selectedRow.version || 0), ...(action === "reject" ? { reason: fix.reason } : {}) } : { action };
       const response = await fetch(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const body = await response.json();
+      let body = await response.json();
       if (!response.ok) throw new Error(body.error || "Dispatch action failed.");
+      if (recheckOnly && uploadEnabled && body.state === "READY_TO_POST") {
+        const write = await fetch(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "post", version: body.version }) });
+        body = await write.json();
+        if (!write.ok) throw new Error(body.error || "ERP posting failed.");
+      }
       const next = await loadStatus({ quiet: true });
-      const updatedRow = [...(next?.reviewRows || []), ...(next?.entryRows || [])].find(row => row.id === selectedRow.id);
-      if (updatedRow) chooseRow(updatedRow);
+      let updatedRow = [...(next?.reviewRows || []), ...(next?.entryRows || [])].find(row => row.id === selectedRow.id);
+      if (!updatedRow && !["POSTED", "ALREADY_RECORDED", "REJECTED"].includes(body.state)) {
+        const latest = await fetch(`/api/dispatch/lines/${selectedRow.id}`, { cache: "no-store" });
+        if (!latest.ok) throw new Error("Action saved. Refresh to load the latest entry before continuing.");
+        updatedRow = await latest.json();
+      }
+      setFocusedRow(updatedRow || null);
+      const finished = ["POSTED", "ALREADY_RECORDED", "REJECTED"].includes(body.state);
+      setActionMessage(body.state === "POSTED" ? "Dispatch verified in ERP. Moving to the next held entry." : body.state === "ALREADY_RECORDED" ? "Existing dispatch verified in ERP. No duplicate was written." : body.state === "REJECTED" ? "Source line rejected with your reason." : `Saved result: ${stateLabel(body.state)}. ${body.state === "READY_TO_POST" ? "Ready for ERP posting when live writes are enabled." : "Check the remaining flags before continuing."}`);
+      if (finished && activeView === "review") {
+        const nextRow = next?.reviewRows.find(row => row.id !== selectedRow.id && needsDispatchReview(row));
+        if (nextRow) chooseRow(nextRow); else setSelectedLineId("");
+      } else if (updatedRow) chooseRow(updatedRow);
       else setSelectedLineId("");
     } catch (requestError) { setError(requestError.message); }
     finally { setBusyAction(false); }
@@ -271,12 +326,15 @@ export default function DispatchDashboard({ user, admin = false }) {
 
       <div className="dispatch-content">
         {error ? <div className="dispatch-error">{error}</div> : null}
+        {actionMessage ? <div role="status" className="dispatch-result-message">{actionMessage}</div> : null}
         {syncMessage ? <div className="dispatch-contract-note"><span>{syncMessage}</span></div> : null}
 
         <section className={`dispatch-health-banner dispatch-health-compact ${healthy ? "healthy" : lastRunFailed ? "failed" : "waiting"}`}>
             <div className="dispatch-health-copy"><p>LIVE OPERATIONS</p><h2>{healthy ? "Tally bridge is connected" : lastRunFailed ? "Latest sync needs attention" : connection ? "Waiting for the first Tally sync" : "Tally bridge not connected"}</h2><span>{healthy ? `Last successful upload from ${connection?.company || "Tally"} at ${dateTime(connection?.lastSuccessfulSyncAt)}. Last attempt: ${dateTime(connection?.lastAttemptAt)}.` : connection?.stale ? `The bridge has not reported recently. Last attempt: ${dateTime(connection?.lastAttemptAt)}; last successful sync: ${dateTime(connection?.lastSuccessfulSyncAt)}.` : lastRunFailed ? connection?.lastBridgeError || data.lastRun?.error || "Open Entry log to inspect the failed bridge run." : connection ? "The bridge is registered. Run a report-only sync from the Tally computer." : "Start the bridge on the Tally computer, connect it to this app, then run a report-only sync."}</span></div>
             <div className="dispatch-health-state"><i /><span><small>SYNC HEALTH</small><b>{healthy ? "Connected" : lastRunFailed ? "Action required" : "Waiting"}</b></span></div>
         </section>
+        {["daily", "gaps"].includes(activeView) && <DispatchPipeline view={activeView} revision={data} onReview={openReview} onSync={() => requestSync("LIVE")} syncDisabled={syncBusy || !connection} />}
+        {activeView === "runs" && <section className="dispatch-card"><div className="dispatch-card-head"><div><p>PIPELINE ACTIVITY</p><h2>Run history</h2></div><button onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>Run now</button></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Started</th><th>Mode</th><th>Documents received</th><th>Lines received</th><th>Result</th></tr></thead><tbody>{data.runs.length ? data.runs.map(run => <tr key={run.id}><td>{dateTime(run.startedAt)}</td><td>{run.syncMode || "Bridge sync"}{run.reportOnly && <small>Report only</small>}</td><td>{run.documentsRecorded ?? "-"}</td><td>{run.linesRecorded ?? "-"}</td><td><span className={`dispatch-status ${stateTone(run.status)}`}>{stateLabel(run.status)}</span>{run.error && <small>{run.error}</small>}</td></tr>) : <tr><td colSpan="5">No runs received yet.</td></tr>}</tbody></table></div></section>}
         {["entries", "review"].includes(activeView) && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>{data.stats.review} pending · {data.stats.posted} posted · {data.stats.technical} errors</span></div>}
         {["entries", "review"].includes(activeView) ? <section className="dispatch-card dispatch-wide-card">
           <div className="dispatch-card-head"><div><p>DISPATCH ENTRIES</p><h2>{activeView === "review" ? "Fill the missing information" : "Recent entries"}</h2></div><span>{filteredRows.length} recent rows shown · {data.stats.lines} total</span></div>
@@ -308,6 +366,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             <DispatchSource key={`${selectedRow.id}:${selectedRow.sourceAlterId}`} lineId={selectedRow.id} />
             <div className="dispatch-line-detail">
               <div className="dispatch-line-title"><span className={`dispatch-status ${stateTone(selectedRow?.processingState)}`}>{stateLabel(selectedRow?.processingState)}</span><button type="button" onClick={() => { setAuditSearch(selectedRow.voucherNumber || ""); setActiveView("activity"); }}>View entry log</button></div>
+              <DispatchErpPreview row={selectedRow} />
               <h3>{selectedRow?.itemName || selectedRow?.description || "Voucher line"}</h3>
               <p>{selectedRow?.partyName || "Party not supplied"} · {selectedRow?.voucherTypeName || "Voucher"} {selectedRow?.voucherNumber || ""}</p>
               {selectedRow.erpTransactionId && <p>ERP transaction: {selectedRow.erpTransactionId}</p>}
@@ -324,22 +383,25 @@ export default function DispatchDashboard({ user, admin = false }) {
               {selectedRow?.flags?.length ? <ul className="dispatch-flags">{selectedRow.flags.map((flag, index) => <li key={`${flag.code}-${index}`}>{flag.reason}</li>)}</ul> : null}
               {selectedRow?.lastTechnicalError ? <p className="dispatch-inline-error">{selectedRow.lastTechnicalError}</p> : null}
               {["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"].includes(selectedRow?.processingState) ? <div className="dispatch-fix-form">
-                <label>Challan number<input value={fix.challanNo} onChange={(event) => setFix((current) => ({ ...current, challanNo: event.target.value }))} placeholder="Enter missing challan" /></label>
+                <p className="dispatch-eyebrow">RESOLVE &amp; CONFIRM</p>
+                <label>Challan number <span className="dispatch-field-tag">{!fix.challanNo ? "Needed" : fix.challanNo !== selectedRow.challanNo ? "Entered" : "From document"}</span><input value={fix.challanNo} onChange={(event) => setFix((current) => ({ ...current, challanNo: event.target.value }))} placeholder="Enter missing challan" /></label>
                 <label>Job card number<span className="dispatch-inline-field"><input value={fix.jobCardNo} onChange={(event) => { setFix((current) => ({ ...current, jobCardNo: event.target.value })); setJobLookup(null); }} placeholder="JOB number" /><button type="button" onClick={lookupJob} disabled={busyAction || !fix.jobCardNo}>Check ERP</button></span></label>
                 {jobLookup ? <p>{jobLookup.confirmed ? `Confirmed in ERP: ${[...new Set([...jobLookup.orders.map((order) => order.itemName), ...jobLookup.cards.flatMap((card) => card.jobNames || []).map((name) => typeof name === "string" ? name : name?.itemName || name?.name)].filter(Boolean))].slice(0, 5).join(", ") || `${jobLookup.orders.length} dispatch order(s)`}.` : "No exact job card found in ERP."}</p> : null}
-                {orderOptions.length ? <label>ERP order<select value={fix.orderId} onChange={(event) => setFix((current) => ({ ...current, orderId: event.target.value }))}><option value="">Use rule match</option>{orderOptions.map((order) => <option key={order.id} value={order.id}>{order.itemName} · PO {order.poNo || "—"} · pending {order.pendingQty}</option>)}</select></label> : null}
+                {orderOptions.length ? <fieldset className="dispatch-candidates" disabled={busyAction}><legend>Dispatch against - choose an ERP order</legend>{orderOptions.map(order => <label key={order.id} className={fix.orderId === String(order.id) ? "selected" : ""}><input type="radio" name="dispatch-order" checked={fix.orderId === String(order.id)} onChange={() => setFix(current => ({ ...current, orderId: String(order.id) }))} /><span><b>{order.itemName}</b><small>Job {order.jobCardNo || "-"} / PO {order.poNo || "-"}</small><small>Ordered {order.orderQty ?? "-"} / Pending {order.pendingQty ?? "-"}</small></span></label>)}<label><input type="radio" name="dispatch-order" checked={!fix.orderId} onChange={() => setFix(current => ({ ...current, orderId: "" }))} /><span>Use validated rule match</span></label></fieldset> : <p>No ERP order selected. Check a job card above to load available dispatch orders.</p>}
+                <label>Serial / S.No <span className="dispatch-field-tag">{!fix.serialReference ? "Missing" : fix.serialReference !== selectedRow.serialReference ? "Entered" : "From document"}</span><input value={fix.serialReference || ""} onChange={event => setFix(current => ({ ...current, serialReference: event.target.value }))} /></label>
+                <label>Against delivery note<input value={fix.linkedDnNos || ""} onChange={event => setFix(current => ({ ...current, linkedDnNos: event.target.value }))} placeholder="DN reference from invoice" /></label>
                 {selectedRow?.flags?.some((flag) => flag.code === "ambiguous_split") && orderOptions.length ? <fieldset className="dispatch-split-fields"><legend>Quantity split by ERP order</legend>{orderOptions.map((order) => <label key={order.id}>{order.itemName} · PO {order.poNo || "—"}<input type="number" min="0" step="any" value={splits[String(order.id)] || ""} onChange={(event) => setSplits((current) => ({ ...current, [String(order.id)]: event.target.value }))} /></label>)}<p>Total {Object.values(splits).reduce((sum, value) => sum + (Number(value) || 0), 0)} / {selectedRow.quantity}</p></fieldset> : null}
                 {selectedRow?.flags?.some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code)) ? <label className="dispatch-quantity-confirm"><input type="checkbox" checked={fix.confirmQuantityException} onChange={(event) => setFix((current) => ({ ...current, confirmQuantityException: event.target.checked }))} /><span>I confirm this quantity exceeds the ERP order or pending balance. Explain the decision in the review note before upload.</span></label> : null}
                 <label>Review note<input value={fix.note} onChange={(event) => setFix((current) => ({ ...current, note: event.target.value }))} placeholder="Why this override is correct" /></label>
-                <div className="dispatch-actions"><button type="button" onClick={() => lineAction("override")} disabled={busyAction}>{selectedRow?.reportOnly || selectedRow?.syncMode !== "LIVE" || !data.configured.writesEnabled ? "Save and recheck override" : "OK, process with upload"}</button><button type="button" onClick={() => lineAction("evaluate")} disabled={busyAction}>Recheck rules</button>{selectedRow?.processingState === "READY_TO_POST" ? <button type="button" onClick={() => lineAction("post")} disabled={busyAction || selectedRow?.reportOnly || selectedRow?.syncMode !== "LIVE" || !data.configured.writesEnabled}>Post ready entry</button> : null}</div>
+                <div className="dispatch-actions"><button type="button" onClick={() => lineAction("override")} disabled={busyAction}>{selectedRow?.reportOnly || selectedRow?.syncMode !== "LIVE" || !data.configured.writesEnabled ? "Save & recheck" : "Write to ERP & next"}</button><button type="button" onClick={() => lineAction("evaluate")} disabled={busyAction}>Recheck rules</button><button type="button" onClick={skipNext} disabled={busyAction || filteredRows.length < 2}>Skip for now</button></div>
                 <label>Reject reason<input value={fix.reason} onChange={(event) => setFix((current) => ({ ...current, reason: event.target.value }))} placeholder="Wrong source document or other reason" /></label>
                 <div className="dispatch-actions"><button type="button" onClick={() => lineAction("reject")} disabled={busyAction || !fix.reason.trim()}>Reject source line</button></div>
               </div> : null}
               {["VERIFICATION_REQUIRED", "POSTING"].includes(selectedRow?.processingState) ? <div className="dispatch-actions"><button type="button" onClick={() => lineAction("verify")} disabled={busyAction}>Verify ERP outcome</button></div> : null}
               {selectedRow?.reportOnly ? <div className="dispatch-contract-note"><b>Report-only source</b><span>This row can be reviewed, but ERP posting is disabled for this sync.</span></div> : null}
             </div>
-            </div> : <EmptyState title="Select an entry" copy="Choose an entry to compare its source bill, check the values and resolve any questions." />}
-          </div> : <EmptyState title="Nothing matches this filter" copy="Change the search or state filter, or run another bridge sync." />}
+            </div> : <EmptyState title="Select an entry" copy="Choose an entry to compare Tally data with the proposed ERP entry, resolve the issue and continue." />}
+          </div> : <EmptyState title={activeView === "review" && !search && !clientSearch && stateFilter === "ALL" ? "Review queue clear" : "Nothing matches this filter"} copy={activeView === "review" ? "No pending entries in this recent queue match your filters. Refresh to check for new work." : "Change the search or state filter, or run another bridge sync."} />}
         </section> : null}
 
         {activeView === "activity" ? <section className="dispatch-card dispatch-wide-card">

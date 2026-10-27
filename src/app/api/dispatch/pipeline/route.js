@@ -1,0 +1,29 @@
+import { database } from "@/lib/mongodb";
+import { canAccessDispatch } from "@/lib/mode";
+import { errorResponse } from "@/lib/http";
+import { dispatchSequenceGaps } from "@/lib/dispatch-pipeline.mjs";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request) {
+  if (!(await canAccessDispatch())) return Response.json({ error: "Dispatch access required." }, { status: 403 });
+  try {
+    const params = new URL(request.url).searchParams;
+    const date = params.get("date") || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) return Response.json({ error: "Enter a valid date." }, { status: 400 });
+    const db = await database();
+    if (params.get("view") === "gaps") {
+      const year = Number(params.get("year"));
+      if (!Number.isInteger(year) || year < 2000 || year > 2100) return Response.json({ error: "Enter a valid financial year." }, { status: 400 });
+      const documents = await db.collection("dispatch_documents").find({ voucherDate: { $gte: `${year}-04-01`, $lt: `${year + 1}-04-01` } }, { projection: { company: 1, companyKey: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1 } }).sort({ voucherDate: 1, _id: 1 }).limit(20001).toArray();
+      return Response.json({ series: dispatchSequenceGaps(documents.slice(0, 20000)), truncated: documents.length > 20000 }, { headers: { "Cache-Control": "no-store" } });
+    }
+    const filter = { voucherDate: date, sourcePresent: true };
+    const [rows, counts] = await Promise.all([
+      db.collection("dispatch_lines").find(filter, { projection: { companyKey: 1, voucherGuid: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, partyName: 1, itemName: 1, description: 1, quantity: 1, quantityText: 1, rate: 1, challanNo: 1, linkedDnNos: 1, jobReference: 1, processingState: 1, flags: 1, erpTransactionId: 1 } }).sort({ voucherNumber: 1, lineIdentity: 1 }).limit(501).toArray(),
+      db.collection("dispatch_lines").aggregate([{ $match: filter }, { $group: { _id: "$processingState", count: { $sum: 1 } } }]).toArray(),
+    ]);
+    return Response.json({ date, rows: rows.slice(0, 500).map(({ _id, ...row }) => ({ id: String(_id), ...row })), truncated: rows.length > 500, states: Object.fromEntries(counts.map(row => [row._id, row.count])) }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) { return errorResponse(error); }
+}

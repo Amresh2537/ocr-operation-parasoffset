@@ -6,13 +6,13 @@ import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 const source = (await readFile(new URL("../src/app/api/dispatch/lines/[id]/source/route.js", import.meta.url), "utf8"))
-  .replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
+  .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 const lineId = new ObjectId();
 const documentId = new ObjectId();
 function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false } = {}) {
   const uploads = [], lookups = [];
   const line = { _id: lineId, companyKey: "paras", voucherGuid: "voucher-a", sourceAlterId: 7, lineIdentity: "item-2" };
-  const document = { _id: documentId, alterId: currentAlterId, voucherNumber: "INV/7", partyName: "Buyer", voucherDate: "2026-10-26", lines: [{ lineIdentity: "item-1" }, { lineIdentity: "item-2" }] };
+  const document = { _id: documentId, alterId: currentAlterId, voucherNumber: "INV/7", voucherTypeName: "Sales", reference: "PO/7", challanNo: "77", linkedDnNos: "DN/7", partyName: "Buyer", voucherDate: "2026-10-26", lines: [{ lineIdentity: "item-1" }, { lineIdentity: "item-2" }] };
   const db = { collection(name) { return { async findOne(filter) {
     lookups.push({ name, filter });
     if (name === "dispatch_lines") return line;
@@ -51,6 +51,8 @@ test("source lookup scopes document by company and voucher and PDF by version", 
   const body = await response.json();
   assert.equal(response.status, 200); assert.equal(body.pdf.name, "bill.pdf");
   assert.equal(body.lines.length, 2); assert.equal(body.selectedLineIdentity, "item-2");
+  assert.equal(body.voucherTypeName, "Sales"); assert.equal(body.reference, "PO/7");
+  assert.equal(body.challanNo, "77"); assert.equal(body.linkedDnNos, "DN/7");
   assert.deepEqual(app.lookups[1].filter, { companyKey: "paras", voucherGuid: "voucher-a" });
   assert.equal(app.lookups[2].filter["metadata.documentId"], documentId);
   assert.equal(app.lookups[2].filter["metadata.alterId"], 7);

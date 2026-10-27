@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { voucherBatches } from "../bridge/batches.mjs";
 
 const source = (await readFile(new URL("../src/app/api/dispatch/bridge/ingest/route.js", import.meta.url), "utf8"))
-  .replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
+  .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 
 function harness() {
   const updates = [];

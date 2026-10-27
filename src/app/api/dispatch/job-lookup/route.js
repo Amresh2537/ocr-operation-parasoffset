@@ -13,6 +13,6 @@ export async function GET(request) {
     const [cards, orders] = await Promise.all([findErpJobCards(jobNo), listDispatchOrders({ jobCardNo: jobNo })]);
     const exactCards = cards.filter((card) => String(card.jobCardNumber ?? card.jobCardNo ?? "") === jobNo);
     const exactOrders = orders.filter((order) => String(order.jobCardNo) === jobNo);
-    return Response.json({ confirmed: exactCards.length > 0 || exactOrders.length > 0, cards: exactCards.slice(0, 10).map((card) => ({ id: card.id, jobCardNumber: card.jobCardNumber ?? card.jobCardNo, clientName: card.clientName ?? card.partyName, jobNames: card.jobNames || [] })), orders: exactOrders.slice(0, 50).map((order) => ({ id: order.id, itemName: order.itemName, partyName: order.partyName, poNo: order.poNo, pendingQty: order.pendingQty })) }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ confirmed: exactCards.length > 0 || exactOrders.length > 0, cards: exactCards.slice(0, 10).map((card) => ({ id: card.id, jobCardNumber: card.jobCardNumber ?? card.jobCardNo, clientName: card.clientName ?? card.partyName, jobNames: card.jobNames || [] })), orders: exactOrders.slice(0, 50).map((order) => ({ id: order.id, jobCardNo: order.jobCardNo, orderQty: order.orderQty, itemName: order.itemName, partyName: order.partyName, poNo: order.poNo, pendingQty: order.pendingQty })) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return errorResponse(error); }
 }

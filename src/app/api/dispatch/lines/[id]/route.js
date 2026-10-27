@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ObjectId } from "mongodb";
 import { database } from "@/lib/mongodb";
 import { canAccessDispatch } from "@/lib/mode";
 import { erpSession } from "@/lib/erp";
@@ -7,8 +8,21 @@ import { evaluateDispatchLine, postDispatchLine, rejectDispatchLine, saveDispatc
 
 export const runtime = "nodejs";
 
+export async function GET(request, { params }) {
+  if (!(await canAccessDispatch())) return Response.json({ error: "Dispatch access required." }, { status: 403 });
+  try {
+    const { id } = await params;
+    if (!/^[a-f\d]{24}$/i.test(id)) return Response.json({ error: "Invalid dispatch line." }, { status: 400 });
+    const db = await database();
+    const row = await db.collection("dispatch_lines").findOne({ _id: new ObjectId(id) }, { projection: { companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, partyName: 1, lineIdentity: 1, itemName: 1, description: 1, quantity: 1, quantityText: 1, unit: 1, rate: 1, amount: 1, poNumber: 1, jobReference: 1, lotReference: 1, serialReference: 1, challanNo: 1, linkedDnNos: 1, processingState: 1, sourcePresent: 1, sourceAlterId: 1, updatedAt: 1, version: 1, flags: 1, ruleResult: 1, candidateOrders: 1, overrides: 1, reportOnly: 1, syncMode: 1, lastTechnicalError: 1, proposedPayloads: 1, erpTransactionId: 1 } });
+    if (!row) return Response.json({ error: "Dispatch line not found." }, { status: 404 });
+    const { _id, ...item } = row;
+    return Response.json({ id: String(_id), ...item }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) { return errorResponse(error); }
+}
+
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("override"), version: z.number().int().nonnegative(), values: z.object({ challanNo: z.string().trim().max(300).optional(), jobCardNo: z.string().trim().max(100).optional(), orderId: z.number().int().positive().optional(), serialReference: z.string().trim().max(100).optional(), linkedDnNos: z.string().trim().max(500).optional() }).strict(), quantitySplits: z.array(z.object({ orderId: z.number().int().positive(), quantity: z.number().positive() })).max(50).default([]), confirmQuantityException: z.boolean().default(false), note: z.string().max(1000).default(""), processWithUpload: z.boolean().default(false) }),
+  z.object({ action: z.literal("override"), version: z.number().int().nonnegative(), values: z.object({ challanNo: z.string().trim().max(300).optional(), jobCardNo: z.string().trim().max(100).optional(), orderId: z.number().int().positive().nullable().optional(), serialReference: z.string().trim().max(100).optional(), linkedDnNos: z.string().trim().max(500).optional() }).strict(), quantitySplits: z.array(z.object({ orderId: z.number().int().positive(), quantity: z.number().positive() })).max(50).default([]), confirmQuantityException: z.boolean().default(false), note: z.string().max(1000).default(""), processWithUpload: z.boolean().default(false) }),
   z.object({ action: z.literal("post"), version: z.number().int().nonnegative() }),
   z.object({ action: z.literal("verify") }),
   z.object({ action: z.literal("evaluate") }),

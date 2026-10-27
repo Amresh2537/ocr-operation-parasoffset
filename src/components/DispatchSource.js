@@ -36,22 +36,25 @@ export default function DispatchSource({ lineId }) {
     finally { setBusy(false); }
   }
   return <section className="dispatch-source-panel" aria-label="Source bill">
-    <h3>Source bill / challan</h3>
+    <p className="dispatch-eyebrow">DOCUMENT SAYS</p><h3>Data from {source?.voucherTypeName || "Tally"}</h3>
     {error && <p role="alert" className="dispatch-inline-error">{error}</p>}
     {!source ? <p>Loading source…</p> : <>
       <p><strong>{source.voucherNumber}</strong> · {source.partyName} · {source.voucherDate}</p>
-      {source.pdf ? <>
+      <dl className="dispatch-source-meta">{[["Document type", source.voucherTypeName], ["Reference", source.reference], ["Challan", source.challanNo], ["Against DN", source.linkedDnNos]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
+      {source.currentAlterId !== source.alterId && <p role="alert" className="dispatch-inline-error">The Tally voucher has changed. Reconcile this entry to see its current items.</p>}
+      <details open><summary>Tally voucher data · {source.lines?.length || 0} items</summary><div className="dispatch-source-items">{source.lines?.map(line => <article key={line.lineIdentity} className={line.lineIdentity === source.selectedLineIdentity ? "selected" : ""}><b>{line.itemName}</b><p>{line.description}</p><span>Qty: {line.quantityText || (line.quantity ?? "-") || "—"} · Rate: {line.rate || "—"} · Amount: {line.amount || "—"}</span><p>JOB: {line.jobReference || "—"} · PO: {line.poNumber || "—"} · Challan: {line.challanNo || "—"}</p><p>S.No: {line.serialReference || "-"} / Lot: {line.lotReference || "-"} / Unit: {line.unit || "-"}</p><p>Against DN: {line.linkedDnNos || source.linkedDnNos || "-"}</p></article>)}</div></details>
+      <details className="dispatch-optional-pdf"><summary>PDF attachment (optional)</summary>      {source.pdf ? <>
         <div className="dispatch-source-toolbar"><a href={`${url}?format=pdf&v=${source.pdf.id}`} target="_blank" rel="noreferrer">Open PDF</a><span>{source.pdf.name}</span><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span>Page {page} / {pages}</span><button type="button" disabled={page >= pages} onClick={() => setPage(value => value + 1)}>Next</button></div>
         <PdfPageViewer url={`${url}?format=pdf&v=${source.pdf.id}`} pageNumber={page} title={`Bill ${source.voucherNumber}`} onPageCount={setPages} />
-      </> : <div className="dispatch-contract-note"><b>Original PDF not received</b><span>Tally sent voucher data only. Attach the bill exported from Tally to compare it with this entry.</span></div>}
-      {source.currentAlterId !== source.alterId ? <p role="alert">This entry refers to an older Tally version. Refresh and reconcile it before attaching a PDF.</p> : <details open={!source.pdf}><summary>{source.pdf ? "Attach a corrected PDF" : "Attach original bill PDF"}</summary>
+      </> : <p>Voucher data received directly from Tally. No PDF is required.</p>}
+      {source.currentAlterId !== source.alterId ? <p role="alert">This entry refers to an older Tally version. Refresh and reconcile it before attaching a PDF.</p> : <details><summary>{source.pdf ? "Attach a corrected PDF" : "Attach original bill PDF"}</summary>
         <form onSubmit={upload} className="dispatch-source-upload">
           <label>Bill PDF (up to 4 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy} onChange={event => { setFile(event.target.files?.[0] || null); setConfirmed(false); }} /></label>
           <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> I checked the bill number, party and date: this PDF belongs to {source.voucherNumber}.</label>
           <button type="submit" disabled={busy || !file || !confirmed}>{busy ? "Attaching…" : "Attach PDF"}</button>
         </form>
       </details>}
-      <details><summary>Tally voucher data · {source.lines?.length || 0} items</summary><div className="dispatch-source-items">{source.lines?.map(line => <article key={line.lineIdentity} className={line.lineIdentity === source.selectedLineIdentity ? "selected" : ""}><b>{line.itemName}</b><p>{line.description}</p><span>Qty: {line.quantityText || line.quantity || "—"} · Rate: {line.rate || "—"} · Amount: {line.amount || "—"}</span><p>JOB: {line.jobReference || "—"} · PO: {line.poNumber || "—"} · Challan: {line.challanNo || "—"}</p></article>)}</div></details>
+</details>
     </>}
   </section>;
 }
