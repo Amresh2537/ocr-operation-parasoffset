@@ -174,6 +174,31 @@ test('a plate row with no AI candidates supports a manual card and exact item se
   assert.equal(h.nodes().find(node => node.type === 'PlateJobCardSelect').props.value, card.cardKey);
   assert.ok(h.nodes().some(node => node.type === 'strong' && text(node) === 'Exact cover'), 'An empty AI refresh preserves manual selection and items');
 });
+test('AI suggestion is selected first; a later AI response preserves the complete manual choice', async () => {
+  const aiCard = { cardKey: 'ai:2026', jobCardNumber: 1226, financialYear: '2026-27', jobName: 'AI title', items: [{ key: 'ai-item', name: 'AI cover', score: .95 }] };
+  const suggestion = { candidates: [aiCard], selection: { autoSelected: true, method: 'ai', aiStatus: 'completed', confidence: 95, cardKey: aiCard.cardKey, itemKey: 'ai-item' } };
+  const h = harness([pending], null, suggestion);
+  await h.mount(); h.button(pending.name).props.onClick(); await flush();
+  h.button('Job 1226 · Front').props.onClick();
+  const combo = () => h.nodes().find(node => node.type === 'PlateJobCardSelect');
+  assert.equal(combo().props.value, aiCard.cardKey, 'AI is the initial selection');
+  assert.ok(h.nodes().some(node => node.type === 'strong' && text(node) === 'AI cover'));
+  const manual = { ...aiCard, cardKey: 'manual:2026', jobCardNumber: 42, items: [{ key: 'manual-item', name: 'Manual cover', score: 0 }] };
+  combo().props.onSelect(manual);
+  const itemSelect = () => h.nodes().find(node => node.type === 'select' && visible(node).some(child => child.type === 'option' && child.props.value === 'manual-item'));
+  itemSelect().props.onChange({ target: { value: 'manual-item' } });
+  const previousFetch = globalThis.fetch;
+  let finish;
+  globalThis.fetch = (url, options) => url === '/api/plates/match'
+    ? new Promise(resolve => { finish = resolve; }) : previousFetch(url, options);
+  h.button('Refresh suggestion').props.onClick();
+  assert.equal(h.button('Confirm & submit this row').props.disabled, false, 'A complete manual selection does not wait for AI');
+  finish(Response.json({ matches: [suggestion] })); await flush();
+  assert.equal(combo().props.value, manual.cardKey);
+  assert.equal(itemSelect().props.value, 'manual-item');
+  assert.ok(h.nodes().some(node => node.type === 'strong' && text(node) === 'Manual cover'));
+});
+
 test('single-confirmation UI removes point checkboxes and keeps missing quantity visible', async () => {
   const record = { ...pending, rows: [{ ...pending.rows[0], cardKey: '42:2026', itemKey: 'fms:17', sets: null, uncertainties: ['Cropped description'] }] };
   const h = harness([record]); await h.mount(); h.button(record.name).props.onClick(); await flush();

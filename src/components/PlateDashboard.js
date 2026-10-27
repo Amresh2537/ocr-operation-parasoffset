@@ -242,7 +242,7 @@ export default function PlateDashboard({ session, view = 'registers' }) {
     return () => clearTimeout(timer);
   }, [rows, matchSelections, matchErrors, current?.id, current?.status, view, loadMatches]);
   const submissionRows = selectedPoint ? [selectedPoint] : shownRows;
-  const matchingInProgress = submissionRows.some(row => row.included && row.action !== 'cancelled' && (matchLoading[row.rowId] || matchSelections[row.rowId]?.aiStatus === 'running'));
+  const matchingInProgress = submissionRows.some(row => row.included && row.action !== 'cancelled' && !(manualMatches.current.has(row.rowId) && row.cardKey && row.itemKey) && (matchLoading[row.rowId] || matchSelections[row.rowId]?.aiStatus === 'running'));
   const failedMatches = shownRows.filter(row => row.included && row.action !== 'cancelled' && (!row.cardKey || !row.itemKey) && matchSelections[row.rowId]?.aiStatus === 'failed');
   const locked = view === 'saved' || current?.status !== 'review' || selectedPoint && plateRowApproved(current, selectedPoint);
   const outputRows = shownRows.filter(row => row.included && row.action !== 'cancelled');
