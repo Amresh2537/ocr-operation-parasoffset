@@ -10,11 +10,13 @@ const inputSchema = z.union([
   z.object({ action: z.enum(['connect', 'disconnect', 'test', 'select']), provider: z.enum(['openai', 'anthropic']),
     apiKey: z.string().trim().max(1000).optional(), model: z.string().trim().max(200).optional() }).strict(),
 ]);
-export async function GET() {
+export async function GET(request) {
   const session = await erpSession();
   if (!session) return Response.json({ error: 'Paras ERP login required.' }, { status: 401 });
   try {
-    return Response.json({ ai: await getAiPublicState(), ...((await isErpAdminSession(session)) ? { usage: await aiUsageReport() } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
+    const includeUsage = !request || new URL(request.url).searchParams.get('usage') !== '0';
+    const [ai, usage] = await Promise.all([getAiPublicState(), includeUsage && (await isErpAdminSession(session)) ? aiUsageReport() : null]);
+    return Response.json({ ai, ...(usage ? { usage } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch { return Response.json({ error: 'AI connection settings could not be loaded.' }, { status: 503 }); }
 }
 export async function POST(request) {

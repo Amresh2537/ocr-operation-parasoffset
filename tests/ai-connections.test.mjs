@@ -96,8 +96,8 @@ test('disconnect/configuration change blocks a further paid request before ledge
   await assert.rejects(generateExtractionJson({ connection: snapshot, stage: 'production_register' }), /configuration changed/);
   assert.equal(apiCalls, before); assert.equal(ledger.length, rows); connection = snapshot;
 });
-test('real Claude generation converts PDF content and records exact usage', async () => {
-  const savedFetch = globalThis.fetch; const prior = connection; connection = { provider: 'anthropic', model: 'claude-test', key: 'test-key' };
+test('real Claude Haiku 5.5 generation converts PDF content and records exact usage', async () => {
+  const savedFetch = globalThis.fetch; const prior = connection; connection = { provider: 'anthropic', model: 'claude-haiku-5-5', key: 'test-key' };
   globalThis.fetch = async (url, options) => { assert.equal(url, 'https://api.anthropic.com/v1/messages'); const body = JSON.parse(options.body); assert.equal(body.messages[0].content[0].source.media_type, 'application/pdf'); return { ok: true, json: async () => ({ id: 'message-test', stop_reason: 'tool_use', usage: { input_tokens: 12, output_tokens: 5 }, content: [{ type: 'tool_use', name: 'register_extraction', input: { complete: true, entries: [] } }] }) }; };
   try { const result = await generateExtractionJson({ connection, stage: 'production_register', content: [{ type: 'input_file', file_data: 'data:application/pdf;base64,TEST' }], schema: { type: 'object' }, maxTokens: 16000 }); assert.equal(result.complete, true); assert.equal(ledger.at(-1).totalTokens, 17); assert.equal(ledger.at(-1).status, 'completed'); }
   finally { globalThis.fetch = savedFetch; connection = prior; }
@@ -185,17 +185,44 @@ test('environment key rotation invalidates cached verification/model access', ()
 test('Connections switches models within a provider and selects only one active provider', async () => {
   settings = { activeProvider: 'openai', connections: {
     openai: { enabled: true, model: 'gpt-a', models: [{ id: 'gpt-a', selectable: true }, { id: 'gpt-b', selectable: true }] },
-    anthropic: { enabled: true, encryptedKey: sealAiKey('claude-test-key', secret), model: 'claude-a', models: [{ id: 'claude-a', selectable: true }] },
+    anthropic: { enabled: true, encryptedKey: sealAiKey('claude-test-key', secret), model: 'claude-a', models: [{ id: 'claude-a', selectable: true }, { id: 'claude-haiku-5-5', selectable: true }] },
   } };
   const admin = { user: { userId: 'admin' } };
   let state = await settingsModule.updateAiSettings({ action: 'select', provider: 'openai', model: 'gpt-b' }, admin);
   assert.equal(state.model, 'gpt-b');
-  state = await settingsModule.updateAiSettings({ action: 'select', provider: 'anthropic', model: 'claude-a' }, admin);
+  state = await settingsModule.updateAiSettings({ action: 'select', provider: 'anthropic', model: 'claude-haiku-5-5' }, admin);
   assert.equal(state.activeProvider, 'anthropic');
-  assert.equal(state.model, 'claude-a');
+  assert.equal(state.model, 'claude-haiku-5-5');
   assert.equal(state.connections.openai.model, 'gpt-b');
   assert.equal((await settingsModule.requireAiConnection()).provider, 'anthropic');
+  assert.equal((await settingsModule.requireAiConnection()).model, 'claude-haiku-5-5');
 });
+test('Haiku activation verifies a missing cached model directly without generating or loading the full list', async () => {
+  const savedFetch = globalThis.fetch;
+  settings = { activeProvider: 'openai', connections: { anthropic: { enabled: true, encryptedKey: sealAiKey('claude-test-key', secret), models: [] } } };
+  let calls = 0;
+  globalThis.fetch = async (url, options) => {
+    calls++;
+    assert.equal(url, 'https://api.anthropic.com/v1/models/claude-haiku-5-5');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.body, undefined);
+    return { ok: true, json: async () => ({ id: 'claude-haiku-5-5', capabilities: { pdf_input: { supported: true } } }) };
+  };
+  try {
+    const state = await settingsModule.updateAiSettings({ action: 'select', provider: 'anthropic', model: 'claude-haiku-5-5' }, {});
+    assert.equal(state.model, 'claude-haiku-5-5');
+    assert.equal((await settingsModule.requireAiConnection()).metadata.support, 'pdf_supported');
+    assert.equal(calls, 1);
+    // Failed access and incompatible models must leave the active settings intact.
+    for (const response of [{ ok: false, status: 403 }, { ok: true, json: async () => ({ id: 'claude-unavailable', capabilities: { pdf_input: { supported: false } } }) }]) {
+      globalThis.fetch = async () => response;
+      const before = JSON.stringify(settings);
+      await assert.rejects(settingsModule.updateAiSettings({ action: 'select', provider: 'anthropic', model: 'claude-unavailable' }, {}), /access|available/);
+      assert.equal(JSON.stringify(settings), before);
+    }
+  } finally { globalThis.fetch = savedFetch; }
+});
+
 let session = null, mutationCalls = 0, usageReads = 0, budgetWrites = 0;
 globalThis.__aiRouteTest = {
   database: async () => ({}), saveTokenBudget: async () => { budgetWrites++; },
@@ -212,6 +239,7 @@ test('real AI endpoint requires session/admin and validates requests without ech
   const regular = await (await route.GET()).json(); assert.equal('usage' in regular, false); assert.equal(usageReads, 0); assert.equal(mutationCalls, 0);
   session = { admin: true }; const invalid = await post({ action: 'bad', provider: 'openai', apiKey: 'never-echo-secret' }); assert.equal(invalid.status, 400); assert.equal((await invalid.text()).includes('never-echo-secret'), false);
   assert.equal((await post({ action: 'disconnect', provider: 'openai' })).status, 200); assert.equal(mutationCalls, 1);
+  await route.GET(new Request('http://localhost/api/ai?usage=0')); assert.equal(usageReads, 0);
   await route.GET(); assert.equal(usageReads, 1);
   if (savedEnv.mongo === undefined) delete process.env.MONGODB_URI; else process.env.MONGODB_URI = savedEnv.mongo;
   if (savedEnv.provider === undefined) delete process.env.AI_PROVIDER; else process.env.AI_PROVIDER = savedEnv.provider;

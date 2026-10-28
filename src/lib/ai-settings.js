@@ -2,7 +2,7 @@ import "server-only";
 import { database } from './mongodb';
 import { sessionSecret } from './session-secret.mjs';
 import { getTokenBudget } from './ai-token-budget.mjs';
-import { aiKeyFingerprint, assertProvider, resolveAiConnection, publicAiConnection, sealAiKey, listAiModels } from './ai-provider.mjs';
+import { aiKeyFingerprint, assertProvider, resolveAiConnection, publicAiConnection, sealAiKey, listAiModels, getClaudeModel } from './ai-provider.mjs';
 const ID = 'ai-connections';
 
 export async function getAiSettings() {
@@ -54,7 +54,16 @@ export async function updateAiSettings(input, session) {
     if (action === 'connect') { set[`${path}.enabled`] = true; if (apiKey?.trim()) set[`${path}.encryptedKey`] = sealAiKey(key, sessionSecret()); }
   } else if (action === 'select') {
     if (!current.enabled) throw new Error('Connect this provider before selecting it.');
-    const chosen = current.models.find(item => item.id === model);
+    let chosen = current.models.find(item => item.id === model);
+    if (!chosen && provider === 'anthropic' && /^claude-[\w-]+$/.test(model || '')) {
+      chosen = await getClaudeModel(model, current.key);
+      if (chosen.selectable) {
+        set[`${path}.models`] = [...current.models, chosen];
+        set[`${path}.keyFingerprint`] = aiKeyFingerprint(current.key);
+        set[`${path}.testStatus`] = 'verified';
+        set[`${path}.testedAt`] = new Date();
+      }
+    }
     if (!chosen?.selectable) throw new Error('Refresh models and select an available PDF extraction model.');
     set.activeProvider = provider; set[`${path}.model`] = model;
   } else throw new Error('Unknown AI connection action.');

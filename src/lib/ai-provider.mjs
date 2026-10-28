@@ -74,6 +74,17 @@ export async function listAiModels(provider, key, fetcher = fetch) {
   } while (cursor);
   return [...new Map(models.map(model => [model.id, model])).values()].sort((a, b) => a.id.localeCompare(b.id));
 }
+export async function getClaudeModel(model, key, fetcher = fetch) {
+  if (!key) throw new Error('API key required.');
+  const response = await fetcher(`https://api.anthropic.com/v1/models/${encodeURIComponent(model)}`, {
+    method: 'GET', redirect: 'error', signal: AbortSignal.timeout(20000),
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+  });
+  if (!response.ok) throw new Error(`Claude model access could not be verified (HTTP ${response.status}). Check your API key and model access.`);
+  const body = await response.json();
+  if (body.id !== model) throw new Error('Claude returned an unexpected model. Refresh models and try again.');
+  return normalizeAiModel('anthropic', body);
+}
 export function claudeOutputSchema(schema) {
   if (Array.isArray(schema)) return schema.map(claudeOutputSchema);
   if (!schema || typeof schema !== 'object') return schema;
