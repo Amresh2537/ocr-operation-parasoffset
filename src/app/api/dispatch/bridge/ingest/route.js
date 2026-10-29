@@ -1,3 +1,4 @@
+import { recoverMissingDispatchChallans } from '@/lib/dispatch-challan-recovery.mjs';
 import { database } from "@/lib/mongodb";
 import { authenticateBridgeRequest, companyKey, tallyBatchSchema } from "@/lib/dispatch-bridge";
 import { errorResponse } from "@/lib/http";
@@ -63,6 +64,7 @@ export async function POST(request) {
       }
       try {
         if (batch.syncMode === "RECONCILIATION" && existing?.alterId != null) {
+          await recoverMissingDispatchChallans(db, existing, document, key, now);
           alreadyKnownDocuments += 1;
           continue;
         }

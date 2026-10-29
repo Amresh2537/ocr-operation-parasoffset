@@ -3,20 +3,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { appendDispatchAudit } from "./dispatch-audit";
-import {
-  DispatchApiError,
-  checkDispatchDuplicate,
-  dispatchWriteMode,
-  dispatchWritesEnabled,
-  getDispatchTransaction,
-  findErpJobCards,
-  listDispatchTransactions,
-  lookupCandidatesForLine,
-  listDispatchOrders,
-  recordDispatchPayloads,
-  verifyDispatchPayloads,
-} from "./dispatch-erp-client";
-import { DISPATCH_FLAG_REASONS, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads } from "./dispatch-rules.mjs";
+import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, } from "./dispatch-erp-client";
+import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads } from "./dispatch-rules.mjs";
 
 const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
 const OPEN_STATES = new Set(["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"]);
@@ -124,20 +112,34 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
   if (line.processingState === "VERIFICATION_REQUIRED") return line;
   const source = effectiveSource(line);
   try {
-    const [{ orders, jobCards, jobEntries }, localConflicts, dnResult] = await Promise.all([
-      lookupCandidatesForLine(line),
-      localConflictsForLine(db, line, source),
-      linkedDnConflicts(db, line, source),
-    ]);
-    let transactions = [];
-    if (source.challanNo) transactions = await listDispatchTransactions({ challanNo: source.challanNo });
-    const challans = splitChallanNumbers(source.challanNo);
-    if (challans.length > 1 && !transactions.length) {
-      const individual = await Promise.all(challans.map((challanNo) => listDispatchTransactions({ challanNo })));
-      if (individual.some((rows) => rows.length)) localConflicts.push({ kind: "MULTI_CHALLAN_PARTIAL" });
+    let transactions = source.challanNo ? await listDispatchTransactions({ challanNo: source.challanNo })
+      : source.voucherNumber ? await listDispatchTransactions({ invoiceNo: source.voucherNumber }) : [];
+    if (source.challanNo && !transactions.length) {
+      const single = await getDispatchTransaction(source.challanNo);
+      if (single) transactions = [single];
     }
-    const sourceForRules = dnResult.linkedChallans.length ? { ...source, linkedDnNos: dnResult.linkedChallans.join(", ") } : source;
-    const evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE });
+    let evaluation = evaluateDispatchRules({ source, transactions, overrides: line.overrides || {} });
+    let orders = [], jobCards = [], jobEntries = [];
+    if (!evaluation.duplicate) {
+      const [lookup, localConflicts, dnResult] = await Promise.all([
+        lookupCandidatesForLine(line), localConflictsForLine(db, line, source), linkedDnConflicts(db, line, source),
+      ]);
+      ({ orders, jobCards, jobEntries } = lookup);
+      const challans = splitChallanNumbers(source.challanNo);
+      if (challans.length > 1 && !transactions.length) {
+        const individual = await Promise.all(challans.map(challanNo => listDispatchTransactions({ challanNo })));
+        if (individual.some(rows => rows.length)) localConflicts.push({ kind: 'MULTI_CHALLAN_PARTIAL' });
+      }
+      const sourceForRules = dnResult.linkedChallans.length ? { ...source, linkedDnNos: dnResult.linkedChallans.join(', ') } : source;
+      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE });
+      // Only the uniquely matched job needs an FMS read. Do not download a
+      // fiscal year or query every client job to suggest a missing S.No.
+      if (!source.jobReference && !source.jobCardNo && !source.serialReference && !jobEntries.length && evaluation.matchedOrders.length === 1) {
+        try { jobEntries = await findFmsEntries({ jobNo: evaluation.matchedOrders[0].jobCardNo }); }
+        catch { /* Order suggestions still work if optional FMS enrichment fails. */ }
+      }
+    }
+    const suggestedMatch = dispatchMatchSuggestion(source, evaluation.matchedOrders, jobEntries);
     let duplicateCheck = null;
     if (evaluation.payloads.length) {
       const first = evaluation.payloads[0];
@@ -163,7 +165,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
       ruleResult: evaluation.ruleResult,
       flags: evaluation.flags,
       erpCandidates: evaluation.matchedOrders,
-      candidateOrders: orders.slice(0, 100),
+      suggestedMatch,
+      ...(evaluation.existingTransaction ? { erpTransactionId: evaluation.existingTransaction.id ?? null,
+        existingDispatch: Object.fromEntries(['id', 'invoiceNo', 'challanNo', 'dispatchQty', 'itemName', 'jobCardNo', 'dispatchDate'].map(field => [field, evaluation.existingTransaction[field]])), verifiedAt: now } : {}),
+      candidateOrders: [...evaluation.matchedOrders, ...orders.filter(order => !evaluation.matchedOrders.some(match => String(match.id) === String(order.id)))].slice(0, 100),
       jobCardLookup: jobCards,
       fmsEntryLookup: jobEntries,
       proposedPayloads: evaluation.payloads,
@@ -177,6 +182,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
       flags: evaluation.flags,
       message: `Deterministic dispatch evaluation completed with ${evaluation.ruleResult}.`,
       resolved: evaluation.outcome === "ALREADY_RECORDED",
+      apiResponse: evaluation.existingTransaction ? { existingDispatch: evaluation.existingTransaction } : null,
     });
     if (evaluation.outcome === "READY_TO_POST" && autoPost && !line.reportOnly && line.syncMode === "LIVE" && dispatchWritesEnabled()) {
       return postDispatchLine(db, line._id, { actor: actor || { type: "system" }, expectedVersion: line.version });
@@ -435,7 +441,7 @@ export async function rejectDispatchLine(db, id, { version, reason }, actor) {
 }
 
 export async function runDispatchMaintenance(db, { limit = 50, allowPost = true } = {}) {
-    const open = await db.collection("dispatch_lines").find({ $or: [{ processingState: { $in: ["UNPROCESSED", "ERROR"] } }, { processingState: "REVIEW_REQUIRED", "flags.code": { $in: ["dn_referenced_never_written", "multi_chalan_dedup_gap"] } }], sourcePresent: true }).sort({ updatedAt: 1 }).limit(limit).project({ _id: 1 }).toArray();
+    const open = await db.collection("dispatch_lines").find({ $or: [{ processingState: { $in: ["UNPROCESSED", "ERROR"] } }, { processingState: "REVIEW_REQUIRED", "flags.code": { $in: ["dn_referenced_never_written", "multi_chalan_dedup_gap"] } }, { processingState: "REVIEW_REQUIRED", "flags.code": { $in: ["missing_job_reference_on_invoice", "missing_dispatch_order"] }, suggestedMatch: { $exists: false } }], sourcePresent: true }).sort({ updatedAt: 1 }).limit(limit).project({ _id: 1 }).toArray();
   const verificationRows = await db.collection("dispatch_lines").find({ processingState: { $in: ["POSTING", "VERIFICATION_REQUIRED"] } }).sort({ updatedAt: 1 }).limit(limit).project({ _id: 1 }).toArray();
   const processed = await processDispatchLines(db, open.map((item) => item._id), { actor: { type: "maintenance" }, autoPost: false });
   const posted = [];

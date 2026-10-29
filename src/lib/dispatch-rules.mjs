@@ -79,7 +79,8 @@ function itemScore(source, order) {
   const exactItemCode = order.itemCode && evidence.includes(normalizeDispatchText(order.itemCode));
   const exactPo = source.poNumber && order.poNo && normalizeDispatchText(source.poNumber) === normalizeDispatchText(order.poNo);
   const client = clientMatches(source.partyName, order.partyName);
-  return overlapScore + (exactItemCode ? 100 : 0) + (exactPo ? 55 : 0) + (client ? 12 : 0);
+  const descriptionMatch = orderTokens.length >= 2 && overlap === orderTokens.length;
+  return overlapScore + (descriptionMatch ? 25 : 0) + (exactItemCode ? 100 : 0) + (exactPo ? 55 : 0) + (client ? 12 : 0);
 }
 
 function uniqueOrders(orders) {
@@ -123,10 +124,53 @@ function determineDispatchType(source) {
 
 function exactTransactionMatch(transaction, payload) {
   if (!transaction) return false;
+  if (transaction.invoiceNo && payload.invoiceNo && normalizeDispatchText(transaction.invoiceNo) !== normalizeDispatchText(payload.invoiceNo)) return false;
+  if (transaction.partyName && payload.partyName && !clientMatches(transaction.partyName, payload.partyName)) return false;
   return normalizeDispatchText(transaction.challanNo) === normalizeDispatchText(payload.challanNo)
     && String(transaction.jobCardNo || "") === String(payload.jobCardNo || "")
     && normalizeDispatchText(transaction.itemName) === normalizeDispatchText(payload.itemName)
     && sameNumber(transaction.dispatchQty, payload.dispatchQty);
+}
+
+// Exact document identity and physical line evidence do not depend on finding
+// a currently open dispatch order, or on an incorrectly entered ERP date.
+export function recordedDispatchForSource(source, transactions, { recoverMissingChallan = false } = {}) {
+  if (determineDispatchType(source) !== 'Invoice' && determineDispatchType(source) !== 'Only for Invoice') return null;
+  const invoice = normalizeDispatchText(source.voucherNumber);
+  const challan = normalizeDispatchText(source.challanNo);
+  if (!invoice || (!challan && !recoverMissingChallan) || !positiveNumber(source.quantity)) return null;
+  const serials = sourceSerials(source);
+  if (serials.length > 1) return null;
+  const evidence = new Set(tokens([source.itemName, source.description, source.rawText].filter(Boolean).join(' ')));
+  const matches = transactions.filter(transaction => {
+    if (normalizeDispatchText(transaction.invoiceNo) !== invoice || !normalizeDispatchText(transaction.challanNo)
+      || (challan && normalizeDispatchText(transaction.challanNo) !== challan) || !sameNumber(transaction.dispatchQty, source.quantity)) return false;
+    const partyMismatch = source.partyName && transaction.partyName && !clientMatches(source.partyName, transaction.partyName);
+    if (source.orderId && String(transaction.dispatchOrderId || '') !== String(source.orderId)) return false;
+    const job = integerReference(source.jobCardNo || source.jobReference);
+    if (job && Number(transaction.jobCardNo) !== job) return false;
+    // Explicit serials must still be verified through FMS/order matching.
+    if (serials.length && String(transaction.serialNumber || transaction.serialReference || '') !== String(serials[0])) return false;
+    const itemTokens = tokens(transaction.itemName);
+    // A differing party label needs a specific product identity, not a generic
+    // PRINTED BOX line. Invoice + FY + exact quantity + unique product evidence
+    // identifies an existing write even when its party/date metadata is wrong.
+    if (partyMismatch && (itemTokens.length < 2 || !itemTokens.every(token => evidence.has(token)))) return false;
+    return normalizeDispatchText(source.itemName) === normalizeDispatchText(transaction.itemName)
+      || (itemTokens.length >= 2 && itemTokens.every(token => evidence.has(token)));
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
+export function dispatchMatchSuggestion(source, matchedOrders, jobEntries = []) {
+  if (matchedOrders.length !== 1 || (source.jobReference && source.serialReference)) return null;
+  const order = matchedOrders[0];
+  if (!Number.isSafeInteger(Number(order.jobCardNo)) || Number(order.jobCardNo) <= 0) return null;
+  const entries = jobEntries.filter(entry => orderMatchesFmsEntry(order, entry));
+  const serials = [...new Set(entries.map(entry => String(entry.serialNumber || '')).filter(Boolean))];
+  return { jobCardNo: Number(order.jobCardNo), orderId: order.id,
+    serialReference: serials.length === 1 ? serials[0] : '',
+    reason: 'Matching ERP dispatch order and FMS entry' };
 }
 
 function buildPayload(source, order, quantity) {
@@ -158,6 +202,15 @@ function buildPayload(source, order, quantity) {
 
 export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review" }) {
   const effective = { ...source, ...(overrides.values || {}) };
+  const recorded = overrides.quantitySplits?.length ? null : recordedDispatchForSource(effective, transactions, { recoverMissingChallan: true });
+  if (recorded) {
+    const partyMismatch = recorded.partyName && effective.partyName && !clientMatches(recorded.partyName, effective.partyName);
+    const dateMismatch = recorded.dispatchDate && String(recorded.dispatchDate).slice(0, 10) !== String(effective.voucherDate).slice(0, 10);
+    return { outcome: 'ALREADY_RECORDED', ruleResult: 'existing_invoice_challan_quantity',
+      flags: [...(dateMismatch ? [makeFlag('chalan_date_mismatch', 'visibility', 'Existing ERP dispatch has a different date; invoice, challan, item and quantity are already recorded.')] : []),
+        ...(partyMismatch ? [makeFlag('party_name_mismatch', 'visibility', `Existing ERP party is ${recorded.partyName}; invoice party is ${effective.partyName}. The uniquely matched invoice/item/quantity is already recorded; no duplicate is needed.`)] : [])],
+      payloads: [], matchedOrders: [], duplicate: true, existingTransaction: recorded };
+  }
   const candidates = uniqueOrders(orders);
   const flags = [];
   const serials = sourceSerials(effective);

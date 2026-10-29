@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-const BRIDGE_VERSION = "1.0.0";
+const BRIDGE_VERSION = "1.0.2";
 
 function escapeXml(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
@@ -48,13 +48,15 @@ function reference(text, pattern) {
 export function dispatchReferences(text) {
   const value = String(text || "");
   return {
-    challanNo: reference(value, /(?:DISPATCH\s*(?:DOC(?:UMENT)?|CHALLAN)\s*NO\.?|CHALLAN\s*NO\.?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/, -]{0,80})/i).split(/\s{2,}|\b(?:DATE|DT|BUYER|S\.?NO|JOB)\b/i)[0].trim(),
+    challanNo: reference(value, /(?:D[EI]SPATCH\s*(?:DOC(?:UMENT)?\.?|CHALLAN)\s*NO\.?|CHALLAN\s*NO\.?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/, -]{0,80})/i).split(/\s{2,}|\b(?:DATE|DT|BUYER|S\.?NO|JOB|DELIVERY\s+NOTE|MODE|DESPATCHED|DISPATCHED)\b/i)[0].trim(),
     linkedDnNos: reference(value, /(?:DELIVERY\s*NOTE|D\.?N\.?)\s*(?:NO\.?|REF(?:ERENCE)?\.?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/,-]{0,80})/i),
   };
 }
 
 function stableLineIdentity(block, itemName, occurrence) {
-  const tallyIdentity = tagValue(block, "GUID") || tagValue(block, "OLDAUDITENTRYID") || tagValue(block, "ORDERNO") || tagValue(block, "TRACKINGNUMBER");
+  const tallyIdentity = ['GUID', 'OLDAUDITENTRYID', 'ORDERNO', 'TRACKINGNUMBER']
+    .map(tag => tagValue(block, tag).replace(/&#(?:0*4|x0*4);/gi, '').replace(/[\u0000-\u001f]/g, '').trim())
+    .find(value => value && !/^(?:not\s*applicable|n\/?a|none|0|-+)$/i.test(value));
   if (tallyIdentity) return `tally:${tallyIdentity}`;
   return `derived:${createHash("sha256").update(`${itemName.trim().toLowerCase()}|${occurrence}`).digest("hex").slice(0, 24)}`;
 }
@@ -83,7 +85,7 @@ async function postTally(tallyUrl, xml, configuredTimeoutSeconds) {
 function collectionRequest(companyName, watermark = 0, companies = false) {
   const collection = companies ? "BridgeCompanies" : "BridgeVouchers";
   const type = companies ? "Company" : "Voucher";
-  const fetch = companies ? "NAME,GUID,ALTERID" : "GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER,PARTYLEDGERNAME,REFERENCE,NARRATION,DISPATCHDOCNO,CHALLANNO,ISOPTIONAL,ISCANCELLED,ALLINVENTORYENTRIES.*,INVENTORYENTRIES.*";
+  const fetch = companies ? "NAME,GUID,ALTERID" : "GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER,PARTYLEDGERNAME,REFERENCE,NARRATION,BASICSHIPDOCUMENTNO,DISPATCHDOCNO,CHALLANNO,ISOPTIONAL,ISCANCELLED,ALLINVENTORYENTRIES.*,INVENTORYENTRIES.*";
   const filter = companies ? "" : `<FILTER>BridgeChanged</FILTER>`;
   const formula = companies ? "" : `<SYSTEM TYPE="Formulae" NAME="BridgeChanged">$$Number:$AlterID &gt; ${Math.max(0, Number(watermark) || 0)}</SYSTEM>`;
   return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>${collection}</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${companyName ? `<SVCURRENTCOMPANY>${escapeXml(companyName)}</SVCURRENTCOMPANY>` : ""}</STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="${collection}" ISINITIALIZE="Yes"><TYPE>${type}</TYPE><FETCH>${fetch}</FETCH>${filter}</COLLECTION>${formula}</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`;
@@ -116,15 +118,18 @@ export async function readChangedVouchers(config) {
     const date = tallyDate(tagValue(voucher, "DATE"));
     if (!voucherGuid || !voucherNumber || !date) continue;
     const rawLines = [...blocks(voucher, "ALLINVENTORYENTRIES.LIST"), ...blocks(voucher, "INVENTORYENTRIES.LIST")];
-    const voucherEvidence = [tagValue(voucher, "REFERENCE"), tagValue(voucher, "NARRATION"), tagValue(voucher, "DISPATCHDOCNO"), tagValue(voucher, "CHALLANNO")].filter(Boolean).join("  ");
+    // Inventory-level fields must not become voucher-level evidence for siblings.
+    const header = voucher.replace(/<(ALLINVENTORYENTRIES|INVENTORYENTRIES)\.LIST(?:\s[^>]*)?>[\s\S]*?<\/\1\.LIST>/gi, '');
+    const voucherEvidence = [tagValue(header, "REFERENCE"), tagValue(header, "NARRATION")].filter(Boolean).join("  ");
     const voucherRefs = dispatchReferences(voucherEvidence);
-    voucherRefs.challanNo = tagValue(voucher, "DISPATCHDOCNO") || tagValue(voucher, "CHALLANNO") || voucherRefs.challanNo;
+    voucherRefs.challanNo = tagValue(header, "BASICSHIPDOCUMENTNO") || tagValue(header, "DISPATCHDOCNO") || tagValue(header, "CHALLANNO") || voucherRefs.challanNo;
     const occurrences = new Map();
     const lines = rawLines.map((line) => {
       const itemName = tagValue(line, "STOCKITEMNAME") || tagValue(line, "LEDGERNAME");
       if (!itemName) return null;
-      const occurrence = (occurrences.get(itemName) || 0) + 1;
-      occurrences.set(itemName, occurrence);
+      const itemKey = itemName.trim().toLowerCase();
+      const occurrence = (occurrences.get(itemKey) || 0) + 1;
+      occurrences.set(itemKey, occurrence);
       const quantityText = tagValue(line, "ACTUALQTY");
       const billedQuantityText = tagValue(line, "BILLEDQTY");
       const description = tagValue(line, "BASICUSERDESCRIPTION") || tagValue(line, "NARRATION");
@@ -139,11 +144,23 @@ export async function readChangedVouchers(config) {
         jobReference: reference(evidence, /\b(?:JOB(?:\s*NO\.?)?|JC)\s*[:#-]*\s*(\d+)/i),
         lotReference: reference(evidence, /LOT\s*(?:NO\.?)?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
         serialReference: reference(evidence, /S\.?\s*NO\.?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
-        challanNo: lineRefs.challanNo || voucherRefs.challanNo,
+        challanNo: tagValue(line, "BASICSHIPDOCUMENTNO") || tagValue(line, "DISPATCHDOCNO") || tagValue(line, "CHALLANNO") || lineRefs.challanNo || voucherRefs.challanNo,
         linkedDnNos: lineRefs.linkedDnNos || voucherRefs.linkedDnNos,
         source: { stockItemName: itemName, actualQty: quantityText, billedQty: billedQuantityText, description, orderNo: tagValue(line, "ORDERNO"), trackingNumber: tagValue(line, "TRACKINGNUMBER") },
       };
     }).filter(Boolean);
+    // Orders/tracking numbers may be shared by multiple inventory lines.
+    // Preserve unique legacy IDs; qualify only repeated IDs by item/occurrence.
+    const identityCounts = new Map();
+    for (const line of lines) identityCounts.set(line.lineIdentity, (identityCounts.get(line.lineIdentity) || 0) + 1);
+    const repeatedItems = new Map();
+    for (const line of lines) {
+      if (identityCounts.get(line.lineIdentity) < 2) continue;
+      const key = JSON.stringify([line.lineIdentity, line.itemName.trim().toLowerCase()]);
+      const occurrence = (repeatedItems.get(key) || 0) + 1;
+      repeatedItems.set(key, occurrence);
+      line.lineIdentity = `qualified:${createHash('sha256').update(`${key}|${occurrence}`).digest('hex').slice(0, 32)}`;
+    }
     documents.push({
       voucherGuid, masterId: tagValue(voucher, "MASTERID"), alterId, voucherTypeName, voucherNumber, date,
       partyName: tagValue(voucher, "PARTYLEDGERNAME"), reference: tagValue(voucher, "REFERENCE"),

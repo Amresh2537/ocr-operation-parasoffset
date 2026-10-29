@@ -24,10 +24,10 @@ after(() => { globalThis.fetch = originalFetch; delete globalThis.__dispatchHook
 const text = node => node == null ? "" : Array.isArray(node) ? node.map(text).join("") : typeof node !== "object" ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 const row = id => ({ id, voucherNumber: `INV/${id}`, itemName: `Item ${id}`, processingState: "READY_TO_POST", version: 2, sourceAlterId: 1, challanNo: "77", jobReference: "100", serialReference: "", linkedDnNos: "", syncMode: "LIVE", quantity: 20 });
-function harness({ reportOnly = false, outcome = "POSTED" } = {}) {
+function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null } = {}) {
   let index = 0;
   const state = [], requests = [];
-  let data = { configured: { writesEnabled: true }, stats: { states: {} }, connections: [], runs: [], commands: [], auditRows: [], reviewRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly })), entryRows: [] };
+  let data = { configured: { writesEnabled: true }, stats: { states: {} }, connections: [], runs: [], commands: [], auditRows: [], reviewRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })), entryRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })) };
   const context = { useState(initial) {
     const key = index++;
     if (!(key in state)) state[key] = initial?.reviewRows ? data : typeof initial === "function" ? initial() : initial;
@@ -37,6 +37,7 @@ function harness({ reportOnly = false, outcome = "POSTED" } = {}) {
     const body = options.body ? JSON.parse(options.body) : null;
     requests.push({ url, body });
     if (body?.action === "post") data = { ...data, reviewRows: [{ ...data.reviewRows[0], processingState: outcome }, data.reviewRows[1]] };
+    if (!body && /^\/api\/dispatch\/lines\//.test(url) && detail) return Response.json(detail);
     return Response.json(body ? { state: body.action === "post" ? outcome : "READY_TO_POST", version: 3 } : data);
   };
   const render = () => { active = context; index = 0; return Dashboard({ user: {} }); };
@@ -45,7 +46,13 @@ function harness({ reportOnly = false, outcome = "POSTED" } = {}) {
     const pipeline = nodes(render()).find(node => node.type === "DispatchPipeline");
     await pipeline.props.onReview("a");
   };
-  return { render, button, open, requests };
+  const openFromEntries = async () => {
+    const entries = nodes(render()).find(node => node.type === 'button' && text(node).trim() === 'Entries');
+    assert.ok(entries); entries.props.onClick();
+    const line = nodes(render()).find(node => node.type === 'button' && text(node).includes('Item a'));
+    assert.ok(line); await line.props.onClick();
+  };
+  return { render, button, open, openFromEntries, requests };
 }
 
 test("write and next advances only after the server confirms a completed ERP outcome", async () => {
@@ -72,4 +79,40 @@ test("report-only review never requests an ERP post and skip keeps the row pendi
   assert.equal(app.requests.length, before);
   assert.equal(nodes(app.render()).find(node => node.type === "DispatchSource").props.lineId, "b");
   assert.ok(text(app.render()).includes("This entry remains in the review queue"));
+});
+
+
+test('opening a missing-reference row automatically loads ERP job and serial suggestions', async () => {
+  const detail = { ...row('a'), processingState: 'REVIEW_REQUIRED', jobReference: '', serialReference: '',
+    suggestedMatch: { jobCardNo: 900, orderId: 12, serialReference: '101' },
+    candidateOrders: [{ id: 12, jobCardNo: 900, itemName: 'KING QUEEN' }] };
+  const app = harness({ rowChanges: { processingState: 'REVIEW_REQUIRED', jobReference: '', serialReference: '' }, detail });
+  await app.open();
+  assert.deepEqual(app.requests.filter(request => request.body).map(request => request.body.action), ['evaluate']);
+  const inputs = nodes(app.render()).filter(node => node.type === 'input');
+  assert.ok(inputs.some(input => input.props.value === '900'));
+  assert.ok(inputs.some(input => input.props.value === '101'));
+  assert.ok(text(app.render()).includes('Suggested from ERP'));
+  assert.ok(!app.requests.some(request => request.body?.action === 'post'));
+});
+
+test('opening an already recorded missing-reference invoice removes it from pending review', async () => {
+  const detail = { ...row('a'), processingState: 'ALREADY_RECORDED', jobReference: '', erpTransactionId: 44,
+    flags: [{ code: 'chalan_date_mismatch', severity: 'visibility', reason: 'Different date' }] };
+  const app = harness({ rowChanges: { processingState: 'REVIEW_REQUIRED', jobReference: '', serialReference: '' }, detail });
+  await app.open();
+  assert.ok(!nodes(app.render()).some(node => node.type === 'DispatchSource' && node.props.lineId === 'a'));
+  assert.deepEqual(app.requests.filter(request => request.body).map(request => request.body.action), ['evaluate']);
+});
+
+
+test('clicking a blank-challan row in Entries runs evaluation and shows verified ERP challan 110', async () => {
+  const detail = { ...row('a'), challanNo: '', processingState: 'ALREADY_RECORDED',
+    existingDispatch: { challanNo: '110', invoiceNo: '772/2026-27' }, erpTransactionId: 44 };
+  const app = harness({ rowChanges: { processingState: 'UNPROCESSED', challanNo: '' }, detail });
+  await app.openFromEntries();
+  assert.deepEqual(app.requests.filter(request => request.body).map(request => request.body.action), ['evaluate']);
+  assert.ok(text(app.render()).includes('110 (ERP history)'));
+  assert.ok(nodes(app.render()).some(node => node.type === 'DispatchSource' && node.props.lineId === 'a'));
+  assert.ok(!app.requests.some(request => request.body?.action === 'post'));
 });

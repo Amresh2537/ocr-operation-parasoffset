@@ -65,3 +65,20 @@ TO REMOVE AUTO-START
 --------------------
 Double-click uninstall-autostart.cmd. Saved settings are not deleted.
 
+
+CHALLAN EXTRACTION UPDATE (1.0.1)
+--------------------------------
+This version fetches Tally BASICSHIPDOCUMENTNO (Despatch Doc No.) as the
+voucher challan, while retaining DISPATCHDOCNO / CHALLANNO compatibility.
+After updating both bridge files and the hosted app, restart the bridge and
+run Full report-only reconciliation once to recover missing challans on
+previously imported vouchers. The recovery requires the same Tally ALTERID,
+preserves existing numbers, and does not reopen posted or uncertain lines.
+Recovered pending lines stay report-only for review before any ERP posting.
+
+INVENTORY LINE ID UPDATE (1.0.2)
+--------------------------------
+Not Applicable tracking/order values are no longer used as line IDs. Shared
+order/tracking IDs are qualified by item and occurrence so separate inventory
+lines stay separate. Update the bridge before retrying any upload rejected for
+duplicate line IDs. Existing source displays support previously stored repeats.

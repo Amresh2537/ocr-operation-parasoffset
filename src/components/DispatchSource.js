@@ -35,14 +35,16 @@ export default function DispatchSource({ lineId }) {
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
+  const selectedIndex = Number.isInteger(source?.selectedLineIndex) ? source.selectedLineIndex
+    : (source?.lines || []).findIndex(line => line.lineIdentity === source.selectedLineIdentity);
   return <section className="dispatch-source-panel" aria-label="Source bill">
     <p className="dispatch-eyebrow">DOCUMENT SAYS</p><h3>Data from {source?.voucherTypeName || "Tally"}</h3>
     {error && <p role="alert" className="dispatch-inline-error">{error}</p>}
     {!source ? <p>Loading source…</p> : <>
       <p><strong>{source.voucherNumber}</strong> · {source.partyName} · {source.voucherDate}</p>
-      <dl className="dispatch-source-meta">{[["Document type", source.voucherTypeName], ["Reference", source.reference], ["Challan", source.challanNo], ["Against DN", source.linkedDnNos]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
+      <dl className="dispatch-source-meta">{[["Document type", source.voucherTypeName], ["Reference", source.reference], ["Challan", source.challanNo || (source.erpChallanNo ? `${source.erpChallanNo} (ERP history)` : "")], ["Against DN", source.linkedDnNos]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
       {source.currentAlterId !== source.alterId && <p role="alert" className="dispatch-inline-error">The Tally voucher has changed. Reconcile this entry to see its current items.</p>}
-      <details open><summary>Tally voucher data · {source.lines?.length || 0} items</summary><div className="dispatch-source-items">{source.lines?.map(line => <article key={line.lineIdentity} className={line.lineIdentity === source.selectedLineIdentity ? "selected" : ""}><b>{line.itemName}</b><p>{line.description}</p><span>Qty: {line.quantityText || (line.quantity ?? "-") || "—"} · Rate: {line.rate || "—"} · Amount: {line.amount || "—"}</span><p>JOB: {line.jobReference || "—"} · PO: {line.poNumber || "—"} · Challan: {line.challanNo || "—"}</p><p>S.No: {line.serialReference || "-"} / Lot: {line.lotReference || "-"} / Unit: {line.unit || "-"}</p><p>Against DN: {line.linkedDnNos || source.linkedDnNos || "-"}</p></article>)}</div></details>
+      <details open><summary>Tally voucher data · {source.lines?.length || 0} items</summary><div className="dispatch-source-items">{source.lines?.map((line, index) => <article key={JSON.stringify([line.lineIdentity, index])} className={index === selectedIndex ? "selected" : ""}><b>{line.itemName}</b><p>{line.description}</p><span>Qty: {line.quantityText || (line.quantity ?? "-") || "—"} · Rate: {line.rate || "—"} · Amount: {line.amount || "—"}</span><p>JOB: {line.jobReference || "—"} · PO: {line.poNumber || "—"} · Challan: {line.challanNo || "—"}</p><p>S.No: {line.serialReference || "-"} / Lot: {line.lotReference || "-"} / Unit: {line.unit || "-"}</p><p>Against DN: {line.linkedDnNos || source.linkedDnNos || "-"}</p></article>)}</div></details>
       <details className="dispatch-optional-pdf"><summary>PDF attachment (optional)</summary>      {source.pdf ? <>
         <div className="dispatch-source-toolbar"><a href={`${url}?format=pdf&v=${source.pdf.id}`} target="_blank" rel="noreferrer">Open PDF</a><span>{source.pdf.name}</span><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span>Page {page} / {pages}</span><button type="button" disabled={page >= pages} onClick={() => setPage(value => value + 1)}>Next</button></div>
         <PdfPageViewer url={`${url}?format=pdf&v=${source.pdf.id}`} pageNumber={page} title={`Bill ${source.voucherNumber}`} onPageCount={setPages} />

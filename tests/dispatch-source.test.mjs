@@ -9,10 +9,10 @@ const source = (await readFile(new URL("../src/app/api/dispatch/lines/[id]/sourc
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 const lineId = new ObjectId();
 const documentId = new ObjectId();
-function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false } = {}) {
+function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false, recovered = false } = {}) {
   const uploads = [], lookups = [];
-  const line = { _id: lineId, companyKey: "paras", voucherGuid: "voucher-a", sourceAlterId: 7, lineIdentity: "item-2" };
-  const document = { _id: documentId, alterId: currentAlterId, voucherNumber: "INV/7", voucherTypeName: "Sales", reference: "PO/7", challanNo: "77", linkedDnNos: "DN/7", partyName: "Buyer", voucherDate: "2026-10-26", lines: [{ lineIdentity: "item-1" }, { lineIdentity: "item-2" }] };
+  const line = { _id: lineId, companyKey: "paras", voucherGuid: "voucher-a", sourceAlterId: 7, lineIdentity: "item-2", ...(recovered ? { processingState: "ALREADY_RECORDED", existingDispatch: { challanNo: "110" } } : {}) };
+  const document = { _id: documentId, alterId: currentAlterId, voucherNumber: "INV/7", voucherTypeName: "Sales", reference: "PO/7", challanNo: recovered ? "" : "77", linkedDnNos: "DN/7", partyName: "Buyer", voucherDate: "2026-10-26", lines: [{ lineIdentity: "item-1" }, { lineIdentity: "item-2" }] };
   const db = { collection(name) { return { async findOne(filter) {
     lookups.push({ name, filter });
     if (name === "dispatch_lines") return line;
@@ -92,4 +92,13 @@ test("source PDF is served privately with PDF content type", async () => {
   assert.equal(response.headers.get("content-type"), "application/pdf");
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal(await response.text(), "%PDF-test");
+});
+
+
+test('source distinguishes verified ERP challan from blank Tally data and never crosses versions', async () => {
+  const app = harness({ recovered: true });
+  const body = await (await app.GET(new Request('http://localhost/source'), params)).json();
+  assert.equal(body.challanNo, ''); assert.equal(body.erpChallanNo, '110');
+  const stale = harness({ recovered: true, currentAlterId: 8 });
+  assert.equal((await (await stale.GET(new Request('http://localhost/source'), params)).json()).erpChallanNo, '');
 });

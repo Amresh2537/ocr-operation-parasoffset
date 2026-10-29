@@ -42,6 +42,13 @@ export const tallyDocumentSchema = z.object({
   sourceVersion: optionalText(100),
   source: z.record(z.string(), z.unknown()).optional().default({}),
   lines: z.array(tallyLineSchema).max(500),
+}).superRefine((document, context) => {
+  const identities = new Set();
+  document.lines.forEach((line, index) => {
+    if (identities.has(line.lineIdentity)) context.addIssue({ code: 'custom', path: ['lines', index, 'lineIdentity'],
+      message: 'Tally inventory line IDs must be unique within a voucher. Update the Tally bridge before retrying.' });
+    identities.add(line.lineIdentity);
+  });
 });
 
 export const tallyBatchSchema = z.object({

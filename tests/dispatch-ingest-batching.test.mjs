@@ -1,3 +1,4 @@
+import { recoverMissingDispatchChallans } from '../src/lib/dispatch-challan-recovery.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -7,16 +8,17 @@ import { voucherBatches } from "../bridge/batches.mjs";
 const source = (await readFile(new URL("../src/app/api/dispatch/bridge/ingest/route.js", import.meta.url), "utf8"))
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 
-function harness() {
+function harness(existing = null) {
   const updates = [];
   let evaluations = 0;
   const db = { collection(name) { return {
     async findOne() { return name === "dispatch_settings" ? { watermark: 400 } : null; },
-    async findOneAndUpdate() { return null; },
+    async findOneAndUpdate() { return name === "dispatch_documents" ? existing : null; },
     async updateOne(filter, update) { updates.push({ name, filter, update }); return { upsertedCount: 1, upsertedId: "line-1" }; },
     async updateMany() { return {}; },
   }; } };
   const deps = {
+    recoverMissingDispatchChallans,
     database: async () => db, authenticateBridgeRequest: () => true,
     companyKey: (value) => String(value || "").toLowerCase(),
     tallyBatchSchema: { parse: (value) => value },
@@ -82,4 +84,24 @@ test("bounded upload batches preserve all vouchers, order, and large voucher int
     assert.ok(batch.length === 1 || batch.reduce((count, doc) => count + doc.lines.length, 0) <= 100);
   }
   assert.deepEqual(voucherBatches([]), [[]]);
+});
+
+
+test('reconciliation repairs same-version missing challan without replacing history or posting', async () => {
+  const existing = { alterId: 100, challanNo: '', lines: [{ lineIdentity: 'l1', itemName: 'Book', challanNo: '' }] };
+  const app = harness(existing);
+  const input = await request({ syncMode: 'RECONCILIATION', maxAlterId: 100 }).json();
+  input.documents[0].challanNo = '110';
+  input.documents[0].lines[0].challanNo = '110';
+  const response = await app.POST({ json: async () => input });
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.equal(body.alreadyKnownDocuments, 1);
+  assert.equal(body.documentsRecorded, 0);
+  assert.equal(body.watermark, 400);
+  assert.equal(app.evaluations(), 0);
+  const repair = app.updates.find(update => update.name === 'dispatch_documents' && update.update.$set?.challanNo === '110');
+  assert.ok(repair);
+  assert.equal(repair.update.$set.reportOnly, undefined, 'document history is not reclassified');
+  assert.ok(!app.updates.some(update => update.update.$set?.sourcePresent === false));
 });

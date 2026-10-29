@@ -33,10 +33,12 @@ export async function GET(request, { params }) {
     return Response.json({
       voucherNumber: document.voucherNumber, voucherTypeName: document.voucherTypeName,
       partyName: document.partyName, voucherDate: document.voucherDate,
-      reference: document.reference, challanNo: document.challanNo, linkedDnNos: document.linkedDnNos,
+      reference: document.reference, challanNo: document.challanNo,
+      erpChallanNo: document.alterId === line.sourceAlterId && line.processingState === 'ALREADY_RECORDED' ? line.existingDispatch?.challanNo || '' : '',
+      linkedDnNos: document.linkedDnNos,
       alterId: line.sourceAlterId, currentAlterId: document.alterId,
       lines: document.alterId === line.sourceAlterId ? document.lines : [],
-      selectedLineIdentity: line.lineIdentity,
+      selectedLineIdentity: line.lineIdentity, selectedLineIndex: Number.isInteger(line.sourceLineIndex) ? line.sourceLineIndex : null,
       pdf: pdf ? { id: String(pdf._id), name: pdf.filename, uploadedAt: pdf.uploadDate } : null,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return errorResponse(error); }
