@@ -8,7 +8,7 @@ const globalForMongo = globalThis;
 async function connectedClient() {
   const uri = requireEnv("MONGODB_URI");
   if (!globalForMongo.__parasMongoPromise) {
-    const client = new MongoClient(uri, { maxPoolSize: 10, serverSelectionTimeoutMS: 10_000, connectTimeoutMS: 10_000 });
+    const client = new MongoClient(uri, { maxPoolSize: 10, waitQueueTimeoutMS: 10_000, serverSelectionTimeoutMS: 10_000, connectTimeoutMS: 10_000 });
     globalForMongo.__parasMongoPromise = client.connect().catch(async (error) => {
       globalForMongo.__parasMongoPromise = null;
       await client.close().catch(() => {});
@@ -26,6 +26,7 @@ export async function database() {
     db.collection("ai_usage").createIndex({ provider: 1, model: 1, startedAt: -1 }),
     db.collection("files").createIndex({ driveFileId: 1, modifiedTime: 1 }, { unique: true }),
     db.collection("files").createIndex({ status: 1, updatedAt: -1 }),
+    db.collection("files").createIndex({ updatedAt: -1 }),
     db.collection("files").createIndex({ contentHash: 1 }, { sparse: true }),
     db.collection("files").createIndex({ sourceSignature: 1 }, { sparse: true }),
     db.collection("entries").createIndex({ fileId: 1, rowIndex: 1 }, { unique: true }),
@@ -37,6 +38,7 @@ export async function database() {
     db.collection("entries").createIndex({ attemptId: 1 }, { sparse: true }),
     db.collection("production_save_attempts").createIndex({ sourceEntryId: 1, createdAt: -1 }),
     db.collection("production_save_attempts").createIndex({ attemptId: 1 }, { sparse: true }),
+    db.collection("production_save_attempts").createIndex({ actor: 1, actorDisplayName: 1 }),
     db.collection("production_save_queue").createIndex({ actor: 1, status: 1, createdAt: 1 }),
     db.collection("production_save_queue").createIndex({ entryId: 1, createdAt: -1 }),
     ensureLiveSaveIndex(db.collection("entries")),
@@ -46,15 +48,26 @@ export async function database() {
     db.collection("auth_challenges").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("auth_challenges").createIndex({ phone: 1, sentAt: -1 }),
     db.collection("otp_send_limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    // Dashboard sorts need their own leading keys; status/company-prefixed
+    // indexes cannot serve unfiltered latest-record queries.
+    db.collection("plate_imports").createIndex({ createdAt: -1 }),
+    db.collection("plate_imports").createIndex({ erpUpdatedAt: -1, createdAt: -1 }),
+    db.collection("plate_drive_queue").createIndex({ status: 1, createdAt: 1 }),
     db.collection("dispatch_documents").createIndex({ companyKey: 1, voucherGuid: 1 }, { unique: true }),
+    db.collection("dispatch_documents").createIndex({ sourceUpdatedAt: -1 }),
     db.collection("dispatch_documents").createIndex({ voucherDate: -1, voucherTypeName: 1 }),
     db.collection("dispatch_lines").createIndex({ companyKey: 1, voucherGuid: 1, lineIdentity: 1 }, { unique: true }),
     db.collection("dispatch_lines").createIndex({ processingState: 1, updatedAt: -1 }),
+    db.collection("dispatch_lines").createIndex({ updatedAt: -1 }),
+    db.collection("dispatch_lines").createIndex({ sourcePresent: 1, processingState: 1 }),
     db.collection("dispatch_lines").createIndex({ voucherDate: -1, sourcePresent: 1 }),
     db.collection("dispatch_sync_runs").createIndex({ syncId: 1 }, { unique: true }),
     db.collection("dispatch_sync_runs").createIndex({ bridgeId: 1, startedAt: -1 }),
+    db.collection("dispatch_sync_runs").createIndex({ startedAt: -1 }),
     db.collection("dispatch_audit").createIndex({ timestamp: -1 }),
+    db.collection("dispatch_audit").createIndex({ outcome: 1, timestamp: -1, 'actor.type': 1 }),
     db.collection("dispatch_sync_commands").createIndex({ bridgeId: 1, status: 1, requestedAt: 1 }),
+    db.collection("dispatch_sync_commands").createIndex({ requestedAt: -1 }),
   ]).catch((error) => { globalForMongo.__parasMongoIndexPromise = null; throw error; });
   await globalForMongo.__parasMongoIndexPromise;
   return db;

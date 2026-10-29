@@ -55,3 +55,24 @@ test('concurrent review or queue changes win even when updatedAt has not changed
     assert.equal(current.events, undefined);
   }
 });
+
+
+test('historical duplicate reconciliation is bounded and preserves source order with slow writes', async () => {
+  const rows = Array.from({ length: 12 }, () => copy());
+  const waiting = [];
+  let running = 0, peak = 0;
+  const db = { collection: () => ({ updateOne: () => {
+    running++; peak = Math.max(peak, running);
+    return new Promise(resolve => waiting.push(() => { running--; resolve({ modifiedCount: 1 }); }));
+  } }) };
+  const pending = reconcileCompletedWork(db, rows, [saved]);
+  assert.equal(waiting.length, 4, 'start independent writes without waiting for the first network reply');
+  for (let batch = 0; batch < 3; batch++) {
+    waiting.splice(0).reverse().forEach(release => release());
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  const resolved = await pending;
+  assert.equal(peak, 4, 'leave database capacity for foreground requests');
+  assert.deepEqual(resolved.map(row => String(row._id)), rows.map(row => String(row._id)));
+  assert.ok(resolved.every(row => row.status === 'ALREADY_SAVED'));
+});

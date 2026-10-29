@@ -1,5 +1,7 @@
 'use client';
 import Image from 'next/image';
+import { requestJson } from '@/lib/client-request.mjs';
+import { readPlateRegister } from '@/lib/plate-list.mjs';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -11,11 +13,7 @@ import { plateValidation, plateApprovalIssues } from '@/lib/plate-rules.mjs';
 import { plateDate } from '@/lib/plate-erp-rules.mjs';
 import { startPlateAutomation } from '@/lib/plate-automation-client.mjs';
 
-async function api(url, options) {
-  const response = await fetch(url, options), body = await response.json();
-  if (!response.ok) throw Object.assign(new Error(body.error || 'Plate request failed.'), { issues: body.issues });
-  return body;
-}
+const api = requestJson;
 const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const editableFields = [['jobNumber', 'Register Job No.'], ['jobDescription', 'Job description'], ['component', 'Component / form'], ['writtenPlates', 'Plates'], ['size', 'Plate size'], ['specifications', 'CD / CP / other specifications'], ['workDate', 'Register date']];
 const numericFields = new Set(['sets', 'colours', 'writtenPlates']);
@@ -87,7 +85,7 @@ export default function PlateDashboard({ session, view = 'registers' }) {
     return body.configured;
   }, []);
   useEffect(() => {
-    api('/api/plates/imports').then(body => { setImports(body.imports); setLiveWrites(body.plateWritesEnabled); setAutomation(body.automation || null); }).catch(error => setError(error.message));
+    api('/api/plates/imports?summary=1').then(body => { setImports(body.imports); setLiveWrites(body.plateWritesEnabled); setAutomation(body.automation || null); }).catch(error => setError(error.message));
     api('/api/plates/connections', { cache: 'no-store' }).then(body => { setConfigured(body.configured); setLiveWrites(body.configured.plateWritesEnabled); }).catch(error => setError(error.message));
   }, []);
   const aiReady = Boolean(configured?.ai?.enabled && configured?.ai?.model);
@@ -95,13 +93,16 @@ export default function PlateDashboard({ session, view = 'registers' }) {
   const automaticFolder = automation?.folder || '';
   useEffect(() => {
     if (!automaticFolder || !driveReady) return;
-    return startPlateAutomation({ call: api, aiReady,
-      onSnapshot: body => {
+    return startPlateAutomation({ call: api, aiReady, listUrl: '/api/plates/imports?summary=1',
+      onSnapshot: async body => {
         setImports(body.imports); setLiveWrites(body.plateWritesEnabled); setAutomation(body.automation || null);
         const review = automationReview.current;
-        const fresh = body.imports.find(record => record.id === review.current?.id);
+        let fresh = body.imports.find(record => record.id === review.current?.id);
         if (fresh && !review.dirty && !review.busy && fresh.version >= review.current.version
           && (fresh.version !== review.current.version || fresh.status !== review.current.status || fresh.erpStatus !== review.current.erpStatus)) {
+          if (fresh.summary) fresh = await readPlateRegister(fresh, api);
+          const latest = automationReview.current;
+          if (latest.dirty || latest.busy || latest.current?.id !== fresh.id || latest.current.version > fresh.version) return;
           sourceIdentities.current = new Map((fresh.rows || []).map(row => [row.rowId, matchSourceKey(row)]));
           setCurrent(fresh); setRows(fresh.rows || []);
         }
@@ -120,6 +121,12 @@ export default function PlateDashboard({ session, view = 'registers' }) {
   function askConfirmation(text) { return new Promise(resolve => setConfirmation({ text, resolve })); }
   async function open(record) {
     if (dirty && !await askConfirmation('Unsaved corrections will be lost. Continue?')) return;
+    if (record.summary) {
+      setBusy('Loading register...');
+      try { record = await readPlateRegister(record, api); }
+      catch (error) { setError(error.message); return; }
+      finally { setBusy(''); }
+    }
     activeRegisterId.current = record.id; sourceIdentities.current = new Map((record.rows || []).map(row => [row.rowId, matchSourceKey(row)])); manualMatches.current.clear(); setMatchSelections(Object.fromEntries((record.rows || []).flatMap(row => { const cached = matchCache.current.get(matchSourceKey(row)); return cached ? [[row.rowId, cached.selection]] : []; }))); setMatchErrors({}); setMatchLoading({});
     setCurrent(record); setRows((record.rows || []).map(row => { const cached = matchCache.current.get(matchSourceKey(row)); return !plateRowApproved(record, row) && !row.cardKey && cached?.selection?.autoSelected ? { ...row, cardKey: cached.selection.cardKey, itemKey: cached.selection.itemKey, reviewed: false } : row; })); setMatches(Object.fromEntries((record.rows || []).flatMap(row => { const cached = matchCache.current.get(matchSourceKey(row)); return cached ? [[row.rowId, cached.candidates]] : []; }))); setDirty(false); setActivePage(1); setSelectedPointId(null); setError(''); setMessage(''); setReviewIssues([]);
     if (record.status === 'review' && view !== 'saved') void loadMatches((record.rows || []).filter(row => !plateRowApproved(record, row)), record.id);
@@ -141,11 +148,15 @@ export default function PlateDashboard({ session, view = 'registers' }) {
   }
   function openPoint(row) { setSelectedPointId(row.rowId); setActivePage(row.page); }
   async function refreshRegisters() {
-    const body = await api('/api/plates/imports');
+    const body = await api('/api/plates/imports?summary=1');
     setImports(body.imports); setLiveWrites(body.plateWritesEnabled); setAutomation(body.automation || null);
     if (current && !dirty) {
       const refreshed = body.imports.find(record => record.id === current.id);
-      if (refreshed) accept(refreshed);
+      if (refreshed) {
+        const detail = await readPlateRegister(refreshed, api);
+        const latest = automationReview.current;
+        if (!latest.dirty && latest.current?.id === detail.id && latest.current.version <= detail.version) accept(detail);
+      }
     }
   }
   async function fetchAndProcess() {

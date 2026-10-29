@@ -8,22 +8,26 @@ import { plateWritesEnabled } from '@/lib/plate-save';
 import { MAX_PDF_BYTES } from '@/lib/config';
 import { errorResponse } from '@/lib/http';
 import { z } from 'zod';
+import { plateListProjection } from '@/lib/plate-list.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
-export async function GET() {
+export async function GET(request) {
   try {
     await requireErpSession();
     const db = await database();
     const collection = db.collection('plate_imports');
+    const summary = request && new URL(request.url).searchParams.get('summary') === '1';
+    const projection = summary ? plateListProjection : { candidates: 0 };
     // Keep saved history from crowding pending work out of the latest records.
-    const [pending, saved] = await Promise.all([
-      collection.find({ $nor: [{ status: 'approved', erpStatus: 'saved' }] }, { projection: { candidates: 0 } }).sort({ createdAt: -1 }).limit(100).toArray(),
-      collection.find({ $or: [{ status: 'approved', erpStatus: 'saved' }, { 'erpResults.status': { $in: ['saved', 'skipped'] } }] }, { projection: { candidates: 0 } }).sort({ erpUpdatedAt: -1, createdAt: -1 }).limit(100).toArray(),
+    const [pending, saved, automation] = await Promise.all([
+      collection.find({ $nor: [{ status: 'approved', erpStatus: 'saved' }] }, { projection, batchSize: 100 }).sort({ createdAt: -1 }).limit(100).toArray(),
+      collection.find({ $or: [{ status: 'approved', erpStatus: 'saved' }, { 'erpResults.status': { $in: ['saved', 'skipped'] } }] }, { projection, batchSize: 100 }).sort({ erpUpdatedAt: -1, createdAt: -1 }).limit(100).toArray(),
+      plateAutomationState(db),
     ]);
     const records = [...new Map([...pending, ...saved].map(record => [String(record._id), record])).values()];
-    return Response.json({ imports: records.map(publicPlateImport), erpIntegrationReady: true, plateWritesEnabled: plateWritesEnabled(), automation: await plateAutomationState(db) });
+    return Response.json({ imports: records.map(record => ({ ...publicPlateImport(record), ...(summary ? { summary: true } : {}) })), erpIntegrationReady: true, plateWritesEnabled: plateWritesEnabled(), automation });
   } catch (error) { return errorResponse(error, 400); }
 }
 export async function POST(request) {

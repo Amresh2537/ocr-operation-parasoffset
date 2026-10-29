@@ -8,8 +8,10 @@ export function plateAutomationEnabled(env = process.env) {
 }
 
 export async function plateAutomationState(db) {
-  const settings = await db.collection('app_settings').findOne({ _id: 'plate-automation' });
-  const pending = await db.collection('plate_drive_queue').find({ status: { $in: ['queued', 'importing', 'failed'] } }, { projection: { name: 1, status: 1, error: 1 } }).toArray();
+  const [settings, pending] = await Promise.all([
+    db.collection('app_settings').findOne({ _id: 'plate-automation' }),
+    db.collection('plate_drive_queue').find({ status: { $in: ['queued', 'importing', 'failed'] } }, { projection: { name: 1, status: 1, error: 1 } }).toArray(),
+  ]);
   return { folder: settings?.folder || '', backgroundEnabled: plateAutomationEnabled(), scan: settings?.scan, process: settings?.process,
     queued: pending.filter(file => file.status !== 'failed').length, failures: pending.filter(file => file.status === 'failed').slice(0, 5) };
 }

@@ -2,11 +2,11 @@ import { startAutomaticDriveScan } from './automatic-drive-scan.mjs';
 
 // Keep slow AI work independent of the five-minute Drive check. Never abort a
 // paid call for navigation; cleanup only stops requesting additional work.
-export function startPlateAutomation({ call, onSnapshot, onStatus, onError, aiReady, timers = {} }) {
+export function startPlateAutomation({ call, onSnapshot, onStatus, onError, aiReady, timers = {}, listUrl = '/api/plates/imports' }) {
   let stopped = false, processing = false, polling = false;
   const refresh = async () => {
-    const snapshot = await call('/api/plates/imports', { cache: 'no-store' });
-    if (!stopped) onSnapshot(snapshot);
+    const snapshot = await call(listUrl, { cache: 'no-store' });
+    if (!stopped) await onSnapshot(snapshot);
   };
   const process = async () => {
     if (stopped || processing || !aiReady) return;

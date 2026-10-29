@@ -7,7 +7,8 @@ import IgnoreConfirmation from "@/components/IgnoreConfirmation";
 // reuse stale Fast Refresh state. Durable extraction progress lives on the server.
 
 import { completedSummary, isCompletedWork, needsWork } from "@/lib/completed-work.mjs";
-import { createReadRequestDeduper, mergeQueueSnapshot, mergeWorkspaceSnapshot, workspaceUrlForView, queueRowsChanged } from '@/lib/workspace-refresh.mjs';
+import { requestJson } from '@/lib/client-request.mjs';
+import { createReadRequestDeduper, mergeQueueSnapshot, mergeWorkspaceSnapshot, workspaceUrlForView, queueRowsChanged, loadWorkspaceWithSummary } from '@/lib/workspace-refresh.mjs';
 
 import { selectReviewCard, reviewSelectionIssue, suggestedReviewCardNumber } from "@/lib/erp-review-selection.mjs";
 import { reviewerCardSuggestion } from "@/lib/reviewer-card-suggestion.mjs";
@@ -98,27 +99,6 @@ function matchesConfidence(entry, filter) {
   if (filter === "low") return confidence < 75;
   return true;
 }
-
-async function requestJson(url, options) {
-  const { timeoutMs = options?.method === 'POST' ? 310000 : 30000, ...fetchOptions } = options || {};
-  const controller = new AbortController();
-  const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
-  const signal = fetchOptions.signal ? AbortSignal.any([fetchOptions.signal, controller.signal]) : controller.signal;
-  try {
-    const response = await fetch(url, { ...fetchOptions, signal });
-    const body = await response.json();
-    if (!response.ok) {
-      const error = new Error(body.error || "Request failed.");
-      error.status = response.status; error.details = body;
-      throw error;
-    }
-    return body;
-  } catch (error) {
-    if (controller.signal.aborted && !fetchOptions.signal?.aborted) throw new Error("Request timed out. Refresh to check the latest status.");
-    throw error;
-  } finally { globalThis.clearTimeout(timeout); }
-}
-
 function saveWarningDialog(row) {
   const problems = warningIssues(row.pendingSaveWarnings || []);
   if (row.overQuantity?.excessQty > 0) problems.unshift(issue('qty_over_pending', 'Approve excess quantity', `Qty ${row.overQuantity.completedQty}, pending ${row.overQuantity.pendingQty}, excess ${row.overQuantity.excessQty}`, 'CONFIRM', { pendingQty: row.overQuantity.pendingQty, excessQty: row.overQuantity.excessQty }));
@@ -319,16 +299,19 @@ export default function Dashboard({ session }) {
     const loadInitialWorkspace = async () => {
       // Make documents, connection state and counts usable before transferring
       // the full review/audit history. Both reads share this navigation lifetime.
-      if (workspaceUrl === '/api/imports' && !currentWorkspaceReady.current) {
-        const summaryRead = requestJson('/api/imports?entries=none', { cache: 'no-store', signal: controller.signal, timeoutMs: 90_000 }).then(summary => {
-          if (active && ticket === loadSequence.current) {
-            setData(current => mergeWorkspaceSnapshot(current, summary, '/api/imports?entries=none'));
-            setWorkspaceSummaryLoaded(true);
-            currentWorkspaceReady.current = true;
-          }
-        }).catch(() => {}); // The full read still reports authentication/load errors.
-        const fullRead = requestJson(workspaceUrl, { cache: 'no-store', signal: controller.signal, timeoutMs: 90_000 });
-        return (await Promise.all([summaryRead, fullRead]))[1];
+      if (!currentWorkspaceReady.current) {
+        return loadWorkspaceWithSummary(
+          url => requestJson(url, { cache: 'no-store', signal: controller.signal,
+            timeoutMs: url === '/api/imports' ? 90_000 : 30_000 }),
+          summary => {
+            if (active && ticket === loadSequence.current) {
+              setData(current => mergeQueueSnapshot(current, summary));
+              setWorkspaceSummaryLoaded(true);
+              currentWorkspaceReady.current = true;
+            }
+          },
+          workspaceUrl,
+        );
       }
       return requestJson(workspaceUrl, { cache: "no-store", signal: controller.signal, timeoutMs: 90_000 });
     };

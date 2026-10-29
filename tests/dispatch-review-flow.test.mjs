@@ -11,6 +11,7 @@ globalThis.__dispatchHooks = {
   useState: initial => active.useState(initial), useEffect: () => {}, useCallback: fn => fn, useMemo: fn => fn(),
 };
 let source = (await readFile(new URL("../src/components/DispatchDashboard.js", import.meta.url), "utf8"))
+  .replace(/['"]@\/lib\/client-request.mjs['"]/g, JSON.stringify(new URL('../src/lib/client-request.mjs', import.meta.url).href))
   .replace('import { useCallback, useEffect, useMemo, useState } from "react";', 'const { useCallback, useEffect, useMemo, useState } = globalThis.__dispatchHooks;')
   .replace('import { useRouter } from "next/navigation";', 'const useRouter = () => ({});')
   .replace(/import (\w+) from ["'](?:@\/components\/[^"']+|next\/image)["'];/g, (_, name) => `const ${name} = '${name}';`)

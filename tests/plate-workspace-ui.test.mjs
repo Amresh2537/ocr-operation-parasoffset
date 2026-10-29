@@ -10,6 +10,8 @@ let active;
 globalThis.__plateUi = { useState: initial => active.useState(initial), useEffect: fn => active.effects.push(fn), useCallback: fn => fn, useRef: initial => active.useRef(initial), useRouter: () => active.router,
   startPlateAutomation: options => { active.automation = options; return () => {}; } };
 let source = readFileSync(new URL('src/components/PlateDashboard.js', root), 'utf8')
+  .replace(/['"]@\/lib\/plate-list.mjs['"]/g, JSON.stringify(new URL('../src/lib/plate-list.mjs', import.meta.url).href))
+  .replace(/['"]@\/lib\/client-request.mjs['"]/g, JSON.stringify(new URL('../src/lib/client-request.mjs', import.meta.url).href))
   .replace("import { useCallback, useEffect, useRef, useState } from 'react';", 'const { useCallback, useEffect, useRef, useState } = globalThis.__plateUi;')
   .replace("import { useRouter } from 'next/navigation';", 'const { useRouter } = globalThis.__plateUi;')
   .replace(/import (\w+) from ['"](?:@\/components\/[^'"]+|next\/image|next\/link)['"];/g, (_, name) => `const ${name} = '${name}';`)
@@ -29,7 +31,7 @@ const row = (id, component) => ({ rowId: id, page: 1, rawText: component, jobNum
 const pending = { id: 'pending', name: 'Pending register.jpg', mimeType: 'image/jpeg', status: 'review', version: 1, rows: [row('one', 'Front'), row('two', 'Back')] };
 const saved = { ...pending, id: 'saved', name: 'Published register.jpg', status: 'approved', erpStatus: 'saved', approvedAt: '2026-09-30T10:00:00Z', approvedBy: { displayName: 'Reviewer' }, erpUpdatedAt: '2026-09-30T10:00:00Z', erpResults: [{ rowId: 'one', status: 'saved', batchId: 11 }, { rowId: 'two', status: 'saved', batchId: 12 }] };
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function harness(records = [pending, saved], saveResult, matchResult, automation = null, processResults = ['completed', 'idle']) {
+function harness(records = [pending, saved], saveResult, matchResult, automation = null, processResults = ['completed', 'idle'], summaryLists = false) {
   const states = [], effects = [], calls = [], refs = []; let index, refIndex;
   const props = { view: 'registers', session: { admin: true, user: { displayName: 'Reviewer' } } };
   const ctx = {
@@ -40,7 +42,8 @@ function harness(records = [pending, saved], saveResult, matchResult, automation
   let liveRecord = structuredClone(records[0]);
   globalThis.fetch = async (url, options) => {
     calls.push({ url, method: options?.method || 'GET', body: options?.body ? JSON.parse(options.body) : null });
-    if (url === '/api/plates/imports') return Response.json({ imports: structuredClone(records), plateWritesEnabled: true, automation });
+    if (url === '/api/plates/imports?summary=1') return Response.json({ imports: summaryLists ? records.map(record => ({ id: record.id, name: record.name, status: record.status, erpStatus: record.erpStatus, version: record.version, erpResults: record.erpResults, summary: true, rows: record.rows.map(({ rowId }) => ({ rowId })) })) : structuredClone(records), plateWritesEnabled: true, automation });
+    if (/^\/api\/plates\/imports\/[^/]+$/.test(url)) return Response.json({ import: structuredClone(records.find(record => url.endsWith('/' + record.id))) });
     if (url === '/api/plates/connections') return Response.json({ configured: { ai: { enabled: true, model: 'test-model' }, plateWritesEnabled: true, driveAuth: true } });
     if (url === '/api/plates/automation') {
       const payload = JSON.parse(options.body);
@@ -361,7 +364,7 @@ test('register screen replaces Drive link and manual uploads with one Fetch & pr
     { stage: 'scan', retryDownloads: true }, { stage: 'process' }, { stage: 'process' },
   ]);
   assert.ok(h.nodes().some(node => text(node).includes('1 new file fetched. 1 register extracted.')));
-  assert.ok(!h.calls.some(call => call.method === 'POST' && call.url === '/api/plates/imports'));
+  assert.ok(!h.calls.some(call => call.method === 'POST' && call.url === '/api/plates/imports?summary=1'));
   assert.ok(!h.calls.some(call => call.url.endsWith('/save') || call.url.endsWith('/review')));
 });
 
@@ -383,5 +386,27 @@ test('Fetch & process refreshes the queue after extraction failure and never rep
   const h = harness([pending], null, null, automation, [new Error('AI extraction failed')]); await h.mount();
   await h.button('Fetch & process').props.onClick();
   assert.ok(h.nodes().some(node => node.type === 'dialog' && text(node).includes('AI extraction failed')));
-  assert.equal(h.calls.filter(call => call.url === '/api/plates/imports').length, 2);
+  assert.equal(h.calls.filter(call => call.url === '/api/plates/imports?summary=1').length, 2);
+});
+
+
+test('lightweight plate lists fetch only the selected register before showing editable points', async () => {
+  const h = harness([pending, saved], undefined, undefined, null, [], true);
+  await h.mount();
+  assert.equal(h.calls.filter(call => /^\/api\/plates\/imports\/[^/]+$/.test(call.url)).length, 0);
+  await h.button('Pending register.jpg').props.onClick();
+  assert.equal(h.calls.filter(call => call.url === '/api/plates/imports/pending').length, 1);
+  assert.equal(h.calls.filter(call => call.url === '/api/plates/imports/saved').length, 0);
+  assert.ok(h.nodes().some(node => node.type === 'button' && text(node).includes('Job 1226') && text(node).includes('Front')));
+});
+
+test('failed plate detail loading clears busy state and keeps the register list available', async () => {
+  const h = harness([pending, saved], undefined, undefined, null, [], true);
+  await h.mount();
+  const fetchBefore = globalThis.fetch;
+  globalThis.fetch = (url, options) => url === '/api/plates/imports/pending'
+    ? Promise.resolve(Response.json({ error: 'Detail unavailable' }, { status: 503 })) : fetchBefore(url, options);
+  await h.button('Pending register.jpg').props.onClick();
+  assert.ok(h.nodes().some(node => text(node).includes('Detail unavailable')));
+  assert.equal(h.button('Pending register.jpg').props.disabled, false);
 });

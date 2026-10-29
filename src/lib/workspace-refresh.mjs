@@ -36,7 +36,7 @@ export function workspaceUrlForView(view, fullWorkspaceRequested = false) {
   // Once a full workspace read starts, every tab shares that resource, including
   // while it is still in flight. Navigation must not abort/restart that read.
   if (fullWorkspaceRequested) return '/api/imports';
-  if (['by-group', 'connections', 'skills', 'learned-rules'].includes(view)) return '/api/imports?entries=none';
+  if (['overview', 'queue', 'by-group', 'connections', 'skills', 'learned-rules'].includes(view)) return '/api/imports?entries=none';
   return '/api/imports';
 }
 
@@ -55,4 +55,18 @@ export function queueRowsChanged(previous, next) {
       || JSON.stringify(file.completedPages || []) !== JSON.stringify(old?.completedPages || [])
       || (old?.status === 'EXTRACTING' && file.status !== 'EXTRACTING');
   });
+}
+
+// The lightweight queue can render first, but must never delay a full result or
+// overwrite newer data if it arrives after that result (or after a load error).
+export async function loadWorkspaceWithSummary(read, onSummary, workspaceUrl = '/api/imports') {
+  let finished = false;
+  void read('/api/imports?entries=queue').then(summary => {
+    if (!finished) onSummary(summary);
+  }).catch(() => {});
+  try {
+    return await read(workspaceUrl);
+  } finally {
+    finished = true;
+  }
 }

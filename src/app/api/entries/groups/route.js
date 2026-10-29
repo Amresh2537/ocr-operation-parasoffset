@@ -34,7 +34,7 @@ export async function GET(request) {
       return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(row => groupRowView(row, sourceFile)) });
     }
     const [sourceRows, files] = await Promise.all([
-      db.collection('entries').find({}, { projection: groupListProjection }).toArray(),
+      db.collection('entries').find({}, { projection: groupListProjection, batchSize: 1000 }).toArray(),
       db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 } }).toArray(),
     ]);
     const entries = await reconcileCompletedWork(db, sourceRows);

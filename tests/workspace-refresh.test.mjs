@@ -1,6 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createReadRequestDeduper, mergeQueueSnapshot, mergeWorkspaceSnapshot, workspaceUrlForView, queueRowsChanged } from '../src/lib/workspace-refresh.mjs';
+import { createReadRequestDeduper, mergeQueueSnapshot, mergeWorkspaceSnapshot, workspaceUrlForView, queueRowsChanged, loadWorkspaceWithSummary } from '../src/lib/workspace-refresh.mjs';
+
+test('a stalled summary cannot delay full data or overwrite it when it finally arrives', async () => {
+  let finishSummary;
+  const summaries = [];
+  const full = { entries: [{ id: 'ready' }] };
+  const result = loadWorkspaceWithSummary(url => url.endsWith('queue')
+    ? new Promise(resolve => { finishSummary = resolve; }) : Promise.resolve(full), value => summaries.push(value));
+  assert.equal(await result, full);
+  finishSummary({ files: ['stale'] });
+  await Promise.resolve();
+  assert.deepEqual(summaries, []);
+});
+
+test('queue data renders while history loads; summary errors do not hide full-read errors', async () => {
+  let finishFull;
+  const summaries = [];
+  const result = loadWorkspaceWithSummary(url => url.endsWith('queue')
+    ? Promise.resolve({ files: ['ready'] }) : new Promise(resolve => { finishFull = resolve; }), value => summaries.push(value));
+  await Promise.resolve();
+  assert.deepEqual(summaries, [{ files: ['ready'] }]);
+  finishFull({ entries: [] });
+  await result;
+  await assert.rejects(loadWorkspaceWithSummary(async () => { throw Error('Offline'); }, () => {}), /Offline/);
+});
 
 test('concurrent reads share only a pending request; completion, rejection and mutations stay fresh', async () => {
   let release, calls = 0;
@@ -54,9 +78,9 @@ test('queue detects page results completed between ticks even without observing 
 });
 
 test('row-heavy views keep full rows; settings and group views request summaries', () => {
-  for (const view of ['queue', 'overview', 'save-report']) assert.equal(workspaceUrlForView(view), '/api/imports');
+  for (const view of ['save-report']) assert.equal(workspaceUrlForView(view), '/api/imports');
   assert.equal(workspaceUrlForView('mapping'), '/api/imports');
-  for (const view of ['by-group', 'connections', 'skills', 'learned-rules']) assert.equal(workspaceUrlForView(view), '/api/imports?entries=none');
+  for (const view of ['overview', 'queue', 'by-group', 'connections', 'skills', 'learned-rules']) assert.equal(workspaceUrlForView(view), '/api/imports?entries=none');
 });
 
 test('warm tab switches keep a single workspace URL and do not restart the load effect', () => {

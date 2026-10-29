@@ -2,17 +2,15 @@ import { resolveCompletedRows } from './completed-work.mjs';
 
 // Persist the same verified evidence used by the pending-work filter. Listing
 // used to resolve copies only in memory, leaving their stored status pending.
-// No ERP calls or writes are needed; uncertain attempts remain unresolved.
+// No ERP calls are needed; uncertain attempts remain unresolved.
 export async function reconcileCompletedWork(db, rows, savedRows = rows) {
   const resolved = resolveCompletedRows(rows, savedRows);
   const entries = db.collection('entries');
-  const result = [];
-  for (let index = 0; index < rows.length; index++) {
+  async function reconcileRow(index) {
     const row = rows[index];
     const completed = resolved[index];
     if (completed === row || !['MATCHED', 'PENDING_REVIEW'].includes(row.status)) {
-      result.push(row);
-      continue;
+      return row;
     }
     // Bind the transition to the snapshot, including queue ownership and every
     // duplicate-key field. A concurrent review/save must win over this read.
@@ -29,11 +27,21 @@ export async function reconcileCompletedWork(db, rows, savedRows = rows) {
       $push: { events: { at: now, status: 'ALREADY_SAVED', completionId: completed.existingCompletion.completionId,
         sourceEntryId: completed.existingCompletion.sourceEntryId, message: 'Stored ERP completion verified; duplicate source marked complete without a new ERP write.' } },
     });
-    if (changed.modifiedCount) result.push({ ...completed, updatedAt: now });
+    if (changed.modifiedCount) return { ...completed, updatedAt: now };
     else {
       const current = await entries.findOne({ _id: row._id }, { projection: { 'autoReadiness.candidates': 0 } });
-      if (current) result.push(current);
+      return current;
     }
   }
-  return result;
+  // Preserve per-row compare-and-set guards without one network round trip
+  // after another for every historical duplicate. Leave pool room for lists.
+  const result = new Array(rows.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(4, rows.length) }, async () => {
+    while (next < rows.length) {
+      const index = next++;
+      result[index] = await reconcileRow(index);
+    }
+  }));
+  return result.filter(Boolean);
 }

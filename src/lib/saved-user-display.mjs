@@ -47,7 +47,8 @@ export async function resolveSavedUserRows(rows, { db, sessionUser, readOperatio
     try {
       const [profiles, attempts] = await Promise.all([
         db.collection('erp_user_display_names').find({ _id: { $in: unresolvedIds } }).toArray(),
-        db.collection('production_save_attempts').find({ actor: { $in: unresolvedIds }, actorDisplayName: { $exists: true } }).toArray(),
+        db.collection('production_save_attempts').find({ actor: { $in: unresolvedIds }, actorDisplayName: { $exists: true } },
+          { projection: { actor: 1, actorDisplayName: 1 } }).toArray(),
       ]);
       for (const record of attempts) { const name = safeUserName(record.actorDisplayName); if (name) names.set(String(record.actor), name); }
       for (const profile of profiles) { const name = safeUserName(profile.displayName); if (name) names.set(String(profile._id), name); }

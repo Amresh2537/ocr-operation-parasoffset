@@ -9,6 +9,8 @@ import DispatchErpPreview from "@/components/DispatchErpPreview";
 import { needsDispatchReview } from "@/lib/dispatch-pipeline.mjs";
 import SidebarIcon from "@/components/SidebarIcon";
 
+import { requestJson } from "@/lib/client-request.mjs";
+
 const empty = {
   configured: {},
   stats: { documents: 0, lines: 0, review: 0, technical: 0, autoPostedToday: 0, posted: 0, states: {} },
@@ -101,17 +103,12 @@ export default function DispatchDashboard({ user, admin = false }) {
     if (!quiet) { setLoading(true); setSelectedLineId(""); }
     setError("");
     try {
-      const response = await fetch("/api/dispatch/bridge/status", { cache: "no-store" });
-      if (response.status === 401) {
-        window.location.replace("/");
-        return;
-      }
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Dispatch status could not be loaded.");
+      const body = await requestJson('/api/dispatch/bridge/status');
       const nextData = { ...empty, ...body, stats: { ...empty.stats, ...body.stats } };
       setData(nextData);
       return nextData;
     } catch (requestError) {
+      if (requestError.status === 401) { window.location.replace("/"); return; }
       setError(requestError instanceof Error ? requestError.message : "Dispatch status could not be loaded.");
     } finally {
       setLoading(false);
@@ -120,26 +117,19 @@ export default function DispatchDashboard({ user, admin = false }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/dispatch/bridge/status", { cache: "no-store" })
-      .then(async (response) => {
-        if (response.status === 401) {
-          window.location.replace("/");
-          return null;
-        }
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Dispatch status could not be loaded.");
-        return body;
-      })
+    const controller = new AbortController();
+    requestJson('/api/dispatch/bridge/status', { signal: controller.signal })
       .then((body) => {
         if (active && body) setData({ ...empty, ...body, stats: { ...empty.stats, ...body.stats } });
       })
       .catch((requestError) => {
+        if (active && requestError.status === 401) { window.location.replace("/"); return; }
         if (active) setError(requestError instanceof Error ? requestError.message : "Dispatch status could not be loaded.");
       })
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, []);
 
   const signOut = async () => {

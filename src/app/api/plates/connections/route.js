@@ -11,10 +11,10 @@ export async function GET() {
   try {
     const session = await requireErpSession();
     const config = publicConfig();
-    const [ai, googleConnected] = await Promise.all([getAiPublicState(), hasGoogleOAuthSession()]);
+    const [ai, googleConnected, erpAdmin] = await Promise.all([getAiPublicState(), hasGoogleOAuthSession(), isErpAdminSession(session)]);
     return Response.json({ configured: {
       ai, googleConnected, driveAuth: config.driveAuth || googleConnected, googleOAuth: config.googleOAuth,
-      erpAuth: config.erpAuth, erpAdmin: await isErpAdminSession(session), erpAdminConfigured: isErpAdminConfigured(),
+      erpAuth: config.erpAuth, erpAdmin, erpAdminConfigured: isErpAdminConfigured(),
       plateWritesEnabled: plateWritesEnabled(),
     } }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error, 503); }
