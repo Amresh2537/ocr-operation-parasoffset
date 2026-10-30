@@ -38,7 +38,7 @@ export default function DispatchSource({ lineId }) {
   const selectedIndex = Number.isInteger(source?.selectedLineIndex) ? source.selectedLineIndex
     : (source?.lines || []).findIndex(line => line.lineIdentity === source.selectedLineIdentity);
   return <section className="dispatch-source-panel" aria-label="Source bill">
-    <p className="dispatch-eyebrow">DOCUMENT SAYS</p><h3>Data from {source?.voucherTypeName || "Tally"}</h3>
+    <p className="dispatch-eyebrow">1 · TALLY DATA</p><h3>Data from {source?.voucherTypeName || "Tally"}</h3>
     {error && <p role="alert" className="dispatch-inline-error">{error}</p>}
     {!source ? <p>Loading source…</p> : <>
       <p><strong>{source.voucherNumber}</strong> · {source.partyName} · {source.voucherDate}</p>

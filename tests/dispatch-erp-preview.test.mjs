@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const { transform, loadBindings } = require('next/dist/build/swc');
+await loadBindings();
+const source = await readFile(new URL('../src/components/DispatchErpPreview.js', import.meta.url), 'utf8');
+const compiled = await transform(source, { filename: 'DispatchErpPreview.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
+const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
+const Preview = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;
+const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join(' ') : typeof node !== 'object' ? String(node) : text(node.props?.children);
+const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+
+test('ERP step shows verified challan 110 from existing transactions even without proposed payloads', () => {
+  const result = Preview({ row: { processingState: 'ALREADY_RECORDED', existingDispatch: { id: 44, invoiceNo: '772/2026-27', challanNo: '110', jobCardNo: 900, dispatchQty: 3120, itemName: 'KING QUEEN' } } });
+  assert.match(text(result), /Already recorded in ERP/);
+  assert.match(text(result), /110/);
+  assert.match(text(result), /3120/);
+  assert.ok(!text(result).includes('No validated write'));
+});
+
+test('ERP candidates stay distinct from confirmed dispatches and show a zero pending balance', () => {
+  const result = Preview({ row: { processingState: 'REVIEW_REQUIRED', candidateOrders: [{ id: 10, jobCardNo: 900, itemName: 'Royal Carton', pendingQty: 0 }] } });
+  assert.match(text(result), /These are ERP candidates/);
+  const pending = nodes(result).find(node => node.type === 'div' && node.props?.children?.[0]?.props?.children === 'Pending quantity');
+  assert.equal(pending.props.children[1].props.children, 0);
+  assert.ok(!text(result).includes('Already recorded in ERP'));
+});

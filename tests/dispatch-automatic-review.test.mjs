@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ObjectId } from 'mongodb';
+import { evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
+import { dispatchReviewFields } from '../src/lib/dispatch-review.mjs';
+import { applicationModule } from './helpers/phase10-module-loader.mjs';
+import { memorySaveDb } from './helpers/memory-save-db.mjs';
+
+const source = { voucherTypeName: 'Sales', voucherNumber: '50/2026-27', voucherDate: '2026-10-29',
+  partyName: 'Acme Packaging', itemName: 'PRINTED BOX', description: 'Royal Gift Carton', challanNo: '110', quantity: 100 };
+const order = { id: 10, jobCardNo: 900, itemName: 'Royal Gift Carton', partyName: 'Acme Packaging', pendingQty: '500', orderQty: '1000' };
+const evaluate = (changes = {}, orders = [order], extra = {}) => evaluateDispatchRules({ source: { ...source, ...changes }, orders, missingJobInvoiceMode: 'automatic', ...extra });
+
+test('unique client and exact specific product resolve a missing invoice job automatically', () => {
+  const result = evaluate();
+  assert.equal(result.outcome, 'READY_TO_POST');
+  assert.equal(result.automaticMatch.jobCardNo, 900);
+  assert.equal(result.payloads[0].jobCardNo, 900);
+  assert.equal(result.flags.find(flag => flag.code === 'missing_job_reference_on_invoice').severity, 'visibility');
+  assert.equal(source.jobReference, undefined, 'ERP resolution must not fabricate Tally evidence');
+});
+
+test('automatic resolution also supports exact PO/product evidence and whole item codes', () => {
+  assert.equal(evaluate({ description: 'New Royal Gift Carton packaging', poNumber: 'PO-1' }, [{ ...order, poNo: 'PO-1' }]).outcome, 'READY_TO_POST');
+  assert.equal(evaluate({ description: 'VPKO 5912' }, [{ ...order, itemCode: '5912' }]).outcome, 'READY_TO_POST');
+  assert.equal(evaluate({ description: 'VPKO 15912' }, [{ ...order, itemCode: '5912' }]).automaticMatch, null);
+});
+
+test('generic, partial, conflicting-party and ambiguous matches still require review', () => {
+  for (const [changes, orders] of [
+    [{ description: '' }, [order]],
+    [{ description: 'Royal Gift Carton TOP BOTTOM' }, [order]],
+    [{ partyName: 'Other Buyer' }, [order]],
+    [{}, [order, { ...order, id: 11, jobCardNo: 901 }]],
+    [{}, [{ ...order, pendingQty: null }]],
+  ]) {
+    const result = evaluate(changes, orders);
+    assert.equal(result.outcome, 'REVIEW_REQUIRED');
+    assert.equal(result.automaticMatch, null);
+  }
+  assert.equal(evaluate({}, [order], { missingJobInvoiceMode: 'review' }).outcome, 'REVIEW_REQUIRED', 'explicit review policy remains supported');
+});
+
+test('automatic job resolution never removes missing challan, quantity or DN blocks', () => {
+  assert.ok(evaluate({ challanNo: '' }).flags.some(flag => flag.code === 'missing_chalan' && flag.severity === 'block'));
+  const zero = evaluate({ jobReference: '900' }, [{ ...order, pendingQty: '0' }]);
+  assert.equal(zero.outcome, 'REVIEW_REQUIRED');
+  assert.ok(zero.flags.some(flag => flag.code === 'qty_exceeds_pending'));
+  const dn = evaluate({}, [order], { localConflicts: [{ kind: 'DN_PENDING' }] });
+  assert.equal(dn.outcome, 'REVIEW_REQUIRED');
+  assert.ok(dn.flags.some(flag => flag.code === 'dn_referenced_never_written'));
+  const wrongJob = evaluate({ jobReference: '999' });
+  assert.equal(wrongJob.outcome, 'REVIEW_REQUIRED');
+  assert.ok(wrongJob.flags.some(flag => flag.code === 'sno_discrepancy_doc_vs_erp'));
+});
+
+test('third step asks for unresolved fields instead of every absent optional source field', () => {
+  assert.deepEqual(dispatchReviewFields({ ...source, automaticMatch: { jobCardNo: 900 } }), { challan: false, job: false, serial: false, dn: false });
+  const fields = dispatchReviewFields({ ...source, challanNo: '', flags: [{ code: 'missing_chalan', severity: 'block' }] });
+  assert.equal(fields.challan, true);
+  assert.equal(fields.serial, false);
+  assert.equal(fields.dn, false);
+});
+
+let writes = 0;
+const erpServices = {
+  listDispatchTransactions: async () => [], getDispatchTransaction: async () => null,
+  lookupCandidatesForLine: async () => ({ orders: [order], jobCards: [], jobEntries: [] }),
+  findFmsEntries: async () => [], checkDispatchDuplicate: async () => null,
+  appendDispatchAudit: async () => {}, dispatchWritesEnabled: () => true,
+  recordDispatchPayloads: async () => { writes++; throw Error('Review must not write'); },
+};
+const { evaluateDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', erpServices, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+test('application evaluation persists automatic ERP resolution without modifying source or posting', async () => {
+  const row = { ...source, _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'v1', processingState: 'UNPROCESSED', version: 1, sourcePresent: true, reportOnly: false, syncMode: 'LIVE' };
+  const db = memorySaveDb({ dispatch_lines: [row] });
+  const result = await evaluateDispatchLine(db, row._id, { autoPost: false });
+  assert.equal(result.processingState, 'READY_TO_POST');
+  assert.equal(result.automaticMatch.orderId, 10);
+  assert.equal(row.reviewAutomationVersion, 1);
+  assert.equal(row.jobReference, undefined);
+  assert.equal(row.overrides, undefined);
+  assert.equal(writes, 0);
+});
+
+let allowed = true, db, processingOptions, processedIds, dbReads = 0;
+const routeServices = {
+  canAccessDispatch: async () => allowed,
+  erpSession: async () => ({ user: { userId: 'reviewer' } }),
+  database: async () => { dbReads++; return db; },
+  errorResponse: error => Response.json({ error: error.message }, { status: error.status || 500 }),
+  processDispatchLines: async (_db, ids, options) => { processingOptions = options; processedIds = ids.map(String); return ids.map(id => ({ id: String(id), state: 'READY_TO_POST' })); },
+};
+const { POST } = await applicationModule('src/app/api/dispatch/review/route.js', routeServices, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/erp.js', 'src/lib/http.js', 'src/lib/dispatch-processing.js']));
+
+test('background review requires dispatch access and validates the excluded row', async () => {
+  allowed = false; dbReads = 0;
+  assert.equal((await POST(new Request('http://local/api/dispatch/review', { method: 'POST' }))).status, 403);
+  assert.equal(dbReads, 0);
+  allowed = true;
+  assert.equal((await POST(new Request('http://local/api/dispatch/review?exclude=bad', { method: 'POST' }))).status, 400);
+  assert.equal(dbReads, 0);
+});
+
+test('background review is bounded, excludes selected/posted/uncertain rows and cannot auto-post', async () => {
+  const rows = Array.from({ length: 8 }, () => ({ _id: new ObjectId(), sourcePresent: true, processingState: 'REVIEW_REQUIRED' }));
+  const selected = rows[0];
+  const excluded = ['POSTED', 'ALREADY_RECORDED', 'POSTING', 'VERIFICATION_REQUIRED', 'REJECTED'].map(processingState => ({ _id: new ObjectId(), sourcePresent: true, processingState }));
+  db = memorySaveDb({ dispatch_lines: [selected, ...excluded, ...rows.slice(1), { _id: new ObjectId(), sourcePresent: true, processingState: 'REVIEW_REQUIRED', reviewAutomationVersion: 1 }] });
+  const response = await POST(new Request(`http://local/api/dispatch/review?exclude=${selected._id}`, { method: 'POST' }));
+  assert.equal(response.status, 200);
+  assert.equal(processedIds.length, 5);
+  assert.ok(!processedIds.includes(String(selected._id)));
+  assert.ok(excluded.every(row => !processedIds.includes(String(row._id))));
+  assert.equal(processingOptions.autoPost, false);
+  assert.equal(processingOptions.concurrency, 2);
+});

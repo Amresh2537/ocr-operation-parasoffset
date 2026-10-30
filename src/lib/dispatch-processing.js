@@ -131,7 +131,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
         if (individual.some(rows => rows.length)) localConflicts.push({ kind: 'MULTI_CHALLAN_PARTIAL' });
       }
       const sourceForRules = dnResult.linkedChallans.length ? { ...source, linkedDnNos: dnResult.linkedChallans.join(', ') } : source;
-      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE });
+      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic' });
       // Only the uniquely matched job needs an FMS read. Do not download a
       // fiscal year or query every client job to suggest a missing S.No.
       if (!source.jobReference && !source.jobCardNo && !source.serialReference && !jobEntries.length && evaluation.matchedOrders.length === 1) {
@@ -166,6 +166,8 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
       flags: evaluation.flags,
       erpCandidates: evaluation.matchedOrders,
       suggestedMatch,
+      automaticMatch: evaluation.automaticMatch || null,
+      reviewAutomationVersion: 1,
       ...(evaluation.existingTransaction ? { erpTransactionId: evaluation.existingTransaction.id ?? null,
         existingDispatch: Object.fromEntries(['id', 'invoiceNo', 'challanNo', 'dispatchQty', 'itemName', 'jobCardNo', 'dispatchDate'].map(field => [field, evaluation.existingTransaction[field]])), verifiedAt: now } : {}),
       candidateOrders: [...evaluation.matchedOrders, ...orders.filter(order => !evaluation.matchedOrders.some(match => String(match.id) === String(order.id)))].slice(0, 100),
@@ -192,6 +194,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
     if (error?.status === 409 && /changed in another session/i.test(error.message)) throw error;
     return transition(db, line, {
       processingState: "ERROR",
+      reviewAutomationVersion: 1,
       flags: integrationFlag(error),
       lastTechnicalError: String(error.message || error).slice(0, 1000),
       evaluatedAt: new Date(),
@@ -326,10 +329,11 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   const readyLines = lines.filter((line) => line.processingState === "READY_TO_POST");
   if (!readyLines.length || (selected && selected.processingState !== "READY_TO_POST")) throw Object.assign(new Error("No selected voucher line is ready to post."), { status: 409 });
   if (lines.some((line) => line.processingState === "SOURCE_CHANGED_AFTER_POST")) throw Object.assign(new Error("A previously posted source line changed in Tally. Reconcile that ERP entry before posting this voucher."), { status: 409 });
+  if (lines.some((line) => ["POSTING", "VERIFICATION_REQUIRED"].includes(line.processingState))) throw Object.assign(new Error("Verify the previous ERP write outcome for every voucher line before attempting another write."), { status: 409 });
   if (readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
   if (!dispatchWritesEnabled()) throw Object.assign(new Error("Dispatch writes are disabled on the hosted server."), { status: 503 });
   const payloads = readyLines.flatMap((line) => line.proposedPayloads || []);
-  if (payloads.length < readyLines.length || !payloads.length) throw Object.assign(new Error("A verified ERP payload is missing for a ready voucher line."), { status: 409 });
+  if (readyLines.some((line) => !Array.isArray(line.proposedPayloads) || !line.proposedPayloads.length)) throw Object.assign(new Error("A verified ERP payload is missing for a ready voucher line."), { status: 409 });
   if (new Set(payloads.map((item) => item.challanNo)).size !== 1) throw Object.assign(new Error("A batch voucher must have one consistent challan number."), { status: 409 });
   if (lines.length > 1 && dispatchWriteMode() !== "legacy-batch") throw Object.assign(new Error("Multi-item vouchers require the legacy batch dispatch contract."), { status: 503 });
   const knownSiblingPayloads = lines.filter((line) => ["POSTED", "ALREADY_RECORDED"].includes(line.processingState)).flatMap((line) => line.proposedPayloads || []);
@@ -363,14 +367,15 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   }
   try {
     const duplicate = await duplicateBeforeWrite(payloads, knownSiblingPayloads);
-    if (duplicate.duplicate) return settle(duplicate.verification, duplicate, { message: "Existing ERP transactions" });
-    if (duplicate.conflict) return settle(duplicate.verification, duplicate, { status: 409, message: "ERP identifiers already exist without a complete line match." });
+    // Await settlement so the voucher lock covers all persisted outcomes.
+    if (duplicate.duplicate) return await settle(duplicate.verification, duplicate, { message: "Existing ERP transactions" });
+    if (duplicate.conflict) return await settle(duplicate.verification, duplicate, { status: 409, message: "ERP identifiers already exist without a complete line match." });
     const response = await recordDispatchPayloads(payloads, { idempotencyKey: attemptId });
-    return settle(await verifyDispatchPayloads(payloads), response);
+    return await settle(await verifyDispatchPayloads(payloads), response);
   } catch (error) {
     let verification = null;
     try { verification = await verifyDispatchPayloads(payloads); } catch { /* ERP may still be unavailable */ }
-    return settle(verification, { status: error.status || 502, error: String(error.message || error) }, error);
+    return await settle(verification, { status: error.status || 502, error: String(error.message || error) }, error);
   }
   } finally {
     await db.collection("dispatch_documents").updateOne({ companyKey, voucherGuid, "writeLock.attemptId": attemptId }, { $unset: { writeLock: "" } });

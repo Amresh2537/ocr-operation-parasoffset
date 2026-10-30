@@ -1,0 +1,83 @@
+import { needsDispatchReview } from './dispatch-pipeline.mjs';
+
+export const dispatchPendingStates = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_REMOVED'];
+export const dispatchCompletedStates = ['POSTED', 'ALREADY_RECORDED'];
+export function dispatchStateMatches(row, state) {
+  if (state === 'ALL') return true;
+  if (state === 'PENDING') return dispatchPendingStates.includes(row.processingState);
+  if (state === 'COMPLETED') return dispatchCompletedStates.includes(row.processingState);
+  if (state === 'NEEDS_VERIFICATION') return ['POSTING', 'VERIFICATION_REQUIRED'].includes(row.processingState);
+  return row.processingState === state;
+}
+const natural = new Intl.Collator('en-IN', { numeric: true, sensitivity: 'base' });
+
+export function dispatchJobs(row) {
+  const confirmed = row.overrides?.values?.jobCardNo;
+  const values = confirmed ? [confirmed] : row.proposedPayloads?.length ? row.proposedPayloads.map(item => item.jobCardNo)
+    : [row.existingDispatch?.jobCardNo || row.jobReference];
+  return [...new Set(values.filter(value => value != null && String(value).trim()).map(value => String(value).trim()))].sort(natural.compare);
+}
+
+export function compareDispatchEntries(left, right, { direction = 'desc', group = 'voucher' } = {}) {
+  const jobs = group === 'job' ? natural.compare(dispatchJobs(left)[0] || '\uffff', dispatchJobs(right)[0] || '\uffff') : 0;
+  return jobs || (direction === 'asc' ? 1 : -1) * String(left.voucherDate || '').localeCompare(String(right.voucherDate || ''))
+    || natural.compare(left.companyKey || '', right.companyKey || '')
+    || natural.compare(left.voucherTypeName || '', right.voucherTypeName || '')
+    || natural.compare(left.voucherNumber || '', right.voucherNumber || '')
+    || natural.compare(left.voucherGuid || '', right.voucherGuid || '')
+    || (Number(left.sourceLineIndex ?? Number.MAX_SAFE_INTEGER) - Number(right.sourceLineIndex ?? Number.MAX_SAFE_INTEGER))
+    || natural.compare(left.lineIdentity || left.id || '', right.lineIdentity || right.id || '');
+}
+
+export function dispatchEntryGroups(rows, group = 'voucher') {
+  const groups = new Map();
+  for (const row of rows) {
+    const jobs = dispatchJobs(row);
+    const key = group === 'job' ? JSON.stringify(jobs) : JSON.stringify([row.companyKey, row.voucherGuid || row.voucherNumber, row.voucherTypeName]);
+    if (!groups.has(key)) groups.set(key, { key, title: group === 'job' ? jobs.length ? `Job ${jobs.join(', ')}` : 'Job number missing'
+      : `${row.voucherTypeName || 'Voucher'} ${row.voucherNumber || 'Number missing'}`, rows: [] });
+    groups.get(key).rows.push(row);
+  }
+  return [...groups.values()];
+}
+
+export function dispatchPendingReason(row) {
+  if (dispatchCompletedStates.includes(row.processingState)) return row.processingState === 'POSTED' ? 'Verified in ERP' : 'Already recorded in ERP';
+  if (!needsDispatchReview(row)) return row.processingState === 'REJECTED' ? 'Rejected by reviewer' : 'Optional / draft source';
+  const reasons = { UNPROCESSED: 'Awaiting evaluation', READY_TO_POST: row.reportOnly || row.syncMode !== 'LIVE' ? 'Report only — ERP posting disabled' : 'Ready for ERP posting', POSTING: 'ERP write in progress', VERIFICATION_REQUIRED: 'Verify previous ERP write before continuing', SOURCE_CHANGED_AFTER_POST: 'Source changed — reconcile existing ERP entry', SOURCE_CANCELLED: 'Cancelled in Tally — review ERP entry', SOURCE_REMOVED: 'Removed from Tally — review ERP entry' };
+  return row.flags?.find(flag => flag.severity !== 'visibility')?.reason || row.lastTechnicalError || reasons[row.processingState] || 'Needs review';
+}
+
+const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function dispatchListQuery(params) {
+  const get = key => String(params.get(key) || '').trim();
+  const page = Number(get('page') || 1);
+  const state = get('state') || 'ALL';
+  const direction = get('direction') || 'desc';
+  const view = get('view') || 'entries';
+  const validStates = ['ALL', 'PENDING', 'COMPLETED', 'NEEDS_VERIFICATION', ...dispatchPendingStates, ...dispatchCompletedStates, 'REJECTED', 'SOURCE_OPTIONAL'];
+  if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || !validStates.includes(state) || !['asc', 'desc'].includes(direction) || !['entries', 'review'].includes(view)) throw Object.assign(new Error('Invalid dispatch list filters.'), { status: 400 });
+  const and = [];
+  if (view === 'review') and.push({ processingState: { $in: dispatchPendingStates } });
+  const states = state === 'PENDING' ? dispatchPendingStates : state === 'COMPLETED' ? dispatchCompletedStates : state === 'NEEDS_VERIFICATION' ? ['POSTING', 'VERIFICATION_REQUIRED'] : null;
+  if (states) and.push({ processingState: { $in: states } });
+  else if (state !== 'ALL') and.push({ processingState: state });
+  const from = get('from'), to = get('to');
+  for (const date of [from, to].filter(Boolean)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw Object.assign(new Error('Enter a valid date range.'), { status: 400 });
+  }
+  if (from && to && from > to) throw Object.assign(new Error('From date must be on or before To date.'), { status: 400 });
+  if (from || to) and.push({ voucherDate: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) } });
+  for (const key of ['search', 'client', 'job']) if (get(key).length > 150) throw Object.assign(new Error('Search must be 150 characters or fewer.'), { status: 400 });
+  if (get('client')) and.push({ partyName: { $regex: escaped(get('client')), $options: 'i' } });
+  if (get('job')) {
+    const job = get('job').replace(/^(?:JOB|JC)\s*[:#-]?\s*/i, '');
+    const pattern = /^\d+$/.test(job) ? `(?:^|\\D)0*${escaped(job.replace(/^0+(?=\d)/, ''))}(?:\\D|$)` : escaped(job);
+    and.push({ $expr: { $anyElementTrue: [{ $map: {
+      input: { $concatArrays: [['$jobReference', '$overrides.values.jobCardNo', '$existingDispatch.jobCardNo'], { $map: { input: { $ifNull: ['$proposedPayloads', []] }, as: 'payload', in: '$$payload.jobCardNo' } }] },
+      as: 'job', in: { $regexMatch: { input: { $convert: { input: '$$job', to: 'string', onError: '', onNull: '' } }, regex: pattern, options: 'i' } },
+    } }] } });
+  }
+  if (get('search')) and.push({ $or: ['voucherNumber', 'challanNo', 'partyName', 'itemName', 'description', 'serialReference', 'poNumber'].map(field => ({ [field]: { $regex: escaped(get('search')), $options: 'i' } })) });
+  return { filter: and.length ? { $and: and } : {}, page, pageSize: 50, sort: { voucherDate: direction === 'asc' ? 1 : -1, companyKey: 1, voucherTypeName: 1, voucherNumber: 1, voucherGuid: 1, sourceLineIndex: 1, lineIdentity: 1, _id: 1 } };
+}

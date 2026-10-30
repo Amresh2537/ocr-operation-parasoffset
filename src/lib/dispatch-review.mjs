@@ -1,0 +1,10 @@
+export function dispatchReviewFields(row) {
+  const values = row.overrides?.values || {};
+  const codes = new Set((row.flags || []).filter(flag => flag.severity !== 'visibility').map(flag => flag.code));
+  return {
+    challan: !String(values.challanNo || row.challanNo || row.existingDispatch?.challanNo || '').trim(),
+    job: !row.automaticMatch && (!String(values.jobCardNo || row.jobReference || '').trim() || ['missing_dispatch_order', 'sno_discrepancy_doc_vs_erp', 'ambiguous_split'].some(code => codes.has(code))),
+    serial: codes.has('sno_discrepancy_doc_vs_erp') || (!row.automaticMatch && !row.serialReference && Boolean(row.suggestedMatch?.serialReference)),
+    dn: ['dn_referenced_never_written', 'dn_invoice_qty_mismatch'].some(code => codes.has(code)),
+  };
+}

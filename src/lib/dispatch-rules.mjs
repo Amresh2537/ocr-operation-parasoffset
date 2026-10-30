@@ -83,6 +83,24 @@ function itemScore(source, order) {
   return overlapScore + (descriptionMatch ? 25 : 0) + (exactItemCode ? 100 : 0) + (exactPo ? 55 : 0) + (client ? 12 : 0);
 }
 
+function reliableAutomaticOrder(source, orders) {
+  const evidence = new Set(tokens([source.itemName, source.description, source.rawText].filter(Boolean).join(' ')));
+  const matches = orders.filter(order => {
+    if (!clientMatches(source.partyName, order.partyName)) return false;
+    const pending = Number(String(order.pendingQty ?? '').replaceAll(',', ''));
+    if (order.pendingQty == null || String(order.pendingQty).trim() === '' || !Number.isFinite(pending) || pending < positiveNumber(source.quantity)
+      || !positiveNumber(order.jobCardNo) || order.id == null) return false;
+    const product = tokens(order.itemName);
+    const specificProduct = product.length >= 2 && product.every(word => evidence.has(word));
+    const exactTitle = specificProduct && [source.itemName, source.description].some(value => normalizeDispatchText(value) === normalizeDispatchText(order.itemName));
+    const exactPo = specificProduct && source.poNumber && order.poNo && normalizeDispatchText(source.poNumber) === normalizeDispatchText(order.poNo);
+    const code = normalizeDispatchText(order.itemCode);
+    const exactCode = code && normalizeDispatchText([source.itemName, source.description, source.rawText].filter(Boolean).join(' ')).split(' ').includes(code);
+    return exactTitle || exactPo || exactCode;
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function uniqueOrders(orders) {
   const seen = new Set();
   return (orders || []).filter((order) => {
@@ -219,6 +237,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   const overrideSplits = Array.isArray(overrides.quantitySplits) ? overrides.quantitySplits : [];
   let ruleResult = "unmatched";
   let matchedOrders = [];
+  let automaticMatch = null;
 
   if (!String(effective.challanNo || "").trim()) flags.push(makeFlag("missing_chalan"));
   if (splitChallanNumbers(effective.challanNo).length > 1) flags.push(makeFlag("multi_chalan", "visibility"));
@@ -303,15 +322,25 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   }
 
   if (!matchedOrders.length && !flags.some((flag) => ["missing_dispatch_order", "ambiguous_split"].includes(flag.code))) flags.push(makeFlag("missing_dispatch_order"));
+  if (jobReference && matchedOrders.some(match => Number(match.order.jobCardNo) !== jobReference)
+    && !flags.some(flag => flag.code === 'sno_discrepancy_doc_vs_erp')) {
+    flags.push(makeFlag('sno_discrepancy_doc_vs_erp', 'block', 'The resolved ERP order belongs to a different job than the explicit Tally JOB reference.'));
+  }
 
   if (!jobReference && matchedOrders.length && ["Invoice", "Only for Invoice"].includes(determineDispatchType(effective))) {
-    const severity = missingJobInvoiceMode === "visibility" || serials.length ? "visibility" : "block";
+    const reliable = missingJobInvoiceMode === 'automatic' && !serials.length && !overrideSplits.length && matchedOrders.length === 1
+      && reliableAutomaticOrder(effective, candidates);
+    if (reliable && String(reliable.id) === String(matchedOrders[0].order.id)) {
+      automaticMatch = { jobCardNo: reliable.jobCardNo, orderId: reliable.id, reason: 'Unique ERP order confirmed by client and exact product title, PO/product evidence or item code.' };
+    }
+    const severity = missingJobInvoiceMode === "visibility" || serials.length || automaticMatch ? "visibility" : "block";
     flags.push(makeFlag("missing_job_reference_on_invoice", severity));
   }
   if ((overrides.values && Object.keys(overrides.values).length) || overrideSplits.length || overrides.confirmQuantityException) flags.push(makeFlag("confirmed_override_written", "visibility"));
 
   for (const match of matchedOrders) {
-    const pending = positiveNumber(match.order.pendingQty);
+    const pendingValue = String(match.order.pendingQty ?? '').replaceAll(',', '').trim();
+    const pending = pendingValue !== '' && Number.isFinite(Number(pendingValue)) && Number(pendingValue) >= 0 ? Number(pendingValue) : positiveNumber(match.order.pendingQty);
     const ordered = positiveNumber(match.order.orderQty);
     const quantitySeverity = overrides.confirmQuantityException ? "visibility" : "block";
     if (ordered !== null && match.quantity > ordered) flags.push(makeFlag("qty_exceeds_order", quantitySeverity));
@@ -339,6 +368,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     payloads,
     matchedOrders: matchedOrders.map((match) => match.order),
     duplicate: false,
+    automaticMatch,
   };
 }
 

@@ -15,7 +15,9 @@ let source = (await readFile(new URL("../src/components/DispatchDashboard.js", i
   .replace('import { useCallback, useEffect, useMemo, useState } from "react";', 'const { useCallback, useEffect, useMemo, useState } = globalThis.__dispatchHooks;')
   .replace('import { useRouter } from "next/navigation";', 'const useRouter = () => ({});')
   .replace(/import (\w+) from ["'](?:@\/components\/[^"']+|next\/image)["'];/g, (_, name) => `const ${name} = '${name}';`)
-  .replace('"@/lib/dispatch-pipeline.mjs"', JSON.stringify(new URL("../src/lib/dispatch-pipeline.mjs", import.meta.url).href));
+  .replace('"@/lib/dispatch-pipeline.mjs"', JSON.stringify(new URL("../src/lib/dispatch-pipeline.mjs", import.meta.url).href))
+  .replace('"@/lib/dispatch-entry-list.mjs"', JSON.stringify(new URL("../src/lib/dispatch-entry-list.mjs", import.meta.url).href))
+  .replace('"@/lib/dispatch-review.mjs"', JSON.stringify(new URL("../src/lib/dispatch-review.mjs", import.meta.url).href));
 const transformed = await transform(source, { filename: "DispatchDashboard.jsx", jsc: { target: "es2022", parser: { syntax: "ecmascript", jsx: true }, transform: { react: { runtime: "automatic" } } }, module: { type: "es6" } });
 const compiled = transformed.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve("react/jsx-runtime")).href));
 const Dashboard = (await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`)).default;
@@ -115,4 +117,45 @@ test('clicking a blank-challan row in Entries runs evaluation and shows verified
   assert.ok(text(app.render()).includes('110 (ERP history)'));
   assert.ok(nodes(app.render()).some(node => node.type === 'DispatchSource' && node.props.lineId === 'a'));
   assert.ok(!app.requests.some(request => request.body?.action === 'post'));
+});
+
+test('register exposes job, date and status filters, grouping and a clear pending reason', async () => {
+  const app = harness({ rowChanges: { voucherDate: '2026-10-29', processingState: 'REVIEW_REQUIRED', flags: [{ severity: 'block', reason: 'Missing challan number' }] } });
+  app.button('Entries').props.onClick();
+  const field = label => nodes(app.render()).find(node => node.props?.['aria-label'] === label);
+  assert.ok(field('Filter by job number'));
+  assert.equal(nodes(app.render()).filter(node => node.type === 'input' && node.props.type === 'date').length, 2);
+  assert.ok(text(app.render()).includes('Missing challan number'));
+  assert.ok(text(app.render()).includes('Job 100'));
+  field('Group entries').props.onChange({ target: { value: 'job' } });
+  assert.ok(nodes(app.render()).some(node => node.type === 'strong' && text(node) === 'Job 100'));
+  field('Filter by state').props.onChange({ target: { value: 'PENDING' } });
+  assert.ok(text(app.render()).includes('Item a'));
+  field('Filter by job number').props.onChange({ target: { value: '999' } });
+  assert.ok(!text(app.render()).includes('Item a'));
+  app.button('Clear filters').props.onClick();
+  assert.ok(text(app.render()).includes('Item a'));
+  assert.equal(field('Filter by job number').props.value, '');
+});
+
+test('review presents Tally then ERP then unresolved details and hides optional missing fields', async () => {
+  const app = harness({ rowChanges: { automaticMatch: { jobCardNo: 100, orderId: 12 }, suggestedMatch: { jobCardNo: 100, orderId: 12 }, candidateOrders: [{ id: 12, jobCardNo: 100, itemName: 'Item a' }] } });
+  await app.open();
+  const tree = nodes(app.render());
+  assert.ok(tree.findIndex(node => node.type === 'DispatchSource') < tree.findIndex(node => node.type === 'DispatchErpPreview'));
+  assert.ok(tree.findIndex(node => node.type === 'DispatchErpPreview') < tree.findIndex(node => node.type === 'p' && text(node).includes('3 · MISSING')));
+  const labels = tree.filter(node => node.type === 'label').map(text);
+  assert.ok(!labels.some(label => label.startsWith('Job card number')));
+  assert.ok(!labels.some(label => label.startsWith('Serial / S.No')));
+  assert.ok(!labels.some(label => label.startsWith('Against delivery note')));
+  app.button('Edit other fields').props.onClick();
+  assert.ok(nodes(app.render()).some(node => node.type === 'label' && text(node).startsWith('Job card number')));
+});
+
+test('automatically resolved job can post without a redundant manual ERP lookup or override', async () => {
+  const app = harness({ rowChanges: { jobReference: '', automaticMatch: { jobCardNo: 900, orderId: 12 }, suggestedMatch: { jobCardNo: 900, orderId: 12, serialReference: '101' }, candidateOrders: [{ id: 12, jobCardNo: 900, itemName: 'Item a' }] } });
+  await app.open();
+  await app.button('Write to ERP & next').props.onClick();
+  assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['evaluate', 'post']);
+  assert.ok(!app.requests.some(request => request.url.includes('job-lookup')));
 });

@@ -61,6 +61,7 @@ export async function database() {
     db.collection("dispatch_lines").createIndex({ updatedAt: -1 }),
     db.collection("dispatch_lines").createIndex({ sourcePresent: 1, processingState: 1 }),
     db.collection("dispatch_lines").createIndex({ voucherDate: -1, sourcePresent: 1 }),
+    db.collection("dispatch_lines").createIndex({ voucherDate: -1, companyKey: 1, voucherTypeName: 1, voucherNumber: 1, voucherGuid: 1, sourceLineIndex: 1, lineIdentity: 1, _id: 1 }, { name: 'dispatch_register_order', collation: { locale: 'en', numericOrdering: true } }),
     db.collection("dispatch_sync_runs").createIndex({ syncId: 1 }, { unique: true }),
     db.collection("dispatch_sync_runs").createIndex({ bridgeId: 1, startedAt: -1 }),
     db.collection("dispatch_sync_runs").createIndex({ startedAt: -1 }),
