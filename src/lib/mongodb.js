@@ -66,6 +66,8 @@ export async function database() {
     db.collection("dispatch_sync_runs").createIndex({ bridgeId: 1, startedAt: -1 }),
     db.collection("dispatch_sync_runs").createIndex({ startedAt: -1 }),
     db.collection("dispatch_audit").createIndex({ timestamp: -1 }),
+    db.collection("dispatch_audit").createIndex({ ruleResult: 1, timestamp: -1, _id: -1 }),
+    db.collection("dispatch_audit").createIndex({ syncId: 1, ruleResult: 1, timestamp: -1 }),
     db.collection("dispatch_audit").createIndex({ outcome: 1, timestamp: -1, 'actor.type': 1 }),
     db.collection("dispatch_sync_commands").createIndex({ bridgeId: 1, status: 1, requestedAt: 1 }),
     db.collection("dispatch_sync_commands").createIndex({ requestedAt: -1 }),

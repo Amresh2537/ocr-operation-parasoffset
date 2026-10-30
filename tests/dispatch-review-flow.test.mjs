@@ -26,7 +26,7 @@ after(() => { globalThis.fetch = originalFetch; delete globalThis.__dispatchHook
 const text = node => node == null ? "" : Array.isArray(node) ? node.map(text).join("") : typeof node !== "object" ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 const row = id => ({ id, voucherNumber: `INV/${id}`, itemName: `Item ${id}`, processingState: "READY_TO_POST", version: 2, sourceAlterId: 1, challanNo: "77", jobReference: "100", serialReference: "", linkedDnNos: "", syncMode: "LIVE", quantity: 20 });
-function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null } = {}) {
+function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false } = {}) {
   let index = 0;
   const state = [], requests = [];
   let data = { configured: { writesEnabled: true }, stats: { states: {} }, connections: [], runs: [], commands: [], auditRows: [], reviewRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })), entryRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })) };
@@ -42,7 +42,7 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
     if (!body && /^\/api\/dispatch\/lines\//.test(url) && detail) return Response.json(detail);
     return Response.json(body ? { state: body.action === "post" ? outcome : "READY_TO_POST", version: 3 } : data);
   };
-  const render = () => { active = context; index = 0; return Dashboard({ user: {} }); };
+  const render = () => { active = context; index = 0; return Dashboard({ user: {}, admin }); };
   const button = name => nodes(render()).find(node => node.type === "button" && text(node) === name);
   const open = async () => {
     const pipeline = nodes(render()).find(node => node.type === "DispatchPipeline");
@@ -158,4 +158,15 @@ test('automatically resolved job can post without a redundant manual ERP lookup 
   await app.button('Write to ERP & next').props.onClick();
   assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['evaluate', 'post']);
   assert.ok(!app.requests.some(request => request.url.includes('job-lookup')));
+});
+
+test('fetch history is reachable from Manage for administrators and hidden for other users', () => {
+  const ordinary = harness();
+  assert.equal(ordinary.button('Data fetch history'), undefined);
+  const app = harness({ admin: true });
+  assert.ok(app.button('Data fetch history'));
+  app.button('Data fetch history').props.onClick();
+  assert.ok(nodes(app.render()).some(node => node.type === 'DispatchFetchHistory'));
+  const nav = nodes(app.render()).find(node => node.type === 'nav');
+  assert.ok(text(nav).indexOf('Manage') < text(nav).indexOf('Data fetch history'));
 });

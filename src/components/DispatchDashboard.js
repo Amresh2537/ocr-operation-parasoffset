@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import DispatchSource from "@/components/DispatchSource";
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
+import DispatchFetchHistory from "@/components/DispatchFetchHistory";
 import { needsDispatchReview } from "@/lib/dispatch-pipeline.mjs";
 import { compareDispatchEntries, dispatchEntryGroups, dispatchJobs, dispatchPendingReason, dispatchStateMatches } from "@/lib/dispatch-entry-list.mjs";
 import { dispatchReviewFields } from "@/lib/dispatch-review.mjs";
@@ -38,6 +39,7 @@ const views = [
   { id: "runs", label: "Run history", icon: "activity" },
   { id: "activity", label: "Entry log", icon: "activity" },
   { id: "setup", label: "Connection settings", icon: "settings" },
+  { id: "fetch-history", label: "Data fetch history", icon: "activity" },
 ];
 
 function AppIcon({ name }) {
@@ -365,14 +367,14 @@ export default function DispatchDashboard({ user, admin = false }) {
 
       <nav className="dispatch-nav" aria-label="Dispatch workspace">
         <p>Workspace</p>
-        {visibleViews.filter((view) => view.id !== "setup").map((view) => <button key={view.id} type="button" className={activeView === view.id ? "active" : ""} onClick={() => { setActiveView(view.id); setStateFilter("ALL"); }}>
+        {visibleViews.filter((view) => !["setup", "fetch-history"].includes(view.id)).map((view) => <button key={view.id} type="button" className={activeView === view.id ? "active" : ""} onClick={() => { setActiveView(view.id); setStateFilter("ALL"); }}>
           <span><AppIcon name={view.icon} /></span>
           <b>{view.label}</b>
           {view.id === "review" && data.stats.review > 0 ? <em>{data.stats.review}</em> : null}
         </button>)}
         {admin && <p>Manage</p>}
         {admin && <button type="button" onClick={() => router.push('/admin/access')}><span><AppIcon name="settings" /></span><b>User access</b></button>}
-        {visibleViews.filter((view) => admin && view.id === "setup").map((view) => <button key={view.id} type="button" className={activeView === view.id ? "active" : ""} onClick={() => { setActiveView(view.id); setStateFilter("ALL"); }}><span><AppIcon name={view.icon} /></span><b>{view.label}</b></button>)}
+        {visibleViews.filter((view) => admin && ["setup", "fetch-history"].includes(view.id)).map((view) => <button key={view.id} type="button" className={activeView === view.id ? "active" : ""} onClick={() => { setActiveView(view.id); setStateFilter("ALL"); }}><span><AppIcon name={view.icon} /></span><b>{view.label}</b></button>)}
       </nav>
 
       <div className="sidebar-bottom">
@@ -402,6 +404,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             <div className="dispatch-health-state"><i /><span><small>SYNC HEALTH</small><b>{healthy ? "Connected" : lastRunFailed ? "Action required" : "Waiting"}</b></span></div>
         </section>
         {["daily", "gaps"].includes(activeView) && <DispatchPipeline view={activeView} revision={data} onReview={openReview} onSync={() => requestSync("LIVE")} syncDisabled={syncBusy || !connection} />}
+        {activeView === "fetch-history" && admin && <DispatchFetchHistory onReview={openReview} onRefresh={() => loadStatus({ quiet: true })} />}
         {activeView === "runs" && <section className="dispatch-card"><div className="dispatch-card-head"><div><p>PIPELINE ACTIVITY</p><h2>Run history</h2></div><button onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>Run now</button></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Started</th><th>Mode</th><th>Documents received</th><th>Lines received</th><th>Result</th></tr></thead><tbody>{data.runs.length ? data.runs.map(run => <tr key={run.id}><td>{dateTime(run.startedAt)}</td><td>{run.syncMode || "Bridge sync"}{run.reportOnly && <small>Report only</small>}</td><td>{run.documentsRecorded ?? "-"}</td><td>{run.linesRecorded ?? "-"}</td><td><span className={`dispatch-status ${stateTone(run.status)}`}>{stateLabel(run.status)}</span>{run.error && <small>{run.error}</small>}</td></tr>) : <tr><td colSpan="5">No runs received yet.</td></tr>}</tbody></table></div></section>}
         {["entries", "review"].includes(activeView) && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Use the filters below to find pending work or a specific job.</span></div>}
         {["entries", "review"].includes(activeView) ? <section className="dispatch-card dispatch-wide-card">
