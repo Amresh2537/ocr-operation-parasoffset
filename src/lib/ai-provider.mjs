@@ -46,7 +46,8 @@ export function normalizeAiUsage(provider, usage) {
   // OpenAI input already includes cached tokens; Claude reports caches separately.
   const inputTokens = input + (provider === 'anthropic' ? cached + written : 0);
   return { usageKnown: true, inputTokens, outputTokens: output, totalTokens: inputTokens + output,
-    cachedInputTokens: cached, cacheWriteTokens: written, reasoningTokens: provider === 'openai' ? Number(usage.output_tokens_details?.reasoning_tokens || 0) : null };
+    cachedInputTokens: cached, cacheWriteTokens: written, reasoningTokens: provider === 'openai' ? Number(usage.output_tokens_details?.reasoning_tokens || 0)
+      : Number.isSafeInteger(usage.output_tokens_details?.thinking_tokens) ? usage.output_tokens_details.thinking_tokens : null };
 }
 export function normalizeAiModel(provider, model) {
   const unsupported = provider === 'openai'
@@ -90,7 +91,7 @@ export function claudeOutputSchema(schema) {
   if (!schema || typeof schema !== 'object') return schema;
   return Object.fromEntries(Object.entries(schema).filter(([key]) => !['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'minItems', 'maxItems', 'minLength', 'maxLength'].includes(key)).map(([key, value]) => [key, claudeOutputSchema(value)]));
 }
-export function claudeRequest({ model, instructions, content, schema, maxTokens, metadata }) {
+export function claudeRequest({ model, instructions, content, schema, maxTokens, metadata, stage }) {
   const body = { model, max_tokens: Math.min(maxTokens, metadata?.maxOutputTokens || maxTokens), system: instructions, messages: [{ role: 'user', content }] };
   // Strict output compilation rejects schemas with more than 16 union fields.
   // Non-strict tool output retains nulls and is validated by the caller.
@@ -100,6 +101,12 @@ export function claudeRequest({ model, instructions, content, schema, maxTokens,
     const autoOnly = /^claude-(?:(?:opus|sonnet)-5-5|(?:fable|mythos)-5-1)(?:-|$)/.test(model || '');
     body.tool_choice = autoOnly ? { type: 'auto' } : { type: 'tool', name: 'register_extraction' };
     body.system = `${instructions || ''}\n\nReturn the final extraction by calling register_extraction with all required fields. entries, warnings and uncertainties must be actual JSON arrays, never strings containing JSON. Do not return prose. Use null for missing values; never invent data.`;
+  }
+  // Haiku 5.5 defaults to adaptive thinking, which shares max_tokens with the
+  // final JSON. Plate transcription needs this allowance for complete rows.
+  if (stage === 'plate_register' && /^claude-haiku-5-5(?:-|$)/.test(model || '')) {
+    body.thinking = { type: 'disabled' };
+    body.output_config = { ...body.output_config, effort: 'medium' };
   }
   return body;
 }
@@ -121,6 +128,7 @@ export async function claudeHttpError(http, key) {
   return error;
 }
 export function parseClaudeResponse(response) {
+  if (response.stop_reason === 'max_tokens') throw new Error('Claude extraction is incomplete: the per-response output limit was reached (max_tokens). This is not API key expiry or an account credit-balance error. Split the register into fewer pages before retrying; thinking tokens also use the response allowance.');
   if (!['end_turn', 'tool_use'].includes(response.stop_reason)) throw new Error(`Claude extraction stopped (${response.stop_reason || 'unknown'}). Output is incomplete; review token limits.`);
   const tool = response.content?.find(block => block.type === 'tool_use' && block.name === 'register_extraction');
   if (tool) return tool.input;

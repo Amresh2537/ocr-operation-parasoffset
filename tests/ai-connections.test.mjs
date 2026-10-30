@@ -46,6 +46,23 @@ test('Claude formats PDF/image extraction as schema output or forced tool and re
   assert.throws(() => parseClaudeResponse({ stop_reason: 'max_tokens' }), /incomplete/);
 });
 
+test('Haiku plate transcription reserves its output allowance for JSON without raising the token cap', () => {
+  for (const structuredOutputs of [true, false]) {
+    const request = claudeRequest({ model: 'claude-haiku-5-5', stage: 'plate_register', schema: { type: 'object' }, content: [], maxTokens: 16000, metadata: { structuredOutputs } });
+    assert.deepEqual(request.thinking, { type: 'disabled' });
+    assert.equal(request.output_config.effort, 'medium');
+    assert.equal(request.max_tokens, 16000);
+    if (structuredOutputs) assert.equal(request.output_config.format.type, 'json_schema');
+    else assert.equal(request.tool_choice.name, 'register_extraction');
+  }
+  assert.equal(claudeRequest({ model: 'claude-haiku-5-5', stage: 'production_page', schema: {}, maxTokens: 12000 }).thinking, undefined);
+  assert.equal(claudeRequest({ model: 'claude-sonnet-5-5', stage: 'plate_register', schema: {}, maxTokens: 16000 }).thinking, undefined);
+  assert.throws(() => parseClaudeResponse({ stop_reason: 'max_tokens' }), /per-response output limit.*not API key expiry/);
+  const usage = normalizeAiUsage('anthropic', { input_tokens: 14930, output_tokens: 16000, output_tokens_details: { thinking_tokens: 8059 } });
+  assert.equal(usage.reasoningTokens, 8059);
+  assert.equal(usage.totalTokens, 30930, 'thinking is already included in output tokens');
+});
+
 // Exercise the real generation wrapper with an in-memory ledger and stub providers.
 test('production schema avoids Claude strict union limit without dropping nullable fields', () => {
   const body = claudeRequest({ model: 'claude-test', content: [], schema: extractionJsonSchema, maxTokens: 12000, metadata: { structuredOutputs: true } });
@@ -101,6 +118,25 @@ test('real Claude Haiku 5.5 generation converts PDF content and records exact us
   globalThis.fetch = async (url, options) => { assert.equal(url, 'https://api.anthropic.com/v1/messages'); const body = JSON.parse(options.body); assert.equal(body.messages[0].content[0].source.media_type, 'application/pdf'); return { ok: true, json: async () => ({ id: 'message-test', stop_reason: 'tool_use', usage: { input_tokens: 12, output_tokens: 5 }, content: [{ type: 'tool_use', name: 'register_extraction', input: { complete: true, entries: [] } }] }) }; };
   try { const result = await generateExtractionJson({ connection, stage: 'production_register', content: [{ type: 'input_file', file_data: 'data:application/pdf;base64,TEST' }], schema: { type: 'object' }, maxTokens: 16000 }); assert.equal(result.complete, true); assert.equal(ledger.at(-1).totalTokens, 17); assert.equal(ledger.at(-1).status, 'completed'); }
   finally { globalThis.fetch = savedFetch; connection = prior; }
+});
+
+test('real Plates generation sends bounded non-thinking Haiku requests and never retries a truncated result', async () => {
+  const prior = connection, savedFetch = globalThis.fetch;
+  connection = { provider: 'anthropic', model: 'claude-haiku-5-5', key: 'test-key' };
+  let calls = 0;
+  globalThis.fetch = async (_url, options) => {
+    calls++;
+    const body = JSON.parse(options.body);
+    assert.deepEqual(body.thinking, { type: 'disabled' });
+    assert.equal(body.max_tokens, 16000);
+    return { ok: true, json: async () => ({ stop_reason: 'max_tokens', usage: { input_tokens: 10, output_tokens: 16000 }, content: [] }) };
+  };
+  try {
+    await assert.rejects(generateExtractionJson({ connection, stage: 'plate_register', content: [], schema: { type: 'object' }, maxTokens: 16000 }), /per-response output limit/);
+    assert.equal(calls, 1);
+    assert.equal(ledger.at(-1).status, 'incomplete');
+    assert.equal(ledger.at(-1).totalTokens, 16010);
+  } finally { connection = prior; globalThis.fetch = savedFetch; }
 });
 
 let settings = {}, settingsWrites = 0;

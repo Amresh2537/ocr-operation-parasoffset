@@ -14,7 +14,7 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
   const headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' };
   const payload = provider === 'openai'
     ? { model, instructions, input: [{ role: 'user', content }], text: { format: { type: 'json_schema', name: stage, strict: true, schema } } }
-    : claudeRequest({ model, instructions, schema, maxTokens, metadata, content: content.map(item => item.type === 'input_file'
+    : claudeRequest({ model, instructions, schema, maxTokens, metadata, stage, content: content.map(item => item.type === 'input_file'
       ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: item.file_data.split(',')[1] } }
       : item.type === 'input_image'
         ? { type: 'image', source: { type: 'base64', media_type: 'image/png', data: item.image_url.split(',')[1] } }
