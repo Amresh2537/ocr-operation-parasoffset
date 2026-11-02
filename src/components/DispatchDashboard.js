@@ -354,7 +354,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const title = views.find((view) => view.id === activeView)?.label || "Dispatch";
   const visibleViews = views.filter((view) => view.label.toLowerCase().includes(menuSearch.trim().toLowerCase()));
 
-  return <div className="dispatch-app-shell">
+  return <div className={`dispatch-app-shell${['entries', 'review'].includes(activeView) ? ' dispatch-readable' : ''}`}>
     <aside className="dispatch-sidebar">
       <div className="dispatch-side-brand">
         <Image src="/paras-offset-logo.png" alt="Paras Offset" width={250} height={281} priority />
@@ -407,20 +407,25 @@ export default function DispatchDashboard({ user, admin = false }) {
         {activeView === "fetch-history" && admin && <DispatchFetchHistory onReview={openReview} onRefresh={() => loadStatus({ quiet: true })} />}
         {activeView === "runs" && <section className="dispatch-card"><div className="dispatch-card-head"><div><p>PIPELINE ACTIVITY</p><h2>Run history</h2></div><button onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>Run now</button></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Started</th><th>Mode</th><th>Documents received</th><th>Lines received</th><th>Result</th></tr></thead><tbody>{data.runs.length ? data.runs.map(run => <tr key={run.id}><td>{dateTime(run.startedAt)}</td><td>{run.syncMode || "Bridge sync"}{run.reportOnly && <small>Report only</small>}</td><td>{run.documentsRecorded ?? "-"}</td><td>{run.linesRecorded ?? "-"}</td><td><span className={`dispatch-status ${stateTone(run.status)}`}>{stateLabel(run.status)}</span>{run.error && <small>{run.error}</small>}</td></tr>) : <tr><td colSpan="5">No runs received yet.</td></tr>}</tbody></table></div></section>}
         {["entries", "review"].includes(activeView) && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Use the filters below to find pending work or a specific job.</span></div>}
-        {["entries", "review"].includes(activeView) ? <section className="dispatch-card dispatch-wide-card">
+        {["entries", "review"].includes(activeView) ? <section className="dispatch-card dispatch-wide-card dispatch-entry-workspace">
           {autoReview && <p role="status" className="dispatch-automatic-status">{autoReview}</p>}
           {busyAction && <p role="status" aria-live="polite" className="dispatch-review-busy"><span className="dispatch-loading-dot" aria-hidden="true" />{busyMessage || 'Processing entry…'}</p>}
           <div className="dispatch-card-head"><div><p>DISPATCH ENTRIES</p><h2>{activeView === "review" ? "Pending dispatch work" : "Dispatch register"}</h2></div><span>{currentEntries ? `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : 'Loading full register — recent snapshot shown'}</span></div>
-          <p className="dispatch-register-help">Filter by date, client or Job No. Open an entry to review the source bill and resolve its pending reason. Items follow their original bill order.</p>
+          <p className="dispatch-register-help">{activeView === 'review' ? 'These items need a check before they can be completed. Select an item to see what is missing and how to fix it.' : 'Find all received dispatch items here, including items waiting for review and entries already recorded in ERP.'}</p>
+          <ol className="dispatch-work-guide" aria-label="How to review a dispatch entry">
+            <li><b>1</b><span><strong>Select an item</strong><small>Search by invoice, client or job.</small></span></li>
+            <li><b>2</b><span><strong>Compare the details</strong><small>Tally data and ERP orders appear together.</small></span></li>
+            <li><b>3</b><span><strong>Resolve &amp; save</strong><small>Fill only the details still needed.</small></span></li>
+          </ol>
           <div className="dispatch-filterbar dispatch-register-filters">
-            <input value={search} onChange={(event) => changeEntryFilter(setSearch, event.target.value)} placeholder="Invoice / DN / challan / item" aria-label="Search document or item" maxLength={150} />
-            <input value={clientSearch} onChange={(event) => changeEntryFilter(setClientSearch, event.target.value)} placeholder="Search client" aria-label="Search client" maxLength={150} />
-            <input value={jobSearch} onChange={(event) => changeEntryFilter(setJobSearch, event.target.value)} placeholder="Job No. e.g. 900" aria-label="Filter by job number" maxLength={150} />
+            <label className="dispatch-date-filter">Invoice or item<input value={search} onChange={(event) => changeEntryFilter(setSearch, event.target.value)} placeholder="Invoice / DN / challan / item" aria-label="Search document or item" maxLength={150} /></label>
+            <label className="dispatch-date-filter">Client<input value={clientSearch} onChange={(event) => changeEntryFilter(setClientSearch, event.target.value)} placeholder="Search client" aria-label="Search client" maxLength={150} /></label>
+            <label className="dispatch-date-filter">Job number<input value={jobSearch} onChange={(event) => changeEntryFilter(setJobSearch, event.target.value)} placeholder="e.g. 900" aria-label="Filter by job number" maxLength={150} /></label>
             <label className="dispatch-date-filter">From date<input type="date" value={fromDate} onChange={event => changeEntryFilter(setFromDate, event.target.value)} /></label>
             <label className="dispatch-date-filter">To date<input type="date" value={toDate} onChange={event => changeEntryFilter(setToDate, event.target.value)} /></label>
-            <select value={dateSort} onChange={(event) => changeEntryFilter(setDateSort, event.target.value)} aria-label="Sort review queue by date"><option value="desc">Date, newest first</option><option value="asc">Date, oldest first</option></select>
-            <select value={groupBy} onChange={event => setGroupBy(event.target.value)} aria-label="Group entries"><option value="voucher">Group by invoice / DN</option><option value="job">Group by Job No. (this page)</option></select>
-            <select value={stateFilter} onChange={(event) => changeEntryFilter(setStateFilter, event.target.value)} aria-label="Filter by state">
+            <label className="dispatch-date-filter">Date order<select value={dateSort} onChange={(event) => changeEntryFilter(setDateSort, event.target.value)} aria-label="Sort review queue by date"><option value="desc">Date, newest first</option><option value="asc">Date, oldest first</option></select></label>
+            <label className="dispatch-date-filter">Group items<select value={groupBy} onChange={event => setGroupBy(event.target.value)} aria-label="Group entries"><option value="voucher">Group by invoice / DN</option><option value="job">Group by Job No. (this page)</option></select></label>
+            <label className="dispatch-date-filter">Entry status<select value={stateFilter} onChange={(event) => changeEntryFilter(setStateFilter, event.target.value)} aria-label="Filter by state">
               <option value="ALL">All statuses</option>
               <option value="PENDING">All pending work</option>
               <option value="COMPLETED">Completed / already in ERP</option>
@@ -438,25 +443,30 @@ export default function DispatchDashboard({ user, admin = false }) {
               <option value="SOURCE_CHANGED_AFTER_POST">Source changed after posting</option>
               <option value="POSTING">ERP write in progress</option>
               <option value="SOURCE_OPTIONAL">Optional / draft</option>
-            </select>
+            </select></label>
             <button type="button" onClick={clearEntryFilters}>Clear filters</button>
           </div>
           {entryError && <p role="alert" className="dispatch-inline-error">{entryError} <button type="button" onClick={() => loadStatus({ quiet: true })}>Retry</button></p>}
           {currentEntries && <div className="dispatch-register-summary" aria-label="Filtered entry totals">{Object.entries(currentEntries.states).map(([state, count]) => <span key={state}><b>{count}</b> {stateLabel(state)}</span>)}</div>}
           <div className="dispatch-register-pagination"><span>{currentEntries ? `${filteredRows.length} entries on this page. Groups can continue on another page.` : entryError ? 'Full register unavailable; showing recent snapshot only.' : 'Loading matching entries…'}</span><button type="button" disabled={!currentEntries || entryPage <= 1 || busyAction} onClick={() => { setEntryPage(entryPage - 1); setSelectedLineId(''); setFocusedRow(null); }}>Previous page</button><button type="button" disabled={!currentEntries || entryPage >= currentEntries.pages || busyAction} onClick={() => { setEntryPage(entryPage + 1); setSelectedLineId(''); setFocusedRow(null); }}>Next page</button></div>
           {filteredRows.length ? <div className="dispatch-review-layout">
-            <div className="dispatch-review-list">{entryGroups.map(group => <section key={group.key} className="dispatch-entry-group"><header><strong>{group.title}</strong><span>{group.rows.length} items · {group.rows.filter(needsDispatchReview).length} pending on this page</span></header>{group.rows.map((row) => <button type="button" key={row.id} disabled={busyAction} className={selectedRow?.id === row.id ? "active" : ""} onClick={() => openReview(row.id, { keepView: true })}>
+            <div className="dispatch-review-list" aria-label="Dispatch items"><div className="dispatch-item-list-heading"><strong>Choose an item</strong><span>Select a row to open its details.</span></div>{entryGroups.map(group => <section key={group.key} className="dispatch-entry-group"><header><strong>{group.title}</strong><span>{group.rows.length} items · {group.rows.filter(needsDispatchReview).length} pending on this page</span></header>{group.rows.map((row) => <button type="button" key={row.id} aria-pressed={selectedRow?.id === row.id} disabled={busyAction} className={selectedRow?.id === row.id ? "active" : ""} onClick={() => openReview(row.id, { keepView: true })}>
               <i className={stateTone(row.processingState)} aria-hidden="true">{["POSTED", "ALREADY_RECORDED"].includes(row.processingState) ? "✓" : ["ERROR", "VERIFICATION_REQUIRED"].includes(row.processingState) ? "!" : "?"}</i>
               <span><b>{row.itemName || row.description || "Unnamed line"}</b><small>{row.partyName || "Unknown party"} · {row.voucherNumber || "No voucher no."}</small><small>{row.voucherDate || 'Date missing'} · {dispatchJobs(row).length ? `Job ${dispatchJobs(row).join(', ')}` : 'Job No. missing'}</small><small className={`dispatch-row-state ${stateTone(row.processingState)}`}>{stateLabel(row.processingState)}</small><small className="dispatch-row-reason" title={dispatchPendingReason(row)}>{dispatchPendingReason(row)}</small></span>
               <em>{row.quantityText || [row.quantity, row.unit].filter(Boolean).join(" ") || "—"}</em>
             </button>)}</section>)}</div>
             {selectedRow ? <div className="dispatch-bill-review">
+            <header className="dispatch-selected-entry">
+              <div><p className="dispatch-eyebrow">SELECTED ITEM</p><h2>{selectedRow.description || selectedRow.itemName || 'Voucher item'}</h2><p>{selectedRow.partyName || 'Client not supplied'} · {selectedRow.voucherTypeName} {selectedRow.voucherNumber} · {selectedRow.voucherDate || 'Date not supplied'}</p></div>
+              <div className="dispatch-selected-facts"><strong>{selectedRow.quantityText || [selectedRow.quantity, selectedRow.unit].filter(value => value !== undefined && value !== null && value !== '').join(' ')}</strong><span className={`dispatch-status ${stateTone(selectedRow.processingState)}`}>{stateLabel(selectedRow.processingState)}</span><span className={`dispatch-mode-label ${selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? '' : 'live'}`}>{selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? 'Review only · ERP posting disabled' : 'Live · ERP posting enabled'}</span></div>
+            </header>
             <DispatchSource key={`${selectedRow.id}:${selectedRow.sourceAlterId}:${selectedRow.version}`} lineId={selectedRow.id} />
             <DispatchErpPreview row={selectedRow} />
             <div className="dispatch-line-detail dispatch-resolution-panel">
               <p className="dispatch-eyebrow">3 · MISSING / CONFLICTING DETAILS</p>
               <h3>{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'Complete — no manual entry needed' : selectedRow.processingState === 'READY_TO_POST' ? 'Matched — ready for posting' : 'Only resolve what is still needed'}</h3>
               <div className="dispatch-line-title"><span className={`dispatch-status ${stateTone(selectedRow?.processingState)}`}>{stateLabel(selectedRow?.processingState)}</span><button type="button" onClick={() => { setAuditSearch(selectedRow.voucherNumber || ""); setActiveView("activity"); }}>View entry log</button></div>
+              <p className="dispatch-resolution-help">{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'This item is already recorded. You can check its history above.' : selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? 'Check the issues below, fill the needed details, then Save & recheck. This review will not post an entry to ERP.' : 'Check the issues below and confirm the correct ERP order before using Write to ERP & next.'}</p>
               {selectedRow.automaticMatch && <p className="dispatch-auto-confirmed">Job {selectedRow.automaticMatch.jobCardNo} and ERP order matched automatically. No need to type them again.</p>}
               <details className="dispatch-review-source-summary"><summary>Source field summary</summary>
               <h3>{selectedRow?.itemName || selectedRow?.description || "Voucher line"}</h3>
@@ -473,7 +483,7 @@ export default function DispatchDashboard({ user, admin = false }) {
                 <div><dt>Rule</dt><dd>{selectedRow?.ruleResult || "Not evaluated"}</dd></div>
               </dl>
               </details>
-              {selectedRow?.flags?.some(flag => flag.severity !== 'visibility') ? <ul className="dispatch-flags">{selectedRow.flags.filter(flag => flag.severity !== 'visibility').map((flag, index) => <li key={`${flag.code}-${index}`}>{flag.reason}</li>)}</ul> : null}
+              {selectedRow?.flags?.some(flag => flag.severity !== 'visibility') ? <section className="dispatch-attention"><h4>What needs your attention</h4><ul className="dispatch-flags">{selectedRow.flags.filter(flag => flag.severity !== 'visibility').map((flag, index) => <li key={`${flag.code}-${index}`}>{flag.reason}</li>)}</ul></section> : null}
               {selectedRow?.flags?.some(flag => flag.severity === 'visibility') ? <details><summary>Matching notes</summary><ul>{selectedRow.flags.filter(flag => flag.severity === 'visibility').map((flag, index) => <li key={index}>{flag.reason}</li>)}</ul></details> : null}
               {selectedRow?.lastTechnicalError ? <p className="dispatch-inline-error">{selectedRow.lastTechnicalError}</p> : null}
               {["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"].includes(selectedRow?.processingState) ? <div className="dispatch-fix-form">
@@ -489,8 +499,8 @@ export default function DispatchDashboard({ user, admin = false }) {
                 {selectedRow?.flags?.some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code)) ? <label className="dispatch-quantity-confirm"><input type="checkbox" checked={fix.confirmQuantityException} onChange={(event) => setFix((current) => ({ ...current, confirmQuantityException: event.target.checked }))} /><span>I confirm this quantity exceeds the ERP order or pending balance. Explain the decision in the review note before upload.</span></label> : null}
                 <label>Review note (optional unless confirming excess quantity)<input value={fix.note} onChange={(event) => setFix((current) => ({ ...current, note: event.target.value }))} placeholder="Why this override is correct" /></label>
                 <div className="dispatch-actions"><button type="button" onClick={() => lineAction("override")} disabled={busyAction}>{selectedRow?.reportOnly || selectedRow?.syncMode !== "LIVE" || !data.configured.writesEnabled ? "Save & recheck" : "Write to ERP & next"}</button><button type="button" onClick={() => lineAction("evaluate")} disabled={busyAction}>Recheck rules</button><button type="button" onClick={skipNext} disabled={busyAction || filteredRows.length < 2}>Skip for now</button></div>
-                <label>Reject reason<input value={fix.reason} onChange={(event) => setFix((current) => ({ ...current, reason: event.target.value }))} placeholder="Wrong source document or other reason" /></label>
-                <div className="dispatch-actions"><button type="button" onClick={() => lineAction("reject")} disabled={busyAction || !fix.reason.trim()}>Reject source line</button></div>
+                <details className="dispatch-reject-details"><summary>Wrong source item? Reject it</summary><p>Use this only when the source item should not be processed. Enter a reason for the entry log.</p><label>Reject reason<input value={fix.reason} onChange={(event) => setFix((current) => ({ ...current, reason: event.target.value }))} placeholder="Wrong source document or other reason" /></label>
+                <div className="dispatch-actions"><button type="button" onClick={() => lineAction("reject")} disabled={busyAction || !fix.reason.trim()}>Reject source line</button></div></details>
               </div> : null}
               {["VERIFICATION_REQUIRED", "POSTING"].includes(selectedRow?.processingState) ? <div className="dispatch-actions"><button type="button" onClick={() => lineAction("verify")} disabled={busyAction}>Verify ERP outcome</button></div> : null}
               {selectedRow?.reportOnly ? <div className="dispatch-contract-note"><b>Report-only source</b><span>This row can be reviewed, but ERP posting is disabled for this sync.</span></div> : null}

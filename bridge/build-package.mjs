@@ -16,6 +16,7 @@ const bridgeFiles = [
   "start-bridge.cmd",
   "STANDALONE-SETUP.txt",
   "tally.mjs",
+  "xml-export.mjs",
   "uninstall-autostart.cmd",
 ];
 

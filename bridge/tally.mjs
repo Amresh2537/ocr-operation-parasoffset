@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
+import { withXmlExport } from "./xml-export.mjs";
 
-const BRIDGE_VERSION = "1.0.2";
+const BRIDGE_VERSION = "1.0.4";
 
 function escapeXml(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
@@ -61,21 +62,28 @@ function stableLineIdentity(block, itemName, occurrence) {
   return `derived:${createHash("sha256").update(`${itemName.trim().toLowerCase()}|${occurrence}`).digest("hex").slice(0, 24)}`;
 }
 
-async function postTally(tallyUrl, xml, configuredTimeoutSeconds) {
+async function postTally(tallyUrl, xml, configuredTimeoutSeconds, consumeExport) {
   const requestedTimeout = Number(configuredTimeoutSeconds);
   const timeoutSeconds = Number.isFinite(requestedTimeout) && requestedTimeout >= 25
     ? Math.min(3600, requestedTimeout)
     : 300;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
+  let exportDownloaded = false;
   try {
     const response = await fetch(tallyUrl, { method: "POST", headers: { "Content-Type": "text/xml; charset=utf-8" }, body: xml, signal: controller.signal });
-    const body = await response.text();
     if (!response.ok) throw new Error(`Tally returned HTTP ${response.status}.`);
+    if (consumeExport) return await withXmlExport(response, controller.signal, async (records) => {
+      clearTimeout(timeout); // The download finished; uploads have their own timeout.
+      exportDownloaded = true;
+      return consumeExport(records);
+    });
+    const body = await response.text();
     const error = tagValue(body, "LINEERROR");
     if (error) throw new Error(`Tally: ${error}`);
     return body;
   } catch (error) {
+    if (exportDownloaded) throw error; // Preserve hosted upload errors as upload errors.
     if (error.name === "AbortError") throw new Error(`Tally did not respond within ${timeoutSeconds} seconds. Check that company login is complete and no Tally dialog is blocking requests.`);
     if (/fetch failed/i.test(error.message)) throw new Error(`Cannot reach Tally at ${tallyUrl}. Start Tally Prime and enable its HTTP server.`);
     throw error;
@@ -97,26 +105,35 @@ export async function testTally(config) {
   return { ok: true, companies };
 }
 
-export async function readChangedVouchers(config) {
+export async function readChangedVouchers(config, { onBatch } = {}) {
   if (!config.companyName.trim()) throw new Error("Choose the exact Tally company name first.");
   const companyResult = await testTally(config);
   const company = companyResult.companies.find((item) => item.name.trim().toLowerCase() === config.companyName.trim().toLowerCase());
   if (!company) throw new Error(`Company “${config.companyName}” is not open or was not returned by Tally.`);
   if (!company.guid && config.reportOnly === false) throw new Error("Tally did not expose a stable company GUID. Live dispatch sync is blocked until the XML/TDL feed supplies it.");
-  const xml = await postTally(config.tallyUrl, collectionRequest(config.companyName, config.watermark), config.tallyTimeoutSeconds);
   const acceptedTypes = new Set(config.voucherTypes.map((item) => item.trim().toLowerCase()).filter(Boolean));
-  const allVouchers = blocks(xml, "VOUCHER");
   let maxAlterId = Number(config.watermark) || 0;
-  const documents = [];
-  for (const voucher of allVouchers) {
+  let documents = [];
+  let lineCount = 0;
+  let documentCount = 0;
+  const diagnostics = { vouchersRead: 0, matchingType: 0, missingRequiredFields: 0, voucherTypes: [] };
+  const observedTypes = new Set();
+  await postTally(config.tallyUrl, collectionRequest(config.companyName, config.watermark), config.tallyTimeoutSeconds, async (records) => {
+  for await (const voucher of records) {
+    diagnostics.vouchersRead += 1;
     const alterId = Number(tagValue(voucher, "ALTERID")) || 0;
     maxAlterId = Math.max(maxAlterId, alterId);
     const voucherTypeName = tagValue(voucher, "VOUCHERTYPENAME");
+    if (observedTypes.size < 50) observedTypes.add(voucherTypeName || "(missing type name)");
     if (!acceptedTypes.has(voucherTypeName.toLowerCase())) continue;
+    diagnostics.matchingType += 1;
     const voucherGuid = tagValue(voucher, "GUID") || attribute(voucher, "REMOTEID");
     const voucherNumber = tagValue(voucher, "VOUCHERNUMBER");
     const date = tallyDate(tagValue(voucher, "DATE"));
-    if (!voucherGuid || !voucherNumber || !date) continue;
+    if (!voucherGuid || !voucherNumber || !date) {
+      diagnostics.missingRequiredFields += 1;
+      continue;
+    }
     const rawLines = [...blocks(voucher, "ALLINVENTORYENTRIES.LIST"), ...blocks(voucher, "INVENTORYENTRIES.LIST")];
     // Inventory-level fields must not become voucher-level evidence for siblings.
     const header = voucher.replace(/<(ALLINVENTORYENTRIES|INVENTORYENTRIES)\.LIST(?:\s[^>]*)?>[\s\S]*?<\/\1\.LIST>/gi, '');
@@ -161,6 +178,12 @@ export async function readChangedVouchers(config) {
       repeatedItems.set(key, occurrence);
       line.lineIdentity = `qualified:${createHash('sha256').update(`${key}|${occurrence}`).digest('hex').slice(0, 32)}`;
     }
+    if (onBatch && documents.length && (documents.length >= 20 || lineCount + lines.length > 100)) {
+      await onBatch({ bridgeId: config.bridgeId, bridgeVersion: BRIDGE_VERSION, company: config.companyName,
+        companyIdentity: company.guid || `unverified:${company.name}`, documents });
+      documents = [];
+      lineCount = 0;
+    }
     documents.push({
       voucherGuid, masterId: tagValue(voucher, "MASTERID"), alterId, voucherTypeName, voucherNumber, date,
       partyName: tagValue(voucher, "PARTYLEDGERNAME"), reference: tagValue(voucher, "REFERENCE"),
@@ -168,12 +191,23 @@ export async function readChangedVouchers(config) {
       isCancelled: /^yes$/i.test(tagValue(voucher, "ISCANCELLED")), isOptional: /^yes$/i.test(tagValue(voucher, "ISOPTIONAL")),
       sourceVersion: String(alterId), source: { narration: tagValue(voucher, "NARRATION") }, lines,
     });
+    lineCount += lines.length;
+    documentCount += 1;
   }
+  });
+  diagnostics.voucherTypes = [...observedTypes];
   return {
     syncId: randomUUID(), bridgeId: config.bridgeId, bridgeVersion: BRIDGE_VERSION, company: config.companyName,
     companyIdentity: company.guid || `unverified:${company.name}`, previousAlterId: Number(config.watermark) || 0,
-    maxAlterId, reportOnly: config.reportOnly !== false, documents,
+    maxAlterId, reportOnly: config.reportOnly !== false, documents, documentCount, diagnostics,
   };
+}
+
+export function emptyReconciliationMessage(batch, config) {
+  const details = batch.diagnostics;
+  if (!details.vouchersRead) return "Full reconciliation found no vouchers in Tally's export. Check the loaded company and its voucher history. The live watermark was not changed.";
+  if (!details.matchingType) return `Tally returned ${details.vouchersRead} vouchers, but none matched the configured voucher types (${config.voucherTypes.join(", ")}). Types returned by Tally: ${details.voucherTypes.join(", ")}. Enter the exact dispatch/sales voucher type names, save settings and retry full reconciliation. The live watermark was not changed.`;
+  return `Tally returned ${details.vouchersRead} vouchers; ${details.matchingType} matched the configured types, but ${details.missingRequiredFields} were missing a GUID, voucher number or valid date. No source documents were uploaded. The live watermark was not changed.`;
 }
 
 export async function sendBatch(config, batch) {

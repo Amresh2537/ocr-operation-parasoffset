@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { configPath, loadConfig, rotateToken, saveConfig } from "./config.mjs";
-import { readChangedVouchers, sendBatch, testTally } from "./tally.mjs";
+import { emptyReconciliationMessage, readChangedVouchers, sendBatch, testTally } from "./tally.mjs";
 import { voucherBatches } from "./batches.mjs";
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
@@ -16,7 +16,7 @@ let commandPolling = false;
 
 function syncInterval(config) {
   const minutes = Number(config.syncIntervalMinutes);
-  return Math.min(1440, Math.max(5, Number.isFinite(minutes) ? minutes : 15));
+  return Math.min(1440, Math.max(5, Number.isFinite(minutes) ? minutes : 10));
 }
 
 function localDateKey(date) {
@@ -57,22 +57,28 @@ async function performSync(trigger = "manual", mode = "LIVE") {
     if (!reconciliation && config.reportOnly === false && !config.cutoverAt) {
       throw new Error("Set the live cutover watermark after a full report-only reconciliation before enabling ERP writes.");
     }
-    const batch = await readChangedVouchers(reconciliation ? { ...config, watermark: 0, reportOnly: true } : config);
-    const documents = [...batch.documents].sort((left, right) => left.alterId - right.alterId);
     let watermark = reconciliation ? 0 : Number(config.watermark) || 0;
     let result = null;
     let uploaded = 0;
-    const chunks = voucherBatches(documents);
+    // Export order is not guaranteed. Intermediate uploads must not move either
+    // watermark past vouchers that have not been read/acknowledged yet.
+    const upload = async (page, maxAlterId = watermark) => {
+      result = await sendBatch(config, { ...page, syncId: randomUUID(), syncMode: mode, reportOnly: reconciliation || config.reportOnly !== false, previousAlterId: watermark, maxAlterId });
+      uploaded += page.documents.length;
+      console.log(`[sync] ${uploaded} source vouchers acknowledged; ${maxAlterId === watermark ? "export checkpoint pending" : "export complete"}.`);
+    };
+    console.log(`[sync] Reading ${mode} Tally export to temporary disk storage...`);
+    const batch = await readChangedVouchers(reconciliation ? { ...config, watermark: 0, reportOnly: true } : config, { onBatch: upload });
+    console.log(`[sync] Read ${batch.diagnostics.vouchersRead} Tally vouchers; ${batch.diagnostics.matchingType} matched configured types; ${batch.documentCount} source documents. Types: ${batch.diagnostics.voucherTypes.join(", ") || "none"}.`);
+    if (reconciliation && !batch.documentCount) throw new Error(emptyReconciliationMessage(batch, config));
+    const chunks = voucherBatches(batch.documents);
     for (let index = 0; index < chunks.length; index += 1) {
       const chunk = chunks[index];
       const last = index === chunks.length - 1;
-      const nextMax = last ? batch.maxAlterId : chunk.at(-1).alterId;
-      result = await sendBatch(config, { ...batch, syncId: randomUUID(), syncMode: mode, reportOnly: reconciliation || config.reportOnly !== false, previousAlterId: watermark, maxAlterId: nextMax, documents: chunk });
-      watermark = nextMax;
-      uploaded += chunk.length;
-      console.log(`[sync] Uploaded batch ${index + 1}/${chunks.length}; ${uploaded}/${documents.length} source vouchers acknowledged.`);
-      if (!reconciliation) await saveConfig({ ...config, watermark, companyIdentity: batch.companyIdentity });
+      await upload({ ...batch, documents: chunk }, last ? batch.maxAlterId : watermark);
     }
+    watermark = batch.maxAlterId;
+    if (!reconciliation) await saveConfig({ ...config, watermark, companyIdentity: batch.companyIdentity });
     let maintenance = null;
     try {
       const passes = [];
@@ -96,11 +102,11 @@ async function performSync(trigger = "manual", mode = "LIVE") {
       lastSuccessfulSyncAt: reconciliation || maintenance?.warning ? config.lastSuccessfulSyncAt : new Date().toISOString(),
       lastSyncError: maintenance?.warning || "",
       consecutiveFailures: maintenance?.warning ? Number(config.consecutiveFailures || 0) + 1 : 0,
-      lastSyncResult: { ...result, trigger, uploaded, maintenance },
+      lastSyncResult: { ...result, trigger, uploaded, diagnostics: batch.diagnostics, maintenance },
     };
     await saveConfig(next);
     await sendHeartbeat(next, maintenance?.warning ? "FAILED" : "HEALTHY", attemptedAt, maintenance?.warning || "");
-    return { message: maintenance?.warning ? "Source batch uploaded, but processing maintenance failed. Check sync health before continuing." : reconciliation ? "Full report-only reconciliation completed." : "Sync completed successfully.", sourceDocuments: batch.documents.length, watermark: next.watermark, result, maintenance };
+    return { message: maintenance?.warning ? "Source batch uploaded, but processing maintenance failed. Check sync health before continuing." : reconciliation ? "Full report-only reconciliation completed." : "Sync completed successfully.", sourceDocuments: batch.documentCount, watermark: next.watermark, result, maintenance };
   } catch (error) {
     const config = await loadConfig();
     const failed = { ...config, lastSyncAttemptAt: attemptedAt, lastSyncError: String(error.message || error).slice(0, 1000), consecutiveFailures: Number(config.consecutiveFailures || 0) + 1 };
@@ -215,7 +221,7 @@ async function handle(request, response) {
       voucherTypes: String(input.voucherTypes || "").split(",").map((item) => item.trim()).filter(Boolean).slice(0, 20),
       reportOnly: input.reportOnly !== false,
       autoSync: input.autoSync !== false,
-      syncIntervalMinutes: Math.min(1440, Math.max(5, Number(input.syncIntervalMinutes) || 15)),
+      syncIntervalMinutes: Math.min(1440, Math.max(5, Number(input.syncIntervalMinutes) || 10)),
     };
     if (!/^https?:\/\//i.test(next.appUrl) || !/^https?:\/\//i.test(next.tallyUrl)) return json(response, 400, { error: "Enter valid hosted-app and Tally HTTP URLs." });
     if (!next.voucherTypes.length) return json(response, 400, { error: "Enter at least one finalized Tally voucher type." });
@@ -256,7 +262,7 @@ async function handle(request, response) {
     const config = await loadConfig();
     if (!config.reportOnly || !config.lastReconciliationAt || Date.now() - new Date(config.lastReconciliationAt).getTime() > 24 * 60 * 60_000) return json(response, 409, { error: "Complete a report-only full reconciliation within the last 24 hours before setting the live cutover watermark." });
     if (syncRunning) return json(response, 409, { error: "Wait for the current sync to finish." });
-    const snapshot = await readChangedVouchers({ ...config, watermark: 0, reportOnly: true });
+    const snapshot = await readChangedVouchers({ ...config, watermark: 0, reportOnly: true }, { onBatch: async () => {} });
     if (config.companyIdentity && config.companyIdentity !== snapshot.companyIdentity) return json(response, 409, { error: "Tally company identity changed since the reconciliation. Run the report-only reconciliation again." });
     const next = { ...config, watermark: snapshot.maxAlterId, companyIdentity: snapshot.companyIdentity, cutoverAt: new Date().toISOString() };
     await saveConfig(next);

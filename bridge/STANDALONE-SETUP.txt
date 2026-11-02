@@ -14,6 +14,14 @@ REQUIREMENTS
 
 FIRST SETUP
 -----------
+New installations prefill the hosted Paras URL, local Tally port 9000, the
+PARAS OFFSET (P) LTD (KUNDLI UNIT) company, and Delivery Note, Sales voucher
+types. All fields remain editable. Report-only starts enabled; automatic sync
+starts disabled with a 10-minute interval. Tick Automatic sync to enable it.
+Existing saved settings take precedence over defaults. Updating program files
+does not change the saved bridge token or ID. A fresh installation creates a
+new token; keep bridge-data when updating to retain the existing token.
+
 1. Copy this complete paras-tally-bridge folder to a permanent location, for
    example C:\Paras-Tally-Bridge. Do not move it after installing auto-start.
 2. Double-click start-bridge.cmd.
@@ -23,7 +31,7 @@ FIRST SETUP
    - Tally URL: http://127.0.0.1:9000
    - Exact company name from Tally
    - Final voucher types, normally Delivery Note, Sales
-   - Automatic sync enabled, normally every 15 minutes
+   - Automatic sync: tick to enable; prefilled interval is 10 minutes
    - Report-only enabled during initial verification
 5. Select Save settings and Test Tally.
 6. Select Copy token. Add that exact tly_... value to the hosted application as
@@ -82,3 +90,25 @@ Not Applicable tracking/order values are no longer used as line IDs. Shared
 order/tracking IDs are qualified by item and occurrence so separate inventory
 lines stay separate. Update the bridge before retrying any upload rejected for
 duplicate line IDs. Existing source displays support previously stored repeats.
+
+LARGE HISTORY EXPORT UPDATE (1.0.3)
+---------------------------------
+Full exports download to a temporary disk file, then parse one voucher at a
+time and upload small batches. The file is removed after success or failure.
+This avoids loading the entire company XML and parsed history into Node memory.
+Keep enough free disk space for the XML export in the Windows temporary folder.
+Watermarks advance only after the full export and all uploads are acknowledged;
+an interrupted run can safely retry. A single voucher over 16 million XML
+characters fails with a clear error instead of exhausting memory.
+Replace all program files, including xml-export.mjs, while preserving bridge-data.
+
+ZERO-RESULT DIAGNOSTICS (1.0.4)
+------------------------------
+The terminal reports how many vouchers Tally returned, how many matched the
+configured types, and the type names seen (up to 50). A full reconciliation
+with zero accepted documents shows an error explaining an empty export, a
+voucher-type mismatch, or missing required fields. It does not mark full
+reconciliation successful, advance the live watermark, or authorize cutover.
+Voucher type names must match Tally exactly (case-insensitive). For example,
+Sales does not include a custom type named GST SALE; configure its exact name
+only if it is a finalized dispatch/sales type intended for this integration.
