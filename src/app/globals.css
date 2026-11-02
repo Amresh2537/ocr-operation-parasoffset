@@ -1649,6 +1649,9 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .dispatch-bill-review { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr); min-width:0; align-items:start; }
 .dispatch-automatic-status,.dispatch-review-busy { margin:0; padding:12px 16px; font-size:14px; line-height:1.6; color:#28556a; background:#eff7fb; border-bottom:1px solid #d6e6ee; }
 .dispatch-review-busy { display:flex; align-items:center; gap:10px; font-weight:650; }
+.dispatch-automatic-status,.dispatch-review-busy { min-height:70px; display:flex; align-items:center; }
+.dispatch-review-busy.idle { color:#425d6e; background:#f7fafc; font-weight:500; }
+.dispatch-review-busy.idle .dispatch-loading-dot { visibility:hidden; animation:none; }
 .dispatch-loading-dot { flex:0 0 16px; height:16px; border:2px solid #b9d3df; border-top-color:#28728a; border-radius:50%; animation:dispatch-spin .8s linear infinite; }
 @keyframes dispatch-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .dispatch-loading-dot { animation:none; } }

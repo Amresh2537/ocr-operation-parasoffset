@@ -8,11 +8,13 @@ const { transform, loadBindings } = require("next/dist/build/swc");
 await loadBindings();
 let active;
 globalThis.__dispatchHooks = {
-  useState: initial => active.useState(initial), useEffect: () => {}, useCallback: fn => fn, useMemo: fn => fn(),
+  useState: initial => active.useState(initial), useEffect: (effect, deps) => active.useEffect?.(effect, deps), useCallback: fn => fn, useMemo: fn => fn(),
 };
 let source = (await readFile(new URL("../src/components/DispatchDashboard.js", import.meta.url), "utf8"))
   .replace(/['"]@\/lib\/client-request.mjs['"]/g, JSON.stringify(new URL('../src/lib/client-request.mjs', import.meta.url).href))
   .replace('import { useCallback, useEffect, useMemo, useState } from "react";', 'const { useCallback, useEffect, useMemo, useState } = globalThis.__dispatchHooks;')
+  .replace('const [entryResult, setEntryResult] = useState(null);', 'const [entryResult, setEntryResult] = useState(globalThis.__dispatchHooks.initialEntryResult || null);')
+  .replace('const [loading, setLoading] = useState(true);', 'const [loading, setLoading] = useState(!globalThis.__dispatchHooks.initialEntryResult);')
   .replace('import { useRouter } from "next/navigation";', 'const useRouter = () => ({});')
   .replace(/import (\w+) from ["'](?:@\/components\/[^"']+|next\/image)["'];/g, (_, name) => `const ${name} = '${name}';`)
   .replace('"@/lib/dispatch-pipeline.mjs"', JSON.stringify(new URL("../src/lib/dispatch-pipeline.mjs", import.meta.url).href))
@@ -26,11 +28,12 @@ after(() => { globalThis.fetch = originalFetch; delete globalThis.__dispatchHook
 const text = node => node == null ? "" : Array.isArray(node) ? node.map(text).join("") : typeof node !== "object" ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 const row = id => ({ id, voucherNumber: `INV/${id}`, itemName: `Item ${id}`, processingState: "READY_TO_POST", version: 2, sourceAlterId: 1, challanNo: "77", jobReference: "100", serialReference: "", linkedDnNos: "", syncMode: "LIVE", quantity: 20 });
-function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false } = {}) {
+function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null } = {}) {
   let index = 0;
-  const state = [], requests = [];
+  const state = [], requests = [], effects = [];
+  globalThis.__dispatchHooks.initialEntryResult = registerRows ? { query: 'view=entries&search=&client=&job=&from=&to=&state=ALL&direction=desc&page=1', revision: {}, rows: registerRows, total: 450, page: 1, pages: 18, states: { REVIEW_REQUIRED: 450 } } : null;
   let data = { configured: { writesEnabled: true }, stats: { states: {} }, connections: [], runs: [], commands: [], auditRows: [], reviewRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })), entryRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })) };
-  const context = { useState(initial) {
+  const context = { useEffect(effect, deps) { effects.push({ effect, deps }); }, useState(initial) {
     const key = index++;
     if (!(key in state)) state[key] = initial?.reviewRows ? data : typeof initial === "function" ? initial() : initial;
     return [state[key], value => { state[key] = typeof value === "function" ? value(state[key]) : value; }];
@@ -38,24 +41,56 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
   globalThis.fetch = async (url, options = {}) => {
     const body = options.body ? JSON.parse(options.body) : null;
     requests.push({ url, body });
+    if (String(url).startsWith('/api/dispatch/review')) return Response.json({ results: Array.from({ length: 5 }, (_, i) => ({ id: `other-${i}` })) });
     if (body?.action === "post") data = { ...data, reviewRows: [{ ...data.reviewRows[0], processingState: outcome }, data.reviewRows[1]] };
     if (!body && /^\/api\/dispatch\/lines\//.test(url) && detail) return Response.json(detail);
     return Response.json(body ? { state: body.action === "post" ? outcome : "READY_TO_POST", version: 3 } : data);
   };
-  const render = () => { active = context; index = 0; return Dashboard({ user: {}, admin }); };
+  const render = () => { active = context; index = 0; effects.length = 0; return Dashboard({ user: {}, admin }); };
   const button = name => nodes(render()).find(node => node.type === "button" && text(node) === name);
   const open = async () => {
     const pipeline = nodes(render()).find(node => node.type === "DispatchPipeline");
     await pipeline.props.onReview("a");
   };
-  const openFromEntries = async () => {
+  const openFromEntries = async (id = 'a') => {
     const entries = nodes(render()).find(node => node.type === 'button' && text(node).trim() === 'Entries');
     assert.ok(entries); entries.props.onClick();
-    const line = nodes(render()).find(node => node.type === 'button' && text(node).includes('Item a'));
+    const line = nodes(render()).find(node => node.type === 'button' && text(node).includes(`Item ${id}`));
     assert.ok(line); await line.props.onClick();
   };
-  return { render, button, open, openFromEntries, requests };
+  return { render, button, open, openFromEntries, requests, backgroundEffect: () => { render(); return effects.find(item => item.deps.length === 4).effect; } };
 }
+
+test('a status refresh keeps the loaded paginated register visible instead of falling back to recent rows', async () => {
+  const app = harness({ registerRows: [row('older-invoice')] });
+  await app.openFromEntries('older-invoice');
+  assert.match(text(app.render()), /450 matching entries/);
+  assert.match(text(app.render()), /Page 1 of 18/);
+  assert.ok(!nodes(app.render()).some(node => node.type === 'button' && text(node).includes('Item b')));
+  await app.button('Refresh data').props.onClick();
+  assert.match(text(app.render()), /450 matching entries/);
+  assert.equal(nodes(app.render()).find(node => node.type === 'DispatchSource').props.lineId, 'older-invoice');
+});
+
+test('background review checks other entries without reloading the open editor or resetting typed corrections', async t => {
+  const app = harness({ rowChanges: { challanNo: '', reportOnly: true }, detail: { ...row('a'), challanNo: '', reportOnly: true } });
+  await app.open();
+  const input = nodes(app.render()).find(node => node.type === 'input' && node.props.placeholder === 'Enter missing challan');
+  input.props.onChange({ target: { value: 'typed-challan-77' } });
+  const before = nodes(app.render()).find(node => node.type === 'DispatchSource');
+  app.requests.length = 0;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const cleanup = app.backgroundEffect()();
+  try {
+    t.mock.timers.tick(1000);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(app.requests.some(request => request.url.includes('/api/dispatch/review?exclude=a')));
+    assert.ok(!app.requests.some(request => request.url === '/api/dispatch/bridge/status'));
+    const tree = nodes(app.render());
+    assert.equal(tree.find(node => node.type === 'input' && node.props.placeholder === 'Enter missing challan').props.value, 'typed-challan-77');
+    assert.equal(tree.find(node => node.type === 'DispatchSource').key, before.key);
+  } finally { cleanup(); }
+});
 
 test("write and next advances only after the server confirms a completed ERP outcome", async () => {
   const app = harness(); await app.open();

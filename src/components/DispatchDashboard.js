@@ -117,7 +117,9 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [showAllCorrections, setShowAllCorrections] = useState(false);
   const [busyMessage, setBusyMessage] = useState("");
   const entryQuery = new URLSearchParams({ view: activeView === 'review' ? 'review' : 'entries', search, client: clientSearch, job: jobSearch, from: fromDate, to: toDate, state: stateFilter, direction: dateSort, page: String(entryPage) }).toString();
-  const currentEntries = entryResult?.query === entryQuery && entryResult?.revision === data ? entryResult : null;
+  // A status refresh must not replace a loaded register with the short recent
+  // snapshot while the same query is being fetched again.
+  const currentEntries = entryResult?.query === entryQuery ? entryResult : null;
   const changeEntryFilter = (setter, value) => { setter(value); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
   const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
 
@@ -134,7 +136,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   }, [activeView, entryQuery, data]);
 
   const loadStatus = useCallback(async ({ quiet = false } = {}) => {
-    if (!quiet) { setLoading(true); setSelectedLineId(""); }
+    if (!quiet) setLoading(true);
     setError("");
     try {
       const body = await requestJson('/api/dispatch/bridge/status');
@@ -154,14 +156,16 @@ export default function DispatchDashboard({ user, admin = false }) {
     const controller = new AbortController();
     let timer;
     async function checkQueue() {
-      setAutoReview('Automatically checking queued entries against ERP…');
+      setAutoReview(current => current || 'Checking pending entries in the background.');
       try {
         const query = selectedLineId ? `?exclude=${encodeURIComponent(selectedLineId)}` : '';
         const result = await requestJson(`/api/dispatch/review${query}`, { method: 'POST', signal: controller.signal });
         if (controller.signal.aborted) return;
-        if (result.results.length) await loadStatus({ quiet: true });
+        // Keep the current list, source panel and typed corrections steady
+        // while a reviewer is working. Other rows are still checked by ERP.
+        if (result.results.length && !selectedLineId) await loadStatus({ quiet: true });
         if (controller.signal.aborted) return;
-        setAutoReview(result.results.length ? `Automatic check completed for ${result.results.length} entries. Reliable matches are resolved; remaining issues are shown below.` : 'Automatic checking is up to date. New entries will be checked in the background.');
+        setAutoReview(result.results.length ? 'Background ERP checks are running. You can continue reviewing this entry.' : 'Background checks are up to date. New entries will be checked automatically.');
         timer = setTimeout(checkQueue, result.results.length === 5 ? 2000 : 30000);
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -408,8 +412,7 @@ export default function DispatchDashboard({ user, admin = false }) {
         {activeView === "runs" && <section className="dispatch-card"><div className="dispatch-card-head"><div><p>PIPELINE ACTIVITY</p><h2>Run history</h2></div><button onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>Run now</button></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Started</th><th>Mode</th><th>Documents received</th><th>Lines received</th><th>Result</th></tr></thead><tbody>{data.runs.length ? data.runs.map(run => <tr key={run.id}><td>{dateTime(run.startedAt)}</td><td>{run.syncMode || "Bridge sync"}{run.reportOnly && <small>Report only</small>}</td><td>{run.documentsRecorded ?? "-"}</td><td>{run.linesRecorded ?? "-"}</td><td><span className={`dispatch-status ${stateTone(run.status)}`}>{stateLabel(run.status)}</span>{run.error && <small>{run.error}</small>}</td></tr>) : <tr><td colSpan="5">No runs received yet.</td></tr>}</tbody></table></div></section>}
         {["entries", "review"].includes(activeView) && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Use the filters below to find pending work or a specific job.</span></div>}
         {["entries", "review"].includes(activeView) ? <section className="dispatch-card dispatch-wide-card dispatch-entry-workspace">
-          {autoReview && <p role="status" className="dispatch-automatic-status">{autoReview}</p>}
-          {busyAction && <p role="status" aria-live="polite" className="dispatch-review-busy"><span className="dispatch-loading-dot" aria-hidden="true" />{busyMessage || 'Processing entry…'}</p>}
+          <p role="status" aria-live="polite" className={`dispatch-review-busy${busyAction ? '' : ' idle'}`}><span className="dispatch-loading-dot" aria-hidden="true" />{busyAction ? busyMessage || 'Processing entry…' : autoReview || 'Checking pending entries in the background.'}</p>
           <div className="dispatch-card-head"><div><p>DISPATCH ENTRIES</p><h2>{activeView === "review" ? "Pending dispatch work" : "Dispatch register"}</h2></div><span>{currentEntries ? `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : 'Loading full register — recent snapshot shown'}</span></div>
           <p className="dispatch-register-help">{activeView === 'review' ? 'These items need a check before they can be completed. Select an item to see what is missing and how to fix it.' : 'Find all received dispatch items here, including items waiting for review and entries already recorded in ERP.'}</p>
           <ol className="dispatch-work-guide" aria-label="How to review a dispatch entry">
@@ -460,7 +463,7 @@ export default function DispatchDashboard({ user, admin = false }) {
               <div><p className="dispatch-eyebrow">SELECTED ITEM</p><h2>{selectedRow.description || selectedRow.itemName || 'Voucher item'}</h2><p>{selectedRow.partyName || 'Client not supplied'} · {selectedRow.voucherTypeName} {selectedRow.voucherNumber} · {selectedRow.voucherDate || 'Date not supplied'}</p></div>
               <div className="dispatch-selected-facts"><strong>{selectedRow.quantityText || [selectedRow.quantity, selectedRow.unit].filter(value => value !== undefined && value !== null && value !== '').join(' ')}</strong><span className={`dispatch-status ${stateTone(selectedRow.processingState)}`}>{stateLabel(selectedRow.processingState)}</span><span className={`dispatch-mode-label ${selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? '' : 'live'}`}>{selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? 'Review only · ERP posting disabled' : 'Live · ERP posting enabled'}</span></div>
             </header>
-            <DispatchSource key={`${selectedRow.id}:${selectedRow.sourceAlterId}:${selectedRow.version}`} lineId={selectedRow.id} />
+            <DispatchSource key={`${selectedRow.id}:${selectedRow.sourceAlterId}:${displayedChallan(selectedRow)}`} lineId={selectedRow.id} />
             <DispatchErpPreview row={selectedRow} />
             <div className="dispatch-line-detail dispatch-resolution-panel">
               <p className="dispatch-eyebrow">3 · MISSING / CONFLICTING DETAILS</p>
