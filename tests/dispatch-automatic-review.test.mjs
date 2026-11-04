@@ -83,6 +83,18 @@ test('application evaluation persists automatic ERP resolution without modifying
   assert.equal(writes, 0);
 });
 
+test('rechecking stored invoice text recovers printed references for matching and review display', async () => {
+  const row = { ...source, _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'v2', processingState: 'REVIEW_REQUIRED', version: 1,
+    jobReference: '', serialReference: '-', description: 'Royal Gift Carton S.NO:- 101, JOB:- 900' };
+  const db = memorySaveDb({ dispatch_lines: [row] });
+  const result = await evaluateDispatchLine(db, row._id, { autoPost: false });
+  assert.equal(result.processingState, 'READY_TO_POST');
+  assert.equal(result.jobReference, '900');
+  assert.equal(result.serialReference, '101');
+  assert.equal(result.proposedPayloads[0].jobCardNo, 900);
+  assert.equal(writes, 0);
+});
+
 let allowed = true, db, processingOptions, processedIds, dbReads = 0;
 const routeServices = {
   canAccessDispatch: async () => allowed,

@@ -30,12 +30,21 @@ export async function GET(request, { params }) {
       if (!pdf) throw fail("No PDF attached for this voucher version.", 404);
       return new Response(Readable.toWeb(bucket.openDownloadStream(pdf._id)), { headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline; filename=\"bill.pdf\"", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
     }
+    if (new URL(request.url).searchParams.get('format') === 'tally') {
+      if (document.alterId !== line.sourceAlterId) throw fail('This entry refers to an older Tally version. Reconcile before downloading its source.', 409);
+      return Response.json({ voucherNumber: document.voucherNumber, voucherTypeName: document.voucherTypeName,
+        voucherDate: document.voucherDate, partyName: document.partyName, reference: document.reference,
+        challanNo: document.challanNo, linkedDnNos: document.linkedDnNos, alterId: document.alterId,
+        source: document.source || {}, lines: document.lines || [],
+      }, { headers: { 'Content-Disposition': 'attachment; filename="tally-invoice.json"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+    }
     return Response.json({
       voucherNumber: document.voucherNumber, voucherTypeName: document.voucherTypeName,
       partyName: document.partyName, voucherDate: document.voucherDate,
       reference: document.reference, challanNo: document.challanNo,
       erpChallanNo: document.alterId === line.sourceAlterId && line.processingState === 'ALREADY_RECORDED' ? line.existingDispatch?.challanNo || '' : '',
       linkedDnNos: document.linkedDnNos,
+      invoiceDetails: document.alterId === line.sourceAlterId ? document.source?.invoice || null : null,
       alterId: line.sourceAlterId, currentAlterId: document.alterId,
       lines: document.alterId === line.sourceAlterId ? document.lines : [],
       selectedLineIdentity: line.lineIdentity, selectedLineIndex: Number.isInteger(line.sourceLineIndex) ? line.sourceLineIndex : null,

@@ -112,7 +112,7 @@ test('job filter finds automatic matches, suggestions, overrides and recorded sp
       assert.equal(dispatchJobMatches(row, query), true, JSON.stringify({ row, query }));
       const values = expression.input.$concatArrays.flatMap(part => Array.isArray(part)
         ? part.map(path => path.slice(1).split('.').reduce((value, key) => value?.[key], row))
-        : (row[part.$map.input.$ifNull[0].slice(1)] || []).map(item => item.jobCardNo));
+        : part.$map.input.$ifNull ? (row[part.$map.input.$ifNull[0].slice(1)] || []).map(item => item.jobCardNo) : []);
       assert.ok(values.some(value => value != null && regex.test(String(value))));
     }
     for (const jobReference of ['14110', '11411', '', null]) assert.equal(dispatchJobMatches({ jobReference }, query), false);
@@ -120,4 +120,31 @@ test('job filter finds automatic matches, suggestions, overrides and recorded sp
   }
   assert.deepEqual(dispatchJobs({ automaticMatch: { jobCardNo: 1411 } }), ['1411']);
   assert.deepEqual(dispatchJobs({ suggestedMatch: { jobCardNo: 1411 } }), []);
+});
+
+test('891 filter finds a printed JOB reference before the extracted job field is populated', () => {
+  const expression = dispatchListQuery(new URLSearchParams('view=review&job=891')).filter.$and.find(part => part.$expr).$expr.$anyElementTrue[0].$map;
+  const sourceExpressions = expression.input.$concatArrays.slice(3).map(part => part.$map);
+  const matchesServerSource = row => sourceExpressions.some(map => {
+    const extraction = map.input.$regexFindAll;
+    const path = extraction.input.$convert.input.slice(1);
+    const text = String(path.split('.').reduce((value, key) => value?.[key], row) || '');
+    const matches = [...text.matchAll(new RegExp(extraction.regex, 'gi'))];
+    return matches.some(match => new RegExp(expression.in.$regexMatch.regex, 'i').test(match[1]));
+  });
+  for (const row of [
+    { jobReference: '', description: 'ARTWIZ FOR CLASS 2 S.NO:- 1903, JOB:- 891' },
+    { source: { description: 'S.NO:- 1903, JOB:- 00891' } },
+    { itemName: 'ARTWIZ JOB: 891' },
+    { sourceOriginal: { description: 'JC 891' } },
+    { description: 'JOB 773 and JOB 891' },
+  ]) {
+    assert.equal(dispatchJobMatches(row, '891'), true);
+    assert.equal(matchesServerSource(row), true);
+  }
+  for (const description of ['Invoice 891/2026-27 S.NO:- 891 ISBN 891', 'JOB:- 1891', 'JOB:- 8910', 'JOB WORK 891']) {
+    assert.equal(dispatchJobMatches({ description }, '891'), false, description);
+    assert.equal(matchesServerSource({ description }), false, description);
+  }
+  assert.ok(dispatchListQuery(new URLSearchParams('view=review&job=891')).filter.$and.some(part => part.processingState), 'Review queue retains pending-only scope');
 });

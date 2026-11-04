@@ -9,10 +9,11 @@ const source = (await readFile(new URL("../src/app/api/dispatch/lines/[id]/sourc
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 const lineId = new ObjectId();
 const documentId = new ObjectId();
-function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false, recovered = false } = {}) {
+function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false, recovered = false, invoiceSource = {} } = {}) {
   const uploads = [], lookups = [];
   const line = { _id: lineId, companyKey: "paras", voucherGuid: "voucher-a", sourceAlterId: 7, lineIdentity: "item-2", ...(recovered ? { processingState: "ALREADY_RECORDED", existingDispatch: { challanNo: "110" } } : {}) };
   const document = { _id: documentId, alterId: currentAlterId, voucherNumber: "INV/7", voucherTypeName: "Sales", reference: "PO/7", challanNo: recovered ? "" : "77", linkedDnNos: "DN/7", partyName: "Buyer", voucherDate: "2026-10-26", lines: [{ lineIdentity: "item-1" }, { lineIdentity: "item-2" }] };
+  document.source = invoiceSource;
   const db = { collection(name) { return { async findOne(filter) {
     lookups.push({ name, filter });
     if (name === "dispatch_lines") return line;
@@ -101,4 +102,19 @@ test('source distinguishes verified ERP challan from blank Tally data and never 
   assert.equal(body.challanNo, ''); assert.equal(body.erpChallanNo, '110');
   const stale = harness({ recovered: true, currentAlterId: 8 });
   assert.equal((await (await stale.GET(new Request('http://localhost/source'), params)).json()).erpChallanNo, '');
+});
+
+test('complete Tally data download retains header fields and rejects access or mismatched versions', async () => {
+  const invoiceSource = { invoice: { poNumber: 'OS036/26-27', buyerGstin: '09AADFB1223F1Z1' }, tallyXml: '<VOUCHER><CUSTOMFIELD>preserved</CUSTOMFIELD></VOUCHER>' };
+  const app = harness({ invoiceSource });
+  const body = await (await app.GET(new Request('http://localhost/source'), params)).json();
+  assert.equal(body.invoiceDetails.poNumber, 'OS036/26-27');
+  const response = await app.GET(new Request('http://localhost/source?format=tally'), params);
+  assert.match(response.headers.get('content-disposition'), /attachment/);
+  assert.match(response.headers.get('cache-control'), /private, no-store/);
+  assert.deepEqual((await response.json()).source, invoiceSource);
+  assert.equal((await harness({ allowed: false }).GET(new Request('http://localhost/source?format=tally'), params)).status, 403);
+  const stale = harness({ invoiceSource, currentAlterId: 8 });
+  assert.equal((await stale.GET(new Request('http://localhost/source?format=tally'), params)).status, 409);
+  assert.equal((await (await stale.GET(new Request('http://localhost/source'), params)).json()).invoiceDetails, null);
 });

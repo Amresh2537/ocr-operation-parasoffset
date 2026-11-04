@@ -3,6 +3,7 @@ export default function DispatchErpPreview({ row, lookup }) {
   const complete = ['POSTED', 'ALREADY_RECORDED'].includes(row.processingState);
   const existing = row.existingDispatch || row.erpTransactions?.[0];
   const candidates = lookup ? lookup.orders : row.candidateOrders || [];
+  const cards = lookup ? lookup.cards || [] : row.jobCardLookup || [];
   const target = lookup ? null : row.automaticMatch?.orderId || row.suggestedMatch?.orderId || payloads[0]?.dispatchOrderId;
   const matched = candidates.filter(order => String(order.id) === String(target));
   const orders = matched.length ? matched : candidates.slice(0, 5);
@@ -14,6 +15,7 @@ export default function DispatchErpPreview({ row, lookup }) {
     {existing ? <div className="dispatch-erp-existing"><strong>{existing.itemName}</strong><dl>{[['Transaction', existing.id], ['Invoice', existing.invoiceNo], ['Challan', existing.challanNo], ['Job No.', existing.jobCardNo], ['Quantity', existing.dispatchQty], ['Dispatch date', existing.dispatchDate]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value ?? '—'}</dd></div>)}</dl></div> : null}
     {!lookup && row.automaticMatch && <p className="dispatch-auto-confirmed">Automatically matched: Job {row.automaticMatch.jobCardNo}. {row.automaticMatch.reason}</p>}
     {orders.slice(0, 2).map(renderOrder)}
+    {!orders.length && cards.map((card, index) => <article className="dispatch-erp-order" key={card.id || index}><strong>Job {card.jobCardNumber ?? card.jobCardNo}</strong><p>{card.clientName || card.partyName}</p><p>{(card.jobNames || []).map(name => typeof name === 'string' ? name : name.name || name.itemName).filter(Boolean).join(', ')}</p><p>Job card found. No dispatch order was returned; an ERP dispatch order is required before posting.</p></article>)}
     {orders.length > 2 && <details className="dispatch-more-orders"><summary>More possible orders ({orders.length - 2})</summary>{orders.slice(2).map(renderOrder)}</details>}
     {!existing && !orders.length && !payloads.length && <p>{lookup ? lookup.loading ? 'Loading dispatch orders…' : 'No dispatch orders returned for this job number.' : 'No ERP match is stored yet. Automatic checking looks for existing dispatches and matching orders.'}</p>}
     {!complete && orders.length > 0 && !row.automaticMatch && row.processingState !== 'READY_TO_POST' && <p>These are ERP candidates. The unresolved checks are listed in step 3.</p>}

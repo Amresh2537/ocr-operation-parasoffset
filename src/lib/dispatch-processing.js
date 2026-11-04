@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
+import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { appendDispatchAudit } from "./dispatch-audit";
 import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, } from "./dispatch-erp-client";
 import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads } from "./dispatch-rules.mjs";
@@ -20,11 +21,7 @@ function actorValue(actor) {
 }
 
 function effectiveSource(line) {
-  return {
-    ...line,
-    rawText: [line.itemName, line.description, line.source?.description, line.source?.stockItemName, line.source?.narration].filter(Boolean).join(" "),
-    ...(line.overrides?.values || {}),
-  };
+  return dispatchSourceReferences(line);
 }
 
 function dateDistance(left, right) {
@@ -111,6 +108,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
   if (!OPEN_STATES.has(line.processingState) && line.processingState !== "VERIFICATION_REQUIRED") return line;
   if (line.processingState === "VERIFICATION_REQUIRED") return line;
   const source = effectiveSource(line);
+  const recoveredSource = dispatchSourceReferences({ ...line, overrides: undefined });
+  const recoveredFields = Object.fromEntries(['jobReference', 'serialReference', 'challanNo', 'linkedDnNos']
+    .filter(field => (!String(line[field] || '').trim() || (field === 'serialReference' && line[field] === '-')) && recoveredSource[field])
+    .map(field => [field, recoveredSource[field]]));
   try {
     let transactions = source.challanNo ? await listDispatchTransactions({ challanNo: source.challanNo })
       : source.voucherNumber ? await listDispatchTransactions({ invoiceNo: source.voucherNumber }) : [];
@@ -161,6 +162,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
     }
     const now = new Date();
     line = await transition(db, line, {
+      ...recoveredFields,
       processingState: evaluation.outcome,
       ruleResult: evaluation.ruleResult,
       flags: evaluation.flags,

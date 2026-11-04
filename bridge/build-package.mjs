@@ -8,6 +8,8 @@ const outputDirectory = path.join(projectDirectory, "release", "paras-tally-brid
 const bridgeFiles = [
   "batches.mjs",
   "config.mjs",
+  "dispatch-references.mjs",
+  "invoice-details.mjs",
   "controls.js",
   "index.html",
   "install-autostart.cmd",

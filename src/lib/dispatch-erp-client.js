@@ -2,6 +2,8 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { transactionMatchesPayload } from "./dispatch-rules.mjs";
+import { uniqueJobCards } from "./job-card-match.mjs";
+import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 
 const REQUEST_TIMEOUT_MS = 25_000;
 
@@ -91,7 +93,7 @@ async function pagedDispatchList(resource, filters = {}) {
     const result = await apiRequest(`${resource}${queryString({ ...filters, page, pageSize })}`);
     const data = Array.isArray(result.body?.data) ? result.body.data : [];
     rows.push(...data);
-    if (data.length < pageSize || rows.length >= Number(result.body?.total || 0)) break;
+    if (data.length < pageSize || (result.body?.total != null && rows.length >= Number(result.body.total))) break;
   }
   return rows;
 }
@@ -128,8 +130,19 @@ export async function checkDispatchDuplicate(values = {}) {
 export async function findErpJobCards(search) {
   const term = String(search || "").trim();
   if (!term) return [];
-  const result = await apiRequest(`/api/job-cards?search=${encodeURIComponent(term)}`, { auth: "service" });
-  return Array.isArray(result.body) ? result.body : [];
+  const read = async path => {
+    const result = await apiRequest(path, { auth: "service" });
+    if (!Array.isArray(result.body)) throw new DispatchApiError("ERP job lookup returned an invalid response.");
+    return result.body;
+  };
+  let cards = uniqueJobCards(await read(`/api/job-cards?search=${encodeURIComponent(term)}`));
+  const number = /^\d+$/.test(term) ? Number(term) : null;
+  if (number && !cards.some(card => card.jobCardNumber === number)) {
+    cards = uniqueJobCards([...cards.map(card => card.raw), ...await read('/api/job-cards')]);
+  }
+  return cards.filter(card => !number || card.jobCardNumber === number).map(card => ({
+    ...card.raw, jobCardNumber: card.jobCardNumber, clientName: card.clientName,
+  }));
 }
 
 export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) {
@@ -205,6 +218,7 @@ export async function verifyDispatchPayloads(payloads) {
 }
 
 export async function lookupCandidatesForLine(line) {
+  line = dispatchSourceReferences(line);
   const orders = [];
   const add = (items) => { for (const item of items || []) if (item && !orders.some((order) => String(order.id) === String(item.id))) orders.push(item); };
   const overrideOrderId = line.overrides?.values?.orderId;

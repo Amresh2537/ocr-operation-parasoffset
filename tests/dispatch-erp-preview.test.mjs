@@ -40,3 +40,11 @@ test('manual job lookup replaces previous ERP suggestions in the preview', () =>
   assert.match(text(empty), /No dispatch orders returned for this job number/);
   assert.ok(!text(empty).includes('Old suggestion'));
 });
+
+test('a found job card remains visible when ERP has no dispatch orders', () => {
+  const result = Preview({ row: {}, lookup: { jobCardNo: '1411', orders: [], cards: [{ id: 1, jobCardNumber: 1411, clientName: 'Buyer', jobNames: [{ name: 'Correct item' }] }] } });
+  assert.match(text(result), /Job 1411/);
+  assert.match(text(result), /Buyer/);
+  assert.match(text(result), /Correct item/);
+  assert.match(text(result), /an ERP dispatch order is required before posting/);
+});

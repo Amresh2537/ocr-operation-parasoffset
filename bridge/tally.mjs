@@ -1,7 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import { withXmlExport } from "./xml-export.mjs";
+import { dispatchReferences as parseDispatchReferences } from "./dispatch-references.mjs";
+import { invoiceHeaderDetails, invoiceItemDetails, xmlValues } from "./invoice-details.mjs";
 
-const BRIDGE_VERSION = "1.0.4";
+export function dispatchReferences(text) {
+  const { challanNo, linkedDnNos } = parseDispatchReferences(text);
+  return { challanNo, linkedDnNos };
+}
+
+const BRIDGE_VERSION = "1.0.6";
 
 function escapeXml(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
@@ -46,14 +53,6 @@ function reference(text, pattern) {
   return String(text || "").match(pattern)?.[1]?.trim() || "";
 }
 
-export function dispatchReferences(text) {
-  const value = String(text || "");
-  return {
-    challanNo: reference(value, /(?:D[EI]SPATCH\s*(?:DOC(?:UMENT)?\.?|CHALLAN)\s*NO\.?|CHALLAN\s*NO\.?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/, -]{0,80})/i).split(/\s{2,}|\b(?:DATE|DT|BUYER|S\.?NO|JOB|DELIVERY\s+NOTE|MODE|DESPATCHED|DISPATCHED)\b/i)[0].trim(),
-    linkedDnNos: reference(value, /(?:DELIVERY\s*NOTE|D\.?N\.?)\s*(?:NO\.?|REF(?:ERENCE)?\.?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/,-]{0,80})/i),
-  };
-}
-
 function stableLineIdentity(block, itemName, occurrence) {
   const tallyIdentity = ['GUID', 'OLDAUDITENTRYID', 'ORDERNO', 'TRACKINGNUMBER']
     .map(tag => tagValue(block, tag).replace(/&#(?:0*4|x0*4);/gi, '').replace(/[\u0000-\u001f]/g, '').trim())
@@ -93,7 +92,7 @@ async function postTally(tallyUrl, xml, configuredTimeoutSeconds, consumeExport)
 function collectionRequest(companyName, watermark = 0, companies = false) {
   const collection = companies ? "BridgeCompanies" : "BridgeVouchers";
   const type = companies ? "Company" : "Voucher";
-  const fetch = companies ? "NAME,GUID,ALTERID" : "GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER,PARTYLEDGERNAME,REFERENCE,NARRATION,BASICSHIPDOCUMENTNO,DISPATCHDOCNO,CHALLANNO,ISOPTIONAL,ISCANCELLED,ALLINVENTORYENTRIES.*,INVENTORYENTRIES.*";
+  const fetch = companies ? "NAME,GUID,ALTERID" : "*,GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER,PARTYLEDGERNAME,REFERENCE,NARRATION,BASICORDERTERMS,BASICORDERREF,BASICSHIPDOCUMENTNO,DISPATCHDOCNO,CHALLANNO,ISOPTIONAL,ISCANCELLED,ALLINVENTORYENTRIES.*,INVENTORYENTRIES.*,ALLLEDGERENTRIES.*,LEDGERENTRIES.*,BASICORDERDETAILS.*,EWAYBILLDETAILS.*";
   const filter = companies ? "" : `<FILTER>BridgeChanged</FILTER>`;
   const formula = companies ? "" : `<SYSTEM TYPE="Formulae" NAME="BridgeChanged">$$Number:$AlterID &gt; ${Math.max(0, Number(watermark) || 0)}</SYSTEM>`;
   return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>${collection}</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${companyName ? `<SVCURRENTCOMPANY>${escapeXml(companyName)}</SVCURRENTCOMPANY>` : ""}</STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="${collection}" ISINITIALIZE="Yes"><TYPE>${type}</TYPE><FETCH>${fetch}</FETCH>${filter}</COLLECTION>${formula}</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`;
@@ -137,7 +136,9 @@ export async function readChangedVouchers(config, { onBatch } = {}) {
     const rawLines = [...blocks(voucher, "ALLINVENTORYENTRIES.LIST"), ...blocks(voucher, "INVENTORYENTRIES.LIST")];
     // Inventory-level fields must not become voucher-level evidence for siblings.
     const header = voucher.replace(/<(ALLINVENTORYENTRIES|INVENTORYENTRIES)\.LIST(?:\s[^>]*)?>[\s\S]*?<\/\1\.LIST>/gi, '');
-    const voucherEvidence = [tagValue(header, "REFERENCE"), tagValue(header, "NARRATION")].filter(Boolean).join("  ");
+    const invoice = invoiceHeaderDetails(header);
+    const orderTerms = blocks(header, 'BASICORDERTERMS').map(block => tagValue(block, 'BASICORDERTERMS')).filter(Boolean).join('\n');
+    const voucherEvidence = [tagValue(header, "REFERENCE"), tagValue(header, "NARRATION"), orderTerms, tagValue(header, 'BASICORDERREF')].filter(Boolean).join("  ");
     const voucherRefs = dispatchReferences(voucherEvidence);
     voucherRefs.challanNo = tagValue(header, "BASICSHIPDOCUMENTNO") || tagValue(header, "DISPATCHDOCNO") || tagValue(header, "CHALLANNO") || voucherRefs.challanNo;
     const occurrences = new Map();
@@ -149,21 +150,23 @@ export async function readChangedVouchers(config, { onBatch } = {}) {
       occurrences.set(itemKey, occurrence);
       const quantityText = tagValue(line, "ACTUALQTY");
       const billedQuantityText = tagValue(line, "BILLEDQTY");
-      const description = tagValue(line, "BASICUSERDESCRIPTION") || tagValue(line, "NARRATION");
-      const evidence = `${itemName} ${description} ${tagValue(voucher, "REFERENCE")} ${tagValue(voucher, "NARRATION")}`;
+      const description = xmlValues(line, "BASICUSERDESCRIPTION").join("\n") || tagValue(line, "NARRATION");
+      const details = invoiceItemDetails(line, description);
+      const evidence = `${itemName} ${description} ${voucherEvidence}`;
+      const identityRefs = parseDispatchReferences(evidence);
       const lineRefs = dispatchReferences(description);
       return {
         lineIdentity: stableLineIdentity(line, itemName, occurrence), itemName, description,
         quantity: numericQuantity(quantityText), quantityText,
         billedQuantity: numericQuantity(billedQuantityText), billedQuantityText,
         unit: quantityUnit(quantityText || billedQuantityText), rate: tagValue(line, "RATE"), amount: tagValue(line, "AMOUNT"),
-        poNumber: reference(evidence, /(?:P\.?\s*O\.?|PURCHASE\s*ORDER)\s*(?:NO\.?)?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
-        jobReference: reference(evidence, /\b(?:JOB(?:\s*NO\.?)?|JC)\s*[:#-]*\s*(\d+)/i),
+        poNumber: details.orderNumbers[0] || invoice.poNumber || reference(evidence, /\b(?:P\.?\s*O\.?|PURCHASE\s*ORDER)(?=\s|[:#-])\s*(?:NO\.?)?\s*[:#-]*\s*([A-Z0-9][A-Z0-9/-]*)/i),
+        jobReference: identityRefs.jobReference,
         lotReference: reference(evidence, /LOT\s*(?:NO\.?)?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
-        serialReference: reference(evidence, /S\.?\s*NO\.?\s*[:#-]?\s*([A-Z0-9\/-]+)/i),
+        serialReference: identityRefs.serialReference,
         challanNo: tagValue(line, "BASICSHIPDOCUMENTNO") || tagValue(line, "DISPATCHDOCNO") || tagValue(line, "CHALLANNO") || lineRefs.challanNo || voucherRefs.challanNo,
         linkedDnNos: lineRefs.linkedDnNos || voucherRefs.linkedDnNos,
-        source: { stockItemName: itemName, actualQty: quantityText, billedQty: billedQuantityText, description, orderNo: tagValue(line, "ORDERNO"), trackingNumber: tagValue(line, "TRACKINGNUMBER") },
+        source: { stockItemName: itemName, actualQty: quantityText, billedQty: billedQuantityText, description, orderTerms, details, tallyXml: line, orderNo: tagValue(line, "ORDERNO"), trackingNumber: tagValue(line, "TRACKINGNUMBER") },
       };
     }).filter(Boolean);
     // Orders/tracking numbers may be shared by multiple inventory lines.
@@ -189,7 +192,7 @@ export async function readChangedVouchers(config, { onBatch } = {}) {
       partyName: tagValue(voucher, "PARTYLEDGERNAME"), reference: tagValue(voucher, "REFERENCE"),
       challanNo: voucherRefs.challanNo, linkedDnNos: voucherRefs.linkedDnNos,
       isCancelled: /^yes$/i.test(tagValue(voucher, "ISCANCELLED")), isOptional: /^yes$/i.test(tagValue(voucher, "ISOPTIONAL")),
-      sourceVersion: String(alterId), source: { narration: tagValue(voucher, "NARRATION") }, lines,
+      sourceVersion: String(alterId), source: { narration: tagValue(header, "NARRATION"), invoice, tallyXml: header }, lines,
     });
     lineCount += lines.length;
     documentCount += 1;

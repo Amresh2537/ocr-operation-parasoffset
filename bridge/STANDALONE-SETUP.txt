@@ -112,3 +112,22 @@ reconciliation successful, advance the live watermark, or authorize cutover.
 Voucher type names must match Tally exactly (case-insensitive). For example,
 Sales does not include a custom type named GST SALE; configure its exact name
 only if it is a finalized dispatch/sales type intended for this integration.
+
+COMPLETE INVOICE IMPORT (1.0.6)
+-----------------------------
+The bridge reads every item description line, JOB/S.No references with :-
+punctuation, all linked delivery notes, PO number/date, and invoice details.
+PO is taken from a valid item order or the buyer's order field, not from a
+delivery-note number. Invoice metadata includes buyer/consignee information,
+GSTIN, payment/delivery terms, vehicle, e-Way bill, IRN/acknowledgement and
+ledger/tax values when Tally supplies them. Item metadata includes ISBN,
+HSN/SAC and GST rates. Full returned header and item XML are retained so extra
+fields are not discarded. Fields absent from the Tally export stay absent.
+
+Update the hosted app and replace ALL bridge program files, including the new
+dispatch-references.mjs and invoice-details.mjs, while keeping bridge-data.
+Restart the bridge, then run Full reconciliation (report only) once. This
+recovers omitted metadata from the exact same voucher version on open,
+unattempted rows. Posted or uncertain rows are not reopened. Review the Tally
+data in the app; Download complete Tally data includes all retained source.
+Ordinary incremental sync alone will not refetch older unchanged vouchers.

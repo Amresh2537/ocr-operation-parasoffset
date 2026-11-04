@@ -21,6 +21,11 @@ export function dispatchJobs(row) {
 // Search every stored job reference, including unconfirmed ERP suggestions.
 // Group labels still use dispatchJobs so a suggestion is not shown as confirmed.
 const searchableJobFields = ['jobReference', 'overrides.values.jobCardNo', 'automaticMatch.jobCardNo', 'suggestedMatch.jobCardNo', 'existingDispatch.jobCardNo'];
+const sourceJobTextFields = ['itemName', 'description', 'source.description', 'source.stockItemName', 'source.narration', 'source.orderTerms', 'sourceOriginal.description'];
+// A job may still be present in imported text before extraction/review populates
+// jobReference. Require a JOB/JC label so invoice, ISBN and serials cannot match.
+const sourceJobPattern = '\\b(?:JOB(?:\\s*(?:CARD\\s*)?NO\\.?)?|JC)\\s*[:#-]*\\s*(\\d+)\\b';
+const fieldValue = (row, path) => path.split('.').reduce((value, key) => value?.[key], row);
 function jobSearchPattern(value) {
   const job = String(value || '').trim().replace(/^(?:JOB|JC)\s*[:#-]?\s*/i, '').trim();
   return /^\d+$/.test(job) ? `(?:^|\\D)0*${escaped(job.replace(/^0+(?=\d)/, ''))}(?:\\D|$)` : escaped(job);
@@ -29,7 +34,8 @@ function jobSearchPattern(value) {
 export function dispatchJobMatches(row, query) {
   if (!String(query || '').trim()) return true;
   const pattern = new RegExp(jobSearchPattern(query), 'i');
-  const values = [...searchableJobFields.map(path => path.split('.').reduce((value, key) => value?.[key], row)),
+  const values = [...searchableJobFields.map(path => fieldValue(row, path)),
+    ...sourceJobTextFields.flatMap(path => [...String(fieldValue(row, path) || '').matchAll(new RegExp(sourceJobPattern, 'gi'))].map(match => match[1])),
     ...(row.proposedPayloads || []).map(item => item.jobCardNo),
     ...(row.erpTransactions || []).map(item => item.jobCardNo)];
   return values.some(value => value != null && pattern.test(String(value)));
@@ -90,7 +96,12 @@ export function dispatchListQuery(params) {
   if (get('job')) {
     const pattern = jobSearchPattern(get('job'));
     and.push({ $expr: { $anyElementTrue: [{ $map: {
-      input: { $concatArrays: [searchableJobFields.map(field => `$${field}`), { $map: { input: { $ifNull: ['$proposedPayloads', []] }, as: 'payload', in: '$$payload.jobCardNo' } }, { $map: { input: { $ifNull: ['$erpTransactions', []] }, as: 'transaction', in: '$$transaction.jobCardNo' } }] },
+      input: { $concatArrays: [searchableJobFields.map(field => `$${field}`), { $map: { input: { $ifNull: ['$proposedPayloads', []] }, as: 'payload', in: '$$payload.jobCardNo' } }, { $map: { input: { $ifNull: ['$erpTransactions', []] }, as: 'transaction', in: '$$transaction.jobCardNo' } },
+        ...sourceJobTextFields.map(field => ({ $map: {
+          input: { $regexFindAll: { input: { $convert: { input: `$${field}`, to: 'string', onError: '', onNull: '' } }, regex: sourceJobPattern, options: 'i' } },
+          as: 'reference', in: { $arrayElemAt: ['$$reference.captures', 0] },
+        } })),
+      ] },
       as: 'job', in: { $regexMatch: { input: { $convert: { input: '$$job', to: 'string', onError: '', onNull: '' } }, regex: pattern, options: 'i' } },
     } }] } });
   }
