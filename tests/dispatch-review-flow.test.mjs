@@ -28,7 +28,7 @@ after(() => { globalThis.fetch = originalFetch; delete globalThis.__dispatchHook
 const text = node => node == null ? "" : Array.isArray(node) ? node.map(text).join("") : typeof node !== "object" ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 const row = id => ({ id, voucherNumber: `INV/${id}`, itemName: `Item ${id}`, processingState: "READY_TO_POST", version: 2, sourceAlterId: 1, challanNo: "77", jobReference: "100", serialReference: "", linkedDnNos: "", syncMode: "LIVE", quantity: 20 });
-function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null } = {}) {
+function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
   let index = 0;
   const state = [], requests = [], effects = [];
   globalThis.__dispatchHooks.initialEntryResult = registerRows ? { query: 'view=entries&search=&client=&job=&from=&to=&state=ALL&direction=desc&page=1', revision: {}, rows: registerRows, total: 450, page: 1, pages: 18, states: { REVIEW_REQUIRED: 450 } } : null;
@@ -41,6 +41,7 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
   globalThis.fetch = async (url, options = {}) => {
     const body = options.body ? JSON.parse(options.body) : null;
     requests.push({ url, body });
+    if (String(url).startsWith('/api/dispatch/job-lookup')) return Response.json(await lookup(url, options));
     if (String(url).startsWith('/api/dispatch/review')) return Response.json({ results: Array.from({ length: 5 }, (_, i) => ({ id: `other-${i}` })) });
     if (body?.action === "post") data = { ...data, reviewRows: [{ ...data.reviewRows[0], processingState: outcome }, data.reviewRows[1]] };
     if (!body && /^\/api\/dispatch\/lines\//.test(url) && detail) return Response.json(detail);
@@ -58,7 +59,7 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
     const line = nodes(render()).find(node => node.type === 'button' && text(node).includes(`Item ${id}`));
     assert.ok(line); await line.props.onClick();
   };
-  return { render, button, open, openFromEntries, requests, backgroundEffect: () => { render(); return effects.find(item => item.deps.length === 4).effect; } };
+  return { render, button, open, openFromEntries, requests, lookupEffect: () => { render(); return effects.find(item => item.effect.toString().includes("jobLookupRequest")).effect; }, backgroundEffect: () => { render(); return effects.find(item => item.deps.length === 4).effect; } };
 }
 
 test('a status refresh keeps the loaded paginated register visible instead of falling back to recent rows', async () => {
@@ -204,4 +205,72 @@ test('fetch history is reachable from Manage for administrators and hidden for o
   assert.ok(nodes(app.render()).some(node => node.type === 'DispatchFetchHistory'));
   const nav = nodes(app.render()).find(node => node.type === 'nav');
   assert.ok(text(nav).indexOf('Manage') < text(nav).indexOf('Data fetch history'));
+});
+
+
+test('typing job 1411 searches ERP and replaces old orders without retaining the old selection or splits', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const app = harness({ rowChanges: { flags: [{ code: 'ambiguous_split', severity: 'block' }], suggestedMatch: { orderId: 12 }, candidateOrders: [{ id: 12, jobCardNo: 2142, itemName: 'Old suggestion' }] },
+    lookup: async () => ({ confirmed: true, cards: [], orders: [{ id: 99, jobCardNo: 1411, itemName: 'Correct 1411 order' }] }) });
+  await app.open();
+  const jobInput = () => nodes(app.render()).find(node => node.type === 'input' && node.props.placeholder === 'JOB number');
+  jobInput().props.onChange({ target: { value: '1411' } });
+  assert.ok(!text(app.render()).includes('Old suggestion'));
+  assert.match(text(app.render()), /Searching ERP for Job 1411/);
+  const cleanup = app.lookupEffect()();
+  t.mock.timers.tick(399);
+  assert.equal(app.requests.filter(item => item.url.includes('job-lookup')).length, 0);
+  t.mock.timers.tick(1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(app.requests.some(item => item.url.endsWith('jobNo=1411')));
+  assert.match(text(app.render()), /Correct 1411 order/);
+  const choices = nodes(app.render()).filter(node => node.type === 'input' && node.props.name === 'dispatch-order');
+  assert.equal(choices.length, 2);
+  assert.equal(choices[0].props.checked, false);
+  assert.equal(choices[1].props.checked, true);
+  const preview = nodes(app.render()).find(node => node.type === 'DispatchErpPreview');
+  assert.equal(preview.props.lookup.orders[0].jobCardNo, 1411);
+  cleanup();
+});
+
+test('obsolete ERP responses cannot replace a newer job search; empty results and failures are explicit', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let finishOld;
+  const app = harness({ rowChanges: { flags: [{ code: 'missing_dispatch_order', severity: 'block' }] }, lookup: url => url.endsWith('1411')
+    ? new Promise(resolve => { finishOld = resolve; })
+    : Promise.resolve({ confirmed: false, cards: [], orders: [] }) });
+  await app.open();
+  const typeJob = value => nodes(app.render()).find(node => node.type === 'input' && node.props.placeholder === 'JOB number').props.onChange({ target: { value } });
+  typeJob('1411');
+  const cleanupOld = app.lookupEffect()();
+  t.mock.timers.tick(400);
+  typeJob('1412'); cleanupOld();
+  const cleanupNew = app.lookupEffect()();
+  t.mock.timers.tick(400);
+  await new Promise(resolve => setImmediate(resolve));
+  finishOld({ confirmed: true, cards: [], orders: [{ id: 99, jobCardNo: 1411, itemName: 'Stale order' }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(text(app.render()), /No exact job card found in ERP for 1412/);
+  assert.ok(!text(app.render()).includes('Stale order'));
+  cleanupNew();
+  globalThis.fetch = async () => Response.json({ error: 'ERP unavailable' }, { status: 502 });
+  app.button('Check ERP').props.onClick();
+  const cleanupRetry = app.lookupEffect()();
+  t.mock.timers.tick(0);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(text(app.render()), /ERP unavailable/);
+  cleanupRetry();
+});
+
+
+test('job filter keeps ERP suggestions searchable and accepts JC prefixes and leading zeros', () => {
+  const app = harness({ rowChanges: { jobReference: '', processingState: 'REVIEW_REQUIRED', suggestedMatch: { jobCardNo: 1411 } } });
+  app.button('Entries').props.onClick();
+  const field = () => nodes(app.render()).find(node => node.props?.['aria-label'] === 'Filter by job number');
+  for (const value of ['1411', 'JC-1411', '001411']) {
+    field().props.onChange({ target: { value } });
+    assert.ok(text(app.render()).includes('Item a'), value);
+  }
+  field().props.onChange({ target: { value: '141' } });
+  assert.ok(!text(app.render()).includes('Item a'), 'Numeric filters match the whole job number');
 });

@@ -1,21 +1,21 @@
-export default function DispatchErpPreview({ row }) {
+export default function DispatchErpPreview({ row, lookup }) {
   const payloads = row.proposedPayloads || [];
   const complete = ['POSTED', 'ALREADY_RECORDED'].includes(row.processingState);
   const existing = row.existingDispatch || row.erpTransactions?.[0];
-  const candidates = row.candidateOrders || [];
-  const target = row.automaticMatch?.orderId || row.suggestedMatch?.orderId || payloads[0]?.dispatchOrderId;
+  const candidates = lookup ? lookup.orders : row.candidateOrders || [];
+  const target = lookup ? null : row.automaticMatch?.orderId || row.suggestedMatch?.orderId || payloads[0]?.dispatchOrderId;
   const matched = candidates.filter(order => String(order.id) === String(target));
   const orders = matched.length ? matched : candidates.slice(0, 5);
   const renderOrder = order => <article className="dispatch-erp-order" key={order.id}><div className="dispatch-order-heading"><strong>{order.itemName}</strong><span className={`dispatch-order-balance ${Number(order.pendingQty) === 0 && order.pendingQty != null && order.pendingQty !== '' ? 'empty' : ''}`}>{order.pendingQty != null && order.pendingQty !== '' ? `${order.pendingQty} pending` : 'Balance not supplied'}</span></div><dl>{[['Job No.', order.jobCardNo], ['Client', order.partyName], ['PO', order.poNo], ['Item code', order.itemCode], ['Order quantity', order.orderQty], ['Pending quantity', order.pendingQty]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value === '' || value == null ? 'Not supplied' : value}</dd></div>)}</dl></article>;
   return <section className="dispatch-erp-preview dispatch-erp-panel" aria-label="ERP data">
     <p className="dispatch-eyebrow">2 · ERP DATA</p>
     <h3>{complete ? 'Already recorded in ERP' : orders.length ? 'ERP orders found' : 'ERP lookup result'}</h3>
-    <p className="dispatch-panel-help">{complete ? 'Verified dispatch details from ERP.' : row.automaticMatch ? 'An ERP order has been matched. Compare the item, job number and quantity.' : 'Possible orders to compare. A suggestion is not a confirmed match.'}</p>
+    <p className="dispatch-panel-help">{lookup ? lookup.loading ? `Searching ERP for Job ${lookup.jobCardNo}…` : lookup.error || `ERP lookup for Job ${lookup.jobCardNo || 'number entered'}.` : complete ? 'Verified dispatch details from ERP.' : row.automaticMatch ? 'An ERP order has been matched. Compare the item, job number and quantity.' : 'Possible orders to compare. A suggestion is not a confirmed match.'}</p>
     {existing ? <div className="dispatch-erp-existing"><strong>{existing.itemName}</strong><dl>{[['Transaction', existing.id], ['Invoice', existing.invoiceNo], ['Challan', existing.challanNo], ['Job No.', existing.jobCardNo], ['Quantity', existing.dispatchQty], ['Dispatch date', existing.dispatchDate]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value ?? '—'}</dd></div>)}</dl></div> : null}
-    {row.automaticMatch && <p className="dispatch-auto-confirmed">Automatically matched: Job {row.automaticMatch.jobCardNo}. {row.automaticMatch.reason}</p>}
+    {!lookup && row.automaticMatch && <p className="dispatch-auto-confirmed">Automatically matched: Job {row.automaticMatch.jobCardNo}. {row.automaticMatch.reason}</p>}
     {orders.slice(0, 2).map(renderOrder)}
     {orders.length > 2 && <details className="dispatch-more-orders"><summary>More possible orders ({orders.length - 2})</summary>{orders.slice(2).map(renderOrder)}</details>}
-    {!existing && !orders.length && !payloads.length && <p>No ERP match is stored yet. Automatic checking looks for existing dispatches and matching orders.</p>}
+    {!existing && !orders.length && !payloads.length && <p>{lookup ? lookup.loading ? 'Loading dispatch orders…' : 'No dispatch orders returned for this job number.' : 'No ERP match is stored yet. Automatic checking looks for existing dispatches and matching orders.'}</p>}
     {!complete && orders.length > 0 && !row.automaticMatch && row.processingState !== 'READY_TO_POST' && <p>These are ERP candidates. The unresolved checks are listed in step 3.</p>}
     {payloads.length > 0 && <details className="dispatch-proposed-details"><summary>{complete ? 'Recorded dispatch values' : 'Proposed dispatch values'}</summary><p>{complete ? 'Saved dispatch values.' : 'ERP posting requires all blocking checks to be resolved.'}</p>{payloads.map((payload, index) => <div key={index}><strong>{payload.itemName} · Job {payload.jobCardNo}</strong><dl>{[['Challan', payload.challanNo], ['Dispatch date', payload.dispatchDate], ['Quantity', payload.dispatchQty], ['Rate', payload.rate], ['Invoice', payload.invoiceNo], ['Delivery note', payload.dnNo], ['Against DN', payload.linkedDnNos], ['Dispatch type', payload.dispatchType], ['PO', payload.poNo]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value ?? '—'}</dd></div>)}</dl></div>)}</details>}
   </section>;

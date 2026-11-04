@@ -29,3 +29,14 @@ test('ERP candidates stay distinct from confirmed dispatches and show a zero pen
   assert.equal(pending.props.children[1].props.children, 0);
   assert.ok(!text(result).includes('Already recorded in ERP'));
 });
+
+test('manual job lookup replaces previous ERP suggestions in the preview', () => {
+  const row = { processingState: 'REVIEW_REQUIRED', suggestedMatch: { orderId: 10 }, candidateOrders: [{ id: 10, jobCardNo: 2142, itemName: 'Old suggestion' }] };
+  const result = Preview({ row, lookup: { jobCardNo: '1411', orders: [{ id: 99, jobCardNo: 1411, itemName: 'Correct job order' }] } });
+  assert.match(text(result), /ERP lookup for Job 1411/);
+  assert.match(text(result), /Correct job order/);
+  assert.ok(!text(result).includes('Old suggestion'));
+  const empty = Preview({ row, lookup: { jobCardNo: '1411', orders: [] } });
+  assert.match(text(empty), /No dispatch orders returned for this job number/);
+  assert.ok(!text(empty).includes('Old suggestion'));
+});

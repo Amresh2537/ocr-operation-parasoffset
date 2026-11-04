@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
-import { compareDispatchEntries, dispatchEntryGroups, dispatchJobs, dispatchListQuery, dispatchPendingReason } from '../src/lib/dispatch-entry-list.mjs';
+import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispatchJobs, dispatchListQuery, dispatchPendingReason } from '../src/lib/dispatch-entry-list.mjs';
 
 const row = (id, voucherNumber, sourceLineIndex, extra = {}) => ({ id, companyKey: 'paras', voucherTypeName: 'Sales', voucherGuid: voucherNumber, voucherNumber, sourceLineIndex, voucherDate: '2026-10-29', ...extra });
 test('register uses voucher date, natural invoice numbers and original bill item order', () => {
@@ -92,4 +92,32 @@ test('register paginates full database history and counts all filtered states in
   assert.deepEqual(calls.find(call => call.collation).collation, { locale: 'en', numericOrdering: true });
   assert.equal(calls[0].options.projection.sourceLineIndex, 1);
   assert.match(response.headers.get('cache-control'), /no-store/);
+});
+
+
+test('job filter finds automatic matches, suggestions, overrides and recorded split jobs consistently', () => {
+  const rows = [
+    { jobReference: 'JOB: 001411' },
+    { automaticMatch: { jobCardNo: 1411 } },
+    { suggestedMatch: { jobCardNo: 1411 } },
+    { overrides: { values: { jobCardNo: '1411' } } },
+    { existingDispatch: { jobCardNo: 1411 } },
+    { proposedPayloads: [{ jobCardNo: 99 }, { jobCardNo: 1411 }] },
+    { erpTransactions: [{ jobCardNo: 1411 }] },
+  ];
+  for (const query of ['1411', '001411', 'JC 1411', 'JC-1411', 'JOB: 001411']) {
+    const expression = dispatchListQuery(new URLSearchParams({ job: query })).filter.$and[0].$expr.$anyElementTrue[0].$map;
+    const regex = new RegExp(expression.in.$regexMatch.regex, 'i');
+    for (const row of rows) {
+      assert.equal(dispatchJobMatches(row, query), true, JSON.stringify({ row, query }));
+      const values = expression.input.$concatArrays.flatMap(part => Array.isArray(part)
+        ? part.map(path => path.slice(1).split('.').reduce((value, key) => value?.[key], row))
+        : (row[part.$map.input.$ifNull[0].slice(1)] || []).map(item => item.jobCardNo));
+      assert.ok(values.some(value => value != null && regex.test(String(value))));
+    }
+    for (const jobReference of ['14110', '11411', '', null]) assert.equal(dispatchJobMatches({ jobReference }, query), false);
+    assert.equal(dispatchJobMatches({ challanNo: '1411' }, query), false, 'A challan number is not a job number');
+  }
+  assert.deepEqual(dispatchJobs({ automaticMatch: { jobCardNo: 1411 } }), ['1411']);
+  assert.deepEqual(dispatchJobs({ suggestedMatch: { jobCardNo: 1411 } }), []);
 });

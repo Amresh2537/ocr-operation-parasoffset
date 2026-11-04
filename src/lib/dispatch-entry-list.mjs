@@ -12,10 +12,27 @@ export function dispatchStateMatches(row, state) {
 const natural = new Intl.Collator('en-IN', { numeric: true, sensitivity: 'base' });
 
 export function dispatchJobs(row) {
-  const confirmed = row.overrides?.values?.jobCardNo;
+  const confirmed = row.overrides?.values?.jobCardNo || row.automaticMatch?.jobCardNo;
   const values = confirmed ? [confirmed] : row.proposedPayloads?.length ? row.proposedPayloads.map(item => item.jobCardNo)
     : [row.existingDispatch?.jobCardNo || row.jobReference];
   return [...new Set(values.filter(value => value != null && String(value).trim()).map(value => String(value).trim()))].sort(natural.compare);
+}
+
+// Search every stored job reference, including unconfirmed ERP suggestions.
+// Group labels still use dispatchJobs so a suggestion is not shown as confirmed.
+const searchableJobFields = ['jobReference', 'overrides.values.jobCardNo', 'automaticMatch.jobCardNo', 'suggestedMatch.jobCardNo', 'existingDispatch.jobCardNo'];
+function jobSearchPattern(value) {
+  const job = String(value || '').trim().replace(/^(?:JOB|JC)\s*[:#-]?\s*/i, '').trim();
+  return /^\d+$/.test(job) ? `(?:^|\\D)0*${escaped(job.replace(/^0+(?=\d)/, ''))}(?:\\D|$)` : escaped(job);
+}
+
+export function dispatchJobMatches(row, query) {
+  if (!String(query || '').trim()) return true;
+  const pattern = new RegExp(jobSearchPattern(query), 'i');
+  const values = [...searchableJobFields.map(path => path.split('.').reduce((value, key) => value?.[key], row)),
+    ...(row.proposedPayloads || []).map(item => item.jobCardNo),
+    ...(row.erpTransactions || []).map(item => item.jobCardNo)];
+  return values.some(value => value != null && pattern.test(String(value)));
 }
 
 export function compareDispatchEntries(left, right, { direction = 'desc', group = 'voucher' } = {}) {
@@ -71,10 +88,9 @@ export function dispatchListQuery(params) {
   for (const key of ['search', 'client', 'job']) if (get(key).length > 150) throw Object.assign(new Error('Search must be 150 characters or fewer.'), { status: 400 });
   if (get('client')) and.push({ partyName: { $regex: escaped(get('client')), $options: 'i' } });
   if (get('job')) {
-    const job = get('job').replace(/^(?:JOB|JC)\s*[:#-]?\s*/i, '');
-    const pattern = /^\d+$/.test(job) ? `(?:^|\\D)0*${escaped(job.replace(/^0+(?=\d)/, ''))}(?:\\D|$)` : escaped(job);
+    const pattern = jobSearchPattern(get('job'));
     and.push({ $expr: { $anyElementTrue: [{ $map: {
-      input: { $concatArrays: [['$jobReference', '$overrides.values.jobCardNo', '$existingDispatch.jobCardNo'], { $map: { input: { $ifNull: ['$proposedPayloads', []] }, as: 'payload', in: '$$payload.jobCardNo' } }] },
+      input: { $concatArrays: [searchableJobFields.map(field => `$${field}`), { $map: { input: { $ifNull: ['$proposedPayloads', []] }, as: 'payload', in: '$$payload.jobCardNo' } }, { $map: { input: { $ifNull: ['$erpTransactions', []] }, as: 'transaction', in: '$$transaction.jobCardNo' } }] },
       as: 'job', in: { $regexMatch: { input: { $convert: { input: '$$job', to: 'string', onError: '', onNull: '' } }, regex: pattern, options: 'i' } },
     } }] } });
   }
