@@ -1,9 +1,11 @@
+import './helpers/mock-tally-transport.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readChangedVouchers } from '../bridge/tally.mjs';
 import { invoiceHeaderDetails, xmlValues } from '../bridge/invoice-details.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
+import { tallyExportForRequest } from './helpers/tally-export.mjs';
 const { tallyDocumentSchema } = await applicationModule('src/lib/dispatch-bridge.js', {}, new Set());
 const fixture = await readFile(new URL('../fixtures/tally-invoices-2415-2416.xml', import.meta.url), 'utf8');
 
@@ -11,12 +13,14 @@ test('both supplied invoice formats retain invoice, item, tax and full source de
   let calls = 0;
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     if (++calls === 1) return new Response('<ENVELOPE><COMPANY><NAME>PARAS</NAME><GUID>paras</GUID></COMPANY></ENVELOPE>');
-    assert.match(options.body, /ALLLEDGERENTRIES\.\*/);
-    assert.match(options.body, /BASICORDERDETAILS\.\*/);
-    return new Response(fixture);
+    if (!options.body.includes('BridgeVoucherIndex')) {
+      assert.match(options.body, /ALLLEDGERENTRIES\.\*/);
+      assert.match(options.body, /BASICORDERDETAILS\.\*/);
+    }
+    return new Response(tallyExportForRequest(fixture, options.body));
   });
   const result = await readChangedVouchers({ companyName: 'PARAS', tallyUrl: 'http://test', bridgeId: 'test', voucherTypes: ['Sales'], watermark: 0 });
-  assert.equal(result.bridgeVersion, '1.0.6');
+  assert.equal(result.bridgeVersion, '1.0.8');
   const [a, b] = result.documents.map(document => tallyDocumentSchema.parse(document));
   assert.equal(a.lines[0].jobReference, '891');
   assert.equal(a.lines[0].serialReference, '1903');

@@ -1,9 +1,11 @@
+import './helpers/mock-tally-transport.mjs';
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { readChangedVouchers } from "../bridge/tally.mjs";
+import { tallyExportForRequest } from './helpers/tally-export.mjs';
 
 const companiesXml = await readFile(new URL("../fixtures/tally-section11-companies.xml", import.meta.url), "utf8");
 const vouchersXml = await readFile(new URL("../fixtures/tally-section11-vouchers.xml", import.meta.url), "utf8");
@@ -16,7 +18,7 @@ test("Section 11 XML fixture maps chalan, S.No, JOB, quantity and client from Ta
     for await (const chunk of request) chunks.push(chunk);
     requests.push(Buffer.concat(chunks).toString("utf8"));
     response.writeHead(200, { "Content-Type": "text/xml; charset=utf-8" });
-    response.end(requests.length === 1 ? companiesXml : vouchersXml);
+    response.end(requests.length === 1 ? companiesXml : tallyExportForRequest(vouchersXml, requests.at(-1)));
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

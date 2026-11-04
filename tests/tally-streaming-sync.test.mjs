@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { tallyExportForRequest } from './helpers/tally-export.mjs';
 
 test("streamed sync checkpoints only after all uploads and can retry partial failure", async t => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "paras-sync-test-"));
@@ -13,14 +14,23 @@ test("streamed sync checkpoints only after all uploads and can retry partial fai
   const uploads = [];
   let failSecondUpload = true;
   let exportType = "Sales";
+  let companyGate = null;
   const upstream = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
     if (req.url === "/tally") {
       res.setHeader("Content-Type", "text/xml");
-      if (body.includes("BridgeCompanies")) return res.end('<ENVELOPE><COMPANY><NAME>PARAS</NAME><GUID>company</GUID></COMPANY></ENVELOPE>');
+      if (body.includes("BridgeCompanies")) {
+        if (companyGate) {
+          const gate = companyGate;
+          companyGate = null;
+          gate.started();
+          await gate.wait;
+        }
+        return res.end('<ENVELOPE><COMPANY><NAME>PARAS</NAME><GUID>company</GUID></COMPANY></ENVELOPE>');
+      }
       const vouchers = Array.from({ length: 41 }, (_, i) => `<VOUCHER><GUID>v-${i}</GUID><ALTERID>${100 - i}</ALTERID><DATE>20261102</DATE><VOUCHERTYPENAME>Sales</VOUCHERTYPENAME><VOUCHERNUMBER>${i}</VOUCHERNUMBER></VOUCHER>`);
-      return res.end(`<ENVELOPE>${vouchers.join("").replaceAll('<VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>', `<VOUCHERTYPENAME>${exportType}</VOUCHERTYPENAME>`)}</ENVELOPE>`);
+      return res.end(tallyExportForRequest(`<ENVELOPE>${vouchers.join("").replaceAll('<VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>', `<VOUCHERTYPENAME>${exportType}</VOUCHERTYPENAME>`)}</ENVELOPE>`, body));
     }
     res.setHeader("Content-Type", "application/json");
     if (req.url === "/api/dispatch/bridge/ingest") {
@@ -45,7 +55,7 @@ test("streamed sync checkpoints only after all uploads and can retry partial fai
   await once(reservation, "listening");
   const port = reservation.address().port;
   await new Promise(resolve => reservation.close(resolve));
-  const child = spawn(process.execPath, ["bridge/server.mjs"], {
+  const child = spawn(process.execPath, [process.env.TEST_TALLY_BRIDGE_ENTRY || "bridge/server.mjs"], {
     env: { ...process.env, TALLY_BRIDGE_DATA_DIR: dataDir, TALLY_BRIDGE_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"],
   });
   t.after(async () => { child.kill(); if (child.exitCode === null && child.signalCode === null) await once(child, "exit"); });
@@ -60,12 +70,35 @@ test("streamed sync checkpoints only after all uploads and can retry partial fai
   assert.ok(uploads.every(batch => batch.maxAlterId === 10));
   uploads.length = 0;
   failSecondUpload = false;
-  const response = await sync();
+  let started, release;
+  const companyStarted = new Promise(resolve => { started = resolve; });
+  companyGate = { started, wait: new Promise(resolve => { release = resolve; }) };
+  const pendingSync = sync();
+  await companyStarted;
+  try {
+    const live = await (await fetch(`http://127.0.0.1:${port}/api/status`)).json();
+    assert.equal(live.running, true);
+    assert.equal(live.stage, 'company');
+    assert.equal(live.finishedAt, null);
+    assert.ok(live.elapsedSeconds >= 0);
+    assert.equal((await sync()).status, 409, 'A second sync cannot run while the first is waiting on Tally');
+  } finally { release(); }
+  const response = await pendingSync;
   assert.equal(response.status, 200);
   assert.equal((await response.json()).sourceDocuments, 41);
   assert.deepEqual(uploads.map(batch => batch.documents.length), [20, 20, 1]);
   assert.deepEqual(uploads.map(batch => batch.maxAlterId), [10, 10, 100]);
   assert.equal(JSON.parse(await readFile(configFile, "utf8")).watermark, 100);
+  const status = await (await fetch(`http://127.0.0.1:${port}/api/status`)).json();
+  assert.equal(status.running, false);
+  assert.equal(status.bridgeVersion, '1.0.8');
+  assert.equal(status.uploaded, 41);
+  assert.equal(status.fetched, 41);
+  assert.equal(status.stage, 'complete');
+  assert.ok(!('token' in status) && !('configPath' in status));
+  const saved = JSON.parse(await readFile(configFile, 'utf8'));
+  assert.equal(saved.token, 'test');
+  assert.equal(saved.bridgeId, 'test');
   exportType = "GST SALE";
   const uploadCount = uploads.length;
   const reconciliation = await fetch(`http://127.0.0.1:${port}/api/reconciliation`, { method: "POST", headers: { "X-Bridge-UI": "1" } });
@@ -75,4 +108,8 @@ test("streamed sync checkpoints only after all uploads and can retry partial fai
   const failedConfig = JSON.parse(await readFile(configFile, "utf8"));
   assert.equal(failedConfig.watermark, 100);
   assert.ok(!failedConfig.lastReconciliationAt, "zero-source reconciliation cannot authorize cutover");
+  const failedStatus = await (await fetch(`http://127.0.0.1:${port}/api/status`)).json();
+  assert.equal(failedStatus.running, false);
+  assert.equal(failedStatus.stage, 'failed');
+  assert.match(failedStatus.message, /none matched/);
 });

@@ -22,4 +22,29 @@
     });
     actions.append(button);
   }
+  const progress = document.createElement('div');
+  progress.className = 'message';
+  progress.setAttribute('role', 'status');
+  document.querySelector('.hero')?.after(progress);
+  let polling = false;
+  const pollStatus = async () => {
+    if (polling) return;
+    polling = true;
+    try {
+      const status = await call('/api/status', { signal: AbortSignal.timeout(5000) });
+      if (!status.startedAt) {
+        progress.textContent = `Bridge ${status.bridgeVersion} ready · Tally detail requests: maximum 20 vouchers`;
+        progress.className = 'message show';
+        return;
+      }
+      const downloaded = status.bytes ? ` · ${Math.round(status.bytes / 1024)} KB downloaded for this request` : '';
+      progress.textContent = `Bridge ${status.bridgeVersion} · ${status.running ? 'Sync running' : 'Last sync'} · ${status.elapsedSeconds}s elapsed\n${status.message}\n${status.fetched || 0} vouchers fetched · ${status.uploaded || 0} acknowledged by app${downloaded}`;
+      progress.className = `message show${status.stage === 'failed' || status.stage === 'warning' ? ' error' : ''}`;
+    } catch {
+      progress.textContent = 'Cannot read live status from the local bridge. Check that its terminal is still running; progress is currently unknown.';
+      progress.className = 'message show error';
+    } finally { polling = false; }
+  };
+  pollStatus();
+  setInterval(pollStatus, 1500);
 })();

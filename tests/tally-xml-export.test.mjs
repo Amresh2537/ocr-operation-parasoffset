@@ -1,3 +1,4 @@
+import './helpers/mock-tally-transport.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { voucherRecords } from "../bridge/xml-export.mjs";
@@ -27,13 +28,16 @@ test("large history delivers bounded pages without reading response.text or reta
   let calls = 0;
   const count = 1001;
   const encoder = new TextEncoder();
-  t.mock.method(globalThis, "fetch", async () => {
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
     if (++calls === 1) return new Response('<ENVELOPE><COMPANY><NAME>PARAS</NAME><GUID>company</GUID></COMPANY></ENVELOPE>');
+    const isIndex = options.body.includes('BridgeVoucherIndex');
+    const selected = [...options.body.matchAll(/\$GUID = &quot;v-(\d+)&quot;/g)].map(match => Number(match[1]));
+    if (!isIndex) assert.ok(selected.length > 0 && selected.length <= 20);
     let index = -1;
     const response = new Response(new ReadableStream({ pull(controller) {
       if (index === -1) { index++; controller.enqueue(encoder.encode('<ENVELOPE>')); }
-      else if (index < count) {
-        const id = count - index++;
+      else if (index < (isIndex ? count : selected.length)) {
+        const id = isIndex ? count - index++ : selected[index++];
         controller.enqueue(encoder.encode(`<VOUCHER><GUID>v-${id}</GUID><ALTERID>${id}</ALTERID><DATE>20261102</DATE><VOUCHERTYPENAME>Sales</VOUCHERTYPENAME><VOUCHERNUMBER>${id}</VOUCHERNUMBER><ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>Book ${id}</STOCKITEMNAME><ACTUALQTY>1 PCS</ACTUALQTY></ALLINVENTORYENTRIES.LIST></VOUCHER>`));
       } else { controller.enqueue(encoder.encode('</ENVELOPE>')); controller.close(); }
     } }));

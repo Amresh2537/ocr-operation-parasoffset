@@ -1,8 +1,10 @@
+import './helpers/mock-tally-transport.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readChangedVouchers, sendBatch } from "../bridge/tally.mjs";
+import { tallyExportForRequest } from './helpers/tally-export.mjs';
 
 async function localServer(handler) {
   const server = createServer(handler);
@@ -18,10 +20,11 @@ test("reads changed Tally vouchers and keeps each inventory line independent", a
     requests += 1;
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
-    if (requests === 2) voucherRequest = Buffer.concat(chunks).toString("utf8");
+    const requestXml = Buffer.concat(chunks).toString("utf8");
+    if (requests === 2) voucherRequest = requestXml;
     response.writeHead(200, { "Content-Type": "text/xml" });
     if (requests === 1) return response.end("<ENVELOPE><COMPANY><NAME>PARAS OFFSET PVT LTD</NAME><GUID>company-guid</GUID><ALTERID>99</ALTERID></COMPANY></ENVELOPE>");
-    response.end(`<ENVELOPE><VOUCHER><GUID>voucher-716</GUID><MASTERID>71</MASTERID><ALTERID>12</ALTERID><DATE>20260929</DATE><VOUCHERTYPENAME>Delivery Note</VOUCHERTYPENAME><VOUCHERNUMBER>POPL/716/26-27</VOUCHERNUMBER><PARTYLEDGERNAME>ABC Publishers</PARTYLEDGERNAME><REFERENCE>PO-88</REFERENCE><ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>Book A JOB 1201 S.No A-1</STOCKITEMNAME><ACTUALQTY>100 PCS</ACTUALQTY><BILLEDQTY>100 PCS</BILLEDQTY><AMOUNT>1000</AMOUNT></ALLINVENTORYENTRIES.LIST><ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>Book B JOB 1202 LOT L-9</STOCKITEMNAME><ACTUALQTY>250 PCS</ACTUALQTY><BILLEDQTY>250 PCS</BILLEDQTY><AMOUNT>2500</AMOUNT></ALLINVENTORYENTRIES.LIST></VOUCHER><VOUCHER><GUID>irrelevant</GUID><ALTERID>14</ALTERID><DATE>20260929</DATE><VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME><VOUCHERNUMBER>R-1</VOUCHERNUMBER></VOUCHER></ENVELOPE>`);
+    response.end(tallyExportForRequest(`<ENVELOPE><VOUCHER><GUID>voucher-716</GUID><MASTERID>71</MASTERID><ALTERID>12</ALTERID><DATE>20260929</DATE><VOUCHERTYPENAME>Delivery Note</VOUCHERTYPENAME><VOUCHERNUMBER>POPL/716/26-27</VOUCHERNUMBER><PARTYLEDGERNAME>ABC Publishers</PARTYLEDGERNAME><REFERENCE>PO-88</REFERENCE><ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>Book A JOB 1201 S.No A-1</STOCKITEMNAME><ACTUALQTY>100 PCS</ACTUALQTY><BILLEDQTY>100 PCS</BILLEDQTY><AMOUNT>1000</AMOUNT></ALLINVENTORYENTRIES.LIST><ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>Book B JOB 1202 LOT L-9</STOCKITEMNAME><ACTUALQTY>250 PCS</ACTUALQTY><BILLEDQTY>250 PCS</BILLEDQTY><AMOUNT>2500</AMOUNT></ALLINVENTORYENTRIES.LIST></VOUCHER><VOUCHER><GUID>irrelevant</GUID><ALTERID>14</ALTERID><DATE>20260929</DATE><VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME><VOUCHERNUMBER>R-1</VOUCHERNUMBER></VOUCHER></ENVELOPE>`, requestXml));
   });
   context.after(() => server.close());
 

@@ -1,7 +1,9 @@
+import './helpers/mock-tally-transport.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dispatchReferences, dispatchSourceReferences } from '../bridge/dispatch-references.mjs';
 import { readChangedVouchers } from '../bridge/tally.mjs';
+import { tallyExportForRequest } from './helpers/tally-export.mjs';
 import { evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
 
 const dns = 'POPL/1124/26-27, POPL/1160/26-27, POPL/1168/26-27, POPL/1251/26-27';
@@ -28,9 +30,9 @@ test('Tally invoice descriptions retain every line and isolate sibling JOB evide
   const item = (name, lines, qty) => `<ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>${name}</STOCKITEMNAME><BASICUSERDESCRIPTION.LIST>${description(lines)}</BASICUSERDESCRIPTION.LIST><ACTUALQTY>${qty} Nos</ACTUALQTY></ALLINVENTORYENTRIES.LIST>`;
   const voucher = (number, header, items) => `<VOUCHER><GUID>${number}</GUID><ALTERID>1</ALTERID><DATE>20261102</DATE><VOUCHERTYPENAME>Sales</VOUCHERTYPENAME><VOUCHERNUMBER>${number}/2026-27</VOUCHERNUMBER>${header}${items}</VOUCHER>`;
   let calls = 0;
-  t.mock.method(globalThis, 'fetch', async () => new Response(++calls === 1
+  t.mock.method(globalThis, 'fetch', async (_url, options) => new Response(++calls === 1
     ? '<ENVELOPE><COMPANY><NAME>PARAS</NAME><GUID>paras</GUID></COMPANY></ENVELOPE>'
-    : `<ENVELOPE>${voucher('2415', `<BASICORDERTERMS.LIST><BASICORDERTERMS>AGAINST DELIVERY NOTE, ${dns}</BASICORDERTERMS></BASICORDERTERMS.LIST>`, item('PRINTING CHARGES', ['JOB WORK', 'ARTWIZ FOR CLASS 2', 'S.NO:- 1903, JOB:- 891'], 15300))}${voucher('2416', '<BASICSHIPDOCUMENTNO>440</BASICSHIPDOCUMENTNO>', item('Slip Case', ['My First Library (Set of 10 Books) PACK 1', 'ISBN:- 9789353762889', 'S.No 1712, JOB:- 773'], 1136) + item('Other item', ['No printed identity'], 10))}</ENVELOPE>`));
+    : tallyExportForRequest(`<ENVELOPE>${voucher('2415', `<BASICORDERTERMS.LIST><BASICORDERTERMS>AGAINST DELIVERY NOTE, ${dns}</BASICORDERTERMS></BASICORDERTERMS.LIST>`, item('PRINTING CHARGES', ['JOB WORK', 'ARTWIZ FOR CLASS 2', 'S.NO:- 1903, JOB:- 891'], 15300))}${voucher('2416', '<BASICSHIPDOCUMENTNO>440</BASICSHIPDOCUMENTNO>', item('Slip Case', ['My First Library (Set of 10 Books) PACK 1', 'ISBN:- 9789353762889', 'S.No 1712, JOB:- 773'], 1136) + item('Other item', ['No printed identity'], 10))}</ENVELOPE>`, options.body)));
   const batch = await readChangedVouchers({ companyName: 'PARAS', tallyUrl: 'http://test', bridgeId: 'test', voucherTypes: ['Sales'], watermark: 0 });
   const first = batch.documents[0].lines[0];
   assert.equal(first.jobReference, '891');

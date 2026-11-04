@@ -1,6 +1,8 @@
+import './helpers/mock-tally-transport.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readChangedVouchers, dispatchReferences } from '../bridge/tally.mjs';
+import { tallyExportForRequest } from './helpers/tally-export.mjs';
 
 async function read(t, fields, inventory) {
   const requests = [];
@@ -8,10 +10,10 @@ async function read(t, fields, inventory) {
     requests.push(options.body);
     return new Response(requests.length === 1
       ? '<ENVELOPE><COMPANY><NAME>PARAS</NAME><GUID>company</GUID></COMPANY></ENVELOPE>'
-      : `<ENVELOPE><VOUCHER><GUID>invoice-772</GUID><ALTERID>12</ALTERID><DATE>20260624</DATE><VOUCHERTYPENAME>GST SALE</VOUCHERTYPENAME><VOUCHERNUMBER>772/2026-27</VOUCHERNUMBER><PARTYLEDGERNAME>SWASTIK GALLARY</PARTYLEDGERNAME>${fields}${inventory || '<ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>PRINTED BOX</STOCKITEMNAME><BASICUSERDESCRIPTION>KING QUEEN</BASICUSERDESCRIPTION><ACTUALQTY>3120.0000 pcs</ACTUALQTY></ALLINVENTORYENTRIES.LIST>'}</VOUCHER></ENVELOPE>`);
+      : tallyExportForRequest(`<ENVELOPE><VOUCHER><GUID>invoice-772</GUID><ALTERID>12</ALTERID><DATE>20260624</DATE><VOUCHERTYPENAME>GST SALE</VOUCHERTYPENAME><VOUCHERNUMBER>772/2026-27</VOUCHERNUMBER><PARTYLEDGERNAME>SWASTIK GALLARY</PARTYLEDGERNAME>${fields}${inventory || '<ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>PRINTED BOX</STOCKITEMNAME><BASICUSERDESCRIPTION>KING QUEEN</BASICUSERDESCRIPTION><ACTUALQTY>3120.0000 pcs</ACTUALQTY></ALLINVENTORYENTRIES.LIST>'}</VOUCHER></ENVELOPE>`, options.body));
   });
   const batch = await readChangedVouchers({ companyName: 'PARAS', tallyUrl: 'http://test', bridgeId: 'test', voucherTypes: ['GST SALE'], watermark: 0 });
-  assert.match(requests[1], /BASICSHIPDOCUMENTNO/);
+  assert.match(requests[2], /BASICSHIPDOCUMENTNO/);
   return batch.documents[0];
 }
 

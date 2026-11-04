@@ -2,13 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { withXmlExport } from "./xml-export.mjs";
 import { dispatchReferences as parseDispatchReferences } from "./dispatch-references.mjs";
 import { invoiceHeaderDetails, invoiceItemDetails, xmlValues } from "./invoice-details.mjs";
+import { tallyTransport } from './tally-http.mjs';
 
 export function dispatchReferences(text) {
   const { challanNo, linkedDnNos } = parseDispatchReferences(text);
   return { challanNo, linkedDnNos };
 }
 
-const BRIDGE_VERSION = "1.0.6";
+export const BRIDGE_VERSION = "1.0.8";
 
 function escapeXml(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
@@ -61,7 +62,7 @@ function stableLineIdentity(block, itemName, occurrence) {
   return `derived:${createHash("sha256").update(`${itemName.trim().toLowerCase()}|${occurrence}`).digest("hex").slice(0, 24)}`;
 }
 
-async function postTally(tallyUrl, xml, configuredTimeoutSeconds, consumeExport) {
+async function postTally(tallyUrl, xml, configuredTimeoutSeconds, consumeExport, stage = 'Tally request', onDownload) {
   const requestedTimeout = Number(configuredTimeoutSeconds);
   const timeoutSeconds = Number.isFinite(requestedTimeout) && requestedTimeout >= 25
     ? Math.min(3600, requestedTimeout)
@@ -69,43 +70,55 @@ async function postTally(tallyUrl, xml, configuredTimeoutSeconds, consumeExport)
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
   let exportDownloaded = false;
+  let response;
   try {
-    const response = await fetch(tallyUrl, { method: "POST", headers: { "Content-Type": "text/xml; charset=utf-8" }, body: xml, signal: controller.signal });
+    response = await tallyTransport.request(tallyUrl, { method: "POST", headers: { "Content-Type": "text/xml; charset=utf-8" }, body: xml, signal: controller.signal });
     if (!response.ok) throw new Error(`Tally returned HTTP ${response.status}.`);
     if (consumeExport) return await withXmlExport(response, controller.signal, async (records) => {
       clearTimeout(timeout); // The download finished; uploads have their own timeout.
       exportDownloaded = true;
       return consumeExport(records);
-    });
+    }, onDownload);
     const body = await response.text();
     const error = tagValue(body, "LINEERROR");
     if (error) throw new Error(`Tally: ${error}`);
     return body;
   } catch (error) {
     if (exportDownloaded) throw error; // Preserve hosted upload errors as upload errors.
-    if (error.name === "AbortError") throw new Error(`Tally did not respond within ${timeoutSeconds} seconds. Check that company login is complete and no Tally dialog is blocking requests.`);
-    if (/fetch failed/i.test(error.message)) throw new Error(`Cannot reach Tally at ${tallyUrl}. Start Tally Prime and enable its HTTP server.`);
+    const info = response?.tallyReadInfo || error.tallyReadInfo;
+    const detail = info ? ` ${info.status ? `HTTP ${info.status}` : info.connected ? 'TCP connected; no HTTP response headers' : 'No HTTP connection completed'}; ${info.bytes} response bytes.` : '';
+    if (controller.signal.aborted) throw Object.assign(new Error(`${stage}: Tally did not respond within ${timeoutSeconds} seconds.${detail} The request was stopped; the watermark was not advanced.`), { code: 'TALLY_READ_TIMEOUT' });
+    if (error.code || /fetch failed|terminated/i.test(error.message)) throw Object.assign(new Error(`${stage}: Tally connection failed (${error.code || error.cause?.code || 'connection interrupted'}).${detail}`), { code: 'TALLY_READ_CONNECTION' });
     throw error;
   } finally { clearTimeout(timeout); }
 }
 
-function collectionRequest(companyName, watermark = 0, companies = false) {
-  const collection = companies ? "BridgeCompanies" : "BridgeVouchers";
+function collectionRequest(companyName, watermark = 0, companies = false, { index = false, selected = [] } = {}) {
+  const collection = companies ? "BridgeCompanies" : index ? 'BridgeVoucherIndex' : "BridgeVouchers";
   const type = companies ? "Company" : "Voucher";
-  const fetch = companies ? "NAME,GUID,ALTERID" : "*,GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER,PARTYLEDGERNAME,REFERENCE,NARRATION,BASICORDERTERMS,BASICORDERREF,BASICSHIPDOCUMENTNO,DISPATCHDOCNO,CHALLANNO,ISOPTIONAL,ISCANCELLED,ALLINVENTORYENTRIES.*,INVENTORYENTRIES.*,ALLLEDGERENTRIES.*,LEDGERENTRIES.*,BASICORDERDETAILS.*,EWAYBILLDETAILS.*";
-  const filter = companies ? "" : `<FILTER>BridgeChanged</FILTER>`;
-  const formula = companies ? "" : `<SYSTEM TYPE="Formulae" NAME="BridgeChanged">$$Number:$AlterID &gt; ${Math.max(0, Number(watermark) || 0)}</SYSTEM>`;
-  return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>${collection}</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${companyName ? `<SVCURRENTCOMPANY>${escapeXml(companyName)}</SVCURRENTCOMPANY>` : ""}</STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="${collection}" ISINITIALIZE="Yes"><TYPE>${type}</TYPE><FETCH>${fetch}</FETCH>${filter}</COLLECTION>${formula}</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`;
+  const fetch = companies ? "NAME,GUID,ALTERID" : index ? 'GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER' : "*,GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER,PARTYLEDGERNAME,REFERENCE,NARRATION,BASICORDERTERMS,BASICORDERREF,BASICSHIPDOCUMENTNO,DISPATCHDOCNO,CHALLANNO,ISOPTIONAL,ISCANCELLED,ALLINVENTORYENTRIES.*,INVENTORYENTRIES.*,ALLLEDGERENTRIES.*,LEDGERENTRIES.*,BASICORDERDETAILS.*,EWAYBILLDETAILS.*";
+  if (!companies && !index && (!selected.length || selected.length > 20)) throw new Error('Tally detail requests require 1 to 20 selected vouchers.');
+  const selection = selected.map(item => {
+    if (/^[1-9]\d*$/.test(item.masterId)) return `($$Number:$MasterID = ${item.masterId})`;
+    if (!/^[A-Za-z0-9._:-]{1,300}$/.test(item.guid)) throw new Error('Tally returned an unsafe voucher identifier; the watermark was not advanced.');
+    return `($GUID = "${item.guid}")`;
+  }).join(' OR ');
+  const filterName = index ? 'BridgeChanged' : 'BridgeSelected';
+  const filter = companies ? "" : `<FILTER>${filterName}</FILTER>`;
+  const formula = companies ? "" : `<SYSTEM TYPE="Formulae" NAME="${filterName}">${index ? `$$Number:$AlterID &gt; ${Math.max(0, Number(watermark) || 0)}` : escapeXml(selection)}</SYSTEM>`;
+  const methods = fetch.split(',').map(name => `<NATIVEMETHOD>${name}</NATIVEMETHOD>`).join('');
+  return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>${collection}</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${companyName ? `<SVCURRENTCOMPANY>${escapeXml(companyName)}</SVCURRENTCOMPANY>` : ""}</STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="${collection}" ISINITIALIZE="Yes"><TYPE>${type}</TYPE>${methods}${filter}</COLLECTION>${formula}</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`;
 }
 
 export async function testTally(config) {
-  const xml = await postTally(config.tallyUrl, collectionRequest("", 0, true), config.tallyTimeoutSeconds);
+  const xml = await postTally(config.tallyUrl, collectionRequest("", 0, true), config.tallyTimeoutSeconds, undefined, 'Company connection test');
   const companies = blocks(xml, "COMPANY").map((block) => ({ name: tagValue(block, "NAME"), guid: tagValue(block, "GUID"), alterId: Number(tagValue(block, "ALTERID")) || 0 })).filter((item) => item.name);
   return { ok: true, companies };
 }
 
-export async function readChangedVouchers(config, { onBatch } = {}) {
+export async function readChangedVouchers(config, { onBatch, onProgress = () => {} } = {}) {
   if (!config.companyName.trim()) throw new Error("Choose the exact Tally company name first.");
+  onProgress({ stage: 'company', message: 'Checking the Tally company connection' });
   const companyResult = await testTally(config);
   const company = companyResult.companies.find((item) => item.name.trim().toLowerCase() === config.companyName.trim().toLowerCase());
   if (!company) throw new Error(`Company “${config.companyName}” is not open or was not returned by Tally.`);
@@ -114,18 +127,15 @@ export async function readChangedVouchers(config, { onBatch } = {}) {
   let maxAlterId = Number(config.watermark) || 0;
   let documents = [];
   let lineCount = 0;
+  let documentBytes = 0;
   let documentCount = 0;
   const diagnostics = { vouchersRead: 0, matchingType: 0, missingRequiredFields: 0, voucherTypes: [] };
   const observedTypes = new Set();
-  await postTally(config.tallyUrl, collectionRequest(config.companyName, config.watermark), config.tallyTimeoutSeconds, async (records) => {
+  const consumeDetails = async (records) => {
   for await (const voucher of records) {
-    diagnostics.vouchersRead += 1;
     const alterId = Number(tagValue(voucher, "ALTERID")) || 0;
-    maxAlterId = Math.max(maxAlterId, alterId);
     const voucherTypeName = tagValue(voucher, "VOUCHERTYPENAME");
-    if (observedTypes.size < 50) observedTypes.add(voucherTypeName || "(missing type name)");
     if (!acceptedTypes.has(voucherTypeName.toLowerCase())) continue;
-    diagnostics.matchingType += 1;
     const voucherGuid = tagValue(voucher, "GUID") || attribute(voucher, "REMOTEID");
     const voucherNumber = tagValue(voucher, "VOUCHERNUMBER");
     const date = tallyDate(tagValue(voucher, "DATE"));
@@ -181,23 +191,90 @@ export async function readChangedVouchers(config, { onBatch } = {}) {
       repeatedItems.set(key, occurrence);
       line.lineIdentity = `qualified:${createHash('sha256').update(`${key}|${occurrence}`).digest('hex').slice(0, 32)}`;
     }
-    if (onBatch && documents.length && (documents.length >= 20 || lineCount + lines.length > 100)) {
-      await onBatch({ bridgeId: config.bridgeId, bridgeVersion: BRIDGE_VERSION, company: config.companyName,
-        companyIdentity: company.guid || `unverified:${company.name}`, documents });
-      documents = [];
-      lineCount = 0;
-    }
-    documents.push({
+    const document = {
       voucherGuid, masterId: tagValue(voucher, "MASTERID"), alterId, voucherTypeName, voucherNumber, date,
       partyName: tagValue(voucher, "PARTYLEDGERNAME"), reference: tagValue(voucher, "REFERENCE"),
       challanNo: voucherRefs.challanNo, linkedDnNos: voucherRefs.linkedDnNos,
       isCancelled: /^yes$/i.test(tagValue(voucher, "ISCANCELLED")), isOptional: /^yes$/i.test(tagValue(voucher, "ISOPTIONAL")),
       sourceVersion: String(alterId), source: { narration: tagValue(header, "NARRATION"), invoice, tallyXml: header }, lines,
-    });
+    };
+    const bytes = Buffer.byteLength(JSON.stringify(document), 'utf8');
+    if (bytes > 3 * 1024 * 1024) throw new Error(`Voucher ${voucherNumber} exceeds the safe single-voucher upload size. No source was truncated and the watermark was not advanced.`);
+    if (onBatch && documents.length && (documents.length >= 20 || lineCount + lines.length > 100 || documentBytes + bytes > 3 * 1024 * 1024)) await flushPending();
+    documents.push(document);
+    documentBytes += bytes;
     lineCount += lines.length;
     documentCount += 1;
   }
-  });
+  };
+  const flushPending = async () => {
+    if (!onBatch || !documents.length) return;
+    await onBatch({ bridgeId: config.bridgeId, bridgeVersion: BRIDGE_VERSION, company: config.companyName,
+      companyIdentity: company.guid || `unverified:${company.name}`, documents });
+    documents = [];
+    lineCount = 0;
+    documentBytes = 0;
+  };
+  let pageNumber = 0;
+  const readPage = async selected => {
+    await flushPending();
+    const page = ++pageNumber;
+    const stage = `Tally detail batch ${page} (${selected.length} vouchers)`;
+    onProgress({ stage: 'details', message: stage, fetched: documentCount, indexed: diagnostics.vouchersRead });
+    // Validate the complete response before any of this page is uploaded.
+    // Missing, duplicated, unexpected or changed vouchers must never advance
+    // the final checkpoint or become an apparently successful partial read.
+    const found = new Map();
+    let pageCharacters = 0;
+    try {
+      await postTally(config.tallyUrl, collectionRequest(config.companyName, 0, false, { selected }), config.tallyTimeoutSeconds, async records => {
+        for await (const voucher of records) {
+          pageCharacters += voucher.length;
+          if (pageCharacters > 8 * 1024 * 1024) throw Object.assign(new Error(`${stage}: response exceeds the in-memory page limit.`), { code: 'TALLY_READ_PAGE_SIZE' });
+          const guid = tagValue(voucher, 'GUID') || attribute(voucher, 'REMOTEID');
+          const expected = selected.find(item => item.guid === guid);
+          if (!expected || found.has(guid)) throw new Error(`${stage}: Tally returned an unexpected or duplicate voucher. No checkpoint was advanced.`);
+          if (Number(tagValue(voucher, 'ALTERID')) !== expected.alterId
+            || tagValue(voucher, 'VOUCHERNUMBER') !== expected.number || tagValue(voucher, 'VOUCHERTYPENAME') !== expected.type
+            || tallyDate(tagValue(voucher, 'DATE')) !== expected.date) throw new Error(`${stage}: a voucher changed while reading. Retry to obtain a fresh index; no checkpoint was advanced.`);
+          found.set(guid, voucher);
+        }
+      }, stage, bytes => onProgress({ stage: 'details_download', message: `Downloading ${stage}`, bytes }));
+    } catch (error) {
+      if (['TALLY_READ_TIMEOUT', 'TALLY_READ_CONNECTION', 'TALLY_READ_PAGE_SIZE'].includes(error.code) && selected.length > 1) {
+        found.clear();
+        const middle = Math.ceil(selected.length / 2);
+        onProgress({ stage: 'retry', message: `${stage} failed. Retrying smaller read-only requests of at most ${middle} vouchers.` });
+        await readPage(selected.slice(0, middle));
+        await readPage(selected.slice(middle));
+        return;
+      }
+      throw error;
+    }
+    if (found.size !== selected.length) throw new Error(`${stage}: Tally returned ${found.size} of ${selected.length} requested vouchers. No checkpoint was advanced.`);
+    await consumeDetails(selected.map(item => found.get(item.guid)));
+    onProgress({ stage: 'details_complete', message: `${stage} received`, fetched: documentCount, indexed: diagnostics.vouchersRead });
+  };
+  onProgress({ stage: 'index', message: 'Reading the lightweight voucher index (IDs and dates only)' });
+  await postTally(config.tallyUrl, collectionRequest(config.companyName, config.watermark, false, { index: true }), config.tallyTimeoutSeconds, async records => {
+    let selected = [];
+    for await (const voucher of records) {
+      diagnostics.vouchersRead++;
+      const alterId = Number(tagValue(voucher, 'ALTERID')) || 0;
+      maxAlterId = Math.max(maxAlterId, alterId);
+      const type = tagValue(voucher, 'VOUCHERTYPENAME');
+      if (observedTypes.size < 50) observedTypes.add(type || '(missing type name)');
+      if (!acceptedTypes.has(type.toLowerCase())) continue;
+      diagnostics.matchingType++;
+      const item = { guid: tagValue(voucher, 'GUID') || attribute(voucher, 'REMOTEID'), masterId: tagValue(voucher, 'MASTERID'),
+        alterId, type, number: tagValue(voucher, 'VOUCHERNUMBER'), date: tallyDate(tagValue(voucher, 'DATE')) };
+      if (!item.guid || !item.number || !item.date) { diagnostics.missingRequiredFields++; continue; }
+      if (selected.some(previous => previous.guid === item.guid)) throw new Error('Tally index contains duplicate voucher IDs. No checkpoint was advanced.');
+      selected.push(item);
+      if (selected.length === 20) { await readPage(selected); selected = []; }
+    }
+    if (selected.length) await readPage(selected);
+  }, 'Lightweight voucher index', bytes => onProgress({ stage: 'index_download', message: 'Downloading the lightweight voucher index', bytes }));
   diagnostics.voucherTypes = [...observedTypes];
   return {
     syncId: randomUUID(), bridgeId: config.bridgeId, bridgeVersion: BRIDGE_VERSION, company: config.companyName,

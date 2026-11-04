@@ -131,3 +131,49 @@ recovers omitted metadata from the exact same voucher version on open,
 unattempted rows. Posted or uncertain rows are not reopened. Review the Tally
 data in the app; Download complete Tally data includes all retained source.
 Ordinary incremental sync alone will not refetch older unchanged vouchers.
+
+BOUNDED TALLY READS AND LIVE PROGRESS (1.0.7)
+------------------------------------------
+This replaces the full-detail company export used by earlier versions.
+1. Test the company connection (at most 30 seconds).
+2. Stream a lightweight index of voucher IDs, ALTERIDs, dates and numbers to
+   temporary disk. Inventory/ledger details are not requested in this index.
+3. Request full details for at most 20 selected vouchers from Tally at a time.
+   A failed read retries smaller groups, down to one voucher. Reads are serial.
+4. Upload completed groups before fetching the next group. Uploads contain at
+   most 20 vouchers and normally at most 100 inventory lines, with an additional
+   3 MB document-data budget. Large groups split further without splitting an
+   individual voucher. A single oversized voucher fails explicitly.
+
+The page now displays Bridge 1.0.7 and polls live progress: current stage,
+elapsed seconds, downloaded KB, fetched vouchers and app acknowledgements.
+Errors name the company test, lightweight index or numbered detail batch.
+Missing, duplicate, unexpected or changed detail responses cannot be silently
+accepted. Final watermarks still advance only after complete acknowledgement.
+
+Stop the OLD bridge before replacing ALL program files. Keep bridge-data.
+Start start-bridge.cmd, refresh http://127.0.0.1:8787 and confirm Bridge 1.0.7.
+The token, bridge ID, company, saved settings and watermark stay unchanged.
+Run Full reconciliation (report only) to recover historical missing fields.
+Do not rotate the token or set a cutover watermark to bypass a failed read.
+
+A busy/blocked Tally can still time out, including the lightweight index. This
+version makes the failed stage visible and avoids one giant detail request;
+it cannot guarantee availability of the Tally process or network.
+
+DIRECT TALLY HTTP TRANSPORT (1.0.8)
+----------------------------------
+Tally XML reads now use Node's native HTTP/HTTPS client with fresh direct
+connections, Connection: close and an explicit UTF-8 Content-Length. Hosted
+application uploads retain their existing transport/authentication. Company,
+index and detail queries use individual NATIVEMETHOD XML tags, following the
+documented Tally collection-export format. The company test once again uses
+the saved tallyTimeoutSeconds value instead of a hard-coded 30-second cap.
+Errors distinguish a missing HTTP connection, a connected socket with no
+HTTP headers, and an incomplete response body, including received byte counts.
+
+Replace program files in the EXISTING bridge installation. The additional
+tally-http.mjs file must be copied too. Keep the existing bridge-data folder.
+Start once and confirm Bridge 1.0.8 in the local page. No separate diagnostic
+package is needed. Token rotation or Windows/Tally setting changes are not
+part of this update. The 20-voucher detail-read cap and live progress remain.

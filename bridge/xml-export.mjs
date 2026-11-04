@@ -2,17 +2,23 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 // Download to disk before parsing/uploading. A multi-year export must never
 // become one V8 string, nor stay open while hosted uploads are in progress.
-export async function withXmlExport(response, signal, consume) {
+export async function withXmlExport(response, signal, consume, onDownload = () => {}) {
   const directory = await mkdtemp(path.join(tmpdir(), "paras-tally-"));
   try {
     if (!response.body) throw new Error("Tally returned an empty response.");
     const file = path.join(directory, "export.xml");
-    await pipeline(Readable.fromWeb(response.body), createWriteStream(file), { signal });
+    let bytes = 0;
+    const progress = new Transform({ transform(chunk, _encoding, next) {
+      bytes += chunk.length;
+      onDownload(bytes);
+      next(null, chunk);
+    } });
+    await pipeline(Readable.fromWeb(response.body), progress, createWriteStream(file), { signal });
     return await consume(voucherRecords(createReadStream(file, { encoding: "utf8", highWaterMark: 64 * 1024 })));
   } finally {
     await rm(directory, { recursive: true, force: true });

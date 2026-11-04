@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { configPath, loadConfig, rotateToken, saveConfig } from "./config.mjs";
-import { emptyReconciliationMessage, readChangedVouchers, sendBatch, testTally } from "./tally.mjs";
+import { BRIDGE_VERSION, emptyReconciliationMessage, readChangedVouchers, sendBatch, testTally } from "./tally.mjs";
 import { voucherBatches } from "./batches.mjs";
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
@@ -13,6 +13,17 @@ let syncRunning = false;
 let autoSyncTimer = null;
 let nextAutoSyncAt = null;
 let commandPolling = false;
+let syncProgress = { running: false, stage: 'idle', message: 'No sync running', uploaded: 0, fetched: 0 };
+let lastProgressLogAt = 0;
+
+function reportSyncProgress(update) {
+  const changedStage = update.stage && update.stage !== syncProgress.stage;
+  syncProgress = { ...syncProgress, ...(changedStage ? { bytes: 0 } : {}), ...update, updatedAt: new Date().toISOString() };
+  if (changedStage || Date.now() - lastProgressLogAt > 5000) {
+    console.log(`[sync] ${syncProgress.message}${update.bytes ? ` (${Math.round(update.bytes / 1024)} KB downloaded)` : ''}`);
+    lastProgressLogAt = Date.now();
+  }
+}
 
 function syncInterval(config) {
   const minutes = Number(config.syncIntervalMinutes);
@@ -51,6 +62,7 @@ async function performSync(trigger = "manual", mode = "LIVE") {
   }
   syncRunning = true;
   const attemptedAt = new Date().toISOString();
+  reportSyncProgress({ running: true, stage: 'starting', message: 'Starting Tally sync', startedAt: attemptedAt, finishedAt: null, uploaded: 0, fetched: 0, indexed: 0, bytes: 0, error: '' });
   try {
     const config = await loadConfig();
     const reconciliation = mode === "RECONCILIATION";
@@ -63,12 +75,13 @@ async function performSync(trigger = "manual", mode = "LIVE") {
     // Export order is not guaranteed. Intermediate uploads must not move either
     // watermark past vouchers that have not been read/acknowledged yet.
     const upload = async (page, maxAlterId = watermark) => {
+      reportSyncProgress({ stage: 'upload', message: `Uploading ${page.documents.length} vouchers to the application`, uploaded });
       result = await sendBatch(config, { ...page, syncId: randomUUID(), syncMode: mode, reportOnly: reconciliation || config.reportOnly !== false, previousAlterId: watermark, maxAlterId });
       uploaded += page.documents.length;
+      reportSyncProgress({ stage: 'uploaded', message: `${uploaded} source vouchers acknowledged`, uploaded });
       console.log(`[sync] ${uploaded} source vouchers acknowledged; ${maxAlterId === watermark ? "export checkpoint pending" : "export complete"}.`);
     };
-    console.log(`[sync] Reading ${mode} Tally export to temporary disk storage...`);
-    const batch = await readChangedVouchers(reconciliation ? { ...config, watermark: 0, reportOnly: true } : config, { onBatch: upload });
+    const batch = await readChangedVouchers(reconciliation ? { ...config, watermark: 0, reportOnly: true } : config, { onBatch: upload, onProgress: reportSyncProgress });
     console.log(`[sync] Read ${batch.diagnostics.vouchersRead} Tally vouchers; ${batch.diagnostics.matchingType} matched configured types; ${batch.documentCount} source documents. Types: ${batch.diagnostics.voucherTypes.join(", ") || "none"}.`);
     if (reconciliation && !batch.documentCount) throw new Error(emptyReconciliationMessage(batch, config));
     const chunks = voucherBatches(batch.documents);
@@ -83,6 +96,7 @@ async function performSync(trigger = "manual", mode = "LIVE") {
     try {
       const passes = [];
       for (let pass = 0; pass < 2; pass += 1) {
+        reportSyncProgress({ stage: 'matching', message: `Source uploaded. Checking ERP matches (pass ${pass + 1})`, uploaded });
         const maintenanceUrl = new URL("/api/dispatch/bridge/maintenance", config.appUrl);
         maintenanceUrl.searchParams.set("mode", mode);
         const response = await fetch(maintenanceUrl, { method: "POST", headers: { Authorization: `Bearer ${config.token}` }, signal: AbortSignal.timeout(290_000) });
@@ -106,8 +120,10 @@ async function performSync(trigger = "manual", mode = "LIVE") {
     };
     await saveConfig(next);
     await sendHeartbeat(next, maintenance?.warning ? "FAILED" : "HEALTHY", attemptedAt, maintenance?.warning || "");
+    reportSyncProgress({ stage: maintenance?.warning ? 'warning' : 'complete', message: maintenance?.warning ? `Source uploaded; matching needs attention: ${maintenance.warning}` : `Sync completed. ${uploaded} vouchers acknowledged.`, uploaded });
     return { message: maintenance?.warning ? "Source batch uploaded, but processing maintenance failed. Check sync health before continuing." : reconciliation ? "Full report-only reconciliation completed." : "Sync completed successfully.", sourceDocuments: batch.documentCount, watermark: next.watermark, result, maintenance };
   } catch (error) {
+    reportSyncProgress({ stage: 'failed', message: String(error.message || error), error: String(error.message || error) });
     const config = await loadConfig();
     const failed = { ...config, lastSyncAttemptAt: attemptedAt, lastSyncError: String(error.message || error).slice(0, 1000), consecutiveFailures: Number(config.consecutiveFailures || 0) + 1 };
     await saveConfig(failed);
@@ -115,6 +131,7 @@ async function performSync(trigger = "manual", mode = "LIVE") {
     throw error;
   } finally {
     syncRunning = false;
+    syncProgress = { ...syncProgress, running: false, finishedAt: new Date().toISOString() };
   }
 }
 
@@ -188,6 +205,11 @@ function localUiRequest(request) {
 
 async function handle(request, response) {
   const url = new URL(request.url, `http://${request.headers.host || "127.0.0.1"}`);
+  if (request.method === 'GET' && url.pathname === '/api/status') {
+    return json(response, 200, { ...syncProgress, bridgeVersion: BRIDGE_VERSION,
+      elapsedSeconds: syncProgress.startedAt ? Math.floor((new Date(syncProgress.finishedAt || Date.now()) - new Date(syncProgress.startedAt)) / 1000) : 0,
+    });
+  }
   if (request.method === "GET" && url.pathname === "/") {
     const html = (await readFile(path.join(directory, "index.html"), "utf8")).replace("</body>", '<script src="/controls.js"></script></body>');
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'", "X-Frame-Options": "DENY" });
