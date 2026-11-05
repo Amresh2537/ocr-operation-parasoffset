@@ -1,4 +1,4 @@
-import { recoverMissingDispatchChallans } from '../src/lib/dispatch-challan-recovery.mjs';
+import { dispatchLineSourceChanged, dispatchSourceFingerprint } from '../src/lib/dispatch-source-refresh.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -8,17 +8,17 @@ import { voucherBatches } from "../bridge/batches.mjs";
 const source = (await readFile(new URL("../src/app/api/dispatch/bridge/ingest/route.js", import.meta.url), "utf8"))
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 
-function harness(existing = null) {
+function harness(existing = null, prior = null) {
   const updates = [];
   let evaluations = 0;
   const db = { collection(name) { return {
-    async findOne() { return name === "dispatch_settings" ? { watermark: 400 } : null; },
+    async findOne() { return name === "dispatch_settings" ? { watermark: 400 } : name === 'dispatch_lines' ? prior : null; },
     async findOneAndUpdate() { return name === "dispatch_documents" ? existing : null; },
     async updateOne(filter, update) { updates.push({ name, filter, update }); return { upsertedCount: 1, upsertedId: "line-1" }; },
-    async updateMany() { return {}; },
+    async updateMany(filter, update) { updates.push({ name, filter, update }); return {}; },
   }; } };
   const deps = {
-    recoverMissingDispatchChallans,
+    dispatchLineSourceChanged, dispatchSourceFingerprint,
     database: async () => db, authenticateBridgeRequest: () => true,
     companyKey: (value) => String(value || "").toLowerCase(),
     tallyBatchSchema: { parse: (value) => value },
@@ -49,6 +49,66 @@ test("report-only ingestion persists source before ERP evaluation", async () => 
   assert.ok(app.updates.some((row) => row.name === "dispatch_lines" && row.update.$set.processingState === "UNPROCESSED"));
   assert.ok(app.updates.some((row) => row.name === "dispatch_sync_runs" && row.update.$set?.status === "RECORDED"));
   assert.ok(!app.updates.some((row) => row.update.$set?.status === "EVALUATED"));
+});
+
+test('reconciliation replaces stale source fields and invalidates old matches even at the same ALTERID', async () => {
+  const input = await request({ syncMode: 'RECONCILIATION' }).json();
+  const existing = structuredClone(input.documents[0]);
+  input.documents[0].source = { invoice: { poNumber: 'PO-NEW', vehicleNumber: 'DL01LX4637' } };
+  Object.assign(input.documents[0].lines[0], { description: 'Book\nJOB:- 773, S.NO:- 1712', jobReference: '773', serialReference: '1712', poNumber: 'PO-NEW', rate: '160.86', amount: '182736.96', source: { details: { isbn: '9789353762889', hsnSac: '48192020', gstRates: ['5'] } } });
+  const app = harness(existing, { _id: 'line-1', sourceAlterId: 100, sourcePresent: true, processingState: 'READY_TO_POST', version: 4 });
+  const response = await app.POST({json:async()=>input});
+  assert.equal(response.status, 200);
+  const update = app.updates.find(row => row.name === 'dispatch_lines' && row.update.$set?.sourceOriginal);
+  assert.equal(update.update.$set.jobReference, '773');
+  assert.equal(update.update.$set.sourceOriginal.poNumber, 'PO-NEW');
+  assert.equal(update.update.$set.source.details.isbn, '9789353762889');
+  assert.equal(update.update.$set.processingState, 'UNPROCESSED');
+  assert.equal(update.update.$set.version, 5);
+  assert.ok(Object.hasOwn(update.update.$unset, 'proposedPayloads'));
+  assert.ok(Object.hasOwn(update.update.$unset, 'overrides'));
+  assert.equal(app.evaluations(), 0);
+});
+
+test('newer Tally versions refresh in reconciliation; older snapshots cannot replace them', async () => {
+  for (const alterId of [99, 101]) {
+    const input = await request({ syncMode: 'RECONCILIATION' }).json();
+    const app = harness({ ...structuredClone(input.documents[0]), alterId });
+    const response = await app.POST({json:async()=>input});
+    const body = await response.json();
+    assert.equal(body.documentsRecorded, alterId === 99 ? 1 : 0);
+    assert.equal(body.staleDocuments, alterId === 101 ? 1 : 0);
+    assert.equal(body.watermark, 400);
+    if (alterId === 101) assert.ok(!app.updates.some(row => row.update.$set?.sourceOriginal));
+  }
+});
+
+test('refresh preserves posting history and blocks reposting of posted or attempted rows', async () => {
+  for (const processingState of ['POSTED','ALREADY_RECORDED','POSTING','VERIFICATION_REQUIRED','SOURCE_CHANGED_AFTER_POST']) {
+    const input = await request({ syncMode: 'RECONCILIATION' }).json();
+    const existing = structuredClone(input.documents[0]);
+    input.documents[0].lines[0].quantity = 20;
+    const app = harness(existing, { _id:'line-1', sourceAlterId:100, sourcePresent:true, processingState, version:2, attemptId:'keep-attempt' });
+    const response = await app.POST({json:async()=>input});
+    assert.equal(response.status, 200);
+    const update = app.updates.find(row => row.name==='dispatch_lines' && row.update.$set?.sourceOriginal);
+    assert.equal(update.update.$set.quantity, 20);
+    assert.equal(update.update.$set.processingState, 'SOURCE_CHANGED_AFTER_POST');
+    assert.equal(update.update.$set.flags[0].severity, 'block');
+    assert.ok(!Object.hasOwn(update.update.$unset,'attemptId'));
+    assert.ok(!Object.hasOwn(update.update.$set,'erpTransactionId'));
+    assert.equal(app.evaluations(),0);
+  }
+});
+
+test('an unchanged repeated snapshot preserves reviewed state and version', async () => {
+  const input = await request({ syncMode: 'RECONCILIATION' }).json();
+  const app = harness(structuredClone(input.documents[0]), { _id:'line-1', sourceAlterId:100, sourcePresent:true, processingState:'REVIEW_REQUIRED', version:5 });
+  await app.POST({json:async()=>input});
+  const update = app.updates.find(row => row.name==='dispatch_lines' && row.update.$set?.sourceOriginal);
+  assert.equal(update.update.$set.processingState,'REVIEW_REQUIRED');
+  assert.equal(update.update.$set.version,undefined);
+  assert.equal(update.update.$unset,undefined);
 });
 
 test("reconciliation accepts history without regressing the live watermark", async () => {
@@ -87,7 +147,7 @@ test("bounded upload batches preserve all vouchers, order, and large voucher int
 });
 
 
-test('reconciliation repairs same-version missing challan without replacing history or posting', async () => {
+test('reconciliation refreshes existing same-version fields without advancing the live watermark or posting', async () => {
   const existing = { alterId: 100, challanNo: '', lines: [{ lineIdentity: 'l1', itemName: 'Book', challanNo: '' }] };
   const app = harness(existing);
   const input = await request({ syncMode: 'RECONCILIATION', maxAlterId: 100 }).json();
@@ -96,12 +156,12 @@ test('reconciliation repairs same-version missing challan without replacing hist
   const response = await app.POST({ json: async () => input });
   const body = await response.json();
   assert.equal(response.status, 200, JSON.stringify(body));
-  assert.equal(body.alreadyKnownDocuments, 1);
-  assert.equal(body.documentsRecorded, 0);
+  assert.equal(body.alreadyKnownDocuments, 0);
+  assert.equal(body.documentsRecorded, 1);
   assert.equal(body.watermark, 400);
   assert.equal(app.evaluations(), 0);
   const repair = app.updates.find(update => update.name === 'dispatch_documents' && update.update.$set?.challanNo === '110');
   assert.ok(repair);
-  assert.equal(repair.update.$set.reportOnly, undefined, 'document history is not reclassified');
-  assert.ok(!app.updates.some(update => update.update.$set?.sourcePresent === false));
+  assert.equal(repair.update.$set.reportOnly, true);
+  assert.equal(repair.update.$set.lines[0].challanNo, '110');
 });

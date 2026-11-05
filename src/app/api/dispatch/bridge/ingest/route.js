@@ -1,4 +1,4 @@
-import { recoverMissingDispatchChallans } from '@/lib/dispatch-challan-recovery.mjs';
+import { dispatchLineSourceChanged, dispatchSourceFingerprint } from '@/lib/dispatch-source-refresh.mjs';
 import { database } from "@/lib/mongodb";
 import { authenticateBridgeRequest, companyKey, tallyBatchSchema } from "@/lib/dispatch-bridge";
 import { errorResponse } from "@/lib/http";
@@ -63,11 +63,6 @@ export async function POST(request) {
         throw error;
       }
       try {
-        if (batch.syncMode === "RECONCILIATION" && existing?.alterId != null) {
-          await recoverMissingDispatchChallans(db, existing, document, key, now);
-          alreadyKnownDocuments += 1;
-          continue;
-        }
         if (Number(existing?.alterId || 0) > document.alterId) {
           staleDocuments += 1;
           continue;
@@ -83,10 +78,10 @@ export async function POST(request) {
         const processingState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "UNPROCESSED";
         const prior = await db.collection("dispatch_lines").findOne(
           { companyKey: key, voucherGuid: document.voucherGuid, lineIdentity: line.lineIdentity },
-          { projection: { _id: 1, sourceAlterId: 1, processingState: 1, version: 1, attemptId: 1 } },
+          { projection: { _id: 1, sourceAlterId: 1, sourcePresent: 1, sourceOriginal: 1, sourceFingerprint: 1, processingState: 1, version: 1, attemptId: 1, erpTransactionId: 1 } },
         );
-        const sourceChanged = prior && Number(prior.sourceAlterId) !== document.alterId;
-        const wasWritten = prior && (["POSTED", "ALREADY_RECORDED", "VERIFICATION_REQUIRED", "POSTING"].includes(prior.processingState) || prior.attemptId);
+        const sourceChanged = dispatchLineSourceChanged(existing, document, line, prior);
+        const wasWritten = prior && (["POSTED", "ALREADY_RECORDED", "VERIFICATION_REQUIRED", "POSTING", "SOURCE_CHANGED_AFTER_POST"].includes(prior.processingState) || prior.attemptId || prior.erpTransactionId);
         const nextState = sourceChanged && wasWritten ? "SOURCE_CHANGED_AFTER_POST" :
           !sourceChanged && prior ? prior.processingState : processingState;
         const update = {
@@ -97,6 +92,7 @@ export async function POST(request) {
           challanNo: line.challanNo || document.challanNo || "",
           linkedDnNos: line.linkedDnNos || document.linkedDnNos || "",
           sourceAlterId: document.alterId, sourceLineIndex: lineIndex, sourcePresent: true,
+          sourceFingerprint: dispatchSourceFingerprint(document, line),
           processingState: nextState, bridgeId: batch.bridgeId, syncId: batch.syncId,
           reportOnly: batch.reportOnly, syncMode: batch.syncMode, updatedAt: now,
           ...(sourceChanged ? { version: Number(prior.version || 0) + 1 } : {}),
@@ -104,7 +100,7 @@ export async function POST(request) {
         };
         const result = await db.collection("dispatch_lines").updateOne(
           { companyKey: key, voucherGuid: document.voucherGuid, lineIdentity: line.lineIdentity },
-          { $set: update, ...(sourceChanged && !wasWritten ? { $unset: { overrides: "" } } : {}), $setOnInsert: { ...(!sourceChanged ? { version: 0 } : {}), events: [{ at: now, state: processingState, message: "Tally source line recorded." }], createdAt: now } },
+          { $set: update, ...(sourceChanged ? { $unset: { proposedPayloads: "", ruleResult: "", evaluatedAt: "", suggestedMatch: "", automaticMatch: "", erpCandidates: "", candidateOrders: "", ...(!wasWritten ? { overrides: "", flags: "", lastTechnicalError: "" } : {}) } } : {}), $setOnInsert: { ...(!sourceChanged ? { version: 0 } : {}), events: [{ at: now, state: processingState, message: "Tally source line recorded." }], createdAt: now } },
           { upsert: true },
         );
         await appendDispatchAudit(db, { ...update, _id: result.upsertedId || prior?._id }, { outcome: nextState, ruleResult: "tally_source_ingest", flags: update.flags || [], message: sourceChanged ? "Changed Tally source version recorded." : "Tally source line recorded for this sync attempt.", resolved: ["POSTED", "ALREADY_RECORDED"].includes(nextState) });
