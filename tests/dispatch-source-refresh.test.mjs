@@ -16,6 +16,14 @@ test('server recognizes confirmed live Tally aliases even from an installed olde
   assert.equal(incoming.source.invoice.acknowledgementNumber, '');
 });
 
+test('server recovers live Against Delivery Challan lists without a bridge update', () => {
+  const incoming = { ...document, source: { tallyXml: '<VOUCHER><BASICORDERTERMS>Against Delivery Challan</BASICORDERTERMS><BASICORDERTERMS>POPL/29/26-27</BASICORDERTERMS><BASICORDERTERMS>POPL/55/26-27</BASICORDERTERMS><BASICORDERTERMS>POPL/72/26-27</BASICORDERTERMS><REFERENCE>94/2026-27</REFERENCE></VOUCHER>' } };
+  const fresh = normalizeTallySource(incoming);
+  assert.equal(fresh.linkedDnNos, 'POPL/29/26-27, POPL/55/26-27, POPL/72/26-27');
+  assert.equal(fresh.lines[0].linkedDnNos, fresh.linkedDnNos);
+  assert.equal(fresh.lines[0].serialReference, '');
+});
+
 test('fingerprints detect missing fields, corrections, clearing, quantity and nested header/item changes', () => {
   for (const change of [
     fresh => { fresh.lines[0].poNumber = 'PO-NEW'; },

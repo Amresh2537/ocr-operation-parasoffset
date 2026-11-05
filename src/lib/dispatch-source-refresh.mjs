@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { invoiceHeaderDetails } from '../../bridge/invoice-details.mjs';
+import { invoiceHeaderDetails, xmlValues } from '../../bridge/invoice-details.mjs';
+import { dispatchReferences } from '../../bridge/dispatch-references.mjs';
 
 // Normalize the raw export on the server too, so installed bridges can keep
 // sending the complete XML without an installer update for every tag alias.
@@ -7,7 +8,18 @@ export function normalizeTallySource(document) {
   if (!document.source?.tallyXml) return document;
   const parsed = invoiceHeaderDetails(document.source.tallyXml);
   const received = Object.fromEntries(Object.entries(parsed).filter(([, value]) => Array.isArray(value) ? value.length : value !== ''));
-  return { ...document, source: { ...document.source, invoice: { ...document.source.invoice, ...received } } };
+  const headerEvidence = ['REFERENCE', 'NARRATION', 'BASICORDERTERMS', 'BASICORDERREF'].flatMap(tag => xmlValues(document.source.tallyXml, tag)).join('\n');
+  const headerRefs = dispatchReferences(headerEvidence);
+  const lines = document.lines.map(line => {
+    const itemEvidence = [line.itemName, line.description, ...['BASICUSERDESCRIPTION', 'NARRATION'].flatMap(tag => xmlValues(line.source?.tallyXml, tag))].filter(Boolean).join('\n');
+    const itemRefs = dispatchReferences(itemEvidence);
+    const refs = dispatchReferences(`${itemEvidence}\n${headerEvidence}`);
+    return { ...line, jobReference: line.jobReference || refs.jobReference,
+      serialReference: line.serialReference || refs.serialReference,
+      linkedDnNos: line.linkedDnNos || itemRefs.linkedDnNos || document.linkedDnNos || headerRefs.linkedDnNos };
+  });
+  return { ...document, lines, linkedDnNos: document.linkedDnNos || headerRefs.linkedDnNos,
+    source: { ...document.source, invoice: { ...document.source.invoice, ...received } } };
 }
 
 function canonical(value) {

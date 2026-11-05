@@ -302,7 +302,7 @@ export default function Dashboard({ session }) {
       if (!currentWorkspaceReady.current) {
         return loadWorkspaceWithSummary(
           url => requestJson(url, { cache: 'no-store', signal: controller.signal,
-            timeoutMs: url === '/api/imports' ? 90_000 : 30_000 }),
+            timeoutMs: 90_000 }),
           summary => {
             if (active && ticket === loadSequence.current) {
               setData(current => mergeQueueSnapshot(current, summary));

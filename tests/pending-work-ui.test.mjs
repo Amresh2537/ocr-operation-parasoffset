@@ -286,6 +286,30 @@ test('group-row timeout ends the loader and retry fetches fresh data', async () 
   } finally { h.dispose(); }
 });
 
+test('a failed group list never claims there is no pending work and can be retried', async () => {
+  let listReads = 0;
+  globalThis.fetch = async url => {
+    if (url === '/api/entries/groups') {
+      if (++listReads === 1) throw new Error('Group request timed out. Retry loading the group.');
+      return Response.json({ groups: [{ key: 'recovered', jobCardNumber: 891, pending: 1, fileName: 'register.pdf' }] });
+    }
+    return Response.json({ rows: [{ id: 'fresh', status: 'PENDING_REVIEW', sourceRow: 'Recovered row', page: 1 }] });
+  };
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true }, revision: 0 });
+  try {
+    await h.settle();
+    let tree = h.render();
+    assert.match(text(tree), /Groups could not be loaded/);
+    assert.doesNotMatch(text(tree), /No pending entries|Completed entries are available/);
+    await nodes(tree).find(node => node.type === 'button' && text(node) === 'Retry loading groups').props.onClick();
+    await h.settle();
+    tree = h.render();
+    assert.match(text(tree), /JC 891/);
+    assert.match(text(tree), /Recovered row/);
+    assert.doesNotMatch(text(tree), /Groups could not be loaded|Group request timed out/);
+  } finally { h.dispose(); }
+});
+
  test('By group hides completed groups and shows only remaining work in mixed groups', async () => {
   const completed = { count: 1, authors: ['MIS'], records: [{ id: 'saved', completionId: 4731, savedBy: 'MIS', page: 1, quantity: 950 }] };
   globalThis.fetch = async url => Response.json(url === '/api/entries/groups' ? {

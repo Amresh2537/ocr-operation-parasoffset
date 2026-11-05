@@ -1,6 +1,7 @@
 import { reconcileCompletedWork } from '@/lib/reconcile-completed-work.mjs';
 import { completedSummary, completionProjection, needsWork } from "@/lib/completed-work.mjs";
 import { productionEntryProjection } from "@/lib/entry-projections.mjs";
+import { loadWorkspaceEntries } from '@/lib/workspace-entries.mjs';
 import { ObjectId } from 'mongodb';
 import { database } from '@/lib/mongodb';
 import { requireErpSession } from '@/lib/erp';
@@ -34,7 +35,7 @@ export async function GET(request) {
       return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(row => groupRowView(row, sourceFile)) });
     }
     const [sourceRows, files] = await Promise.all([
-      db.collection('entries').find({}, { projection: groupListProjection, batchSize: 1000 }).toArray(),
+      loadWorkspaceEntries(db.collection('entries'), groupListProjection),
       db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 } }).toArray(),
     ]);
     const entries = await reconcileCompletedWork(db, sourceRows);
