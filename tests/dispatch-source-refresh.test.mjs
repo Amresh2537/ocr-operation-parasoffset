@@ -1,10 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dispatchLineSourceChanged, dispatchSourceFingerprint } from '../src/lib/dispatch-source-refresh.mjs';
+import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource } from '../src/lib/dispatch-source-refresh.mjs';
 
 const line = { lineIdentity: 'l1', itemName: 'Book', quantity: 10, poNumber: '', source: { details: { isbn: '', hsnSac: '' } } };
 const document = { voucherGuid: 'v1', alterId: 100, voucherTypeName: 'GST SALE', voucherNumber: '1', date: '2026-04-01', source: { invoice: { vehicleNumber: '' } }, lines: [line] };
 const prior = { sourceAlterId: 100, sourcePresent: true, sourceFingerprint: dispatchSourceFingerprint(document, line) };
+
+test('server recognizes confirmed live Tally aliases even from an installed older bridge', () => {
+  const incoming = { ...document, source: { invoice: { acknowledgementNumber: '', acknowledgementDate: '', consigneeName: '', paymentTerms: '90 Days' }, tallyXml: '<VOUCHER><CONSIGNEEMAILINGNAME>FRIENDS PUBLICATIONS (INDIA)</CONSIGNEEMAILINGNAME><IRNACKNO>132626405865400</IRNACKNO><IRNACKDATE>20260401</IRNACKDATE></VOUCHER>' } };
+  const normalized = normalizeTallySource(incoming);
+  assert.equal(normalized.source.invoice.consigneeName, 'FRIENDS PUBLICATIONS (INDIA)');
+  assert.equal(normalized.source.invoice.acknowledgementNumber, '132626405865400');
+  assert.equal(normalized.source.invoice.acknowledgementDate, '2026-04-01');
+  assert.equal(normalized.source.invoice.paymentTerms, '90 Days');
+  assert.equal(incoming.source.invoice.acknowledgementNumber, '');
+});
 
 test('fingerprints detect missing fields, corrections, clearing, quantity and nested header/item changes', () => {
   for (const change of [

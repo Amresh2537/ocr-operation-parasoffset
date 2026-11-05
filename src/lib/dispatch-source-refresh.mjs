@@ -1,4 +1,14 @@
 import { createHash } from 'node:crypto';
+import { invoiceHeaderDetails } from '../../bridge/invoice-details.mjs';
+
+// Normalize the raw export on the server too, so installed bridges can keep
+// sending the complete XML without an installer update for every tag alias.
+export function normalizeTallySource(document) {
+  if (!document.source?.tallyXml) return document;
+  const parsed = invoiceHeaderDetails(document.source.tallyXml);
+  const received = Object.fromEntries(Object.entries(parsed).filter(([, value]) => Array.isArray(value) ? value.length : value !== ''));
+  return { ...document, source: { ...document.source, invoice: { ...document.source.invoice, ...received } } };
+}
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);

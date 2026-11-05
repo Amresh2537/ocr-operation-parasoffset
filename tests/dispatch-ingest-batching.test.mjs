@@ -1,4 +1,4 @@
-import { dispatchLineSourceChanged, dispatchSourceFingerprint } from '../src/lib/dispatch-source-refresh.mjs';
+import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource } from '../src/lib/dispatch-source-refresh.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -18,7 +18,7 @@ function harness(existing = null, prior = null) {
     async updateMany(filter, update) { updates.push({ name, filter, update }); return {}; },
   }; } };
   const deps = {
-    dispatchLineSourceChanged, dispatchSourceFingerprint,
+    dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource,
     database: async () => db, authenticateBridgeRequest: () => true,
     companyKey: (value) => String(value || "").toLowerCase(),
     tallyBatchSchema: { parse: (value) => value },

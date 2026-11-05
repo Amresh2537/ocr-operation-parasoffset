@@ -30,13 +30,13 @@ export function invoiceHeaderDetails(xml) {
     deliveryTerms: xmlValues(xml, 'BASICORDERTERMS').join('\n'), otherReference: first('REFERENCE'),
     buyerName: first('BASICBUYERNAME', 'PARTYLEDGERNAME'), buyerAddress: xmlValues(xml, 'BASICBUYERADDRESS'),
     buyerGstin: first('PARTYGSTIN', 'BASICBUYERSSALESTAXNO'),
-    consigneeName: first('CONSIGNEENAME', 'BASICSHIPTONAME'), consigneeAddress: xmlValues(xml, 'CONSIGNEEADDRESS'),
+    consigneeName: first('CONSIGNEENAME', 'CONSIGNEEMAILINGNAME', 'BASICSHIPTONAME'), consigneeAddress: xmlValues(xml, 'CONSIGNEEADDRESS'),
     consigneeGstin: first('CONSIGNEEGSTIN'), placeOfSupply: first('PLACEOFSUPPLY'),
     vehicleNumber: first('BASICSHIPVESSELNO', 'VEHICLENO', 'VEHICLENUMBER'),
     dispatchThrough: first('BASICSHIPPEDBY'), destination: first('BASICFINALDESTINATION'),
     dispatchDocumentNumber: first('BASICSHIPDOCUMENTNO', 'DISPATCHDOCNO', 'CHALLANNO'),
     deliveryNoteDate: date(first('BASICSHIPPINGDATE')), eWayBillNumber: first('EWAYBILLNUMBER', 'EWAYBILLNO'),
-    irn: first('IRN'), acknowledgementNumber: first('ACKNO', 'ACKNUMBER'), acknowledgementDate: date(first('ACKDATE')),
+    irn: first('IRN'), acknowledgementNumber: first('ACKNO', 'ACKNUMBER', 'IRNACKNO'), acknowledgementDate: date(first('ACKDATE', 'IRNACKDATE')),
     ledgers,
   };
 }

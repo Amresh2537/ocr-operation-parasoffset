@@ -1,4 +1,4 @@
-import { dispatchLineSourceChanged, dispatchSourceFingerprint } from '@/lib/dispatch-source-refresh.mjs';
+import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource } from '@/lib/dispatch-source-refresh.mjs';
 import { database } from "@/lib/mongodb";
 import { authenticateBridgeRequest, companyKey, tallyBatchSchema } from "@/lib/dispatch-bridge";
 import { errorResponse } from "@/lib/http";
@@ -16,6 +16,7 @@ export async function POST(request) {
   let syncId;
   try {
     const batch = tallyBatchSchema.parse(await request.json());
+    batch.documents = batch.documents.map(normalizeTallySource);
     syncId = batch.syncId;
     const key = companyKey(batch.company);
     const configuredCompany = companyKey(process.env.TALLY_COMPANY_NAME);
