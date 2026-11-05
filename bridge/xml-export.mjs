@@ -28,14 +28,30 @@ export async function withXmlExport(response, signal, consume, onDownload = () =
 export async function* voucherRecords(chunks, maxRecordCharacters = 16 * 1024 * 1024) {
   let buffer = "";
   let inVoucher = false;
+  let inCompanyInfo = false;
   let closedEnvelope = false;
   for await (const chunk of chunks) {
     buffer += chunk;
     while (true) {
+      // CMPINFO reports object counts using the same tag names as records,
+      // e.g. <VOUCHER>14</VOUCHER>. Never emit those counters as vouchers.
+      if (inCompanyInfo) {
+        const end = buffer.match(/<\/CMPINFO\s*>/i);
+        if (!end) { buffer = buffer.slice(-4096); break; }
+        buffer = buffer.slice(end.index + end[0].length);
+        inCompanyInfo = false;
+        continue;
+      }
       if (!inVoucher) {
         const error = buffer.match(/<LINEERROR(?:\s[^>]*)?>([\s\S]*?)<\/LINEERROR>/i);
         if (error) throw new Error(`Tally: ${error[1].slice(0, 1000)}`);
         const start = buffer.search(/<VOUCHER(?:\s[^>]*)?>/i);
+        const companyInfo = buffer.match(/<CMPINFO(?:\s[^>]*)?>/i);
+        if (companyInfo && (start < 0 || companyInfo.index < start)) {
+          buffer = buffer.slice(companyInfo.index + companyInfo[0].length);
+          inCompanyInfo = true;
+          continue;
+        }
         if (start < 0) {
           closedEnvelope ||= /<\/ENVELOPE\s*>/i.test(buffer);
           // Keep enough tail for tags split between input chunks.
@@ -58,5 +74,5 @@ export async function* voucherRecords(chunks, maxRecordCharacters = 16 * 1024 * 
       inVoucher = false;
     }
   }
-  if (inVoucher || !closedEnvelope) throw new Error("Tally returned an incomplete XML export. The watermark was not advanced; retry the sync.");
+  if (inVoucher || inCompanyInfo || !closedEnvelope) throw new Error("Tally returned an incomplete XML export. The watermark was not advanced; retry the sync.");
 }

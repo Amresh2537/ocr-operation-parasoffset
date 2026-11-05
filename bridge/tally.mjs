@@ -9,7 +9,7 @@ export function dispatchReferences(text) {
   return { challanNo, linkedDnNos };
 }
 
-export const BRIDGE_VERSION = "1.0.8";
+export const BRIDGE_VERSION = "1.0.9";
 
 function escapeXml(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");

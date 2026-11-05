@@ -70,6 +70,20 @@ test('missing, duplicate, changed and unrequested Tally detail rows fail before 
   });
 });
 
+test('real Tally CMPINFO counts do not become unexpected vouchers or inflate the index', async t => {
+  const source = fixture(20);
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    if (body.includes('BridgeCompanies')) return new Response(company);
+    const xml = tallyExportForRequest(source, body).replace('<ENVELOPE>', '<ENVELOPE><BODY><DESC><CMPINFO><VOUCHER>14</VOUCHER></CMPINFO></DESC><DATA>');
+    return new Response(xml.replace('</ENVELOPE>', '</DATA></BODY></ENVELOPE>'));
+  });
+  const result = await readChangedVouchers(config);
+  assert.equal(result.documentCount, 20);
+  assert.equal(result.diagnostics.vouchersRead, 20);
+  assert.equal(result.documents.length, 20);
+  assert.equal(result.maxAlterId, 120);
+});
+
 test('a stalled detail download aborts at the configured deadline and names its exact stage', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let started;

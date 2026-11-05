@@ -20,8 +20,22 @@ test("XML parser rejects truncated, oversized, and Tally error responses", async
   const consume = async (xml, limit) => { for await (const _record of voucherRecords(fragments(xml), limit)) { /* consume */ } };
   await assert.rejects(consume('<ENVELOPE><VOUCHER><GUID>1</GUID>'), /incomplete XML/);
   await assert.rejects(consume('<ENVELOPE><VOUCHER></VOUCHER>'), /incomplete XML/);
+  await assert.rejects(consume('<ENVELOPE><CMPINFO><VOUCHER>14</VOUCHER></ENVELOPE>'), /incomplete XML/);
   await assert.rejects(consume('<ENVELOPE><VOUCHER>' + 'x'.repeat(100) + '</VOUCHER></ENVELOPE>', 50), /safe XML size/);
   await assert.rejects(consume('<ENVELOPE><LINEERROR>Company locked</LINEERROR></ENVELOPE>'), /Company locked/);
+});
+
+test('CMPINFO voucher counts are metadata, including across streamed chunk boundaries', async () => {
+  const voucher = '<VOUCHER><GUID>real-voucher</GUID></VOUCHER>';
+  const xml = `<ENVELOPE><BODY><DESC><CMPINFO><LEDGER>80</LEDGER><VOUCHER>14</VOUCHER></CMPINFO></DESC><DATA><COLLECTION>${voucher}</COLLECTION></DATA></BODY></ENVELOPE>`;
+  for (const size of [1, 7, 64, xml.length]) {
+    const records = [];
+    for await (const record of voucherRecords(fragments(xml, size))) records.push(record);
+    assert.deepEqual(records, [voucher]);
+  }
+  const records = [];
+  for await (const record of voucherRecords(fragments(xml.toLowerCase(), 3))) records.push(record);
+  assert.deepEqual(records, [voucher.toLowerCase()]);
 });
 
 test("large history delivers bounded pages without reading response.text or retaining all documents", async t => {

@@ -8,6 +8,7 @@ const outputDirectory = path.join(projectDirectory, "release", "paras-tally-brid
 const bridgeFiles = [
   "batches.mjs",
   "config.mjs",
+  "diagnose-tally.mjs",
   "dispatch-references.mjs",
   "invoice-details.mjs",
   "controls.js",
