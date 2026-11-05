@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requestJson } from '../src/lib/client-request.mjs';
 
+test('HTML error responses retain session/HTTP status and never echo server content or replay a save', async t => {
+  for (const status of [401, 403, 502, 503]) {
+    let calls = 0;
+    t.mock.method(globalThis, 'fetch', async () => {
+      calls++;
+      return new Response('<html>private upstream trace</html>', { status });
+    });
+    await assert.rejects(requestJson('/save', { method: 'POST' }), error => error.status === status
+      && error.code === 'INVALID_RESPONSE' && !/private upstream/.test(error.message));
+    assert.equal(calls, 1);
+  }
+  t.mock.method(globalThis, 'fetch', async () => new Response('broken JSON', { status: 200 }));
+  await assert.rejects(requestJson('/workspace'), error => error.status === 502 && error.code === 'INVALID_RESPONSE');
+});
+
 test('transient database failures retry GET once, never replay saves or unrelated errors', async t => {
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
     let calls = 0;

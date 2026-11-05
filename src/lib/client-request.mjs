@@ -19,7 +19,19 @@ async function requestOnce(url, options = {}) {
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
       const response = await fetch(url, { cache: 'no-store', ...fetchOptions, signal });
-      const body = await response.json();
+      let body;
+      try { body = await response.json(); }
+      catch (error) {
+        signal.throwIfAborted();
+        if (error?.name !== 'SyntaxError') throw error;
+        // Gateways and expired-session handlers can return HTML. Retain the
+        // HTTP status so callers can redirect on 401 instead of losing it in
+        // a JSON parsing exception. Never echo upstream HTML or replay a write.
+        throw Object.assign(new Error(response.status === 401 ? 'Your session expired. Sign in again.'
+          : 'Server response could not be read. Check the latest status before retrying.'), {
+          status: response.status >= 400 ? response.status : 502, code: 'INVALID_RESPONSE',
+        });
+      }
       if (attempt === 0 && (fetchOptions.method || 'GET').toUpperCase() === 'GET'
         && response.status === 503 && body.retryable === true
         && ['database_busy', 'database_unavailable'].includes(body.reasonCode)) {

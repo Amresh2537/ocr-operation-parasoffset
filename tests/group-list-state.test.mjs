@@ -1,8 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGroupListRefresh, nextPendingGroup, captureGroupScroll, restoreGroupScroll } from '../src/lib/group-list-state.mjs';
+import { compareErpGroups, createGroupListRefresh, nextPendingGroup, captureGroupScroll, restoreGroupScroll } from '../src/lib/group-list-state.mjs';
 
 const group = (key, sourceAddedAt, sourceFileId = key) => ({ key, sourceAddedAt, sourceFileId, pending: 1 });
+
+test('all unfinished groups keep latest-PDF order, with completed groups retained below', () => {
+  const groups = [
+    { ...group('done-new', 800), pending: 0, saved: 2, status: 'Saved' },
+    { ...group('old-pending', 100), status: 'Needs decision' },
+    { ...group('saving-new', 600), status: 'Saving' },
+    { ...group('new-pending', 400), status: 'Has issues' },
+    { ...group('done-old', 300), pending: 0, saved: 1, status: 'Saved' },
+  ];
+  assert.deepEqual(groups.sort(compareErpGroups).map(item => item.key), ['saving-new', 'new-pending', 'old-pending', 'done-new', 'done-old']);
+  const applyPage = createGroupListRefresh([groups[3]]);
+  assert.deepEqual(applyPage({ groups: [groups[2]], nextCursor: 'older' }).map(item => item.key), ['old-pending', 'done-new']);
+});
+
+test('viewers at the top continue seeing pending/latest work when items arrive above', () => {
+  const list = { scrollTop: 0, querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 0 }) };
+  const snapshot = captureGroupScroll(list);
+  list.scrollTop = 120;
+  restoreGroupScroll(list, snapshot);
+  assert.equal(list.scrollTop, 0);
+});
+
+test('initial paging prefers unfinished work but manual completed selection remains stable', () => {
+  const done = { ...group('done', 500), pending: 0, saved: 1 };
+  const pending = group('pending', 300);
+  assert.equal(nextPendingGroup([done], [pending, done], 'done', { preferUnfinished: true }), 'pending');
+  assert.equal(nextPendingGroup([done], [pending, done], 'done'), 'done');
+  assert.equal(nextPendingGroup([pending], [done, { ...pending, pending: 0, saved: 1 }], 'pending'), 'pending');
+});
+
+test('finishing the visible anchor preserves scroll instead of following it to the completed section', () => {
+  const list = { scrollTop: 250, getBoundingClientRect: () => ({ top: 0 }), querySelectorAll: () => [{ dataset: { groupKey: 'active' }, getBoundingClientRect: () => ({ top: -10, bottom: 70 }) }] };
+  const snapshot = captureGroupScroll(list, [group('active', 500)], [{ ...group('active', 500), pending: 0, saved: 1 }]);
+  list.scrollTop = 800;
+  restoreGroupScroll(list, snapshot);
+  assert.equal(list.scrollTop, 250);
+});
 
 test('refresh preserves unvisited PDFs and latest-first order until their authoritative page arrives', () => {
   const previous = [group('new', 300), group('middle', 200), group('old', 100)];

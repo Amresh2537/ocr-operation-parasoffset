@@ -34,13 +34,13 @@ function serviceKey() {
 }
 
 async function apiRequest(path, { method = "GET", body, auth = "dispatch", idempotencyKey } = {}) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const headers = { Accept: "application/json" };
   if (auth === "dispatch" && dispatchKey()) headers.Authorization = `Bearer ${dispatchKey()}`;
   else headers["x-service-key"] = serviceKey();
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response;
   let raw;
   try {

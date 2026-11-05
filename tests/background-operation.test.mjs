@@ -18,7 +18,8 @@ function harness() {
   const overrides = new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/http.js', 'next/server']);
   return { state, callbacks, services, overrides };
 }
-const request = () => new Request('http://local/work', { method: 'POST', headers: { 'x-background-operation': '1' } });
+const allAccess = { enabled: true, admin: true, modes: ['pdf', 'plates', 'dispatch'] };
+const request = () => new Request('http://local/api/imports/abc/extract', { method: 'POST', headers: { 'x-background-operation': '1' } });
 
 test('slow operations acknowledge before work, persist results, isolate owners and execute once', async () => {
   const h = harness();
@@ -28,13 +29,14 @@ test('slow operations acknowledge before work, persist results, isolate owners a
   assert.equal(response.status, 202);
   assert.equal(calls, 0);
   const { operation } = await response.json();
-  assert.equal((await operationSnapshot(operation.id, 8)).status, 404);
-  assert.equal((await (await operationSnapshot(operation.id, 7)).json()).status, 'QUEUED');
+  assert.equal((await operationSnapshot(operation.id, 8, allAccess)).status, 404);
+  assert.equal((await (await operationSnapshot(operation.id, 7, allAccess)).json()).status, 'QUEUED');
   await h.callbacks[0]();
   await h.callbacks[0]();
   assert.equal(calls, 1);
-  assert.deepEqual(await (await operationSnapshot(operation.id, 7)).json(), { status: 'FINISHED', httpStatus: 200, result: { rows: ['latest'] } });
+  assert.deepEqual(await (await operationSnapshot(operation.id, 7, allAccess)).json(), { status: 'FINISHED', httpStatus: 200, result: { rows: ['latest'] } });
   assert.equal(h.state.workspace_operations.length, 1);
+  assert.equal(h.state.workspace_operations[0].workspace, 'pdf');
   assert.equal(await backgroundOperation(new Request('http://local/work'), () => { throw Error('Must not run'); }), null);
 });
 
@@ -45,13 +47,13 @@ test('worker errors and interrupted work remain explicit and are never replayed 
   const response = await backgroundOperation(request(), async () => { calls++; throw Object.assign(Error('Review required'), { status: 409 }); });
   const { operation } = await response.json();
   await h.callbacks[0]();
-  const result = await (await operationSnapshot(operation.id, 7)).json();
+  const result = await (await operationSnapshot(operation.id, 7, allAccess)).json();
   assert.equal(result.httpStatus, 409);
   assert.equal(result.result.error, 'Review required');
   h.state.workspace_operations[0].status = 'RUNNING';
   h.state.workspace_operations[0].deadline = new Date(0);
-  assert.equal((await operationSnapshot(operation.id, 7)).status, 409);
-  assert.equal((await operationSnapshot(operation.id, 7)).status, 409);
+  assert.equal((await operationSnapshot(operation.id, 7, allAccess)).status, 409);
+  assert.equal((await operationSnapshot(operation.id, 7, allAccess)).status, 409);
   assert.equal(calls, 1);
 });
 

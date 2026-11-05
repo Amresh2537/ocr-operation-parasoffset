@@ -144,12 +144,15 @@ test('opening a stale duplicate row resolves its saved state instead of asking f
   assert.equal(duplicate.events.length, 1, 'Repeated reads must not append duplicate completion events');
 });
 
-test('completed groups leave pending work while their saved history stays available', async () => {
+test('completed groups remain visible with no pending work and preserve verified saved history', async () => {
   db = memorySaveDb({ entries: [source, copy()] });
   const response = await GET(new Request('https://desk.test/api/entries/groups'));
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.deepEqual(body.groups, []);
+  assert.equal(body.groups.length, 1);
+  assert.equal(body.groups[0].pending, 0);
+  assert.equal(body.groups[0].status, 'Saved');
+  assert.equal(body.groups[0].saved, 2);
   assert.equal(body.completed.count, 1);
   assert.deepEqual(body.completed.authors, ['MIS']);
   assert.equal(body.completed.records[0].completionId, 4731);

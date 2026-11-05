@@ -81,6 +81,17 @@ test('PDFs scanned together sort by Drive modification time before source page o
   assert.equal(erpGroupList([row({ fileId: a, page: 1 }), row({ fileId: b, page: 9 })], files)[0].sourceFileId, String(b));
 });
 
+test('saving groups stay in latest-PDF order among unfinished groups; completed groups follow', () => {
+  const pendingFile = new ObjectId(), savingFile = new ObjectId(), doneFile = new ObjectId();
+  const files = [{ _id: pendingFile, createdAt: '2026-10-10' }, { _id: savingFile, createdAt: '2026-11-05' }, { _id: doneFile, createdAt: '2026-11-06' }];
+  const rows = [row({ fileId: pendingFile, jobNumber: 1, jobCardNumber: 1, status: 'PENDING_REVIEW' }),
+    row({ fileId: savingFile, jobNumber: 2, jobCardNumber: 2, status: 'MATCHED', saveQueue: { status: 'RUNNING' } }),
+    row({ fileId: doneFile, jobNumber: 3, jobCardNumber: 3, status: 'SAVED', completionId: 77 })];
+  const ordered = erpGroupList(rows, files);
+  assert.deepEqual(ordered.map(item => item.sourceJobLabel), ['PDF Job 2', 'PDF Job 1', 'PDF Job 3']);
+  assert.deepEqual(ordered.map(item => item.pending), [1, 1, 0]);
+});
+
 test('group details read only selected full rows and scoped history, preserving cross-file verified duplicate checks', async () => {
   const selected = row({ jobNumber: 300 });
   const unrelated = row({ jobNumber: 301 });

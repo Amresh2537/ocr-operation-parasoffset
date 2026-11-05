@@ -18,6 +18,6 @@ export async function POST(request) {
       return Response.json(batch ? { matches } : matches[0]);
     };
     const deferred = await backgroundOperation(request, execute);
-    return deferred || execute();
+    return deferred || await execute();
   } catch (error) { return errorResponse(error, 400); }
 }

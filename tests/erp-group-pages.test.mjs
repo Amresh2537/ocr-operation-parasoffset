@@ -46,7 +46,9 @@ test('paged lists still resolve verified completions from a different PDF',async
   const pending={...common,_id:new ObjectId(),fileId:recent._id,status:'MATCHED'};
   const db=memorySaveDb({files:[old,recent],entries:[saved,pending]});
   const first=await loadGroupListPage(db);
-  assert.deepEqual(first.groups,[]);
+  assert.equal(first.groups.length,1);
+  assert.equal(first.groups[0].pending,0);
+  assert.equal(first.groups[0].saved,1);
   assert.equal(first.completed.count,1);
   assert.equal(pending.status,'ALREADY_SAVED');
   assert.equal(pending.existingCompletion.completionId,4731);
@@ -58,7 +60,7 @@ test('legacy completion operation IDs still prevent duplicates across pages',asy
   const saved={...common,_id:new ObjectId(),fileId:old._id,status:'SAVED',operationId:10,completionId:4731};
   const pending={...common,_id:new ObjectId(),fileId:recent._id,status:'MATCHED',selectedOperationId:10};
   const db=memorySaveDb({files:[old,recent],entries:[saved,pending]});
-  assert.deepEqual((await loadGroupListPage(db)).groups,[]);
+  assert.equal((await loadGroupListPage(db)).groups[0].pending,0);
   assert.equal(pending.status,'ALREADY_SAVED');
 });
 

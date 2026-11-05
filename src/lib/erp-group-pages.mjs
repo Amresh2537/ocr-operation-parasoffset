@@ -57,6 +57,6 @@ export async function loadGroupListPage(db, cursor, { signal } = {}) {
   if (!orphanPage) nextCursor = remaining.length > selected.length
     ? encode({ v: 1, phase: 'files', after: position(selected[selected.length - 1]) })
     : encode({ v: 1, phase: 'orphans' });
-  return { groups: erpGroupList(entries, files).filter(group => group.pending > 0), completed: completedSummary(entries), nextCursor,
+  return { groups: erpGroupList(entries, files), completed: completedSummary(entries), nextCursor,
     loadedFileIds: selected.map(file => String(file._id)) };
 }

@@ -56,7 +56,7 @@ export async function GET(request) {
       db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 } }).toArray(),
     ]);
     const entries = await reconcileCompletedWork(db, sourceRows);
-    return reply({ groups: erpGroupList(entries, files).filter(group => group.pending > 0), completed: completedSummary(entries) });
+    return reply({ groups: erpGroupList(entries, files), completed: completedSummary(entries) });
   } catch (error) {
     const response = errorResponse(error, 400);
     response.headers.set('Server-Timing', timing());

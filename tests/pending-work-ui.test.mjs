@@ -160,11 +160,11 @@ test('Save Report renders a completion once, names MIS, and excludes pending rev
   assert.ok(!nodes(tree).some(node => node.type === 'button' && /Review row|Confirm group/.test(text(node))));
 });
 
-test('By group clears completed work and links to Save Report after the last pending group disappears', async () => {
+test('By group retains the last completed group and keeps stale pending detail read-only', async () => {
   let finished = false;
   globalThis.fetch = async url => {
     if (url === '/api/entries/groups') return Response.json({
-      groups: finished ? [] : [{ key: 'a', jobCardNumber: 1182, pending: 1, fileName: 'printing (6).pdf' }],
+      groups: finished ? [{ key: 'a', jobCardNumber: 1182, pending: 0, saved: 1, fileName: 'printing (6).pdf', completed: { records: [{ id: 'saved', completionId: 4731, savedBy: 'MIS', quantity: 4500 }] } }] : [{ key: 'a', jobCardNumber: 1182, pending: 1, fileName: 'printing (6).pdf' }],
       completed: finished ? { count: 1, authors: ['MIS'], records: [{ id: 'saved', completionId: 4731, savedBy: 'MIS', fileName: 'printing (6).pdf', jobCardNumber: 1182, quantity: 4500 }] } : { count: 0, authors: [], records: [] },
     });
     return Response.json({ rows: [{ id: 'pending', status: 'MATCHED', sourceRow: 'Pending row' }], completed: { count: 0, authors: [] } });
@@ -177,8 +177,8 @@ test('By group clears completed work and links to Save Report after the last pen
     await nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Refresh').props.onClick();
     await h.settle();
     const tree = h.render();
-    assert.match(text(tree), /No pending entries/);
-    assert.doesNotMatch(text(tree), /Workspace save history|Completion 4731/);
+    assert.match(text(tree), /Completed group/);
+    assert.match(text(tree), /ERP completion 4731/);
     assert.doesNotMatch(text(tree), /Pending row/);
     assert.ok(nodes(tree).some(node => node.type === 'Link' && node.props.href === '/pdf/save-report'));
   } finally { h.dispose(); }
@@ -353,6 +353,23 @@ test('hover-prefetched list and selected rows render without duplicate reads',as
   }finally{h.dispose();clearGroupPrefetch();}
 });
 
+test('By group shows all unfinished groups latest-first and keeps completed groups below', async () => {
+  const groups = [
+    { key: 'saving', sourceAddedAt: 600, jobCardNumber: 600, pending: 1, status: 'Saving' },
+    { key: 'old-pending', sourceAddedAt: 200, jobCardNumber: 200, pending: 1, status: 'Needs decision' },
+    { key: 'latest-pending', sourceAddedAt: 500, jobCardNumber: 500, pending: 1, status: 'Has issues' },
+    { key: 'done', sourceAddedAt: 700, jobCardNumber: 700, pending: 0, saved: 1, status: 'Saved' },
+  ];
+  globalThis.fetch = async url => Response.json(url === '/api/entries/groups' ? { groups } : { rows: [] });
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true }, revision: 0 });
+  try {
+    await h.settle();
+    const choices = nodes(h.render()).filter(node => node.type === 'button' && node.props['data-group-key']);
+    assert.deepEqual(choices.map(node => node.props['data-group-key']), ['saving', 'latest-pending', 'old-pending', 'done']);
+    assert.equal(choices.find(node => node.props['aria-pressed']).props['data-group-key'], 'saving');
+  } finally { h.dispose(); }
+});
+
 test('saving an older group retains the full loaded list during paging and advances to its next neighbour', async () => {
   const latest = { key: 'latest', sourceFileId: 'new-file', sourceAddedAt: 300, jobCardNumber: 300, pending: 1 };
   const middle = { key: 'middle', sourceFileId: 'middle-file', sourceAddedAt: 200, jobCardNumber: 200, pending: 1 };
@@ -377,9 +394,9 @@ test('saving an older group retains the full loaded list during paging and advan
     await h.settle();
     assert.deepEqual(choices().map(node => node.props['data-group-key']), ['latest', 'middle', 'older']);
     assert.equal(selectedKey(), 'middle', 'Do not jump to the newest PDF while the old page refreshes');
-    releaseOlder(Response.json({ groups: [older], nextCursor: null, loadedFileIds: ['middle-file', 'old-file'] }));
+    releaseOlder(Response.json({ groups: [{ ...middle, pending: 0, saved: 1, status: 'Saved' }, older], nextCursor: null, loadedFileIds: ['middle-file', 'old-file'] }));
     await h.settle();
-    assert.deepEqual(choices().map(node => node.props['data-group-key']), ['latest', 'older']);
+    assert.deepEqual(choices().map(node => node.props['data-group-key']), ['latest', 'older', 'middle']);
     assert.equal(selectedKey(), 'older');
     assert.match(text(h.render()), /Row older/);
   } finally { releaseOlder(Response.json({ groups: [], nextCursor: null })); h.dispose(); }
@@ -425,7 +442,7 @@ test('refresh cancels the old background queue and ignores its late page',async(
   }finally{h.dispose();}
 });
 
- test('By group hides completed groups and shows only remaining work in mixed groups', async () => {
+ test('By group keeps completed groups visible below unfinished groups and completed history is read-only', async () => {
   const completed = { count: 1, authors: ['MIS'], records: [{ id: 'saved', completionId: 4731, savedBy: 'MIS', page: 1, quantity: 950 }] };
   globalThis.fetch = async url => Response.json(url === '/api/entries/groups' ? {
     groups: [{ key: 'done', jobCardNumber: 1173, pending: 0, saved: 1, completed, status: 'Saved' }, { key: 'mixed', jobCardNumber: 768, pending: 1, saved: 1, completed, status: 'Needs decision' }], completed,
@@ -434,9 +451,18 @@ test('refresh cancels the old background queue and ignores its late page',async(
   try {
     await h.settle();
     const tree = h.render();
-    assert.doesNotMatch(text(tree), /JC 1173|Completed entries|ERP completion 4731/);
+    assert.match(text(tree), /JC 1173/);
+    const completedChoice = nodes(tree).find(node => node.type === 'button' && node.props['data-group-key'] === 'done');
+    assert.match(text(completedChoice), /Saved/);
     assert.match(text(tree), /JC 768 · 1 Pending/);
     const submit = nodes(tree).find(node => node.type === 'button' && text(node) === 'Submit group to ERP');
     assert.equal(submit.props.disabled, true);
+    completedChoice.props.onClick();
+    await h.settle();
+    const savedView = h.render();
+    assert.match(text(savedView), /Completed group/);
+    assert.match(text(savedView), /ERP completion 4731/);
+    assert.equal(nodes(savedView).find(node => node.type === 'button' && text(node) === 'Submit group to ERP').props.disabled, true);
+    assert.ok(!nodes(savedView).some(node => node.type === 'button' && text(node) === 'Save to ERP'));
   } finally { h.dispose(); }
  });
