@@ -2,9 +2,10 @@
 import Link from 'next/link';
 import { requestJson } from '@/lib/client-request.mjs';
 import { takePrefetchedGroup, clearGroupPrefetch } from '@/lib/group-prefetch.mjs';
+import { createGroupListRefresh, nextPendingGroup, captureGroupScroll, restoreGroupScroll } from '@/lib/group-list-state.mjs';
 import { canIgnoreEntry } from '@/lib/handled-source.mjs';
 import IgnoreConfirmation from './IgnoreConfirmation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ErpRejectionPopup from './ErpRejectionPopup';
 import GroupAiSuggestions from './GroupAiSuggestions';
 import GroupReview from './GroupReview';
@@ -32,6 +33,8 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState('');
   const groupSnapshot = useRef([]);
+  const groupListElement = useRef(null);
+  const pendingScroll = useRef(null);
   const listController = useRef(null);
   const listLoading = useRef(false);
   const resumeList = useRef(null);
@@ -59,6 +62,10 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   const knownRowsKey = useRef('');
   const shownRejections = useRef(new Set());
   useEffect(() => { groupSnapshot.current = groups; }, [groups]);
+  useLayoutEffect(() => {
+    restoreGroupScroll(groupListElement.current, pendingScroll.current);
+    pendingScroll.current = null;
+  }, [groups]);
   const refresh = useCallback(async ({ signal, usePrefetch = false } = {}) => {
     const ticket = ++listSequence.current;
     if (!usePrefetch) clearGroupPrefetch();
@@ -66,19 +73,17 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     const controller = new AbortController();
     listController.current = controller;
     const readSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-    const seen = new Map();
+    const mergePage = createGroupListRefresh(groupSnapshot.current);
     let cursor = null;
     const current = () => ticket === listSequence.current && !readSignal.aborted;
     const publish = body => {
-      for (const group of body.groups) { if (group.pending > 0) seen.set(group.key, group); else seen.delete(group.key); }
       cursor = body.nextCursor || null;
-      const visible = [...seen.values()];
-      const previous = groupSnapshot.current.find(group => group.key === selection.current);
-      // Keep an older selected group usable until its PDF has been refreshed.
-      if (cursor && previous && !seen.has(previous.key) && !body.loadedFileIds?.includes(previous.sourceFileId)) visible.push(previous);
+      const previous = groupSnapshot.current;
+      const visible = mergePage(body);
+      pendingScroll.current ||= captureGroupScroll(groupListElement.current);
       groupSnapshot.current = visible;
       setGroups(visible);
-      const next = visible.some(group => group.key === selection.current) ? selection.current : visible[0]?.key || '';
+      const next = nextPendingGroup(previous, visible, selection.current);
       selection.current = next; setSelected(next);
       if (!next) { setRows([]); setRowsKey(''); }
       setLoading(false);
@@ -311,7 +316,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     {repairRows.length ? <ErpRejectionPopup key={repairRows[0].id} row={repairRows[0]} suggestion={aiSuggestion?.key === selected ? aiSuggestion.rejection : null} position={`${repairTotal - repairRows.length + 1}/${repairTotal} — confirm each row`} onClose={() => nextRepair().catch(error => setError(error.message))} onDone={nextRepair} /> : null}
     <aside className={`erp-groups-panel ${collapsed ? 'collapsed' : ''}`} aria-label="ERP groups">
       <div className="erp-groups-heading"><h2>ERP groups</h2><button type="button" className="btn secondary compact-btn group-collapse" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? 'Show groups' : 'Collapse'}</button></div><p className="help">Pending work only · latest PDFs first. <Link href="/pdf/save-report">View saved entries ↗</Link></p>
-      <div className="erp-group-list">{groups.map(item => <button type="button" key={item.key} aria-pressed={item.key === selected} className={`erp-group-choice ${item.key === selected ? 'active' : ''}`} onClick={() => { if (selection.current === item.key) return; selection.current = item.key; setSelected(item.key); setGroupEditing(false); setRowsKey(''); knownRowsKey.current = ''; setRowsError(''); setError(''); setExcess(null); setSubmission(null); }}><strong>{item.individual ? 'Individual review' : `JC ${item.jobCardNumber || 'missing'}`} · {item.pending} Pending</strong><small>{item.fileName}{item.sourceJobLabel ? ` · ${item.sourceJobLabel}` : ''}</small><span className="pill">Pending</span>{item.pending > 0 ? <span className="pill">{item.status}</span> : null}</button>)}{loading ? <p>Loading groups…</p> : groupsError ? <div role="alert"><p>Groups could not be loaded: {groupsError}</p><button type="button" className="btn secondary" onClick={() => refresh().catch(() => {})}>Retry loading groups</button></div> : moreError ? <div role="alert"><p>Older groups could not be loaded: {moreError}</p><button type="button" className="btn secondary" onClick={() => resumeList.current?.()}>Retry older groups</button></div> : loadingMore ? <p role="status">Loading older groups in the background? You can work with the groups already shown.</p> : !groups.length ? <p>No pending entries. Completed entries are available in Save Report.</p> : null}</div>
+      <div className="erp-group-list" ref={groupListElement}>{groups.map(item => <button type="button" key={item.key} data-group-key={item.key} aria-pressed={item.key === selected} className={`erp-group-choice ${item.key === selected ? 'active' : ''}`} onClick={() => { if (selection.current === item.key) return; selection.current = item.key; setSelected(item.key); setGroupEditing(false); setRowsKey(''); knownRowsKey.current = ''; setRowsError(''); setError(''); setExcess(null); setSubmission(null); }}><strong>{item.individual ? 'Individual review' : `JC ${item.jobCardNumber || 'missing'}`} · {item.pending} Pending</strong><small>{item.fileName}{item.sourceJobLabel ? ` · ${item.sourceJobLabel}` : ''}</small><span className="pill">Pending</span>{item.pending > 0 ? <span className="pill">{item.status}</span> : null}</button>)}{loading ? <p>Loading groups…</p> : groupsError ? <div role="alert"><p>Groups could not be loaded: {groupsError}</p><button type="button" className="btn secondary" onClick={() => refresh().catch(() => {})}>Retry loading groups</button></div> : moreError ? <div role="alert"><p>Older groups could not be loaded: {moreError}</p><button type="button" className="btn secondary" onClick={() => resumeList.current?.()}>Retry older groups</button></div> : loadingMore ? <p role="status">Loading older groups in the background? You can work with the groups already shown.</p> : !groups.length ? <p>No pending entries. Completed entries are available in Save Report.</p> : null}</div>
     </aside>
     <div className="erp-group-detail">
       <div className="card-head"><div><h2>ERP group entries</h2><p>{group ? `${group.individual ? 'Individual review' : `JC ${group.jobCardNumber || 'missing'}`} · ${group.fileName}${group.sourceJobLabel ? ` · ${group.sourceJobLabel}` : ''}` : 'Select an ERP group'}</p></div><button className="btn secondary" disabled={busy} onClick={async () => { setBusy(true); try { await reloadGroup(selected); } catch (error) { setError(error.message); } finally { setBusy(false); } }}>Refresh</button></div>

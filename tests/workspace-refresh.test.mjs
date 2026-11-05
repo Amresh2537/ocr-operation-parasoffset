@@ -80,13 +80,14 @@ test('queue detects page results completed between ticks even without observing 
 test('row-heavy views keep full rows; settings and group views request summaries', () => {
   for (const view of ['save-report']) assert.equal(workspaceUrlForView(view), '/api/imports');
   assert.equal(workspaceUrlForView('mapping'), '/api/imports');
-  for (const view of ['overview', 'queue', 'by-group', 'connections', 'skills', 'learned-rules']) assert.equal(workspaceUrlForView(view), '/api/imports?entries=none');
+  for (const view of ['overview', 'queue', 'connections', 'skills', 'learned-rules']) assert.equal(workspaceUrlForView(view), '/api/imports?entries=none');
 });
 
-test('warm tab switches keep a single workspace URL and do not restart the load effect', () => {
+test('warm row-heavy tabs share their resource but By group always escapes full history', () => {
   const views = ['overview', 'queue', 'mapping', 'by-group', 'save-report', 'learned-rules', 'connections', 'skills'];
   const urls = views.map(view => workspaceUrlForView(view, true));
-  assert.deepEqual([...new Set(urls)], ['/api/imports']);
+  assert.equal(workspaceUrlForView('by-group', true), '/api/imports?entries=metadata');
+  assert.deepEqual([...new Set(urls.filter(url => !url.includes('entries=metadata')))], ['/api/imports']);
   // A direct visit to settings can still load just the small initial summary.
   assert.equal(workspaceUrlForView('connections', false), '/api/imports?entries=none');
 });

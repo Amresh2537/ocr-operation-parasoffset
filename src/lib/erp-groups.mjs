@@ -1,3 +1,4 @@
+import { compareErpGroups } from './group-list-state.mjs';
 import { reconcileCompletedWork } from './reconcile-completed-work.mjs';
 import { automaticSourceIssues } from './automatic-source.mjs';
 import { processingOutcome, processingSummary } from './processing-outcome.mjs';
@@ -94,11 +95,7 @@ export function erpGroupList(rows, files = []) {
       pending: items.filter(needsWork).length, saved: items.filter(saved).length, completed: completedSummary(items),
       status: items.some(active) ? 'Saving' : items.every(saved) ? 'Saved' : items.some(hasIssue) ? 'Has issues' : items.some(row => row.status === 'PENDING_REVIEW' || !row.reviewed) ? 'Needs decision' : 'Confirmed',
     };
-  }).filter(group => group.pending > 0 || group.saved > 0).sort((left, right) => right.sourceAddedAt - left.sourceAddedAt
-    || right.sourceModifiedAt - left.sourceModifiedAt
-    || (left.sourceFileId !== right.sourceFileId ? right.sourceFileId.localeCompare(left.sourceFileId) : 0)
-    || sourceOrder({ page: left.firstPage, sourceRow: left.firstSourceRow, rowIndex: left.firstRowIndex }, { page: right.firstPage, sourceRow: right.firstSourceRow, rowIndex: right.firstRowIndex })
-    || left.key.localeCompare(right.key, undefined, { numeric: true }));
+  }).filter(group => group.pending > 0 || group.saved > 0).sort(compareErpGroups);
 }
 export const groupReviewToken = row => `sha256:${createHash('sha256').update(groupReviewSnapshot(row)).digest('hex')}`;
 export function groupRowView(row, sourceFile) {

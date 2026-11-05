@@ -16,12 +16,12 @@ export const DEFAULT_WORKSPACE_SKILLS = {
   learnedMachineAliases: [],
 };
 
-export async function getWorkspaceSkills() {
+export async function getWorkspaceSkills({ signal } = {}) {
   if (!process.env.MONGODB_URI?.trim()) return DEFAULT_WORKSPACE_SKILLS;
   const db = await database({ ensureIndexes: false, interactive: true });
   const [record, machineAliasRecords] = await Promise.all([
-    db.collection("app_settings").findOne({ _id: SETTINGS_ID }),
-    db.collection("machine_alias_learning").find({}, { projection: { _id: 0, sourceKey: 1, sourceName: 1, machineId: 1, confirmationRows: 1, adminApprovedAt: 1 } }).limit(500).toArray(),
+    db.collection("app_settings").findOne({ _id: SETTINGS_ID }, { signal, maxTimeMS: 5000 }),
+    db.collection("machine_alias_learning").find({}, { signal, maxTimeMS: 5000, projection: { _id: 0, sourceKey: 1, sourceName: 1, machineId: 1, confirmationRows: 1, adminApprovedAt: 1 } }).limit(500).toArray(),
   ]);
   const legacyLearned = new Set(machineAliasRecords.map((item) => item.sourceKey));
   const machineAliases = String(record?.machineAliases || "").split(/\r?\n/)

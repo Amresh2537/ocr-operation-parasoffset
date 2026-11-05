@@ -332,7 +332,7 @@ export default function Dashboard({ session }) {
           setSessionExpired(true);
           setData(initial);
           window.location.replace("/");
-        } else { setWorkspaceLoadError(error.message); setMessage(error.message); }
+        } else { setWorkspaceLoadError(error.message); }
       }).finally(() => { if (active && loadingTicket === foregroundLoad.current) setQueueLoading(false); });
     return () => { active = false; controller.abort(); };
   }, [workspaceUrl]);
@@ -1006,7 +1006,7 @@ export default function Dashboard({ session }) {
           <p>Workspace</p>
           {showMenuItem("Overview") ? <button className={activeView === "overview" ? "active" : ""} onClick={() => navigateView("overview")}><span className="nav-icon"><SidebarIcon name="home" /></span><span>Overview</span></button> : null}
           {showMenuItem("Documents") ? <button className={activeView === "queue" ? "active" : ""} onClick={() => navigateView("queue")}><span className="nav-icon"><SidebarIcon name="document" /></span><span>Documents</span><b>{data.files.length}</b></button> : null}
-          {showMenuItem("ERP mapping") ? <button className={activeView === "mapping" ? "active" : ""} onClick={() => navigateView("mapping")}><span className="nav-icon"><SidebarIcon name="mapping" /></span><span>ERP mapping</span><b>{entryStats.review}</b></button> : null}
+          {showMenuItem("ERP mapping") ? <button className={activeView === "mapping" ? "active" : ""} onClick={() => navigateView("mapping")}><span className="nav-icon"><SidebarIcon name="mapping" /></span><span>ERP mapping</span><b>{data.entryStats || fullWorkspaceLoaded ? entryStats.review : "\u2014"}</b></button> : null}
           {showMenuItem("By group") ? <button className={activeView === "by-group" ? "active" : ""} onMouseEnter={() => { prefetchLatestGroups().catch(() => {}); }} onFocus={() => { prefetchLatestGroups().catch(() => {}); }} onClick={() => { prefetchLatestGroups().catch(() => {}); navigateView("by-group"); }}><span className="nav-icon"><SidebarIcon name="mapping" /></span><span>By group</span></button> : null}
           {showMenuItem("Save Report") ? <button className={activeView === "save-report" ? "active" : ""} onClick={() => navigateView("save-report")}><span className="nav-icon"><SidebarIcon name="document" /></span><span>Save Report</span></button> : null}
           <p>Manage</p>

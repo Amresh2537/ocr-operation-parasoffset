@@ -1,7 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { google } from "googleapis";
 import { database } from "./mongodb";
 
 const TOKEN_COOKIE = "paras_google_drive_tokens";
@@ -23,7 +22,8 @@ function redirectUri(request) {
     || new URL("/api/auth/google/callback", request.url).toString();
 }
 
-function oauthClient(request) {
+async function oauthClient(request) {
+  const { google } = await import('googleapis');
   const { clientId, clientSecret } = oauthConfig();
   return new google.auth.OAuth2(clientId, clientSecret, redirectUri(request));
 }
@@ -67,7 +67,7 @@ export async function beginGoogleOAuth(request) {
   const state = randomBytes(32).toString("base64url");
   const cookieStore = await cookies();
   cookieStore.set(STATE_COOKIE, state, { ...cookieOptions, maxAge: 10 * 60 });
-  return oauthClient(request).generateAuthUrl({
+  return (await oauthClient(request)).generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: true,
@@ -76,10 +76,10 @@ export async function beginGoogleOAuth(request) {
   });
 }
 
-async function sharedTokens() {
+async function sharedTokens({ signal } = {}) {
   if (!process.env.MONGODB_URI?.trim()) return null;
   try {
-    const record = await (await database({ ensureIndexes: false, interactive: true })).collection("app_settings").findOne({ _id: SHARED_TOKEN_ID });
+    const record = await (await database({ ensureIndexes: false, interactive: true })).collection("app_settings").findOne({ _id: SHARED_TOKEN_ID }, { maxTimeMS: 5000, signal });
     return record?.encryptedTokens ? unseal(record.encryptedTokens) : null;
   } catch {
     return null;
@@ -103,7 +103,7 @@ export async function finishGoogleOAuth(request, code, returnedState) {
     && timingSafeEqual(Buffer.from(expectedState), Buffer.from(returnedState));
   if (!validState) throw new Error("Google sign-in state is invalid or expired. Please try again.");
 
-  const { tokens } = await oauthClient(request).getToken(code);
+  const { tokens } = await (await oauthClient(request)).getToken(code);
   const previous = await sharedTokens();
   const durableTokens = { ...previous, ...tokens, refresh_token: tokens.refresh_token || previous?.refresh_token };
   if (!durableTokens.refresh_token) throw new Error("Google did not return a durable Drive refresh token.");
@@ -123,6 +123,7 @@ export async function getGoogleOAuthClient() {
     tokens = legacyTokens;
   }
   if (!tokens?.refresh_token && !tokens?.access_token) return null;
+  const { google } = await import('googleapis');
   const { clientId, clientSecret } = oauthConfig();
   const client = new google.auth.OAuth2(clientId, clientSecret);
   client.setCredentials(tokens);
@@ -132,8 +133,13 @@ export async function getGoogleOAuthClient() {
   return client;
 }
 
-export async function hasGoogleOAuthSession() {
-  return Boolean(await getGoogleOAuthClient());
+export async function hasGoogleOAuthSession({ signal } = {}) {
+  if (!isGoogleOAuthConfigured()) return false;
+  const [tokens, cookieStore] = await Promise.all([sharedTokens({ signal }), cookies()]);
+  const legacy = unseal(cookieStore.get(TOKEN_COOKIE)?.value || '');
+  // Status checks neither construct the Drive SDK nor migrate legacy tokens.
+  // Real Drive use still migrates them through getGoogleOAuthClient().
+  return Boolean(tokens ? tokens.refresh_token || tokens.access_token : legacy?.refresh_token);
 }
 
 export async function clearGoogleOAuthSession() {

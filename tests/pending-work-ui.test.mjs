@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url), root = new URL('../', import.met
 const { transform, loadBindings } = require('next/dist/build/swc');
 await loadBindings();
 let active;
-globalThis.__pendingUiHooks = Object.fromEntries(['useState', 'useRef', 'useEffect', 'useCallback'].map(name => [name, (...args) => active[name](...args)]));
+globalThis.__pendingUiHooks = Object.fromEntries(['useState', 'useRef', 'useEffect', 'useLayoutEffect', 'useCallback'].map(name => [name, (...args) => active[name](...args)]));
 async function component(file) {
   let source = readFileSync(new URL(file, root), 'utf8')
     .replace(/import \{ ([^}]+) \} from ['"]react['"];/, (_, names) => {
@@ -39,6 +39,7 @@ function harness(Component, props) {
   const context = {
     useState(initial) { const index = stateIndex++; if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial; return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }]; },
     useRef(initial) { return refs[refIndex++] ||= { current: initial }; },
+    useLayoutEffect(callback, deps) { return this.useEffect(callback, deps); },
     useCallback(callback, deps) { const index = callbackIndex++; if (!equal(callbacks[index]?.deps, deps)) callbacks[index] = { deps, callback }; return callbacks[index].callback; },
     useEffect(callback, deps) { const index = effectIndex++; if (!equal(effects[index]?.deps, deps)) pending.push({ index, callback, deps }); },
   };
@@ -350,6 +351,38 @@ test('hover-prefetched list and selected rows render without duplicate reads',as
     await h.settle();assert.match(text(h.render()),/Preloaded row/);
     assert.deepEqual(calls,['/api/entries/groups','/api/entries/groups?key=warm']);
   }finally{h.dispose();clearGroupPrefetch();}
+});
+
+test('saving an older group retains the full loaded list during paging and advances to its next neighbour', async () => {
+  const latest = { key: 'latest', sourceFileId: 'new-file', sourceAddedAt: 300, jobCardNumber: 300, pending: 1 };
+  const middle = { key: 'middle', sourceFileId: 'middle-file', sourceAddedAt: 200, jobCardNumber: 200, pending: 1 };
+  const older = { key: 'older', sourceFileId: 'old-file', sourceAddedAt: 100, jobCardNumber: 100, pending: 1 };
+  let saved = false, releaseOlder;
+  const laterPage = new Promise(resolve => { releaseOlder = resolve; });
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === 'POST') { saved = true; return Response.json({ results: [{ id: 'middle-row', status: 'SAVED', completionId: 77 }] }); }
+    if (url === '/api/entries/groups') return Response.json({ groups: [latest], nextCursor: 'older-page', loadedFileIds: ['new-file'] });
+    if (url.includes('?cursor=')) return saved ? laterPage : Response.json({ groups: [middle, older], nextCursor: null, loadedFileIds: ['middle-file', 'old-file'] });
+    const key = new URL(url, 'http://local').searchParams.get('key');
+    return Response.json({ rows: saved && key === 'middle' ? [] : [{ id: `${key}-row`, status: 'MATCHED', reviewed: true, submitEligible: true, page: 1, sourceRow: `Row ${key}` }] });
+  };
+  const h = harness(ErpGroups, { configured: { erpLoggedIn: true, pdfWriteMode: 'live' }, revision: 0 });
+  const choices = () => nodes(h.render()).filter(node => node.type === 'button' && node.props['data-group-key']);
+  const selectedKey = () => choices().find(node => node.props['aria-pressed'])?.props['data-group-key'];
+  try {
+    await h.settle();
+    choices().find(node => node.props['data-group-key'] === 'middle').props.onClick();
+    await h.settle();
+    await nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Submit group to ERP').props.onClick();
+    await h.settle();
+    assert.deepEqual(choices().map(node => node.props['data-group-key']), ['latest', 'middle', 'older']);
+    assert.equal(selectedKey(), 'middle', 'Do not jump to the newest PDF while the old page refreshes');
+    releaseOlder(Response.json({ groups: [older], nextCursor: null, loadedFileIds: ['middle-file', 'old-file'] }));
+    await h.settle();
+    assert.deepEqual(choices().map(node => node.props['data-group-key']), ['latest', 'older']);
+    assert.equal(selectedKey(), 'older');
+    assert.match(text(h.render()), /Row older/);
+  } finally { releaseOlder(Response.json({ groups: [], nextCursor: null })); h.dispose(); }
 });
 
 test('a failed older page preserves loaded work and retry resumes the same cursor',async()=>{

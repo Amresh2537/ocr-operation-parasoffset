@@ -183,8 +183,8 @@ function configuredAdminValues(name) {
   return new Set(String(process.env[name] || "").split(",").map((value) => value.trim()).filter(Boolean));
 }
 
-export async function isErpAdminSession(session) {
-  return (await workspaceAccess(session)).admin;
+export async function isErpAdminSession(session, options) {
+  return (await workspaceAccess(session, options)).admin;
 }
 
 export async function isErpAdmin() {

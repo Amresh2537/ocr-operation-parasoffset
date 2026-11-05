@@ -5,12 +5,12 @@ import { getTokenBudget } from './ai-token-budget.mjs';
 import { aiKeyFingerprint, assertProvider, resolveAiConnection, publicAiConnection, sealAiKey, listAiModels, getClaudeModel } from './ai-provider.mjs';
 const ID = 'ai-connections';
 
-export async function getAiSettings() {
+export async function getAiSettings({ signal } = {}) {
   const db = await database({ ensureIndexes: false, interactive: true });
-  return await db.collection('app_settings').findOne({ _id: ID }) || {};
+  return await db.collection('app_settings').findOne({ _id: ID }, { maxTimeMS: 5000, signal }) || {};
 }
-export async function getAiPublicState({ queueOnly = false } = {}) {
-  const settings = process.env.MONGODB_URI ? await getAiSettings() : {};
+export async function getAiPublicState({ queueOnly = false, signal } = {}) {
+  const settings = process.env.MONGODB_URI ? await getAiSettings({ signal }) : {};
   const provider = assertProvider(settings.activeProvider || process.env.AI_PROVIDER || 'openai');
   const connections = Object.fromEntries(['openai', 'anthropic'].map(name => [name, publicAiConnection(resolveAiConnection(settings, name, process.env, sessionSecret()))]));
   if (queueOnly) return { activeProvider: provider, enabled: connections[provider].enabled, model: connections[provider].model,
