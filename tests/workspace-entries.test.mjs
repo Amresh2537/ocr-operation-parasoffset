@@ -2,6 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadWorkspaceEntries } from '../src/lib/workspace-entries.mjs';
 
+test('cancelled workspace reads abort active cursors and never start queued batches', async () => {
+  const controller = new AbortController();
+  let fullReads = 0;
+  const collection = { find(query, { signal }) {
+    return { toArray: async () => {
+      if (!query._id) return Array.from({ length: 60 }, (_, index) => ({ _id: String(index) }));
+      fullReads++;
+      signal.throwIfAborted();
+      return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+    } };
+  } };
+  const read = loadWorkspaceEntries(collection, {}, { signal: controller.signal });
+  const rejected = assert.rejects(read, { name: 'AbortError' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fullReads, 2);
+  controller.abort();
+  await rejected;
+  assert.equal(fullReads, 2, 'Queued historical reads are removed instead of consuming connections');
+});
+
 test('bounded workspace reads preserve ordering and every row despite out-of-order batch completion', async () => {
   const identities = Array.from({ length: 660 }, (_, index) => ({ _id: String(index), createdAt: new Date(2026, 9, 15, 0, 0, 660-index) }));
   const projection = { 'autoReadiness.candidates': 0 };
@@ -16,8 +36,11 @@ test('bounded workspace reads preserve ordering and every row despite out-of-ord
   } };
   const result = loadWorkspaceEntries(collection, projection);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(pending.length, 6, 'At most six full-data reads share the pool');
-  pending.reverse().forEach(resolve => resolve());
+  for (let wave = 0; wave < 3; wave++) {
+    assert.equal(pending.length, 2, 'Heavy reads share a two-connection process budget');
+    pending.splice(0).reverse().forEach(resolve => resolve());
+    await new Promise(resolve => setImmediate(resolve));
+  }
   assert.deepEqual((await result).map(row => row._id), identities.map(row => row._id));
 });
 

@@ -32,7 +32,7 @@ export async function GET(request) {
   configured.driveAuth ||= configured.googleConnected;
   if (!configured.mongodb) return Response.json({ configured, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, failed: 0 } });
   try {
-    const [ai,db] = await Promise.all([getAiPublicState({ queueOnly }),database({ ensureIndexes: false })]);
+    const [ai,db] = await Promise.all([getAiPublicState({ queueOnly }),database({ ensureIndexes: false, interactive: queueOnly })]);
     configured.ai = ai;
     configured.openai = ai.enabled; // Legacy UI extraction gate, now provider-independent.
     configured.model = ai.model;
@@ -63,8 +63,8 @@ export async function GET(request) {
       filesPromise,
       // A supplied multi-process register set can contain 150+ physical rows.
       // Return the complete review batch so readiness progress and filters are accurate.
-      includeEntries ? loadWorkspaceEntries(db.collection("entries"), workspaceEntryProjection)
-        : loadWorkspaceEntries(db.collection("entries"), completionProjection),
+      includeEntries ? loadWorkspaceEntries(db.collection("entries"), workspaceEntryProjection, { signal: request?.signal })
+        : loadWorkspaceEntries(db.collection("entries"), completionProjection, { signal: request?.signal }),
       filesPromise.then(files => {
         const counts = new Map();
         for (const file of files) counts.set(file.status, (counts.get(file.status) || 0) + 1);

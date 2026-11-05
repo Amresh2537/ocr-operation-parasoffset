@@ -12,7 +12,7 @@ export async function GET(request) {
     const params = new URL(request.url).searchParams;
     const date = params.get("date") || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) return Response.json({ error: "Enter a valid date." }, { status: 400 });
-    const db = await database();
+    const db = await database({ ensureIndexes: false, interactive: true });
     if (params.get("view") === "gaps") {
       const year = Number(params.get("year"));
       if (!Number.isInteger(year) || year < 2000 || year > 2100) return Response.json({ error: "Enter a valid financial year." }, { status: 400 });

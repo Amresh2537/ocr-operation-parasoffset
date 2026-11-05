@@ -13,7 +13,7 @@ const fail = (message, status) => Object.assign(new Error(message), { status });
 async function context(params) {
   const { id } = await params;
   if (!/^[a-f\d]{24}$/i.test(id)) throw fail("Invalid dispatch line.", 400);
-  const db = await database();
+  const db = await database({ ensureIndexes: false, interactive: true });
   const line = await db.collection("dispatch_lines").findOne({ _id: new ObjectId(id) });
   if (!line) throw fail("Dispatch line not found.", 404);
   const document = await db.collection("dispatch_documents").findOne({ companyKey: line.companyKey, voucherGuid: line.voucherGuid });

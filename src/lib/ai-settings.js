@@ -6,7 +6,7 @@ import { aiKeyFingerprint, assertProvider, resolveAiConnection, publicAiConnecti
 const ID = 'ai-connections';
 
 export async function getAiSettings() {
-  const db = await database({ ensureIndexes: false });
+  const db = await database({ ensureIndexes: false, interactive: true });
   return await db.collection('app_settings').findOne({ _id: ID }) || {};
 }
 export async function getAiPublicState({ queueOnly = false } = {}) {
@@ -15,7 +15,7 @@ export async function getAiPublicState({ queueOnly = false } = {}) {
   const connections = Object.fromEntries(['openai', 'anthropic'].map(name => [name, publicAiConnection(resolveAiConnection(settings, name, process.env, sessionSecret()))]));
   if (queueOnly) return { activeProvider: provider, enabled: connections[provider].enabled, model: connections[provider].model,
     connections: Object.fromEntries(Object.entries(connections).map(([name, connection]) => [name, { enabled: connection.enabled, model: connection.model, testStatus: connection.testStatus }])) };
-  const tokenBudget = process.env.MONGODB_URI ? await getTokenBudget(await database({ ensureIndexes: false })) : { limit: null, usedTokens: 0, reservedTokens: 0, remainingTokens: null, startedAt: null };
+  const tokenBudget = process.env.MONGODB_URI ? await getTokenBudget(await database({ ensureIndexes: false, interactive: true })) : { limit: null, usedTokens: 0, reservedTokens: 0, remainingTokens: null, startedAt: null };
   return { activeProvider: provider, enabled: connections[provider].enabled, model: connections[provider].model, connections, tokenBudget };
 }
 export async function requireAiConnection() {

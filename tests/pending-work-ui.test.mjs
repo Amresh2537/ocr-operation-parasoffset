@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { resolveCompletedRows } from '../src/lib/completed-work.mjs';
+import { prefetchLatestGroups, clearGroupPrefetch } from '../src/lib/group-prefetch.mjs';
 const require = createRequire(import.meta.url), root = new URL('../', import.meta.url);
 const { transform, loadBindings } = require('next/dist/build/swc');
 await loadBindings();
@@ -335,6 +336,20 @@ test('latest groups and their rows are usable while older pages are still loadin
     assert.match(text(nodes(tree).find(n=>n.type==='button'&&n.props['aria-pressed']===true)), /JC 891/);
     assert.doesNotMatch(text(tree),/Loading older groups in the background/);
   }finally{h.dispose();assert.equal(backgroundSignal.aborted,true);}
+});
+
+test('hover-prefetched list and selected rows render without duplicate reads',async()=>{
+  clearGroupPrefetch();const calls=[];
+  globalThis.fetch=async url=>{
+    calls.push(url);
+    return Response.json(url==='/api/entries/groups'?{groups:[{key:'warm',jobCardNumber:891,pending:1}],nextCursor:null}:{rows:[{id:'warm-row',status:'PENDING_REVIEW',sourceRow:'Preloaded row',page:1}]});
+  };
+  await prefetchLatestGroups();await new Promise(resolve=>setImmediate(resolve));
+  const h=harness(ErpGroups,{configured:{erpLoggedIn:true},revision:0});
+  try{
+    await h.settle();assert.match(text(h.render()),/Preloaded row/);
+    assert.deepEqual(calls,['/api/entries/groups','/api/entries/groups?key=warm']);
+  }finally{h.dispose();clearGroupPrefetch();}
 });
 
 test('a failed older page preserves loaded work and retry resumes the same cursor',async()=>{

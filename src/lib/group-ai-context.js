@@ -1,10 +1,10 @@
-import { erpGroupKey } from './erp-groups.mjs';
+import { loadGroupSourceRows } from './erp-groups.mjs';
 import { uniqueJobCards, candidateMatch, hasJobNumber, matchesJobNumber, scopeCardOperations } from './job-card-match.mjs';
 import { mapCandidates } from './erp-mapping';
 import { rejectionReason } from './erp-rejection.mjs';
 const clipped = (value, max = 300) => String(value || '').slice(0, max);
 export async function loadGroupAiContext({ db, key, read, model }) {
-  const rows = (await db.collection('entries').find({}).toArray()).filter(row => erpGroupKey(row) === key && !['REJECTED', 'CANCELLED', 'IGNORED', 'SUPERSEDED'].includes(row.status));
+  const rows = await loadGroupSourceRows(db, key);
   const terms = [...new Set(rows.flatMap(row => [row.jobNumber, row.jobCardNumber || row.autoReadiness?.suggestedJobCardNumber, row.jobNameSearch || row.jobName || row.clientName]).filter(Boolean).map(term => clipped(term, 100)))].slice(0, 6);
   const [searches, machineResult, rules] = await Promise.all([Promise.all(terms.map(term => read(`/api/job-cards?search=${encodeURIComponent(term)}`))), read('/api/schedule/machines'), db.collection('learned_rules').find({ active: true }).toArray()]);
   if (machineResult.code !== 200 || !Array.isArray(machineResult.body) || searches.some(result => result.code !== 200 || !Array.isArray(result.body))) throw new Error('ERP candidates unavailable');

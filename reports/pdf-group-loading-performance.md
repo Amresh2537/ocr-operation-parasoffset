@@ -40,3 +40,15 @@ Completion verification remains scoped by JC/operation across all PDFs, includin
 A write-blocked benchmark against the configured database returned the newest PDF's 21 groups in 493 ms, with an 11,024-byte page. Connection setup took 465 ms separately. This measures the page loader, not browser/Vercel end-to-end latency.
 
 Validation: 59 relevant tests pass, including complete pagination coverage, orphan records, cross-file duplicate detection, new uploads during paging, usable selected rows while a later page stalls, retry from the failed cursor, and rejection of obsolete responses after refresh. Targeted lint passes. Deployment and hosted verification remain pending.
+
+## Local first-load investigation and connection-pool isolation
+
+The user reported about 15 seconds on the first local opening. The local server was reachable on localhost/IPv6, while 127.0.0.1 refused connections. Authenticated browser reloads were observed through the development log; no session cookie or credential was copied or fabricated.
+
+Development logs showed MongoWaitQueueTimeoutError during concurrent startup reads. The previous shared ten-connection pool allowed heavy background history/index work to block interactive queries for the ten-second checkout deadline. Interactive group, permission and small configuration reads now reuse a separate pool capped at six connections. Background work retains its ten-connection pool, and write/index protection remains unchanged. Queue-only metadata reads use the interactive connection; full workspace history stays on the background pool.
+
+The sidebar now preloads the latest group list on hover/focus/click, followed by its selected rows. A short-lived, single-use in-memory cache shares those reads with the mounted group panel. Manual refresh invalidates warm data; failed/expired reads are not reused. No data is persisted in browser storage. Server-Timing headers and development-only phase logs expose authentication, connection/bootstrap and query time without logging source data or credentials.
+
+After the user confirmed a local reload, actual development logs showed first-list total 230 ms and selected-row total 177 ms. Another reload showed first-list 217 ms and selected-row total 2,066 ms. Older page reads continued separately. No new pool-checkout error appeared in the observed reload window. These are actual request-handler timings; complete cold browser/navigation timing is not established by these logs.
+
+Validation: 66 targeted tests pass, including independent interactive/background clients, index gating for writes, one-use prefetch adoption, invalidation, expiry, and duplicate-read prevention in the real group component harness.

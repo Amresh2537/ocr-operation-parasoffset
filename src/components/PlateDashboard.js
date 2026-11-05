@@ -54,8 +54,8 @@ export default function PlateDashboard({ session, view = 'registers' }) {
     for (const row of pending) matchPending.current.add(matchSourceKey(row));
     setMatchLoading(previous => ({ ...previous, ...Object.fromEntries(pending.map(row => [row.rowId, true])) }));
     try {
-      for (let offset = 0; offset < pending.length; offset += 100) {
-        const batch = pending.slice(offset, offset + 100);
+      for (let offset = 0; offset < pending.length; offset += 12) {
+        const batch = pending.slice(offset, offset + 12);
         const body = await api('/api/plates/match', post({ rows: batch, retryAi }));
         for (const [index, row] of batch.entries()) {
           const result = body.matches[index];

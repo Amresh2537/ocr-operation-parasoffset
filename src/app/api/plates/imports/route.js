@@ -1,3 +1,4 @@
+import { scheduleMongoRead } from '@/lib/mongo-work.mjs';
 import { database } from '@/lib/mongodb';
 import { requireErpSession } from '@/lib/erp';
 import { listDrivePdfs, downloadDrivePdf } from '@/lib/drive';
@@ -12,20 +13,20 @@ import { plateListProjection } from '@/lib/plate-list.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300;
 export async function GET(request) {
   try {
     await requireErpSession();
-    const db = await database();
+    const db = await database({ ensureIndexes: false, interactive: true });
     const collection = db.collection('plate_imports');
     const summary = request && new URL(request.url).searchParams.get('summary') === '1';
     const projection = summary ? plateListProjection : { candidates: 0 };
     // Keep saved history from crowding pending work out of the latest records.
     const [pending, saved, automation] = await Promise.all([
-      collection.find({ $nor: [{ status: 'approved', erpStatus: 'saved' }] }, { projection, batchSize: 100 }).sort({ createdAt: -1 }).limit(100).toArray(),
-      collection.find({ $or: [{ status: 'approved', erpStatus: 'saved' }, { 'erpResults.status': { $in: ['saved', 'skipped'] } }] }, { projection, batchSize: 100 }).sort({ erpUpdatedAt: -1, createdAt: -1 }).limit(100).toArray(),
-      plateAutomationState(db),
-    ]);
+      () => collection.find({ $nor: [{ status: 'approved', erpStatus: 'saved' }] }, { projection, batchSize: 100 }).sort({ createdAt: -1 }).limit(100).toArray(),
+      () => collection.find({ $or: [{ status: 'approved', erpStatus: 'saved' }, { 'erpResults.status': { $in: ['saved', 'skipped'] } }] }, { projection, batchSize: 100 }).sort({ erpUpdatedAt: -1, createdAt: -1 }).limit(100).toArray(),
+      () => plateAutomationState(db),
+    ].map(work => scheduleMongoRead(work, { priority: 'interactive', signal: request?.signal })));
     const records = [...new Map([...pending, ...saved].map(record => [String(record._id), record])).values()];
     return Response.json({ imports: records.map(record => ({ ...publicPlateImport(record), ...(summary ? { summary: true } : {}) })), erpIntegrationReady: true, plateWritesEnabled: plateWritesEnabled(), automation });
   } catch (error) { return errorResponse(error, 400); }

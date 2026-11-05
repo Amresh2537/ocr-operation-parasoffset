@@ -26,15 +26,15 @@ function decode(cursor) {
 
 // Each page contains complete PDFs, so no group is split or counted partially.
 // The first read only loads the newest PDF; older PDFs follow in batches of 3.
-export async function loadGroupListPage(db, cursor) {
+export async function loadGroupListPage(db, cursor, { signal } = {}) {
   const token = decode(cursor);
-  const files = await db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 } }).toArray();
+  const files = await db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 }, signal }).toArray();
   files.sort((a, b) => compare(position(a), position(b)));
   const orphanPage = token?.phase === 'orphans' || !files.length;
   const remaining = orphanPage ? [] : files.filter(file => !token || compare(position(file), token.after) > 0);
   const selected = remaining.slice(0, token ? 3 : 1);
   const filter = { status: { $nin: excluded }, fileId: orphanPage ? { $nin: idsFor(files) } : { $in: idsFor(selected) } };
-  const local = await loadWorkspaceEntries(db.collection('entries'), groupListProjection, { filter, concurrency: 3 });
+  const local = await loadWorkspaceEntries(db.collection('entries'), groupListProjection, { filter, concurrency: 3, priority: 'interactive', signal });
   const pairs = new Map(local.filter(row => needsWork(row) && productionDuplicateKey(row)).map(row => {
     const pair = { jobCardNumber: Number(row.jobCardNumber), selectedOperationId: Number(row.selectedOperationId || row.operationId) };
     return [JSON.stringify(pair), pair];
@@ -51,7 +51,7 @@ export async function loadGroupListPage(db, cursor) {
   }));
   // Saved evidence remains global: a completion from another PDF must still
   // suppress a duplicate in this page. No ERP/network lookups are triggered.
-  const known = pairs.size ? await db.collection('entries').find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] }, $or: historyQueries }, { projection: completionProjection }).toArray() : [];
+  const known = pairs.size ? await db.collection('entries').find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] }, $or: historyQueries }, { projection: completionProjection, signal }).toArray() : [];
   const entries = await reconcileCompletedWork(db, local, known);
   let nextCursor = null;
   if (!orphanPage) nextCursor = remaining.length > selected.length

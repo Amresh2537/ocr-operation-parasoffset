@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { requestJson } from '@/lib/client-request.mjs';
+import { takePrefetchedGroup, clearGroupPrefetch } from '@/lib/group-prefetch.mjs';
 import { canIgnoreEntry } from '@/lib/handled-source.mjs';
 import IgnoreConfirmation from './IgnoreConfirmation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,18 +13,10 @@ import { isCompletedWork, needsWork } from '@/lib/completed-work.mjs';
 import { liveModeEnabled } from '@/lib/write-mode.mjs';
 
 async function request(url, options = {}) {
-  const { timeoutMs, ...fetchOptions } = options;
-  const deadline = AbortSignal.timeout(timeoutMs ?? (options.method === 'POST' ? 310000 : 90000));
-  const signal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline;
-  try {
-    const response = await fetch(url, { cache: 'no-store', ...fetchOptions, signal });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || 'Request failed. Refresh before retrying.');
-    return body;
-  } catch (error) {
-    if (deadline.aborted && !options.signal?.aborted) throw new Error('Group request timed out. Retry loading the group.');
-    throw error;
-  }
+  const { timeoutMs, usePrefetch, ...fetchOptions } = options;
+  const warm = usePrefetch && takePrefetchedGroup(url);
+  if (warm) return await warm;
+  return requestJson(url, { ...fetchOptions, timeoutMs: timeoutMs ?? (options.method === 'POST' ? 310000 : 90000) });
 }
 const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const active = row => ['QUEUED', 'RUNNING'].includes(row.queueStatus) || row.status === 'SENDING';
@@ -65,8 +59,9 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   const knownRowsKey = useRef('');
   const shownRejections = useRef(new Set());
   useEffect(() => { groupSnapshot.current = groups; }, [groups]);
-  const refresh = useCallback(async ({ signal } = {}) => {
+  const refresh = useCallback(async ({ signal, usePrefetch = false } = {}) => {
     const ticket = ++listSequence.current;
+    if (!usePrefetch) clearGroupPrefetch();
     listController.current?.abort();
     const controller = new AbortController();
     listController.current = controller;
@@ -109,7 +104,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     setLoading(true);
     setLoadingMore(false); setMoreError('');
     try {
-    const body = await request('/api/entries/groups', { signal: readSignal });
+    const body = await request('/api/entries/groups', { signal: readSignal, usePrefetch });
     if (!current()) return body;
     setGroupsError('');
     publish(body);
@@ -124,7 +119,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   useEffect(() => {
     let stopped = false;
     const controller = new AbortController();
-    queueMicrotask(() => { if (!stopped) refresh({ signal: controller.signal }).catch(() => {}); });
+    queueMicrotask(() => { if (!stopped) refresh({ signal: controller.signal, usePrefetch: true }).catch(() => {}); });
     return () => { stopped = true; controller.abort(); };
   }, [revision, refresh]);
   useEffect(() => () => { listController.current?.abort(); }, []);
@@ -132,7 +127,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     let record = rowRequests.current.get(key);
     if (!record || record.signal?.aborted) {
       record = { signal };
-      record.promise = request(`/api/entries/groups?key=${encodeURIComponent(key)}`, { signal }).finally(() => {
+      record.promise = request(`/api/entries/groups?key=${encodeURIComponent(key)}`, { signal, usePrefetch: true }).finally(() => {
         if (rowRequests.current.get(key) === record) rowRequests.current.delete(key);
       });
       rowRequests.current.set(key, record);

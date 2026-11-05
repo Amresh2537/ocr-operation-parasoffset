@@ -1,0 +1,38 @@
+export function backgroundEligible(url, method) {
+  return method.toUpperCase() === 'POST' && /^\/api\/(?:imports\/[^/?]+\/extract|plates\/imports\/[^/?]+\/extract|plates\/(?:automation|match)|dispatch\/review)(?:\?|$)/.test(String(url));
+}
+
+export async function waitForOperation(operation, read, { signal, pause = delay } = {}) {
+  if (!/^\/api\/operations\/[a-f0-9-]{36}$/i.test(operation?.statusUrl || '')) throw new Error('Invalid processing status response.');
+  let failures = 0;
+  while (true) {
+    signal?.throwIfAborted();
+    let snapshot;
+    try { snapshot = await read(operation.statusUrl, { signal, timeoutMs: 30_000 }); }
+    catch (error) {
+      signal?.throwIfAborted();
+      const transient = error?.code === 'REQUEST_TIMEOUT' || error?.name === 'TypeError' || [408, 502, 503, 504].includes(error?.status);
+      if (transient && ++failures < 3) { await pause(1500, signal); continue; }
+      if (transient) throw Object.assign(new Error('Processing status is temporarily unavailable. Check the document or queue before starting it again.'), { status: 503, reasonCode: 'operation_status_unavailable' });
+      throw error;
+    }
+    failures = 0;
+    if (snapshot.status === 'FINISHED') {
+      if (snapshot.httpStatus >= 400) throw Object.assign(new Error(snapshot.result?.error || 'Processing could not complete.'), {
+        status: snapshot.httpStatus, details: snapshot.result, issues: snapshot.result?.issues,
+      });
+      return snapshot.result;
+    }
+    if (!['QUEUED', 'RUNNING'].includes(snapshot.status)) throw new Error('Processing status could not be confirmed. Check the queue before retrying.');
+    await pause(1500, signal);
+  }
+}
+
+function delay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const cancel = () => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', cancel); resolve(); }, ms);
+    signal?.addEventListener('abort', cancel, { once: true });
+    if (signal?.aborted) cancel();
+  });
+}

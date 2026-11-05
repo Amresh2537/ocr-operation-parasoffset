@@ -7,13 +7,16 @@ test('read-only connections skip cold index setup while default write connection
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   const db = { collection() { return { createIndex() { indexCalls++; return gate; } }; } };
+  const interactiveDb = { collection() { throw new Error('Interactive reads must not initialize indexes'); } };
+  const optionsSeen = [];
   class MongoClient {
+    constructor(_uri, options) { this.interactive = options.maxPoolSize === 6; optionsSeen.push(options); }
     async connect() { connects++; return this; }
-    db() { return db; }
+    db() { return this.interactive ? interactiveDb : db; }
     async close() {}
   }
   const services = { MongoClient, requireEnv: () => 'mongodb://test.invalid', ensureLiveSaveIndex: async () => { liveIndexCalls++; await gate; } };
-  const keys = ['__parasMongoPromise', '__parasMongoIndexPromise'];
+  const keys = ['__parasMongoPromise', '__parasInteractiveMongoPromise', '__parasMongoIndexPromise'];
   const previous = keys.map(key => globalThis[key]);
   keys.forEach(key => { delete globalThis[key]; });
   try {
@@ -24,13 +27,17 @@ test('read-only connections skip cold index setup while default write connection
     const write = database().then(value => { writeReady = true; return value; });
     await new Promise(resolve => setImmediate(resolve));
     assert.ok(indexCalls > 0);
-    assert.equal(liveIndexCalls, 1);
+    assert.equal(indexCalls, 2, 'Cold setup uses only two concurrent connections');
+    assert.equal(liveIndexCalls, 0);
     assert.equal(writeReady, false, 'Writes must wait for index/unique protection');
     assert.equal(await database({ ensureIndexes: false }), db, 'Read listing can proceed while index setup is pending');
+    assert.equal(await database({ ensureIndexes: false, interactive: true }), interactiveDb, 'Interactive requests have a separate pool from background work');
+    assert.equal(await database({ ensureIndexes: false, interactive: true }), interactiveDb, 'The interactive pool is reused');
+    assert.deepEqual(optionsSeen.map(options => options.maxPoolSize), [10, 6]);
     release();
     assert.equal(await write, db);
     await database();
-    assert.equal(connects, 1);
+    assert.equal(connects, 2);
     assert.equal(liveIndexCalls, 1);
   } finally {
     release();

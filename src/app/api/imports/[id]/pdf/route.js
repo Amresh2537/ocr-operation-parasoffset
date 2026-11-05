@@ -13,7 +13,7 @@ export async function GET(_request, { params }) {
     await requireErpSession();
     const { id } = await params;
     if (!ObjectId.isValid(id)) throw new Error("Invalid PDF queue item.");
-    const file = await (await database()).collection("files").findOne({ _id: new ObjectId(id) });
+    const file = await (await database({ ensureIndexes: false, interactive: true })).collection("files").findOne({ _id: new ObjectId(id) });
     if (!file) throw new Error("PDF queue item not found.");
     const buffer = await downloadDrivePdf(file.driveFileId, { reuseVerified: true, timeoutMs: 120_000 });
     const name = String(file.name || "source.pdf").replace(/["\r\n]/g, "");

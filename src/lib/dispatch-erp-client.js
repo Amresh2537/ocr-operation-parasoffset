@@ -42,6 +42,7 @@ async function apiRequest(path, { method = "GET", body, auth = "dispatch", idemp
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   let response;
+  let raw;
   try {
     response = await fetch(`${baseUrl()}${path}`, {
       method,
@@ -51,9 +52,10 @@ async function apiRequest(path, { method = "GET", body, auth = "dispatch", idemp
       redirect: "manual",
       signal: controller.signal,
     });
+    raw = await response.text();
   } catch (error) {
-    const timedOut = error?.name === "AbortError";
-    throw new DispatchApiError(timedOut ? "Dispatch ERP request timed out; the write outcome is unknown." : "Dispatch ERP could not be reached.", {
+    const timedOut = controller.signal.aborted || error?.name === "AbortError";
+    throw new DispatchApiError(timedOut ? (method === "GET" ? "Dispatch ERP lookup timed out. Try again shortly." : "Dispatch ERP request timed out; the write outcome is unknown.") : "Dispatch ERP could not be reached.", {
       status: 502,
       code: timedOut ? "DISPATCH_TIMEOUT" : "DISPATCH_UNREACHABLE",
       unknownOutcome: method !== "GET",
@@ -62,7 +64,6 @@ async function apiRequest(path, { method = "GET", body, auth = "dispatch", idemp
     clearTimeout(timeout);
   }
 
-  const raw = await response.text();
   let parsed = null;
   try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = raw ? { message: raw.slice(0, 500) } : null; }
   if (!response.ok) {

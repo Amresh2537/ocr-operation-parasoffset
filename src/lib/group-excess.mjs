@@ -1,4 +1,4 @@
-import { erpGroupKey } from './erp-groups.mjs';
+import { loadGroupSourceRows } from './erp-groups.mjs';
 import { groupConfirmationValid } from './group-review.mjs';
 import { pendingQuantityBlock } from './quantity-guard.mjs';
 import { warningsForSave } from './save-warnings.mjs';
@@ -26,7 +26,7 @@ async function freshExcess(row, actor, assess, readOperation) {
 }
 export async function groupExcess({ db, actor, key, action, approvals = [], assess, readOperation, queue, now = () => new Date() }) {
   const entries = db.collection('entries');
-  const rows = (await entries.find({}).toArray()).filter(row => erpGroupKey(row) === key && ['MATCHED', 'PENDING_REVIEW'].includes(row.status));
+  const rows = (await loadGroupSourceRows(db, key)).filter(row => ['MATCHED', 'PENDING_REVIEW'].includes(row.status));
   if (!rows.length) throw new Error('No mapped pending rows in this group.');
   const results = [];
   for (const row of rows) {

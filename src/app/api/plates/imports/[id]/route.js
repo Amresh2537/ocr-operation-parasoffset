@@ -10,7 +10,7 @@ export async function GET(_request, { params }) {
   try {
     await requireErpSession();
     const { id } = await params;
-    const db = await database();
+    const db = await database({ ensureIndexes: false, interactive: true });
     const record = await db.collection('plate_imports').findOne({ _id: plateId(id) }, { projection: { candidates: 0 } });
     if (!record) return Response.json({ error: 'Register not found.' }, { status: 404 });
     return Response.json({ import: publicPlateImport(record) }, { headers: { 'Cache-Control': 'no-store' } });

@@ -5,6 +5,7 @@ import { runGroupAi } from '../src/lib/group-ai-service.mjs';
 import { saveBlock } from '../src/lib/save-eligibility.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
+import { ObjectId } from 'mongodb';
 const row = { fileName: 'printing (6).pdf', sourceGroup: 'printing', sourceParty: 'Publisher', jobNumber: 1182, jobName: 'Clinical Cases', clientName: 'Publisher', processType: 'PRINTING', sourceMachineName: 'CD-6LX', quantity: 10, reference: 'PO 4400; Pages-296; TEXT', status: 'PENDING_REVIEW', reviewed: false };
 const card = { cardKey: 'jc1182', jobCardNumber: 1182, jobNumber: '1182', jobName: 'Clinical Cases', clientName: 'Publisher', names: ['Clinical Cases'], references: [], status: 'Open', closed: false };
 function context(changes = {}) {
@@ -149,8 +150,11 @@ test('unknown/closed operation and ambiguous financial year never auto-select', 
 test('stored-JSON context preserves PO/page/component hints and uses ERP GET only', async () => {
   const { erpGroupKey } = await import('../src/lib/erp-groups.mjs');
   const { loadGroupAiContext } = await applicationModule('src/lib/group-ai-context.js', {}, new Set());
-  const stored = { ...row, rawText: 'PO 4400; Pages-296; TEXT', submissionError: { reasonCode: 'qty_over_pending', validatorReason: 'PRIVATE SQL ERROR' } };
-  const db = memorySaveDb({ entries: [stored] }); const reads = [];
+  const stored = { ...row, _id:new ObjectId(), fileId:new ObjectId(), rawText: 'PO 4400; Pages-296; TEXT', submissionError: { reasonCode: 'qty_over_pending', validatorReason: 'PRIVATE SQL ERROR' } };
+  const unrelated = { ...stored, _id:new ObjectId(), jobNumber:9999, rawText:'UNRELATED PRIVATE HISTORY' };
+  const db = memorySaveDb({ entries: [stored,unrelated] }); const reads = [], databaseReads=[];
+  const originalCollection=db.collection.bind(db);
+  db.collection=name=>{const collection=originalCollection(name);const find=collection.find.bind(collection);collection.find=(query,options)=>{if(name==='entries')databaseReads.push({query,options});return find(query,options);};return collection;};
   const loaded = await loadGroupAiContext({ db, key: erpGroupKey(stored), model: 'mock', read: async path => {
     reads.push(path);
     if (path.includes('/machines')) return { code: 200, body: [{ id: 7, name: 'CD-6LX' }] };
@@ -158,6 +162,10 @@ test('stored-JSON context preserves PO/page/component hints and uses ERP GET onl
     return { code: 200, body: [{ id: 1182, jobCardNumber: 1182, title: 'Clinical Cases', clientName: 'Publisher', status: 'Open', date: '2026-06-01' }] };
   } });
   assert.ok(loaded.input.rows[0].hints.includes('Pages-296'));
+  assert.equal(loaded.rows.length,1);
+  assert.ok(databaseReads[0].query.fileId.$in);
+  assert.deepEqual(databaseReads[1].query._id.$in.map(String),[String(stored._id)]);
+  assert.ok(!JSON.stringify(loaded.input).includes('UNRELATED PRIVATE HISTORY'));
   assert.equal(loaded.operations[0].status, 'Closed');
   assert.ok(reads.every(path => /^\/api\/(job-cards|schedule\/)/.test(path)));
   assert.ok(!JSON.stringify(loaded.input).includes('PRIVATE SQL ERROR'));

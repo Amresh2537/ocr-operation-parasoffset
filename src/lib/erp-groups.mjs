@@ -15,18 +15,18 @@ import { loadWorkspaceEntries } from './workspace-entries.mjs';
 
 export const groupListProjection = Object.fromEntries(['updatedAt', 'operationId', 'sectionLabel', '_id', 'fileId', 'fileName', 'jobNumber', 'jobName', 'page', 'rowIndex', 'createdAt', 'jobCardNumber', 'quantity', 'status', 'reviewed', 'groupConfirmation.reviewer', 'autoReadiness.suggestedJobCardNumber', 'saveQueue.status', 'groupReviewHolds.code', 'duplicateBlockedReason', 'selectedOperationId', 'workDate', 'shift', 'completionId', 'existingCompletion', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'savedAt', 'attemptId', 'sourceRow', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
 
-export async function loadGroupListEntries(db) {
+export async function loadGroupListEntries(db, { signal } = {}) {
   const collection = db.collection('entries');
   const savedStates = ['SAVED', 'ALREADY_SAVED'];
   const explicitShifts = ['Day', 'Night', 'day', 'night'];
   const historyProjection = Object.fromEntries(Object.entries(groupListProjection).filter(([key]) => !['rawText', 'rawHeaderText'].includes(key)));
   const batches = await Promise.all([
-    loadWorkspaceEntries(collection, groupListProjection, { concurrency: 3, filter: { status: { $nin: [...savedStates, 'REJECTED', 'CANCELLED', 'IGNORED', 'SUPERSEDED'] } } }),
+    loadWorkspaceEntries(collection, groupListProjection, { signal, concurrency: 3, filter: { status: { $nin: [...savedStates, 'REJECTED', 'CANCELLED', 'IGNORED', 'SUPERSEDED'] } } }),
     // Explicit stored shift is sufficient for duplicate identity. Keep compact
     // completion evidence and source positions, without historical OCR text.
-    loadWorkspaceEntries(collection, historyProjection, { concurrency: 2, filter: { status: { $in: savedStates }, shift: { $in: explicitShifts } } }),
+    loadWorkspaceEntries(collection, historyProjection, { signal, concurrency: 2, filter: { status: { $in: savedStates }, shift: { $in: explicitShifts } } }),
     // Legacy records still need their source text for the Day/Night fallback.
-    loadWorkspaceEntries(collection, groupListProjection, { concurrency: 1, filter: { status: { $in: savedStates }, shift: { $nin: explicitShifts } } }),
+    loadWorkspaceEntries(collection, groupListProjection, { signal, concurrency: 1, filter: { status: { $in: savedStates }, shift: { $nin: explicitShifts } } }),
   ]);
   const time = row => new Date(row.createdAt || 0).getTime() || 0;
   return batches.flat().sort((left, right) => time(right) - time(left) || String(right._id).localeCompare(String(left._id)));
@@ -34,7 +34,7 @@ export async function loadGroupListEntries(db) {
 export function erpGroupKey(row) {
   return groupReviewKey(row) || JSON.stringify([String(row.fileId || row.fileName || ''), ['individual'], null]);
 }
-export async function loadGroupRows(db, key) {
+export async function loadGroupSourceRows(db, key) {
   const parsed = JSON.parse(key);
   if (!Array.isArray(parsed) || typeof parsed[0] !== 'string') throw new Error('Invalid group key.');
   const file = parsed[0];
@@ -47,6 +47,11 @@ export async function loadGroupRows(db, key) {
   const ids = identities.filter(row => erpGroupKey(row) === key && !['REJECTED', 'CANCELLED', 'IGNORED', 'SUPERSEDED'].includes(row.status)).map(row => row._id);
   if (!ids.length) return [];
   const local = await db.collection('entries').find({ _id: { $in: ids } }, { projection: productionEntryProjection, maxTimeMS: 5000 }).toArray();
+  return local.filter(row => erpGroupKey(row) === key && !['REJECTED', 'CANCELLED', 'IGNORED', 'SUPERSEDED'].includes(row.status));
+}
+export async function loadGroupRows(db, key) {
+  const local = await loadGroupSourceRows(db, key);
+  if (!local.length) return [];
   // Unmapped rows cannot match a verified ERP completion. For mapped rows,
   // read only the relevant JC/operation history rather than every saved row.
   const pairs = new Map(local.filter(row => productionDuplicateKey(row)).map(row => {

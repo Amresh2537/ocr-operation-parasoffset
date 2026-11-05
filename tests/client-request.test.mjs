@@ -2,6 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requestJson } from '../src/lib/client-request.mjs';
 
+test('transient database failures retry GET once, never replay saves or unrelated errors', async t => {
+  for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
+    let calls = 0;
+    t.mock.method(globalThis, 'fetch', async () => {
+      calls++;
+      return Response.json({ error: 'Busy', reasonCode: 'database_busy', retryable: true }, { status: 503 });
+    });
+    await assert.rejects(requestJson('/workspace', { method }), error => error.status === 503);
+    assert.equal(calls, method === 'GET' ? 2 : 1);
+  }
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++calls === 1) return Response.json({ reasonCode: 'database_unavailable', retryable: true }, { status: 503 });
+    return Response.json({ rows: ['latest'] });
+  });
+  assert.deepEqual(await requestJson('/workspace'), { rows: ['latest'] });
+  assert.equal(calls, 2);
+});
+
 test('workspace requests time out during both connection and response-body transfer', async t => {
   for (const stage of ['connection', 'body']) {
     await t.test(stage, async t => {
@@ -26,4 +45,21 @@ test('caller cancellation stays distinguishable and API error details survive', 
   await assert.rejects(requestJson('/workspace', { signal: controller.signal }), { name: 'AbortError' });
   await assert.rejects(requestJson('/workspace'), error => error.status === 409
     && error.message === 'Review required' && error.issues[0] === 'quantity');
+});
+
+test('database retry backoff honours the original deadline and caller cancellation', async t => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    return Response.json({ reasonCode: 'database_busy', retryable: true }, { status: 503 });
+  });
+  await assert.rejects(requestJson('/workspace', { timeoutMs: 15 }), /Request timed out/);
+  assert.equal(calls, 1);
+  const controller = new AbortController();
+  const request = requestJson('/workspace', { signal: controller.signal });
+  const rejected = assert.rejects(request, { name: 'AbortError' });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  controller.abort();
+  await rejected;
+  assert.equal(calls, 2);
 });

@@ -1,3 +1,4 @@
+import { backgroundOperation } from '@/lib/background-operation';
 import { ObjectId } from 'mongodb';
 import { database } from '@/lib/mongodb';
 import { canAccessDispatch } from '@/lib/mode';
@@ -13,6 +14,12 @@ export async function POST(request) {
   try {
     const exclude = new URL(request.url).searchParams.get('exclude');
     if (exclude && !/^[a-f\d]{24}$/i.test(exclude)) return Response.json({ error: 'Invalid dispatch line.' }, { status: 400 });
+    const deferred = await backgroundOperation(request, () => {
+      const headers = new Headers(request.headers);
+      headers.delete('x-background-operation');
+      return POST(new Request(request.url, { method: 'POST', headers }));
+    });
+    if (deferred) return deferred;
     const db = await database();
     const cutoff = new Date(Date.now() - 10 * 60_000);
     const rows = await db.collection('dispatch_lines').find({

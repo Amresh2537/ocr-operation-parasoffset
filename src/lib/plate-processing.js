@@ -41,7 +41,7 @@ export async function storePlateSource(buffer, filename) {
   return upload.id;
 }
 export async function readPlateSource(record) {
-  const db = await database(), bucket = new GridFSBucket(db, { bucketName: 'plate_sources' });
+  const db = await database({ ensureIndexes: false }), bucket = new GridFSBucket(db, { bucketName: 'plate_sources' });
   const chunks = [];
   for await (const chunk of bucket.openDownloadStream(record.sourceId)) chunks.push(chunk);
   return Buffer.concat(chunks);

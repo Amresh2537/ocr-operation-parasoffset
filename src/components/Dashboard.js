@@ -15,6 +15,7 @@ import { reviewerCardSuggestion } from "@/lib/reviewer-card-suggestion.mjs";
 import { quantityUnitWarning } from "@/lib/quantity-unit.mjs";
 import ErpRejectionPopup from "@/components/ErpRejectionPopup";
 import ErpGroups from "@/components/ErpGroups";
+import { prefetchLatestGroups } from '@/lib/group-prefetch.mjs';
 import ErpJobCardSelect from "@/components/ErpJobCardSelect";
 import GroupReview from "@/components/GroupReview";
 import { groupReviewBlock, groupReviewGroups, groupReviewKey, groupConfirmationValid } from "@/lib/group-review.mjs";
@@ -1006,7 +1007,7 @@ export default function Dashboard({ session }) {
           {showMenuItem("Overview") ? <button className={activeView === "overview" ? "active" : ""} onClick={() => navigateView("overview")}><span className="nav-icon"><SidebarIcon name="home" /></span><span>Overview</span></button> : null}
           {showMenuItem("Documents") ? <button className={activeView === "queue" ? "active" : ""} onClick={() => navigateView("queue")}><span className="nav-icon"><SidebarIcon name="document" /></span><span>Documents</span><b>{data.files.length}</b></button> : null}
           {showMenuItem("ERP mapping") ? <button className={activeView === "mapping" ? "active" : ""} onClick={() => navigateView("mapping")}><span className="nav-icon"><SidebarIcon name="mapping" /></span><span>ERP mapping</span><b>{entryStats.review}</b></button> : null}
-          {showMenuItem("By group") ? <button className={activeView === "by-group" ? "active" : ""} onClick={() => navigateView("by-group")}><span className="nav-icon"><SidebarIcon name="mapping" /></span><span>By group</span></button> : null}
+          {showMenuItem("By group") ? <button className={activeView === "by-group" ? "active" : ""} onMouseEnter={() => { prefetchLatestGroups().catch(() => {}); }} onFocus={() => { prefetchLatestGroups().catch(() => {}); }} onClick={() => { prefetchLatestGroups().catch(() => {}); navigateView("by-group"); }}><span className="nav-icon"><SidebarIcon name="mapping" /></span><span>By group</span></button> : null}
           {showMenuItem("Save Report") ? <button className={activeView === "save-report" ? "active" : ""} onClick={() => navigateView("save-report")}><span className="nav-icon"><SidebarIcon name="document" /></span><span>Save Report</span></button> : null}
           <p>Manage</p>
           {configured.erpAdmin && showMenuItem('User access') ? <button onClick={() => router.push('/admin/access')}><span className="nav-icon"><SidebarIcon name="briefcase" /></span><span>User access</span></button> : null}

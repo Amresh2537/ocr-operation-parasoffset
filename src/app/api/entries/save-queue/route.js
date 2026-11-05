@@ -20,9 +20,9 @@ const schema = z.object({
   resolutionRemark: z.string().trim().max(1000).optional(),
   overQuantityOverride: z.boolean().default(false),
 });
-async function queueForSession() {
+async function queueForSession({ snapshotOnly = false } = {}) {
   const session = await requireErpSession();
-  const db = await database();
+  const db = await database(snapshotOnly ? { ensureIndexes: false, interactive: true } : undefined);
   return createSaveQueue({ db, actor: session.user.userId,
     resolveNames: rows => resolveSavedUserRows(rows, { db, sessionUser: session.user }),
     save: (id, options) => saveApprovedEntry(id, { ...options, authenticatedSession: session }),
@@ -45,6 +45,6 @@ export async function POST(request) {
   } catch (error) { return errorResponse(error, 400); }
 }
 export async function GET() {
-  try { return Response.json(await (await queueForSession()).snapshot()); }
+  try { return Response.json(await (await queueForSession({ snapshotOnly: true })).snapshot()); }
   catch (error) { return errorResponse(error, 400); }
 }

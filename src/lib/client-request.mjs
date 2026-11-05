@@ -1,22 +1,46 @@
+import { backgroundEligible, waitForOperation } from './background-operation-client.mjs';
+
+export async function requestJson(url, options = {}) {
+  const headers = new Headers(options.headers);
+  const background = backgroundEligible(url, options.method || 'GET');
+  if (background) headers.set('x-background-operation', '1');
+  const body = await requestOnce(url, { ...options, headers });
+  return background && body.operation ? waitForOperation(body.operation, requestOnce, { signal: options.signal }) : body;
+}
+
 // Bound the entire response, including JSON transfer, so a stalled connection
 // cannot leave a workspace or an action permanently busy.
-export async function requestJson(url, options = {}) {
+async function requestOnce(url, options = {}) {
   const { timeoutMs = (options.method || 'GET').toUpperCase() === 'GET' ? 30_000 : 310_000, ...fetchOptions } = options;
   const controller = new AbortController();
   const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   const signal = fetchOptions.signal ? AbortSignal.any([fetchOptions.signal, controller.signal]) : controller.signal;
   try {
-    const response = await fetch(url, { cache: 'no-store', ...fetchOptions, signal });
-    const body = await response.json();
-    if (!response.ok) {
-      throw Object.assign(new Error(body.error || 'Request failed.'), {
-        status: response.status, details: body, issues: body.issues,
-      });
+    for (let attempt = 0; ; attempt++) {
+      signal.throwIfAborted();
+      const response = await fetch(url, { cache: 'no-store', ...fetchOptions, signal });
+      const body = await response.json();
+      if (attempt === 0 && (fetchOptions.method || 'GET').toUpperCase() === 'GET'
+        && response.status === 503 && body.retryable === true
+        && ['database_busy', 'database_unavailable'].includes(body.reasonCode)) {
+        await new Promise((resolve, reject) => {
+          const cancel = () => { clearTimeout(timer); reject(signal.reason); };
+          const timer = setTimeout(() => { signal.removeEventListener('abort', cancel); resolve(); }, 250);
+          signal.addEventListener('abort', cancel, { once: true });
+          if (signal.aborted) cancel();
+        });
+        continue;
+      }
+      if (!response.ok) {
+        throw Object.assign(new Error(body.error || 'Request failed.'), {
+          status: response.status, details: body, issues: body.issues,
+        });
+      }
+      return body;
     }
-    return body;
   } catch (error) {
     if (controller.signal.aborted && !fetchOptions.signal?.aborted) {
-      throw new Error('Request timed out. Refresh to check the latest status.');
+      throw Object.assign(new Error('Request timed out. Refresh to check the latest status.'), { code: 'REQUEST_TIMEOUT' });
     }
     throw error;
   } finally {

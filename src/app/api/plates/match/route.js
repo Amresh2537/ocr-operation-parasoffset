@@ -1,3 +1,4 @@
+import { backgroundOperation } from '@/lib/background-operation';
 import { requireErpSession } from '@/lib/erp';
 import { matchPlateRows } from '@/lib/plate-matching';
 import { z } from 'zod';
@@ -10,11 +11,13 @@ export async function POST(request) {
     await requireErpSession();
     const body = await request.json();
     const retryAi = z.boolean().optional().parse(body.retryAi) || false;
-    if (Array.isArray(body.rows)) {
-      const rows = z.array(plateRowSchema).min(1).max(100).parse(body.rows);
-      return Response.json({ matches: await matchPlateRows(rows, { retryAi }) });
-    }
-    const row = plateRowSchema.parse(body);
-    return Response.json((await matchPlateRows([row], { retryAi }))[0]);
+    const batch = Array.isArray(body.rows);
+    const rows = batch ? z.array(plateRowSchema).min(1).max(100).parse(body.rows) : [plateRowSchema.parse(body)];
+    const execute = async () => {
+      const matches = await matchPlateRows(rows, { retryAi });
+      return Response.json(batch ? { matches } : matches[0]);
+    };
+    const deferred = await backgroundOperation(request, execute);
+    return deferred || execute();
   } catch (error) { return errorResponse(error, 400); }
 }

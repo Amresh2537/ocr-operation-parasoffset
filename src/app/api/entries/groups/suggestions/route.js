@@ -13,7 +13,9 @@ export async function POST(request) {
   try {
     await requireErpSession();
     const { key } = z.object({ key: z.string().min(1).max(2000) }).parse(await request.json());
-    const db = await database();
+    // Suggestion cache/budget locks use Mongo's built-in unique _id index.
+    // Keep their small reads out of the full-history/background transfer pool.
+    const db = await database({ ensureIndexes: false, interactive: true });
     const config = { ...groupAiDefaults, ...(await db.collection('app_settings').findOne({ _id: 'erp-group-ai' })) };
     let connection;
     const result = await runGroupAi({ db, key, config,

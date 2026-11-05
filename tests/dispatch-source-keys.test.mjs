@@ -33,7 +33,8 @@ test('legacy repeated Not Applicable IDs render every article with a unique key 
   assert.equal(articles.length, 3);
   assert.equal(new Set(articles.map(article => article.key)).size, 3);
   assert.equal(articles.filter(article => article.props.className === 'selected').length, 1);
-  assert.equal(articles[1].props.className, 'selected');
+  const selected = articles.find(article => article.props.className === 'selected');
+  assert.equal(nodes(selected).find(node => node.type === 'b').props.children, 'Sheet');
 });
 
 test('old source snapshots without a stored row index select a single matching item', () => {
