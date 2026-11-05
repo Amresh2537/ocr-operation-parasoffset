@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
 import { setTimeout as delay } from 'node:timers/promises';
-import { erpGroupList, erpGroupKey, groupRowView, groupReviewToken, enqueueConfirmedGroup, loadGroupRows } from '../src/lib/erp-groups.mjs';
+import { erpGroupList, erpGroupKey, groupRowView, groupReviewToken, enqueueConfirmedGroup, loadGroupRows, loadGroupListEntries, groupListProjection } from '../src/lib/erp-groups.mjs';
+import { completedSummary, resolveCompletedRows } from '../src/lib/completed-work.mjs';
+import { loadWorkspaceEntries } from '../src/lib/workspace-entries.mjs';
 import { groupReviewSnapshot } from '../src/lib/group-review.mjs';
 import { createSaveQueue } from '../src/lib/save-queue.mjs';
 import { acquireSaveLock, releaseSaveLock, operationLockKey } from '../src/lib/save-lock.mjs';
@@ -16,6 +18,22 @@ function row(changes = {}) {
   row.groupConfirmation = { reviewer: 'reviewer', at: new Date(), snapshot: groupReviewSnapshot(row) };
   return row;
 }
+
+test('compact list reads preserve pending groups and completion evidence including legacy Night shifts', async () => {
+  const saved = row({status:'SAVED',completionId:4731,rawText:'Historical OCR'.repeat(1000)});
+  const legacy = row({status:'SAVED',completionId:4732,quantity:20,shift:undefined,rawText:'Night | Section: print'});
+  const pending = row({status:'PENDING_REVIEW',quantity:10});
+  const nightCopy = row({status:'PENDING_REVIEW',quantity:20,shift:'Night'});
+  const db = memorySaveDb({entries:[saved,legacy,pending,nightCopy,row({status:'IGNORED'}),row({status:'SUPERSEDED'}),row({status:'REJECTED'})]});
+  const baseline = await loadWorkspaceEntries(db.collection('entries'), groupListProjection);
+  const compact = await loadGroupListEntries(db);
+  assert.equal(compact.length,4);
+  assert.equal(compact.find(r=>String(r._id)===String(saved._id)).rawText,undefined);
+  assert.equal(compact.find(r=>String(r._id)===String(legacy._id)).rawText,legacy.rawText);
+  assert.equal(compact.find(r=>String(r._id)===String(pending._id)).rawText,pending.rawText);
+  assert.deepEqual(erpGroupList(compact),erpGroupList(baseline));
+  assert.deepEqual(completedSummary(resolveCompletedRows(compact)),completedSummary(resolveCompletedRows(baseline)));
+});
 
 test('group list is compact and covers lifecycle badges', () => {
   const rows = [row({ jobNumber: 1 }), row(), row({ jobName: 'Different name' }), row({ jobNumber: 2, selectedOperationId: 12, status: 'SAVED', completionId: 4731 }), row({ jobNumber: 3, saveQueue: { status: 'RUNNING' } }), row({ jobNumber: 4, quantity: '?' }), row({ jobNumber: 5, status: 'PENDING_REVIEW', reviewed: false })];

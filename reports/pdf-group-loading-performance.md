@@ -18,3 +18,25 @@ The group-list endpoint and metadata workspace response now use the existing six
 The group panel now distinguishes a failed list from a successful empty list, keeps existing groups available when a refresh fails, and offers a list retry. A regression test verifies failure, absence of the misleading empty state, and successful retry.
 
 Validation: 67 relevant tests pass across group UI, completion reconciliation, group APIs, workspace transfer/refresh, and dashboard review selection. Targeted ESLint and diff whitespace checks pass. Live hosted performance after deployment remains unverified.
+
+## Follow-up: remaining loading time
+
+A further read-only check found 494 PENDING_REVIEW/MATCHED rows, 1,308 SAVED/ALREADY_SAVED rows and 1,861 excluded historical rows. All saved rows in that snapshot had explicit Day/Night shifts. The list reader now excludes rejected/cancelled/ignored/superseded sources and keeps saved completion evidence without historical OCR text when shift is explicit. Legacy saved records with missing or nonstandard shift retain full source evidence for duplicate verification. Row ordering and completion summaries are preserved.
+
+The measured transfer fell from about 2.8 MB to 1.29 MB, reading 1,802 relevant rows. One run returned 337 pending groups in 6,454 ms, producing about 185 KB of group JSON. The selected default group's two detail rows read in 179 ms (6.5 KB database transfer). This does not establish end-to-end hosted load time.
+
+Cold application reads also awaited all index-management commands in database(). Listing, permission/configuration reads and their dependencies now request the connection without waiting for index bootstrap. Write callers retain the default index gate, including the live-save unique index. A regression test holds index setup pending and verifies reads proceed while writes remain blocked until protection is ready.
+
+Follow-up validation: 63 relevant tests pass across database bootstrap, group loading/completion, workspace transfer/UI/permissions, and AI provider paths. Targeted lint passes. Hosted cold-start/loading performance remains to be checked after deployment.
+
+## Progressive loading: newest PDF first
+
+The default list endpoint now returns only the newest PDF's complete groups. It supplies a validated keyset cursor; subsequent requests load three older PDFs at a time, followed by a final legacy/orphan-source page. New uploads above the cursor appear on refresh without shifting the remaining pages. Existing full-list behavior remains available with `all=1`.
+
+The client publishes the first response immediately, loads the selected group's rows independently, and drains older pages sequentially in the background. It preserves selection, merges groups without duplicate keys, cancels obsolete queues on refresh/unmount, and retries a failed older page from its cursor without discarding usable groups. Save polling does not restart an active pagination queue. A successful empty state is shown only after the queue completes.
+
+Completion verification remains scoped by JC/operation across all PDFs, including legacy operationId-only records. Each PDF is loaded completely, so a group cannot have a partial item count because of pagination.
+
+A write-blocked benchmark against the configured database returned the newest PDF's 21 groups in 493 ms, with an 11,024-byte page. Connection setup took 465 ms separately. This measures the page loader, not browser/Vercel end-to-end latency.
+
+Validation: 59 relevant tests pass, including complete pagination coverage, orphan records, cross-file duplicate detection, new uploads during paging, usable selected rows while a later page stalls, retry from the failed cursor, and rejection of obsolete responses after refresh. Targeted lint passes. Deployment and hosted verification remain pending.

@@ -35,6 +35,12 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [groupsError, setGroupsError] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
+  const groupSnapshot = useRef([]);
+  const listController = useRef(null);
+  const listLoading = useRef(false);
+  const resumeList = useRef(null);
   const [rowsLoading, setRowsLoading] = useState(false);
   const [rowsError, setRowsError] = useState('');
   const rowRequests = useRef(new Map());
@@ -58,40 +64,70 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
   const selection = useRef('');
   const knownRowsKey = useRef('');
   const shownRejections = useRef(new Set());
+  useEffect(() => { groupSnapshot.current = groups; }, [groups]);
   const refresh = useCallback(async ({ signal } = {}) => {
     const ticket = ++listSequence.current;
+    listController.current?.abort();
+    const controller = new AbortController();
+    listController.current = controller;
+    const readSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+    const seen = new Map();
+    let cursor = null;
+    const current = () => ticket === listSequence.current && !readSignal.aborted;
+    const publish = body => {
+      for (const group of body.groups) { if (group.pending > 0) seen.set(group.key, group); else seen.delete(group.key); }
+      cursor = body.nextCursor || null;
+      const visible = [...seen.values()];
+      const previous = groupSnapshot.current.find(group => group.key === selection.current);
+      // Keep an older selected group usable until its PDF has been refreshed.
+      if (cursor && previous && !seen.has(previous.key) && !body.loadedFileIds?.includes(previous.sourceFileId)) visible.push(previous);
+      groupSnapshot.current = visible;
+      setGroups(visible);
+      const next = visible.some(group => group.key === selection.current) ? selection.current : visible[0]?.key || '';
+      selection.current = next; setSelected(next);
+      if (!next) { setRows([]); setRowsKey(''); }
+      setLoading(false);
+    };
+    const continuePages = async () => {
+      if (!cursor || !current()) return;
+      listLoading.current = true;
+      setLoadingMore(true); setMoreError('');
+      try {
+        while (cursor && current()) {
+          const body = await request(`/api/entries/groups?cursor=${encodeURIComponent(cursor)}`, { signal: readSignal });
+          if (!current()) return;
+          publish(body);
+        }
+      } catch (error) {
+        if (current()) setMoreError(error.message);
+      } finally {
+        if (current()) { listLoading.current = false; setLoadingMore(false); }
+      }
+    };
+    resumeList.current = continuePages;
+    listLoading.current = true;
     setLoading(true);
+    setLoadingMore(false); setMoreError('');
     try {
-    const body = await request('/api/entries/groups', { signal });
-    if (ticket !== listSequence.current) return body;
+    const body = await request('/api/entries/groups', { signal: readSignal });
+    if (!current()) return body;
     setGroupsError('');
-    body.groups = body.groups.filter(group => group.pending > 0);
-    setGroups(body.groups);
-    const next = body.groups.some(group => group.key === selection.current) ? selection.current : body.groups[0]?.key || '';
-    selection.current = next;
-    setSelected(next);
-    if (!next) { setRows([]); setRowsKey(''); }
+    publish(body);
+    if (cursor) void continuePages();
+    else listLoading.current = false;
     return body;
     } catch (error) {
-      if (ticket === listSequence.current && error.name !== 'AbortError') setGroupsError(error.message);
+      if (current() && error.name !== 'AbortError') { setGroupsError(error.message); listLoading.current = false; }
       throw error;
-    } finally { if (ticket === listSequence.current) setLoading(false); }
+    } finally { if (current()) setLoading(false); }
   }, []);
   useEffect(() => {
     let stopped = false;
     const controller = new AbortController();
-    const ticket = ++listSequence.current;
-    request('/api/entries/groups', { signal: controller.signal }).then(body => {
-      if (stopped || ticket !== listSequence.current) return;
-      setGroupsError('');
-      body.groups = body.groups.filter(group => group.pending > 0);
-      setGroups(body.groups);
-      const next = body.groups.some(group => group.key === selection.current) ? selection.current : body.groups[0]?.key || '';
-      selection.current = next; setSelected(next);
-      if (!next) { setRows([]); setRowsKey(''); }
-    }).catch(error => { if (!stopped && ticket === listSequence.current && error.name !== 'AbortError') setGroupsError(error.message); }).finally(() => { if (!stopped && ticket === listSequence.current) setLoading(false); });
+    queueMicrotask(() => { if (!stopped) refresh({ signal: controller.signal }).catch(() => {}); });
     return () => { stopped = true; controller.abort(); };
-  }, [revision]);
+  }, [revision, refresh]);
+  useEffect(() => () => { listController.current?.abort(); }, []);
   const loadRows = useCallback((key, signal) => {
     let record = rowRequests.current.get(key);
     if (!record || record.signal?.aborted) {
@@ -173,7 +209,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
             completionId: latest.completionId || null, existingCompletion: latest.existingCompletion,
             submitEligible: row.submitEligible && !latest.saveQueue?.status } : row;
         }).filter(needsWork));
-        await Promise.all([refresh(), selection.current ? loadRows(selection.current) : Promise.resolve()]); }
+        await Promise.all([listLoading.current ? Promise.resolve() : refresh(), selection.current ? loadRows(selection.current) : Promise.resolve()]); }
       catch (error) { setError(error.message); }
       finally { polling = false; }
     }, 2500);
@@ -280,7 +316,7 @@ export default function ErpGroups({ configured, onReview, revision, onChanged })
     {repairRows.length ? <ErpRejectionPopup key={repairRows[0].id} row={repairRows[0]} suggestion={aiSuggestion?.key === selected ? aiSuggestion.rejection : null} position={`${repairTotal - repairRows.length + 1}/${repairTotal} — confirm each row`} onClose={() => nextRepair().catch(error => setError(error.message))} onDone={nextRepair} /> : null}
     <aside className={`erp-groups-panel ${collapsed ? 'collapsed' : ''}`} aria-label="ERP groups">
       <div className="erp-groups-heading"><h2>ERP groups</h2><button type="button" className="btn secondary compact-btn group-collapse" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? 'Show groups' : 'Collapse'}</button></div><p className="help">Pending work only · latest PDFs first. <Link href="/pdf/save-report">View saved entries ↗</Link></p>
-      <div className="erp-group-list">{groups.map(item => <button type="button" key={item.key} aria-pressed={item.key === selected} className={`erp-group-choice ${item.key === selected ? 'active' : ''}`} onClick={() => { if (selection.current === item.key) return; selection.current = item.key; setSelected(item.key); setGroupEditing(false); setRowsKey(''); knownRowsKey.current = ''; setRowsError(''); setError(''); setExcess(null); setSubmission(null); }}><strong>{item.individual ? 'Individual review' : `JC ${item.jobCardNumber || 'missing'}`} · {item.pending} Pending</strong><small>{item.fileName}{item.sourceJobLabel ? ` · ${item.sourceJobLabel}` : ''}</small><span className="pill">Pending</span>{item.pending > 0 ? <span className="pill">{item.status}</span> : null}</button>)}{loading ? <p>Loading groups…</p> : groupsError ? <div role="alert"><p>Groups could not be loaded: {groupsError}</p><button type="button" className="btn secondary" onClick={() => refresh().catch(() => {})}>Retry loading groups</button></div> : !groups.length ? <p>No pending entries. Completed entries are available in Save Report.</p> : null}</div>
+      <div className="erp-group-list">{groups.map(item => <button type="button" key={item.key} aria-pressed={item.key === selected} className={`erp-group-choice ${item.key === selected ? 'active' : ''}`} onClick={() => { if (selection.current === item.key) return; selection.current = item.key; setSelected(item.key); setGroupEditing(false); setRowsKey(''); knownRowsKey.current = ''; setRowsError(''); setError(''); setExcess(null); setSubmission(null); }}><strong>{item.individual ? 'Individual review' : `JC ${item.jobCardNumber || 'missing'}`} · {item.pending} Pending</strong><small>{item.fileName}{item.sourceJobLabel ? ` · ${item.sourceJobLabel}` : ''}</small><span className="pill">Pending</span>{item.pending > 0 ? <span className="pill">{item.status}</span> : null}</button>)}{loading ? <p>Loading groups…</p> : groupsError ? <div role="alert"><p>Groups could not be loaded: {groupsError}</p><button type="button" className="btn secondary" onClick={() => refresh().catch(() => {})}>Retry loading groups</button></div> : moreError ? <div role="alert"><p>Older groups could not be loaded: {moreError}</p><button type="button" className="btn secondary" onClick={() => resumeList.current?.()}>Retry older groups</button></div> : loadingMore ? <p role="status">Loading older groups in the background? You can work with the groups already shown.</p> : !groups.length ? <p>No pending entries. Completed entries are available in Save Report.</p> : null}</div>
     </aside>
     <div className="erp-group-detail">
       <div className="card-head"><div><h2>ERP group entries</h2><p>{group ? `${group.individual ? 'Individual review' : `JC ${group.jobCardNumber || 'missing'}`} · ${group.fileName}${group.sourceJobLabel ? ` · ${group.sourceJobLabel}` : ''}` : 'Select an ERP group'}</p></div><button className="btn secondary" disabled={busy} onClick={async () => { setBusy(true); try { await reloadGroup(selected); } catch (error) { setError(error.message); } finally { setBusy(false); } }}>Refresh</button></div>

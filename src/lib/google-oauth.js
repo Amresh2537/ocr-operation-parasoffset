@@ -79,7 +79,7 @@ export async function beginGoogleOAuth(request) {
 async function sharedTokens() {
   if (!process.env.MONGODB_URI?.trim()) return null;
   try {
-    const record = await (await database()).collection("app_settings").findOne({ _id: SHARED_TOKEN_ID });
+    const record = await (await database({ ensureIndexes: false })).collection("app_settings").findOne({ _id: SHARED_TOKEN_ID });
     return record?.encryptedTokens ? unseal(record.encryptedTokens) : null;
   } catch {
     return null;

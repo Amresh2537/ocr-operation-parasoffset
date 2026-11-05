@@ -1,17 +1,17 @@
 import { reconcileCompletedWork } from '@/lib/reconcile-completed-work.mjs';
 import { completedSummary, completionProjection, needsWork } from "@/lib/completed-work.mjs";
 import { productionEntryProjection } from "@/lib/entry-projections.mjs";
-import { loadWorkspaceEntries } from '@/lib/workspace-entries.mjs';
 import { ObjectId } from 'mongodb';
 import { database } from '@/lib/mongodb';
 import { requireErpSession } from '@/lib/erp';
 import { errorResponse } from '@/lib/http';
-import { erpGroupList, loadGroupRows, groupListProjection, groupRowView } from '@/lib/erp-groups.mjs';
+import { erpGroupList, loadGroupRows, loadGroupListEntries, groupRowView } from '@/lib/erp-groups.mjs';
+import { loadGroupListPage } from '@/lib/erp-group-pages.mjs';
 export const runtime = 'nodejs';
 export async function GET(request) {
   try {
     await requireErpSession();
-    const db = await database();
+    const db = await database({ ensureIndexes: false });
     const params = new URL(request.url).searchParams;
     const rowId = params.get('rowId');
     if (rowId) {
@@ -34,8 +34,9 @@ export async function GET(request) {
       const sourceFile = ObjectId.isValid(fileId) ? await db.collection('files').findOne({ _id: new ObjectId(fileId) }, { projection: { completedPages: 1, documentComplete: 1 }, maxTimeMS: 5000 }) : null;
       return Response.json({ completed: completedSummary(rows), rows: rows.filter(needsWork).sort((left, right) => Number(left.page) - Number(right.page) || String(left.sourceRow).localeCompare(String(right.sourceRow), undefined, { numeric: true })).map(row => groupRowView(row, sourceFile)) });
     }
+    if (params.get('all') !== '1') return Response.json(await loadGroupListPage(db, params.get('cursor')));
     const [sourceRows, files] = await Promise.all([
-      loadWorkspaceEntries(db.collection('entries'), groupListProjection),
+      loadGroupListEntries(db),
       db.collection('files').find({}, { projection: { _id: 1, createdAt: 1, modifiedTime: 1 } }).toArray(),
     ]);
     const entries = await reconcileCompletedWork(db, sourceRows);

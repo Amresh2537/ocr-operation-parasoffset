@@ -32,7 +32,7 @@ export async function GET(request) {
   configured.driveAuth ||= configured.googleConnected;
   if (!configured.mongodb) return Response.json({ configured, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, failed: 0 } });
   try {
-    const [ai,db] = await Promise.all([getAiPublicState({ queueOnly }),database()]);
+    const [ai,db] = await Promise.all([getAiPublicState({ queueOnly }),database({ ensureIndexes: false })]);
     configured.ai = ai;
     configured.openai = ai.enabled; // Legacy UI extraction gate, now provider-independent.
     configured.model = ai.model;

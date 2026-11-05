@@ -11,8 +11,26 @@ import { saveBlock } from './save-eligibility.mjs';
 import { productionDuplicateKey } from './production-duplicate.mjs';
 import { sourcePageComplete } from './source-page-completion.mjs';
 import { productionEntryProjection } from './entry-projections.mjs';
+import { loadWorkspaceEntries } from './workspace-entries.mjs';
 
 export const groupListProjection = Object.fromEntries(['updatedAt', 'operationId', 'sectionLabel', '_id', 'fileId', 'fileName', 'jobNumber', 'jobName', 'page', 'rowIndex', 'createdAt', 'jobCardNumber', 'quantity', 'status', 'reviewed', 'groupConfirmation.reviewer', 'autoReadiness.suggestedJobCardNumber', 'saveQueue.status', 'groupReviewHolds.code', 'duplicateBlockedReason', 'selectedOperationId', 'workDate', 'shift', 'completionId', 'existingCompletion', 'savedBy', 'savedByDisplayName', 'savedByName', 'savedByUsername', 'savedAt', 'attemptId', 'sourceRow', 'rawText', 'rawHeaderText'].map(field => [field, 1]));
+
+export async function loadGroupListEntries(db) {
+  const collection = db.collection('entries');
+  const savedStates = ['SAVED', 'ALREADY_SAVED'];
+  const explicitShifts = ['Day', 'Night', 'day', 'night'];
+  const historyProjection = Object.fromEntries(Object.entries(groupListProjection).filter(([key]) => !['rawText', 'rawHeaderText'].includes(key)));
+  const batches = await Promise.all([
+    loadWorkspaceEntries(collection, groupListProjection, { concurrency: 3, filter: { status: { $nin: [...savedStates, 'REJECTED', 'CANCELLED', 'IGNORED', 'SUPERSEDED'] } } }),
+    // Explicit stored shift is sufficient for duplicate identity. Keep compact
+    // completion evidence and source positions, without historical OCR text.
+    loadWorkspaceEntries(collection, historyProjection, { concurrency: 2, filter: { status: { $in: savedStates }, shift: { $in: explicitShifts } } }),
+    // Legacy records still need their source text for the Day/Night fallback.
+    loadWorkspaceEntries(collection, groupListProjection, { concurrency: 1, filter: { status: { $in: savedStates }, shift: { $nin: explicitShifts } } }),
+  ]);
+  const time = row => new Date(row.createdAt || 0).getTime() || 0;
+  return batches.flat().sort((left, right) => time(right) - time(left) || String(right._id).localeCompare(String(left._id)));
+}
 export function erpGroupKey(row) {
   return groupReviewKey(row) || JSON.stringify([String(row.fileId || row.fileName || ''), ['individual'], null]);
 }

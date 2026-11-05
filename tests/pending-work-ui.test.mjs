@@ -310,6 +310,73 @@ test('a failed group list never claims there is no pending work and can be retri
   } finally { h.dispose(); }
 });
 
+test('latest groups and their rows are usable while older pages are still loading',async()=>{
+  let releaseOlder;
+  const oldPage=new Promise(resolve=>{releaseOlder=resolve;});
+  const latest={key:'latest',sourceFileId:'new-file',jobCardNumber:891,pending:1,fileName:'newest.pdf'};
+  const older={key:'older',sourceFileId:'old-file',jobCardNumber:773,pending:1,fileName:'older.pdf'};
+  let backgroundSignal;
+  globalThis.fetch=async(url,options)=>{
+    if(url==='/api/entries/groups')return Response.json({groups:[latest],nextCursor:'older-page',loadedFileIds:['new-file']});
+    if(url.includes('?cursor=')){backgroundSignal=options.signal;return oldPage;}
+    return Response.json({rows:[{id:'latest-row',status:'PENDING_REVIEW',sourceRow:'Newest row ready',page:1}]});
+  };
+  const h=harness(ErpGroups,{configured:{erpLoggedIn:true},revision:0});
+  try{
+    await h.settle();
+    assert.match(text(h.render()),/Newest row ready/);
+    assert.match(text(h.render()),/Loading older groups in the background/);
+    assert.doesNotMatch(text(h.render()),/No pending entries/);
+    releaseOlder(Response.json({groups:[older],nextCursor:null,loadedFileIds:['old-file']}));
+    await h.settle();
+    const tree=h.render();
+    assert.match(text(tree),/JC 773/);
+    assert.match(text(tree),/Newest row ready/);
+    assert.match(text(nodes(tree).find(n=>n.type==='button'&&n.props['aria-pressed']===true)), /JC 891/);
+    assert.doesNotMatch(text(tree),/Loading older groups in the background/);
+  }finally{h.dispose();assert.equal(backgroundSignal.aborted,true);}
+});
+
+test('a failed older page preserves loaded work and retry resumes the same cursor',async()=>{
+  let olderReads=0;const cursorUrls=[];
+  globalThis.fetch=async url=>{
+    if(url==='/api/entries/groups')return Response.json({groups:[{key:'new',jobCardNumber:891,pending:1,fileName:'newest.pdf'}],nextCursor:'resume-here'});
+    if(url.includes('?cursor=')){cursorUrls.push(url);if(++olderReads===1)throw new Error('Older page timed out');return Response.json({groups:[{key:'old',jobCardNumber:773,pending:1,fileName:'older.pdf'}],nextCursor:null});}
+    return Response.json({rows:[{id:'new-row',status:'PENDING_REVIEW',sourceRow:'Still usable',page:1}]});
+  };
+  const h=harness(ErpGroups,{configured:{erpLoggedIn:true},revision:0});
+  try{
+    await h.settle();let tree=h.render();
+    assert.match(text(tree),/Still usable/);assert.match(text(tree),/Older groups could not be loaded/);
+    await nodes(tree).find(n=>n.type==='button'&&text(n)==='Retry older groups').props.onClick();
+    await h.settle();tree=h.render();
+    assert.match(text(tree),/JC 773/);assert.match(text(tree),/Still usable/);
+    assert.doesNotMatch(text(tree),/Older groups could not be loaded/);
+    assert.equal(cursorUrls.length,2);assert.equal(cursorUrls[0],cursorUrls[1]);
+  }finally{h.dispose();}
+});
+
+test('refresh cancels the old background queue and ignores its late page',async()=>{
+  let initial=0,release;let oldSignal;
+  const stale=new Promise(resolve=>{release=resolve;});
+  globalThis.fetch=async(url,options)=>{
+    if(url==='/api/entries/groups')return Response.json(++initial===1?{groups:[{key:'first',jobCardNumber:891,pending:1}],nextCursor:'old-queue'}:{groups:[{key:'replacement',jobCardNumber:773,pending:1}],nextCursor:null});
+    if(url.includes('?cursor=')){oldSignal=options.signal;return stale;}
+    return Response.json({rows:[{id:'visible-row',status:'PENDING_REVIEW',sourceRow:'Current selection',page:1}]});
+  };
+  const h=harness(ErpGroups,{configured:{erpLoggedIn:true},revision:0});
+  try{
+    await h.settle();
+    await nodes(h.render()).find(n=>n.type==='button'&&text(n)==='Refresh').props.onClick();
+    await h.settle();
+    assert.equal(oldSignal.aborted,true);
+    release(Response.json({groups:[{key:'stale',jobCardNumber:999,pending:1}],nextCursor:null}));
+    await h.settle();
+    assert.match(text(h.render()),/JC 773/);
+    assert.doesNotMatch(text(h.render()),/JC 999|JC 891/);
+  }finally{h.dispose();}
+});
+
  test('By group hides completed groups and shows only remaining work in mixed groups', async () => {
   const completed = { count: 1, authors: ['MIS'], records: [{ id: 'saved', completionId: 4731, savedBy: 'MIS', page: 1, quantity: 950 }] };
   globalThis.fetch = async url => Response.json(url === '/api/entries/groups' ? {

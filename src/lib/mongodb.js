@@ -18,9 +18,12 @@ async function connectedClient() {
   return globalForMongo.__parasMongoPromise;
 }
 
-export async function database() {
+export async function database({ ensureIndexes = true } = {}) {
   const client = await connectedClient();
   const db = client.db(process.env.MONGODB_DB || "paras_pdf_extraction");
+  // Listing/auth reads need the connection, not dozens of index-management
+  // round trips on every cold function. Write callers retain the default gate.
+  if (!ensureIndexes) return db;
   if (!globalForMongo.__parasMongoIndexPromise) globalForMongo.__parasMongoIndexPromise = Promise.all([
     db.collection("ai_usage").createIndex({ startedAt: -1 }),
     db.collection("ai_usage").createIndex({ provider: 1, model: 1, startedAt: -1 }),
