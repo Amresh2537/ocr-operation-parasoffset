@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-11-06T10:05:10.163Z",
+  "scope": "Read-only PDF page reads and historical ingest timing; listing persistence substituted with pure resolution. No ERP calls or writes.",
+  "measurements": {
+    "pdfGroupPage1": {
+      "ms": 710,
+      "groups": 29,
+      "responseBytes": 21721
+    },
+    "pdfGroupPage2": {
+      "ms": 549,
+      "groups": 26,
+      "responseBytes": 17783
+    }
+  },
+  "historicalDispatchSourceStorage": {
+    "samples": 20,
+    "medianMs": 213,
+    "maxMs": 236,
+    "newest": "2026-11-06T10:03:02.546Z",
+    "note": "Source receipt only, not ERP posting."
+  }
+}
