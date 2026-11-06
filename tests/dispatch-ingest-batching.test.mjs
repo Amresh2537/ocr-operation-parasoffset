@@ -2,17 +2,17 @@ import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySou
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { voucherBatches } from "../bridge/batches.mjs";
 
 const source = (await readFile(new URL("../src/app/api/dispatch/bridge/ingest/route.js", import.meta.url), "utf8"))
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 
-function harness(existing = null, prior = null) {
+function harness(existing = null, prior = null, receipt = null, { receiptReadFails = false, failEvaluation = false } = {}) {
   const updates = [];
   let evaluations = 0;
   const db = { collection(name) { return {
-    async findOne() { return name === "dispatch_settings" ? { watermark: 400 } : name === 'dispatch_lines' ? prior : null; },
+    async findOne() { if (name === 'dispatch_sync_runs' && receiptReadFails) throw Error('Receipt read unavailable'); return name === "dispatch_settings" ? { watermark: 400 } : name === 'dispatch_lines' ? prior : name === 'dispatch_sync_runs' ? receipt : null; },
     async findOneAndUpdate() { return name === "dispatch_documents" ? existing : null; },
     async updateOne(filter, update) { updates.push({ name, filter, update }); return { upsertedCount: 1, upsertedId: "line-1" }; },
     async updateMany(filter, update) { updates.push({ name, filter, update }); return {}; },
@@ -23,9 +23,9 @@ function harness(existing = null, prior = null) {
     companyKey: (value) => String(value || "").toLowerCase(),
     tallyBatchSchema: { parse: (value) => value },
     errorResponse: (error) => Response.json({ error: error.message }, { status: 400 }),
-    processDispatchLines: async () => { evaluations += 1; return []; },
+    processDispatchLines: async () => { evaluations += 1; if (failEvaluation) throw Error('ERP lookup unavailable'); return []; },
     postDispatchVoucher: async () => { throw new Error("Unexpected ERP write"); },
-    dispatchWritesEnabled: () => false, appendDispatchAudit: async () => {}, randomUUID,
+    dispatchWritesEnabled: () => false, appendDispatchAudit: async () => {}, createHash, randomUUID,
   };
   const POST = new Function(...Object.keys(deps), `${source}\nreturn POST;`)(...Object.values(deps));
   return { POST, updates, evaluations: () => evaluations };
@@ -164,4 +164,65 @@ test('reconciliation refreshes existing same-version fields without advancing th
   assert.ok(repair);
   assert.equal(repair.update.$set.reportOnly, true);
   assert.equal(repair.update.$set.lines[0].challanNo, '110');
+});
+
+
+test('completed sync retry returns all bridge acknowledgement counts without replaying source or ERP work', async () => {
+  const input = await request().json();
+  const receipt = { ...input, companyKey: input.company.toLowerCase(), status: 'RECORDED', documentsRecorded: 1, linesRecorded: 1, staleDocuments: 0, alreadyKnownDocuments: 0 };
+  const app = harness(null, null, receipt);
+  const response = await app.POST({ json: async () => input });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.duplicate, true); assert.equal(body.documentsRecorded, 1); assert.equal(body.linesRecorded, 1);
+  assert.equal(body.syncId, input.syncId); assert.equal(body.evaluationPending, true);
+  assert.equal(app.updates.length, 0); assert.equal(app.evaluations(), 0);
+});
+
+test('completed receipt remains available after the live watermark moves past the batch', async () => {
+  const input = await request({ maxAlterId: 100 }).json();
+  const app = harness(null, null, { ...input, companyKey: input.company.toLowerCase(), status: 'EVALUATED', documentsRecorded: 1, linesRecorded: 1 });
+  const response = await app.POST({ json: async () => input });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).watermark, 400);
+  assert.equal(app.updates.length, 0);
+});
+
+test('unfinished and failed batches never produce a successful source acknowledgement', async () => {
+  for (const status of ['RECEIVING', 'FAILED', 'UNKNOWN']) {
+    const input = await request().json();
+    const app = harness(null, null, { ...input, companyKey: input.company.toLowerCase(), status, documentsRecorded: 1, linesRecorded: 1 });
+    const response = await app.POST({ json: async () => input });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, 'SYNC_INCOMPLETE');
+    assert.equal(app.updates.length, 0);
+  }
+});
+
+test('sync IDs cannot acknowledge a different bridge, source payload or incomplete voucher count', async () => {
+  const input = await request().json();
+  const receipt = { ...input, companyKey: input.company.toLowerCase(), status: 'RECORDED', documentsRecorded: 1, linesRecorded: 1 };
+  for (const changes of [{ bridgeId: 'other' }, { sourceBatchHash: 'changed-source-hash' }, { documentsRecorded: 0 }]) {
+    const app = harness(null, null, { ...receipt, ...changes });
+    assert.equal((await app.POST({ json: async () => input })).status, 409);
+    assert.equal(app.updates.length, 0);
+  }
+});
+
+
+test('a receipt read failure cannot overwrite an earlier durable source receipt', async () => {
+  const app = harness(null, null, null, { receiptReadFails: true });
+  const response = await app.POST(request());
+  assert.equal(response.status, 400);
+  assert.equal(app.updates.length, 0);
+});
+
+test('ERP evaluation failure preserves recorded source instead of marking its receipt failed', async () => {
+  const app = harness(null, null, null, { failEvaluation: true });
+  const response = await app.POST(request({ reportOnly: false }));
+  assert.equal(response.status, 400);
+  const failed = app.updates.filter(row => row.name === 'dispatch_sync_runs' && row.update.$set?.status === 'FAILED');
+  assert.equal(failed.length, 1);
+  assert.equal(failed[0].filter.status, 'RECEIVING', 'failure persistence cannot match a RECORDED receipt');
+  assert.ok(app.updates.some(row => row.name === 'dispatch_sync_runs' && row.update.$set?.status === 'RECORDED'));
 });

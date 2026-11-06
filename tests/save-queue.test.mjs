@@ -38,7 +38,8 @@ test('save-status polls scope completion history to unresolved operations and sk
     saveQueue: undefined, status: 'SAVED', completionId: 88 });
   const snapshot = await queue.snapshot();
   assert.equal(historyQueries.length, 1);
-  assert.deepEqual(historyQueries[0].$or, [{ jobCardNumber: { $in: [100, '100'] }, selectedOperationId: { $in: [1, '1'] } }]);
+  assert.deepEqual(historyQueries[0].$or[0].jobCardNumber, { $in: [100, '100'] });
+  assert.deepEqual(historyQueries[0].$or[0].$or[0], { selectedOperationId: { $in: [1, '1'] } });
   assert.equal(snapshot.entries[0].status, 'ALREADY_SAVED');
   assert.equal(snapshot.entries[0].existingCompletion.completionId, 77);
 });
@@ -183,4 +184,19 @@ test('one queue insert database failure returns its ID and allows remaining docu
   const result = await createSaveQueue(x.dependencies).enqueue(x.ids);
   assert.equal(result.queued, 2); assert.equal(result.results[1].id, x.ids[1]);
   assert.equal(result.results[1].reason, 'Database insert failed'); assert.equal(result.results[1].stage, 'queue');
+});
+
+
+test('queue polling recognizes legacy saved operations without matching a different selected operation', async () => {
+  const x = setup(1); await x.queue.enqueue(x.ids);
+  x.state.production_save_queue[0].status = 'BLOCKED'; x.state.entries[0].saveQueue.status = 'BLOCKED';
+  const original = { ...x.state.entries[0], _id: new ObjectId(), saveQueue: undefined, status: 'SAVED', completionId: 93, operationId: 1 };
+  delete original.selectedOperationId;
+  x.state.entries.push({ ...original, _id: new ObjectId(), completionId: 94, selectedOperationId: 2 });
+  let snapshot = await x.queue.snapshot();
+  assert.equal(snapshot.entries[0].status, 'MATCHED', 'An explicit different selected operation must win over the legacy fallback');
+  x.state.entries.push(original);
+  snapshot = await x.queue.snapshot();
+  assert.equal(snapshot.entries[0].status, 'ALREADY_SAVED');
+  assert.equal(snapshot.entries[0].existingCompletion.completionId, 93);
 });

@@ -117,7 +117,13 @@ export function createSaveQueue({ db, actor, save, recordSkipped, resolveNames =
       }));
       const historyQueries = [...pairs.values()].map(pair => ({
         jobCardNumber: { $in: [pair.jobCardNumber, String(pair.jobCardNumber)] },
-        selectedOperationId: { $in: [pair.selectedOperationId, String(pair.selectedOperationId)] },
+        $or: [
+          { selectedOperationId: { $in: [pair.selectedOperationId, String(pair.selectedOperationId)] } },
+          { $and: [
+            { $or: [{ selectedOperationId: { $exists: false } }, { selectedOperationId: { $in: [null, '', 0] } }] },
+            { operationId: { $in: [pair.selectedOperationId, String(pair.selectedOperationId)] } },
+          ] },
+        ],
       }));
       const knownSaved = historyQueries.length ? await entries.find({ status: { $in: ['SAVED', 'ALREADY_SAVED'] }, $or: historyQueries }, { projection: completionProjection }).toArray() : [];
       const entryStates = resolveCompletedRows(namedRows, knownSaved).map(row => ({ id: String(row._id), status: row.status, saveQueue: row.saveQueue, savedAt: row.savedAt, savedBy: row.savedBy, savedByDisplayName: row.savedByDisplayName, savedByNameStatus: row.savedByNameStatus, completionId: row.completionId, existingCompletion: row.existingCompletion, duplicateBlockedReason: row.duplicateBlockedReason, overQuantity: row.overQuantity, error: row.error }));

@@ -5,18 +5,36 @@ import { errorResponse } from "@/lib/http";
 import { postDispatchVoucher, processDispatchLines } from "@/lib/dispatch-processing";
 import { dispatchWritesEnabled } from "@/lib/dispatch-erp-client";
 import { appendDispatchAudit } from "@/lib/dispatch-audit";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
+
+function batchReceipt(prior, batch, key, hash, watermark) {
+  if (prior.bridgeId !== batch.bridgeId || prior.companyKey !== key || prior.maxAlterId !== batch.maxAlterId
+    || prior.syncMode !== batch.syncMode || prior.reportOnly !== batch.reportOnly
+    || (prior.sourceBatchHash && prior.sourceBatchHash !== hash)) {
+    return Response.json({ error: 'This sync ID belongs to a different source batch. Retry with a new sync ID.', code: 'SYNC_ID_CONFLICT' }, { status: 409 });
+  }
+  const counts = [prior.documentsRecorded, prior.staleDocuments ?? 0, prior.alreadyKnownDocuments ?? 0];
+  if (!['RECORDED', 'EVALUATED'].includes(prior.status) || !counts.every(count => Number.isSafeInteger(count) && count >= 0)
+    || counts.reduce((sum, count) => sum + count, 0) !== batch.documents.length || !Number.isSafeInteger(prior.linesRecorded) || prior.linesRecorded < 0) {
+    return Response.json({ error: 'This sync batch is incomplete or its result is unconfirmed. Retry source sync with a new sync ID; no watermark was advanced by this request.', code: 'SYNC_INCOMPLETE', status: prior.status }, { status: 409 });
+  }
+  return Response.json({ message: 'This source batch was already stored; no records were replayed.', duplicate: true,
+    syncId: batch.syncId, status: prior.status, documentsRecorded: counts[0], staleDocuments: counts[1], alreadyKnownDocuments: counts[2],
+    linesRecorded: prior.linesRecorded, evaluationPending: prior.status !== 'EVALUATED', watermark });
+}
 
 export async function POST(request) {
   if (!authenticateBridgeRequest(request)) return Response.json({ error: "Invalid Tally bridge token." }, { status: 401 });
   let db;
   let syncId;
+  let sourceClaimed = false;
   try {
     const batch = tallyBatchSchema.parse(await request.json());
     batch.documents = batch.documents.map(normalizeTallySource);
+    const sourceBatchHash = createHash('sha256').update(JSON.stringify(batch)).digest('hex');
     syncId = batch.syncId;
     const key = companyKey(batch.company);
     const configuredCompany = companyKey(process.env.TALLY_COMPANY_NAME);
@@ -30,19 +48,25 @@ export async function POST(request) {
     if (setting?.companyIdentity && batch.companyIdentity && setting.companyIdentity !== batch.companyIdentity) {
       return Response.json({ error: "Tally company identity changed. Run a controlled full reconciliation before continuing.", code: "COMPANY_IDENTITY_CHANGED" }, { status: 409 });
     }
+    // A lost HTTP acknowledgement can be retried after later batches advance
+    // the watermark. Return the durable receipt before regression checks.
+    const previous = await db.collection('dispatch_sync_runs').findOne({ syncId });
+    if (previous) return batchReceipt(previous, batch, key, sourceBatchHash, Number(setting?.watermark || 0));
     if (batch.syncMode === "LIVE" && Number(setting?.watermark || 0) > batch.maxAlterId) {
       return Response.json({ error: "Tally ALTERID moved behind the server watermark. A restore or company rewrite may have occurred.", code: "WATERMARK_REGRESSION" }, { status: 409 });
     }
 
     const claimed = await db.collection("dispatch_sync_runs").updateOne(
       { syncId: batch.syncId },
-      { $setOnInsert: { syncId: batch.syncId, bridgeId: batch.bridgeId, company: batch.company, companyKey: key, previousAlterId: batch.previousAlterId, maxAlterId: batch.maxAlterId, reportOnly: batch.reportOnly, syncMode: batch.syncMode, status: "RECEIVING", startedAt: new Date() } },
+      { $setOnInsert: { syncId: batch.syncId, sourceBatchHash, bridgeId: batch.bridgeId, company: batch.company, companyKey: key, previousAlterId: batch.previousAlterId, maxAlterId: batch.maxAlterId, reportOnly: batch.reportOnly, syncMode: batch.syncMode, status: "RECEIVING", startedAt: new Date() } },
       { upsert: true },
     );
     if (!claimed.upsertedCount) {
       const prior = await db.collection("dispatch_sync_runs").findOne({ syncId: batch.syncId });
-      return Response.json({ message: "This sync batch was already received.", duplicate: true, status: prior?.status || "UNKNOWN" });
+      if (!prior) return Response.json({ error: 'Sync claim changed. Retry source sync.', code: 'SYNC_INCOMPLETE' }, { status: 409 });
+      return batchReceipt(prior, batch, key, sourceBatchHash, Number(setting?.watermark || 0));
     }
+    sourceClaimed = true;
 
     const now = new Date();
     let documentsRecorded = 0;
@@ -147,7 +171,7 @@ export async function POST(request) {
     if (!deferredEvaluation) await db.collection("dispatch_sync_runs").updateOne({ syncId: batch.syncId }, { $set: { status: "EVALUATED", evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, processingErrors: results.filter((item) => item.state === "ERROR").length + posted.filter((item) => item.state === "ERROR").length, evaluationCompletedAt: new Date() } });
     return Response.json({ message: deferredEvaluation ? "Tally batch recorded; ERP evaluation queued for maintenance." : "Tally batch recorded and evaluated.", evaluationPending: deferredEvaluation, syncId: batch.syncId, documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, watermark: batch.syncMode === "RECONCILIATION" ? Number(setting?.watermark || 0) : batch.maxAlterId });
   } catch (error) {
-    if (db && syncId) await db.collection("dispatch_sync_runs").updateOne({ syncId }, { $set: { status: "FAILED", error: String(error.message || error).slice(0, 1000), completedAt: new Date() } });
+    if (db && syncId && sourceClaimed) await db.collection("dispatch_sync_runs").updateOne({ syncId, status: 'RECEIVING' }, { $set: { status: "FAILED", error: String(error.message || error).slice(0, 1000), completedAt: new Date() } });
     return errorResponse(error, 400);
   }
 }

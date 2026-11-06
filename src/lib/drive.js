@@ -62,6 +62,7 @@ export async function listDrivePdfs(link, { plates = false } = {}) {
     throw new Error("Folder links require Google OAuth, GOOGLE_SERVICE_ACCOUNT_JSON, or GOOGLE_DRIVE_API_KEY.");
   }
   const files = [];
+  const seenPages = new Set();
   let pageToken;
   do {
     const { data } = await drive.files.list({
@@ -75,8 +76,10 @@ export async function listDrivePdfs(link, { plates = false } = {}) {
     }, GOOGLE_REQUEST_OPTIONS);
     files.push(...(data.files || []));
     pageToken = data.nextPageToken;
-  } while (pageToken && files.length < 500);
-  return files.slice(0, 500);
+    if (pageToken && seenPages.has(pageToken)) throw new Error('Google Drive repeated a page token. Folder scanning was incomplete; retry the scan.');
+    if (pageToken) seenPages.add(pageToken);
+  } while (pageToken);
+  return files;
 }
 
 export async function downloadDrivePdf(fileId, { plates = false, reuseVerified = false, timeoutMs = 30_000 } = {}) {
