@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
+import { dispatchViewPaths } from '../src/lib/dispatch-navigation.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 // Exercise the built HTTP/auth boundary without ERP, database or provider writes.
@@ -31,6 +32,12 @@ try {
   assert.equal(root.headers.get('x-frame-options'), 'DENY');
   assert.equal(root.headers.get('x-powered-by'), null);
   await root.arrayBuffer();
+  for (const path of Object.values(dispatchViewPaths)) {
+    const page = await fetch(`${origin}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    assert.ok([307, 308].includes(page.status), `Unauthenticated dispatch page must redirect: ${path}`);
+    assert.equal(new URL(page.headers.get('location'), origin).pathname, '/');
+    await page.arrayBuffer();
+  }
   for (const cookie of ['', 'paras_erp_session=forged.token.value']) {
     for (const path of ['/api/imports', '/api/plates/imports', '/api/plates/automation', '/api/dispatch/bridge/status', '/api/dispatch/entries', '/api/operations/11111111-1111-1111-1111-111111111111']) {
       const response = await fetch(`${origin}${path}`, { method: path.endsWith('/automation') ? 'POST' : 'GET', headers: cookie ? { cookie } : {}, signal: AbortSignal.timeout(3000) });

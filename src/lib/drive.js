@@ -53,7 +53,7 @@ export async function listDrivePdfs(link, { plates = false } = {}) {
   const drive = await driveClient();
   if (source.type === "file") {
     if (!drive) return [{ id: source.id, name: plates ? source.id : `${source.id}.pdf`, mimeType: plates ? null : PDF_MIME, size: null, modifiedTime: "public-link" }];
-    const { data } = await drive.files.get({ fileId: source.id, fields: "id,name,mimeType,size,modifiedTime", supportsAllDrives: true }, GOOGLE_REQUEST_OPTIONS);
+    const { data } = await drive.files.get({ fileId: source.id, fields: "id,name,mimeType,size,modifiedTime,md5Checksum", supportsAllDrives: true }, GOOGLE_REQUEST_OPTIONS);
     if (!(plates ? PLATE_SOURCE_MIMES : [PDF_MIME]).includes(data.mimeType)) throw new Error(plates ? "Use a PDF, JPEG, PNG or WebP plate register." : "The Drive file is not a PDF.");
     return [data];
   }
@@ -66,7 +66,7 @@ export async function listDrivePdfs(link, { plates = false } = {}) {
   do {
     const { data } = await drive.files.list({
       q: `'${source.id}' in parents and (${(plates ? PLATE_SOURCE_MIMES : [PDF_MIME]).map(mime => `mimeType='${mime}'`).join(" or ")}) and trashed=false`,
-      fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime)",
+      fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime,md5Checksum)",
       pageSize: 100,
       pageToken,
       orderBy: "modifiedTime desc",

@@ -1,25 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import DispatchLoading from "@/components/DispatchLoading";
+import DispatchProgress from "@/components/DispatchProgress";
+import DispatchReceivedPush from "@/components/DispatchReceivedPush";
+import { requestJson } from "@/lib/client-request.mjs";
 import { dispatchDnStatus, needsDispatchReview } from "@/lib/dispatch-pipeline.mjs";
 
 const today = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 const label = state => ({ POSTED: "Written to ERP", ALREADY_RECORDED: "Already in ERP", REJECTED: "Rejected", READY_TO_POST: "Ready to write" }[state] || String(state || "Unprocessed").replaceAll("_", " "));
 
-export default function DispatchPipeline({ view, revision, onReview, onSync, syncDisabled }) {
+export default function DispatchPipeline({ view, revision, onReview, onSync, syncDisabled, admin = false }) {
+  const [pushRevision, setPushRevision] = useState(0);
   const [date, setDate] = useState(today);
   const [year, setYear] = useState(() => Number(today().slice(0, 4)) - (Number(today().slice(5, 7)) < 4 ? 1 : 0));
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/dispatch/pipeline?view=${view}&date=${date}&year=${year}`, { cache: "no-store", signal: controller.signal }).then(async response => {
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Could not load the dispatch report.");
+    requestJson(`/api/dispatch/pipeline?view=${view}&date=${date}&year=${year}`, { signal: controller.signal }).then(body => {
+      if (controller.signal.aborted) return;
       setReport({ ...body, key: `${view}:${date}:${year}` }); setError("");
-    }).catch(error => { if (error.name !== "AbortError") setError(error.message); });
+    }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
-  }, [view, date, year, revision]);
+  }, [view, date, year, revision, pushRevision]);
   const current = report?.key === `${view}:${date}:${year}` ? report : null;
   const moveDay = amount => { const next = new Date(`${date}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + amount); setDate(next.toISOString().slice(0, 10)); };
   const groups = new Map();
@@ -34,7 +38,9 @@ export default function DispatchPipeline({ view, revision, onReview, onSync, syn
     <div className="dispatch-pipeline-top"><div><h2>{view === "gaps" ? "Sequential gaps" : "Daily dispatch overview"}</h2><p>{view === "gaps" ? "Missing numbers between vouchers received from Tally. Check the source before taking action." : "See what reached the ERP and resolve entries that need attention."}</p></div>
       {view === "gaps" ? <label>Financial year<input type="number" min="2000" max="2100" value={year} onChange={event => setYear(Number(event.target.value))} aria-label="Financial year starting year" /><small>April {year} – March {year + 1}</small></label> : <div className="dispatch-actions"><button onClick={() => moveDay(-1)} aria-label="Previous day">‹</button><input type="date" value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }} aria-label="Dispatch date" /><button onClick={() => moveDay(1)} aria-label="Next day">›</button><button onClick={onSync} disabled={syncDisabled}>Sync now</button></div>}
     </div>
-    {error ? <p role="alert" className="dispatch-error">{error}</p> : !current ? <p role="status">Loading report…</p> : view === "gaps" ? <>
+    {view !== 'gaps' && <DispatchProgress revision={`${revision}:${pushRevision}`} onReview={() => onReview()} />}
+    {view !== 'gaps' && admin && <DispatchReceivedPush onProgress={() => setPushRevision(value => value + 1)} />}
+    {error ? <p role="alert" className="dispatch-error">{error}</p> : !current ? <DispatchLoading label={view === 'gaps' ? 'Loading sequential gaps…' : 'Loading daily dispatch report…'} /> : view === "gaps" ? <>
       <div className="dispatch-contract-note"><b>Observed sequence only</b><span>This checks received vouchers within each company, voucher type and numbering series. It cannot establish missing vouchers before the first or after the last received number. Cancelled vouchers remain part of the sequence.</span></div>
       {current.truncated && <p role="status">Showing gaps within the first 20,000 received vouchers. This financial year report is incomplete.</p>}
       {current.series?.length ? current.series.map((series, index) => <section className="dispatch-card" key={index}><div className="dispatch-card-head"><div><p>{series.company}</p><h2>{series.type} · {series.prefix || "Invoice "}{series.suffix}</h2></div><span>{series.missing} missing · {series.first} to {series.last}</span></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Missing numbers</th><th>Between vouchers</th><th>Likely date window</th></tr></thead><tbody>{series.gaps.length ? series.gaps.map(gap => <tr key={gap.from}><td><span className="dispatch-status danger">{series.prefix}{gap.from}{gap.from !== gap.to ? ` – ${series.prefix}${gap.to}` : ""}{series.suffix}</span></td><td>{gap.between}</td><td>{gap.startDate} – {gap.endDate}</td></tr>) : <tr><td colSpan="3">No internal gaps in this received series.</td></tr>}</tbody></table></div></section>) : <div className="dispatch-pipeline-empty">No vouchers received for this financial year.</div>}

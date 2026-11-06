@@ -20,6 +20,7 @@ export async function prepareSuppliedImport(db, documents, input) {
   const plans = [];
   for (const document of documents) {
     const file = await db.collection('files').findOne({ _id: new ObjectId(fileIds[document.fileName]) });
+    if (file?.storageCompactedAt) throw new Error('This PDF is verified in ERP and its OCR data was cleaned. Supplied JSON cannot replace it; use a new source version.');
     if (['EXTRACTING', 'IGNORED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(file?.status)) throw new Error('This PDF is processing or already handled. Supplied JSON cannot replace it.');
     if (!file?.driveFileId) throw new Error(`Selected source PDF is missing a Drive ID: ${document.fileName}.`);
     const expectedPages = Math.max(...document.entries.map(row => row.page));
@@ -67,6 +68,7 @@ export async function commitSuppliedImport(db, plan, makeEntry, version, signatu
       // or save racing this import produces a conflict rather than a lost row.
       const files = db.collection('files'), entries = db.collection('entries');
       const currentFile = await files.findOne({ _id: plan.file._id }, { session });
+      if (currentFile?.storageCompactedAt) throw new Error('This PDF was completed and cleaned after preflight. Import stopped; use a new source version.');
       if (['EXTRACTING', 'IGNORED', 'CANCELLED', 'REJECTED', 'DUPLICATE'].includes(currentFile?.status)) throw new Error('Document is processing or already handled; import stopped.');
       if (String(currentFile?.driveFileId) !== String(plan.file.driveFileId)) throw new Error('Source PDF changed; run import preflight again.');
       const previous = await entries.find({ fileId: plan.file._id }, { session }).toArray();

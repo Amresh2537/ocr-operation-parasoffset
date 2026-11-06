@@ -2,8 +2,8 @@ import { jsonOnlySource } from './production-view.mjs';
 import { canRetryExtraction } from './extraction-policy.js';
 
 export const extractionAttemptKey = file => `${file.id}:${Number(file.attempts || 0)}`;
-export const queuedExtractionFiles = files => files.filter(file => file.status === 'QUEUED' && !jsonOnlySource(file));
-export const automaticExtractionEligible = (file, now = Date.now()) => !jsonOnlySource(file) && (file.status === 'QUEUED'
+export const queuedExtractionFiles = files => files.filter(file => file.status === 'QUEUED' && !file.storageCompactedAt && !jsonOnlySource(file));
+export const automaticExtractionEligible = (file, now = Date.now()) => !file.storageCompactedAt && !jsonOnlySource(file) && (file.status === 'QUEUED'
   || (file.extractionRetryable === true && canRetryExtraction(file) && Number(file.pageAttempts ?? file.attempts ?? 0) < 3
     && new Date(file.automaticRetryAt || 0).getTime() <= now));
 

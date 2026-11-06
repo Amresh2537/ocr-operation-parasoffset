@@ -1,0 +1,152 @@
+{
+  "checkedAt": "2026-11-06T10:01:26.940Z",
+  "databases": [
+    {
+      "name": "paras_pdf_extraction",
+      "dataBytes": 412501731,
+      "indexBytes": 8757248,
+      "quotaBasisBytes": 421258979,
+      "compressedStorageBytes": 116695040,
+      "objects": 39931
+    },
+    {
+      "name": "checklist_delegation",
+      "dataBytes": 14410,
+      "indexBytes": 897024,
+      "quotaBasisBytes": 911434,
+      "compressedStorageBytes": 262144,
+      "objects": 36
+    },
+    {
+      "name": "paraschhallan",
+      "dataBytes": 275352,
+      "indexBytes": 446464,
+      "quotaBasisBytes": 721816,
+      "compressedStorageBytes": 675840,
+      "objects": 11
+    },
+    {
+      "name": "time-equipment-hr",
+      "dataBytes": 5059,
+      "indexBytes": 278528,
+      "quotaBasisBytes": 283587,
+      "compressedStorageBytes": 118784,
+      "objects": 11
+    },
+    {
+      "name": "webpush",
+      "dataBytes": 24254,
+      "indexBytes": 258048,
+      "quotaBasisBytes": 282302,
+      "compressedStorageBytes": 274432,
+      "objects": 48
+    },
+    {
+      "name": "ims",
+      "dataBytes": 1217,
+      "indexBytes": 184320,
+      "quotaBasisBytes": 185537,
+      "compressedStorageBytes": 188416,
+      "objects": 6
+    },
+    {
+      "name": "inventory-management-nextjs-antd",
+      "dataBytes": 880,
+      "indexBytes": 151552,
+      "quotaBasisBytes": 152432,
+      "compressedStorageBytes": 110592,
+      "objects": 4
+    },
+    {
+      "name": "paras_rt_6505674f15ce4c0fa1c48ab0",
+      "dataBytes": 0,
+      "indexBytes": 131072,
+      "quotaBasisBytes": 131072,
+      "compressedStorageBytes": 98304,
+      "objects": 0
+    },
+    {
+      "name": "fabrication_db",
+      "dataBytes": 213,
+      "indexBytes": 98304,
+      "quotaBasisBytes": 98517,
+      "compressedStorageBytes": 53248,
+      "objects": 1
+    },
+    {
+      "name": "paras_rt_7e322a5847384c2c89c4f305",
+      "dataBytes": 0,
+      "indexBytes": 98304,
+      "quotaBasisBytes": 98304,
+      "compressedStorageBytes": 65536,
+      "objects": 0
+    },
+    {
+      "name": "paras_rt_dabefeb64a0046d08df4c885",
+      "dataBytes": 0,
+      "indexBytes": 98304,
+      "quotaBasisBytes": 98304,
+      "compressedStorageBytes": 65536,
+      "objects": 0
+    },
+    {
+      "name": "paras_pdf_extraction_e2e_01a4ba3b",
+      "dataBytes": 1705,
+      "indexBytes": 73728,
+      "quotaBasisBytes": 75433,
+      "compressedStorageBytes": 73728,
+      "objects": 2
+    },
+    {
+      "name": "paras_pdf_extraction_e2e_96c4d9f9",
+      "dataBytes": 1675,
+      "indexBytes": 73728,
+      "quotaBasisBytes": 75403,
+      "compressedStorageBytes": 73728,
+      "objects": 2
+    },
+    {
+      "name": "paras_pdf_extraction_trial",
+      "dataBytes": 1458,
+      "indexBytes": 73728,
+      "quotaBasisBytes": 75186,
+      "compressedStorageBytes": 36864,
+      "objects": 3
+    },
+    {
+      "name": "paras_pdf_trial_phase10",
+      "dataBytes": 16033,
+      "indexBytes": 36864,
+      "quotaBasisBytes": 52897,
+      "compressedStorageBytes": 40960,
+      "objects": 24
+    },
+    {
+      "name": "parnami_report",
+      "dataBytes": 14769,
+      "indexBytes": 36864,
+      "quotaBasisBytes": 51633,
+      "compressedStorageBytes": 36864,
+      "objects": 59
+    },
+    {
+      "name": "shivkalpa",
+      "dataBytes": 0,
+      "indexBytes": 24576,
+      "quotaBasisBytes": 24576,
+      "compressedStorageBytes": 24576,
+      "objects": 0
+    },
+    {
+      "name": "sample_mflix",
+      "dataBytes": 0,
+      "indexBytes": 0,
+      "quotaBasisBytes": 0,
+      "compressedStorageBytes": 0,
+      "objects": 0
+    }
+  ],
+  "totalQuotaBasisBytes": 424577412,
+  "totalMiB": 404.90857315063477,
+  "caveat": "Authorized databases only. Cluster tier/actual configured quota was not obtained from Atlas management. Data plus indexes follows the documented Free-cluster quota basis."
+}

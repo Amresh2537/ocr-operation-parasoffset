@@ -10,6 +10,7 @@ let active;
 globalThis.__fetchHistoryHooks = { useState: initial => active(initial), useEffect: () => {} };
 const source = (await readFile(new URL('../src/components/DispatchFetchHistory.js', import.meta.url), 'utf8'))
   .replace("import { useEffect, useState } from 'react';", 'const { useEffect, useState } = globalThis.__fetchHistoryHooks;')
+  .replace("import DispatchLoading from '@/components/DispatchLoading';", "const DispatchLoading = 'DispatchLoading';")
   .replace("'@/lib/client-request.mjs'", JSON.stringify(new URL('../src/lib/client-request.mjs', import.meta.url).href))
   .replace("'@/lib/dispatch-fetch-history.mjs'", JSON.stringify(new URL('../src/lib/dispatch-fetch-history.mjs', import.meta.url).href));
 const compiled = await transform(source, { filename: 'DispatchFetchHistory.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });

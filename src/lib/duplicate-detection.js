@@ -8,6 +8,12 @@ export function pdfContentHash(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
 }
 
+// Drive exposes MD5 in listing metadata, allowing byte-identical copies to be
+// skipped before downloading. SHA-256 remains the extraction content identity.
+export function pdfContentMd5(buffer) {
+  return createHash('md5').update(buffer).digest('hex');
+}
+
 export function sourceFingerprint(entry) {
   const evidence = [
     rowLocationKey(entry),

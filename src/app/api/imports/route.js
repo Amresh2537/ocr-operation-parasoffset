@@ -13,8 +13,10 @@ import { erpSession, isErpAdminConfigured, isErpAdminSession } from "@/lib/erp";
 import { MAX_EXTRACTION_ATTEMPTS, EXTRACTION_STALE_AFTER_MS, recoverStaleExtractions } from "@/lib/extraction-policy";
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
 import { rowIdentity } from "@/lib/row-identity.mjs";
+import { schedulePdfRetention } from '@/lib/pdf-retention-background';
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
@@ -27,8 +29,10 @@ export async function GET(request) {
   const started = performance.now();
   let previous = started;
   const phases = [];
+  let retentionDb;
   const mark = name => { const now = performance.now(); phases.push({ name, ms: now - previous }); previous = now; };
   const reply = (body, status = 200) => {
+    if (status === 200 && retentionDb) schedulePdfRetention(retentionDb);
     mark('response');
     const total = performance.now() - started;
     if (total > 1000) console.info('[workspace-load]', JSON.stringify({ mode: metadataOnly ? 'metadata' : queueOnly ? 'queue' : includeEntries ? 'full' : 'summary', status, total: Math.round(total), ...Object.fromEntries(phases.map(phase => [phase.name, Math.round(phase.ms)])) }));
@@ -48,6 +52,7 @@ export async function GET(request) {
   configured.driveAuth ||= configured.googleConnected;
   if (!configured.mongodb) return reply({ configured, files: [], entries: [], stats: { queued: 0, extracting: 0, extracted: 0, failed: 0 } });
     const [ai,db] = await Promise.all([getAiPublicState({ queueOnly, signal }),database({ ensureIndexes: false, interactive: queueOnly })]);
+    retentionDb = db;
     mark('connection');
     configured.ai = ai;
     configured.openai = ai.enabled; // Legacy UI extraction gate, now provider-independent.

@@ -1,0 +1,1504 @@
+{
+  "checkedAt": "2026-11-06T05:27:49.776Z",
+  "complete": true,
+  "failure": null,
+  "transactionsRead": 3211,
+  "completedRowsChecked": 94,
+  "physicalMatches": 91,
+  "rowsWithIssues": 88,
+  "caveat": "Exact physical matches establish duplicate evidence, not complete invoice-field accuracy. Party text and invoice-vs-dispatch date differences require evidence before correction.",
+  "checks": [
+    {
+      "id": "6aec298a9a87793599173e02",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/79/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-11",
+      "quantity": 4925,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        532
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec298c9a87793599173e04",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/79/26-27",
+      "sourceLineIndex": 2,
+      "voucherDate": "2026-04-11",
+      "quantity": 9085,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        531
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec29939a87793599173e09",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/80/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-13",
+      "quantity": 1085,
+      "physicalMatchEstablished": false,
+      "transactionIds": [],
+      "issues": [
+        "Exact document and physical-line match not established",
+        "Stored verification timestamp missing"
+      ],
+      "sameChallanCandidates": [
+        {
+          "id": 232,
+          "challanNo": "11010",
+          "invoiceNo": "111/2026-27",
+          "dnNo": "POPL/100/26-27",
+          "itemName": "PRI E SCIENCE-08",
+          "dispatchQty": "1085",
+          "dispatchDate": "2026-04-14",
+          "jobCardNo": 1582
+        }
+      ]
+    },
+    {
+      "id": "6aec2b169a87793599173ed4",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/100/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-14",
+      "quantity": 1085,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        232
+      ],
+      "issues": [
+        "Stored verification timestamp missing"
+      ]
+    },
+    {
+      "id": "6aec2b319a87793599173ef7",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/106/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-14",
+      "quantity": 300,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        253
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2b3f9a87793599173f00",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/108/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-14",
+      "quantity": 6048,
+      "physicalMatchEstablished": false,
+      "transactionIds": [],
+      "issues": [
+        "Exact document and physical-line match not established",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ],
+      "sameChallanCandidates": [
+        {
+          "id": 256,
+          "challanNo": "11190",
+          "invoiceNo": "128/26-27",
+          "dnNo": "",
+          "itemName": "AS-1113-15 SHEET",
+          "dispatchQty": "6048",
+          "dispatchDate": "2026-04-14",
+          "jobCardNo": 2179
+        }
+      ]
+    },
+    {
+      "id": "6aec2b7f9a87793599173f1b",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/112/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 2080,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        262
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2b859a87793599173f1f",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/113/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 1344,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        263
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2b8c9a87793599173f23",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/114/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 500,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        264
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2b999a87793599173f2c",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/116/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 525,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        268
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2ba09a87793599173f31",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/117/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 525,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        266
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2d189a87793599173fe4",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/137/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-20",
+      "quantity": 1030,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        305
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2e249a87793599174071",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/143/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 5200,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        344
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec6beb9a87793599174518",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/171/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-27",
+      "quantity": 25827,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        394
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec6c1a9a87793599174525",
+      "voucherTypeName": "Delivery Challan",
+      "voucherNumber": "POPL/176/26-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-28",
+      "quantity": 5022,
+      "physicalMatchEstablished": false,
+      "transactionIds": [],
+      "issues": [
+        "Exact document and physical-line match not established",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ],
+      "sameChallanCandidates": [
+        {
+          "id": 1688,
+          "challanNo": "11317",
+          "invoiceNo": "269/2026-27",
+          "dnNo": "",
+          "itemName": "BILL CANCELLED",
+          "dispatchQty": "0",
+          "dispatchDate": "2026-06-20",
+          "jobCardNo": 0
+        },
+        {
+          "id": 413,
+          "challanNo": "11317",
+          "invoiceNo": "280/2026-27",
+          "dnNo": "",
+          "itemName": "SUCHNA NIRDARSHANI",
+          "dispatchQty": "5022",
+          "dispatchDate": "2026-04-28",
+          "jobCardNo": 120
+        }
+      ]
+    },
+    {
+      "id": "6aec2b089a87793599173ec9",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "125/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-14",
+      "quantity": 5000,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        245
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2b2e9a87793599173ef5",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "127/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-14",
+      "quantity": 300,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        253
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2b4d9a87793599173f09",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "130/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-14",
+      "quantity": 5130,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        1672
+      ],
+      "issues": []
+    },
+    {
+      "id": "6aec2b6d9a87793599173f10",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "132/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 5076,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        260
+      ],
+      "issues": []
+    },
+    {
+      "id": "6aec2b779a87793599173f16",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "133/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 2080,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        262
+      ],
+      "issues": []
+    },
+    {
+      "id": "6aec2b829a87793599173f1d",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "135/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 1344,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        263
+      ],
+      "issues": []
+    },
+    {
+      "id": "6aec2b899a87793599173f21",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "136/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 500,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        264
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2b969a87793599173f29",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "138/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 525,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        268
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2b9c9a87793599173f2f",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "139/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 525,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        266
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2bb19a87793599173f40",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "141/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-15",
+      "quantity": 2800,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        271
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2bd59a87793599173f4a",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "143/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-15",
+      "quantity": 1,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        1675
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2bd69a87793599173f4b",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "143/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-15",
+      "quantity": 1,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        1676
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2bd79a87793599173f4c",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "143/2026-27",
+      "sourceLineIndex": 2,
+      "voucherDate": "2026-04-15",
+      "quantity": 1,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        1677
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2bd99a87793599173f4d",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "143/2026-27",
+      "sourceLineIndex": 3,
+      "voucherDate": "2026-04-15",
+      "quantity": 1,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        1678
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2bdd9a87793599173f50",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "144/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-15",
+      "quantity": 1,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        1679
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2be49a87793599173f54",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "145/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-16",
+      "quantity": 3040,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        276
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2bea9a87793599173f58",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "146/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-16",
+      "quantity": 25200,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        269
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2cae9a87793599173fa9",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "171/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-17",
+      "quantity": 640,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        299
+      ],
+      "issues": [
+        "ERP dispatch date differs from source voucher date",
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2cb29a87793599173fab",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "172/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-17",
+      "quantity": 1026,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        727
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2cbc9a87793599173fb3",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "174/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-18",
+      "quantity": 2303,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        732
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2cc09a87793599173fb5",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "175/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-18",
+      "quantity": 428,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        733
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2cc99a87793599173fbb",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "177/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-18",
+      "quantity": 262,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        267
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2ccd9a87793599173fbd",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "178/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-18",
+      "quantity": 1450,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        308
+      ],
+      "issues": []
+    },
+    {
+      "id": "6aec2cde9a87793599173fc7",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "181/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-20",
+      "quantity": 720,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        1369
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2cfc9a87793599173fdf",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "184/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-20",
+      "quantity": 1030,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        305
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d1e9a87793599173fe8",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "185/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-20",
+      "quantity": 2855,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        310
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec2d299a87793599173fee",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "187/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 150,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        734
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d2a9a87793599173ff0",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "187/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 150,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        735
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d2f9a87793599173ff4",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "188/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 150,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        737
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d319a87793599173ff6",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "188/2026-27",
+      "sourceLineIndex": 2,
+      "voucherDate": "2026-04-21",
+      "quantity": 150,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        738
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d359a87793599173ff9",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "189/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 150,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        740
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d369a87793599173ffa",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "189/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 150,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        741
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d3b9a87793599173ffe",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "190/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 1600,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        743
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d3c9a87793599173fff",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "190/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 1600,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        744
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d419a87793599174002",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "191/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 150,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        746
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d429a87793599174003",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "191/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 150,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        747
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d479a87793599174007",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "192/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 800,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        749
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d489a87793599174008",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "192/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 800,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        750
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d4d9a8779359917400b",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "193/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 200,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        752
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d4e9a8779359917400c",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "193/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 200,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        753
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d569a87793599174011",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "194/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 800,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        755
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d579a87793599174012",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "194/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 800,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        756
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d5c9a87793599174016",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "195/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        758
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d5e9a87793599174017",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "195/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        759
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d639a8779359917401a",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "196/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 800,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        761
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d649a8779359917401b",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "196/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 800,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        762
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d699a8779359917401e",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "197/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 500,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        764
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d6a9a8779359917401f",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "197/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 500,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        765
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d6f9a87793599174022",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "198/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 200,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        767
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d709a87793599174023",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "198/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 200,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        768
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d759a87793599174026",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "199/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        770
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d769a87793599174027",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "199/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        771
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d7b9a8779359917402a",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "200/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 1100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        773
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d7c9a8779359917402b",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "200/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 1100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        774
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d9d9a8779359917402f",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "201/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        776
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2d9e9a87793599174030",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "201/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        777
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2da39a87793599174033",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "202/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        779
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2da49a87793599174034",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "202/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        780
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2dac9a87793599174037",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "203/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        782
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2dad9a87793599174038",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "203/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        783
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2db29a8779359917403b",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "204/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 400,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        785
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2db39a8779359917403c",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "204/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 400,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        786
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2db89a8779359917403f",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "205/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 400,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        788
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2db99a87793599174040",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "205/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 400,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        789
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2dbe9a87793599174043",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "206/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        791
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2dc09a87793599174044",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "206/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-21",
+      "quantity": 100,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        792
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec2e3c9a87793599174081",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "223/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-22",
+      "quantity": 5580,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        351
+      ],
+      "issues": [
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec6b649a877935991744c6",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "253/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-24",
+      "quantity": 4910,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        165
+      ],
+      "issues": [
+        "ERP dispatch date differs from source voucher date",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec6b919a877935991744da",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "257/2026-27",
+      "sourceLineIndex": 2,
+      "voucherDate": "2026-04-25",
+      "quantity": 2500,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        803
+      ],
+      "issues": [
+        "ERP dispatch date differs from source voucher date",
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec6b999a877935991744df",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "259/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-25",
+      "quantity": 1000,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        382
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing"
+      ]
+    },
+    {
+      "id": "6aec6bb99a877935991744f3",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "262/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-25",
+      "quantity": 8850,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        388
+      ],
+      "issues": [
+        "Stored verification timestamp missing"
+      ]
+    },
+    {
+      "id": "6aec6bc19a877935991744fa",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "265/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-27",
+      "quantity": 1695,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        804
+      ],
+      "issues": [
+        "ERP dispatch date differs from source voucher date",
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec6bc29a877935991744fb",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "265/2026-27",
+      "sourceLineIndex": 1,
+      "voucherDate": "2026-04-27",
+      "quantity": 1790,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        805
+      ],
+      "issues": [
+        "ERP dispatch date differs from source voucher date",
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec6bc99a877935991744ff",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "266/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-27",
+      "quantity": 54000,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        392
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec6bd29a87793599174505",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "267/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-27",
+      "quantity": 5025,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        409
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    },
+    {
+      "id": "6aec6c229a8779359917452b",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "271/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-28",
+      "quantity": 50,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        412
+      ],
+      "issues": [
+        "Stored verification timestamp missing"
+      ]
+    },
+    {
+      "id": "6aec6c499a87793599174544",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "278/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-28",
+      "quantity": 1800,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        571
+      ],
+      "issues": []
+    },
+    {
+      "id": "6aec6c4c9a87793599174546",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "279/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-28",
+      "quantity": 25827,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        394
+      ],
+      "issues": [
+        "ERP dispatch date differs from source voucher date",
+        "Stored verification timestamp missing",
+        "Stored completed row retains blocking/technical flags"
+      ]
+    },
+    {
+      "id": "6aec6c4f9a87793599174548",
+      "voucherTypeName": "GST SALE",
+      "voucherNumber": "280/2026-27",
+      "sourceLineIndex": 0,
+      "voucherDate": "2026-04-28",
+      "quantity": 5022,
+      "physicalMatchEstablished": true,
+      "transactionIds": [
+        413
+      ],
+      "issues": [
+        "ERP party text differs; may require alias verification"
+      ]
+    }
+  ]
+}

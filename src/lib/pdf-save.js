@@ -19,6 +19,7 @@ import { invalidatePdfErpMasterCache } from "./pdf-erp-cache";
 import { createStepTimer, saveStageTimings } from "./step-timing.mjs";
 import { productionSubmissionFailure } from "./production-submit-error.mjs";
 import { quantityUnitWarning } from "./quantity-unit.mjs";
+import { schedulePdfRetention } from './pdf-retention-background';
 
 export function pdfWriteMode() {
   return String(process.env.PDF_ERP_WRITE_MODE || "").trim().toLowerCase();
@@ -41,6 +42,7 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
   let result;
   let overQuantity;
   let operationLock;
+  let sourceFileId;
   try {
     db = await database();
     const actorNameRead = timer.measure('db-actor-name',()=>userNameForAudit(db, session.user));
@@ -49,6 +51,7 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
       actorNameRead.then(name=>timer.measure("db-audit-start", () => db.collection("production_save_attempts").insertOne({ _id: requestId, sourceEntryId: id, mode, actor: String(session.user.userId), actorDisplayName:name, outcome: "REQUESTED", writeAttempted: false, timings: { validationMs: 0, duplicateLookupMs: 0, writeMs: 0, readbackMs: 0, totalMs: 0, measurementStatus: "unverified: attempt in progress" }, createdAt: new Date() }))),
       timer.measure("db-load-entry", () => db.collection("entries").findOne({ _id: objectId }, { projection: productionEntryProjection })),
     ]);
+    sourceFileId = entry?.fileId;
     if (queueJobId && entry?.saveQueue?.jobId !== queueJobId) throw saveError('queue_state_changed', 'Queue ownership changed; save was blocked.');
     const blocked = saveBlock(entry, { queueJobId });
     if (blocked) throw saveError(blocked.reasonCode, blocked.reason);
@@ -186,6 +189,7 @@ export async function saveApprovedEntry(id, { batchKeys, warningConfirmationToke
     timer.mark("database-audit-finalize");
     const timings = timer.finish();
     if (result) result.timings = timings;
+    if (db && sourceFileId && ['SAVED', 'ALREADY_SAVED'].includes(outcome)) schedulePdfRetention(db, sourceFileId);
   }
 }
 

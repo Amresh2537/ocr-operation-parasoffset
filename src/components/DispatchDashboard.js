@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { dispatchViewPaths, dispatchViewForPath, dispatchStatusUrl } from "@/lib/dispatch-navigation.mjs";
+import DispatchLoading from "@/components/DispatchLoading";
 import DispatchSource from "@/components/DispatchSource";
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
@@ -85,16 +87,26 @@ function EmptyState({ title, copy }) {
 
 export default function DispatchDashboard({ user, admin = false }) {
   const router = useRouter();
-  const [activeView, setActiveView] = useState("daily");
+  const activeView = dispatchViewForPath(usePathname());
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditSearch, setAuditSearch] = useState("");
+  const statusUrl = dispatchStatusUrl(activeView, { page: auditPage, search: auditSearch });
+  const selfLoadingView = ['daily', 'gaps', 'entries', 'review', 'fetch-history'].includes(activeView);
+  const setActiveView = view => { if (dispatchViewPaths[view]) window.history.pushState(null, '', dispatchViewPaths[view]); };
   const [menuSearch, setMenuSearch] = useState("");
   const [data, setData] = useState(empty);
   const [loading, setLoading] = useState(true);
+  const [dataLoaded, setDataLoaded] = useState(false);
+  const [loadedStatusUrl, setLoadedStatusUrl] = useState(statusUrl);
+  const statusRequest = useRef(null);
+  const statusReady = dataLoaded && loadedStatusUrl === statusUrl;
+  const [reportRevision, setReportRevision] = useState(0);
+  const [entryLoading, setEntryLoading] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [clientSearch, setClientSearch] = useState("");
   const [dateSort, setDateSort] = useState("desc");
-  const [auditSearch, setAuditSearch] = useState("");
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [stateFilter, setStateFilter] = useState("ALL");
@@ -143,29 +155,36 @@ export default function DispatchDashboard({ user, admin = false }) {
     if (!['entries', 'review'].includes(activeView)) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      setEntryError('');
+      setEntryError(''); setEntryLoading(true);
       requestJson(`/api/dispatch/entries?${entryQuery}`, { signal: controller.signal })
         .then(body => { if (!controller.signal.aborted) setEntryResult({ ...body, query: entryQuery, revision: data }); })
-        .catch(error => { if (!controller.signal.aborted) setEntryError(error.message || 'Could not load dispatch entries.'); });
+        .catch(error => { if (!controller.signal.aborted) setEntryError(error.message || 'Could not load dispatch entries.'); })
+        .finally(() => { if (!controller.signal.aborted) setEntryLoading(false); });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [activeView, entryQuery, data]);
 
   const loadStatus = useCallback(async ({ quiet = false } = {}) => {
+    statusRequest.current?.abort();
+    const controller = new AbortController();
+    statusRequest.current = controller;
+    setReportRevision(value => value + 1);
     if (!quiet) setLoading(true);
     setError("");
     try {
-      const body = await requestJson('/api/dispatch/bridge/status');
+      const body = await requestJson(statusUrl, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       const nextData = { ...empty, ...body, stats: { ...empty.stats, ...body.stats } };
-      setData(nextData);
+      setData(nextData); setDataLoaded(true); setLoadedStatusUrl(statusUrl);
       return nextData;
     } catch (requestError) {
+      if (controller.signal.aborted) return;
       if (requestError.status === 401) { window.location.replace("/"); return; }
       setError(requestError instanceof Error ? requestError.message : "Dispatch status could not be loaded.");
     } finally {
-      setLoading(false);
+      if (statusRequest.current === controller) setLoading(false);
     }
-  }, []);
+  }, [statusUrl]);
 
   useEffect(() => {
     if (!['entries', 'review'].includes(activeView) || busyAction) return;
@@ -195,20 +214,27 @@ export default function DispatchDashboard({ user, admin = false }) {
 
   useEffect(() => {
     let active = true;
+    statusRequest.current?.abort();
     const controller = new AbortController();
-    requestJson('/api/dispatch/bridge/status', { signal: controller.signal })
+    statusRequest.current = controller;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setLoading(true); setError('');
+      return requestJson(statusUrl, { signal: controller.signal });
+    })
       .then((body) => {
-        if (active && body) setData({ ...empty, ...body, stats: { ...empty.stats, ...body.stats } });
+        if (active && body && !controller.signal.aborted) { setData({ ...empty, ...body, stats: { ...empty.stats, ...body.stats } }); setDataLoaded(true); setLoadedStatusUrl(statusUrl); }
       })
       .catch((requestError) => {
-        if (active && requestError.status === 401) { window.location.replace("/"); return; }
-        if (active) setError(requestError instanceof Error ? requestError.message : "Dispatch status could not be loaded.");
+        if (!active || controller.signal.aborted) return;
+        if (requestError.status === 401) { window.location.replace("/"); return; }
+        setError(requestError instanceof Error ? requestError.message : "Dispatch status could not be loaded.");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && statusRequest.current === controller) setLoading(false);
       });
-    return () => { active = false; controller.abort(); };
-  }, []);
+    return () => { active = false; controller.abort(); if (statusRequest.current === controller) statusRequest.current = null; };
+  }, [statusUrl]);
 
   const signOut = async () => {
     if (signingOut) return;
@@ -239,7 +265,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   }, [data.entryRows, data.reviewRows, search, clientSearch, stateFilter, dateSort, activeView, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy]);
   const entryGroups = dispatchEntryGroups(filteredRows, groupBy);
 
-  const filteredAudit = useMemo(() => data.auditRows.filter((entry) => [entry.docNo, entry.client, entry.outcome, entry.ruleResult, entry.message, entry.transactionId, entry.syncId, entry.lineItemRef, ...(entry.flags || []).map((flag) => flag.code)].some((value) => String(value || "").toLowerCase().includes(auditSearch.trim().toLowerCase()))), [data.auditRows, auditSearch]);
+  const filteredAudit = data.auditRows;
 
   const requestSync = async (mode) => {
     const bridgeId = data.connections[0]?.bridgeId;
@@ -412,16 +438,18 @@ export default function DispatchDashboard({ user, admin = false }) {
         <button type="button" onClick={() => loadStatus()} disabled={loading}><AppIcon name="refresh" />{loading ? "Refreshing…" : "Refresh data"}</button>
       </header>
 
-      <div className="dispatch-content">
-        {error ? <div className="dispatch-error">{error}</div> : null}
+      <div className="dispatch-content" aria-busy={loading || (['entries', 'review'].includes(activeView) && entryLoading)}>
+        {error ? <div role="alert" className="dispatch-error">{error}{selfLoadingView ? ' Connection status is unavailable. Screen data loads separately.' : ''}</div> : null}
         {actionMessage ? <div role="status" className="dispatch-result-message">{actionMessage}</div> : null}
         {syncMessage ? <div className="dispatch-contract-note"><span>{syncMessage}</span></div> : null}
 
-        <section className={`dispatch-health-banner dispatch-health-compact ${healthy ? "healthy" : lastRunFailed ? "failed" : "waiting"}`}>
+        {loading || (!statusReady && !selfLoadingView && !error) ? <DispatchLoading label={selfLoadingView ? 'Checking Tally connection...' : statusReady ? 'Refreshing dispatch data...' : `Loading ${title.toLowerCase()}...`} compact={statusReady || selfLoadingView} /> : null}
+        {["daily", "gaps"].includes(activeView) && <DispatchPipeline admin={admin} view={activeView} revision={reportRevision} onReview={openReview} onSync={() => requestSync("LIVE")} syncDisabled={syncBusy || !connection} />}
+        {statusReady || selfLoadingView ? <>
+        {statusReady && <section className={`dispatch-health-banner dispatch-health-compact ${healthy ? "healthy" : lastRunFailed ? "failed" : "waiting"}`}>
             <div className="dispatch-health-copy"><p>LIVE OPERATIONS</p><h2>{healthy ? "Tally bridge is connected" : lastRunFailed ? "Latest sync needs attention" : connection ? "Waiting for the first Tally sync" : "Tally bridge not connected"}</h2><span>{healthy ? `Last successful upload from ${connection?.company || "Tally"} at ${dateTime(connection?.lastSuccessfulSyncAt)}. Last attempt: ${dateTime(connection?.lastAttemptAt)}.` : connection?.stale ? `The bridge has not reported recently. Last attempt: ${dateTime(connection?.lastAttemptAt)}; last successful sync: ${dateTime(connection?.lastSuccessfulSyncAt)}.` : lastRunFailed ? connection?.lastBridgeError || data.lastRun?.error || "Open Entry log to inspect the failed bridge run." : connection ? "The bridge is registered. Run a report-only sync from the Tally computer." : "Start the bridge on the Tally computer, connect it to this app, then run a report-only sync."}</span></div>
             <div className="dispatch-health-state"><i /><span><small>SYNC HEALTH</small><b>{healthy ? "Connected" : lastRunFailed ? "Action required" : "Waiting"}</b></span></div>
-        </section>
-        {["daily", "gaps"].includes(activeView) && <DispatchPipeline view={activeView} revision={data} onReview={openReview} onSync={() => requestSync("LIVE")} syncDisabled={syncBusy || !connection} />}
+        </section>}
         {activeView === "fetch-history" && admin && <DispatchFetchHistory onReview={openReview} onRefresh={() => loadStatus({ quiet: true })} />}
         {activeView === "runs" && <section className="dispatch-card"><div className="dispatch-card-head"><div><p>PIPELINE ACTIVITY</p><h2>Run history</h2></div><button onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>Run now</button></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Started</th><th>Mode</th><th>Documents received</th><th>Lines received</th><th>Result</th></tr></thead><tbody>{data.runs.length ? data.runs.map(run => <tr key={run.id}><td>{dateTime(run.startedAt)}</td><td>{run.syncMode || "Bridge sync"}{run.reportOnly && <small>Report only</small>}</td><td>{run.documentsRecorded ?? "-"}</td><td>{run.linesRecorded ?? "-"}</td><td><span className={`dispatch-status ${stateTone(run.status)}`}>{stateLabel(run.status)}</span>{run.error && <small>{run.error}</small>}</td></tr>) : <tr><td colSpan="5">No runs received yet.</td></tr>}</tbody></table></div></section>}
         {["entries", "review"].includes(activeView) && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Use the filters below to find pending work or a specific job.</span></div>}
@@ -463,6 +491,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             </select></label>
             <button type="button" onClick={clearEntryFilters}>Clear filters</button>
           </div>
+          {entryLoading || (!currentEntries && !entryError) ? <DispatchLoading label="Loading dispatch entries..." compact={Boolean(currentEntries)} /> : null}
           {entryError && <p role="alert" className="dispatch-inline-error">{entryError} <button type="button" onClick={() => loadStatus({ quiet: true })}>Retry</button></p>}
           {currentEntries && <div className="dispatch-register-summary" aria-label="Filtered entry totals">{Object.entries(currentEntries.states).map(([state, count]) => <span key={state}><b>{count}</b> {stateLabel(state)}</span>)}</div>}
           <div className="dispatch-register-pagination"><span>{currentEntries ? `${filteredRows.length} entries on this page. Groups can continue on another page.` : entryError ? 'Full register unavailable; showing recent snapshot only.' : 'Loading matching entries…'}</span><button type="button" disabled={!currentEntries || entryPage <= 1 || busyAction} onClick={() => { setEntryPage(entryPage - 1); setSelectedLineId(''); setFocusedRow(null); }}>Previous page</button><button type="button" disabled={!currentEntries || entryPage >= currentEntries.pages || busyAction} onClick={() => { setEntryPage(entryPage + 1); setSelectedLineId(''); setFocusedRow(null); }}>Next page</button></div>
@@ -523,12 +552,13 @@ export default function DispatchDashboard({ user, admin = false }) {
               {selectedRow?.reportOnly ? <div className="dispatch-contract-note"><b>Report-only source</b><span>This row can be reviewed, but ERP posting is disabled for this sync.</span></div> : null}
             </div>
             </div> : <EmptyState title="Select an entry" copy="Choose an entry to compare Tally data with the proposed ERP entry, resolve the issue and continue." />}
-          </div> : <EmptyState title={activeView === "review" && !search && !clientSearch && !jobSearch && !fromDate && !toDate && stateFilter === "ALL" ? "Review queue clear" : "Nothing matches this filter"} copy={activeView === "review" ? "No pending entries match these filters. Clear filters to check all pending work." : "Change the filters or run another bridge sync."} />}
+          </div> : currentEntries ? <EmptyState title={activeView === "review" && !search && !clientSearch && !jobSearch && !fromDate && !toDate && stateFilter === "ALL" ? "Review queue clear" : "Nothing matches this filter"} copy={activeView === "review" ? "No pending entries match these filters. Clear filters to check all pending work." : "Change the filters or run another bridge sync."} /> : null}
         </section> : null}
 
         {activeView === "activity" ? <section className="dispatch-card dispatch-wide-card">
-          <div className="dispatch-card-head"><div><p>ENTRY HISTORY</p><h2>What was entered and when</h2></div><span>{data.auditRows.length} recent</span></div>
-          <div className="dispatch-filterbar"><input value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder="Search log by voucher, client, result or transaction" aria-label="Search processing log" /></div>
+          <div className="dispatch-card-head"><div><p>ENTRY HISTORY</p><h2>What was entered and when</h2></div><span>{data.auditTotal ?? data.auditRows.length} matching log entries</span></div>
+          <div className="dispatch-filterbar"><input value={auditSearch} maxLength={150} onChange={(event) => { setAuditSearch(event.target.value); setAuditPage(1); }} placeholder="Search log by voucher, client, result or transaction" aria-label="Search processing log" /></div>
+          <div className="dispatch-actions"><button type="button" disabled={loading || auditPage <= 1} onClick={() => setAuditPage(value => value - 1)}>Previous log page</button><span>Page {data.auditPage || auditPage} of {data.auditPages || 1}</span><button type="button" disabled={loading || auditPage >= (data.auditPages || 1)} onClick={() => setAuditPage(value => value + 1)}>Next log page</button></div>
           {filteredAudit.length ? <div className="dispatch-audit-list">{filteredAudit.map((entry) => <article key={entry.id}><time>{dateTime(entry.timestamp)}</time><b>{entry.docNo || "Voucher"} · {entry.lineItemRef || "Line"}</b><span className={`dispatch-status ${stateTone(entry.outcome)}`}>{stateLabel(entry.outcome)}</span><p>{entry.message || entry.ruleResult}{entry.transactionId ? ` · ERP txn ${entry.transactionId}` : ""}</p><details className="dispatch-audit-detail"><summary>View entry details</summary>{entry.lineId && <button type="button" onClick={() => setLogSourceId(String(entry.lineId))}>View current source bill</button>}<dl><div><dt>Sync ID</dt><dd>{entry.syncId || "—"}</dd></div><div><dt>Source GUID</dt><dd>{entry.sourceDoc || "—"}</dd></div><div><dt>Document</dt><dd>{entry.docType || "—"} · {entry.date || "—"} · {entry.client || "—"}</dd></div><div><dt>Rule</dt><dd>{entry.ruleResult || "—"}</dd></div><div><dt>Flags</dt><dd>{entry.flags?.map((flag) => `${flag.code}: ${flag.reason}`).join("; ") || "None"}</dd></div><div><dt>Override</dt><dd>{entry.overrideApplied ? `${entry.overrideField || "quantitySplits"} by ${entry.overriddenBy?.phone || entry.overriddenBy?.userId || entry.overriddenBy?.type || "reviewer"} at ${dateTime(entry.overrideAt)}` : "None"}</dd></div><div><dt>Resolved</dt><dd>{entry.resolved ? "Yes" : "No"}</dd></div><div><dt>ERP transaction</dt><dd>{entry.transactionId || "—"}</dd></div></dl><pre>{JSON.stringify({ extractedFields: entry.extractedFields, overrideValue: entry.overrideValue, apiCall: entry.apiCall, apiResponse: entry.apiResponse }, null, 2)}</pre></details></article>)}</div> : <EmptyState title="No matching processing log" copy="Try a different search or run a Tally sync." />}
           <details className="dispatch-sync-details"><summary>Sync details</summary>
           <div className="dispatch-card-head"><div><p>AUDIT TRAIL</p><h2>Bridge sync runs</h2></div><span>{data.runs.length} recent</span></div>
@@ -578,6 +608,7 @@ export default function DispatchDashboard({ user, admin = false }) {
               <ul><li>Confirm company identity and voucher types.</li><li>Validate cancelled and altered vouchers.</li><li>Compare a full day against the old dispatch register.</li><li>Confirm ERP lookup, duplicate-check, write and verification contracts.</li><li>Only then disable report-only mode.</li></ul>
             </section>
           </div>
+        </> : null}
         </> : null}
       </div>
     </main>

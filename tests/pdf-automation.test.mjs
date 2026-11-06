@@ -12,6 +12,7 @@ import { temporaryFailure } from '../src/lib/processing-outcome.mjs';
 
 const secret = 'test-automation-secret-with-at-least-32-characters';
 const link = 'https://drive.google.com/drive/folders/test-folder';
+let folderScanItems = [];
 const request = (key = secret, stage = 'process') => new NextRequest(`https://test.invalid/api/automation/pdf?stage=${stage}`, { headers: { authorization: `Bearer ${key}` } });
 function dbFor(state = {}) {
   const db = memorySaveDb(state), collection = db.collection.bind(db);
@@ -65,18 +66,59 @@ test('trigger rejects disabled automation and invalid stages before touching the
 });
 
 test('an empty approved folder stays registered and later uploads queue exactly once', async () => {
-  let items = [];
+  folderScanItems = [];
   const { scanDriveFolder } = await applicationModule('src/lib/scan-drive-folder.js', {
-    listDrivePdfs: async () => items, MAX_PDF_BYTES: 15 * 1024 * 1024, EXTRACTION_VERSION: 'test',
+    listDrivePdfs: async () => folderScanItems, MAX_PDF_BYTES: 15 * 1024 * 1024, EXTRACTION_VERSION: 'test',
   }, new Set(['src/lib/drive.js', 'src/lib/config.js', 'src/lib/prompt.js']));
   const db = dbFor();
   assert.equal((await scanDriveFolder(db, link)).added, 0);
   assert.equal(db.state.pdf_automation_sources[0]._id, link);
-  items = [{ id: 'new-pdf', name: 'new.pdf', modifiedTime: 'today', size: 10 }];
+  folderScanItems = [{ id: 'new-pdf', name: 'new.pdf', modifiedTime: 'today', size: 10 }];
   assert.equal((await scanDriveFolder(db, link)).added, 1);
   assert.equal((await scanDriveFolder(db, link)).added, 0);
   assert.equal(db.state.files.length, 1);
   assert.equal(db.state.files[0].status, 'QUEUED');
+});
+
+test('completed PDF markers skip unchanged Drive files and renamed same-content copies without requeueing', async () => {
+  folderScanItems = [
+    { id: 'original', name: 'register.pdf', modifiedTime: 'version-1', md5Checksum: 'same-bytes', size: 10 },
+    { id: 'copied', name: 'renamed-copy.pdf', modifiedTime: 'version-2', md5Checksum: 'same-bytes', size: 10 },
+  ];
+  const { scanDriveFolder } = await applicationModule('src/lib/scan-drive-folder.js', {
+    listDrivePdfs: async () => folderScanItems, MAX_PDF_BYTES: 15 * 1024 * 1024, EXTRACTION_VERSION: 'test',
+  }, new Set(['src/lib/drive.js', 'src/lib/config.js', 'src/lib/prompt.js']));
+  const db = dbFor({ files: [{ driveFileId: 'original', name: 'register.pdf', modifiedTime: 'version-1', status: 'EXTRACTED', storageCompactedAt: new Date(), contentMd5: 'same-bytes' }] });
+  const result = await scanDriveFolder(db, link);
+  assert.equal(result.added, 0);
+  assert.equal(result.skippedCompleted, 2);
+  assert.equal(db.state.files.length, 1);
+  folderScanItems = [{ id: 'original', name: 'register-updated.pdf', modifiedTime: 'version-3', md5Checksum: 'genuinely-new-bytes', size: 11 }];
+  assert.equal((await scanDriveFolder(db, link)).added, 1, 'genuinely revised content remains eligible');
+  assert.equal(db.state.files.length, 2);
+  assert.equal(db.state.files[1].status, 'QUEUED');
+});
+
+test('a changed checksum cannot silently match an already completed Drive version', async () => {
+  folderScanItems = [{ id: 'original', name: 'changed.pdf', modifiedTime: 'version-1', md5Checksum: 'new-bytes' }];
+  const { scanDriveFolder } = await applicationModule('src/lib/scan-drive-folder.js', {
+    listDrivePdfs: async () => folderScanItems, MAX_PDF_BYTES: 15 * 1024 * 1024, EXTRACTION_VERSION: 'test',
+  }, new Set(['src/lib/drive.js', 'src/lib/config.js', 'src/lib/prompt.js']));
+  const db = dbFor({ files: [{ driveFileId: 'original', modifiedTime: 'version-1', status: 'EXTRACTED', storageCompactedAt: new Date(), contentMd5: 'old-bytes' }] });
+  await assert.rejects(scanDriveFolder(db, link), error => error.status === 409 && error.reasonCode === 'completed_source_changed');
+  assert.equal(db.state.files.length, 1);
+  assert.equal(db.state.files[0].contentMd5, 'old-bytes');
+});
+
+test('a null cleanup marker does not mark unfinished source content as handled', async () => {
+  folderScanItems = [{ id: 'copy', name: 'copy.pdf', modifiedTime: 'version-2', md5Checksum: 'same-bytes' }];
+  const { scanDriveFolder } = await applicationModule('src/lib/scan-drive-folder.js', {
+    listDrivePdfs: async () => folderScanItems, MAX_PDF_BYTES: 15 * 1024 * 1024, EXTRACTION_VERSION: 'test',
+  }, new Set(['src/lib/drive.js', 'src/lib/config.js', 'src/lib/prompt.js']));
+  const db = dbFor({ files: [{ driveFileId: 'original', status: 'EXTRACTED', modifiedTime: 'version-1', storageCompactedAt: null, contentMd5: 'same-bytes' }] });
+  const result = await scanDriveFolder(db, link);
+  assert.equal(result.added, 1);
+  assert.equal(result.skippedCompleted, 0);
 });
 
 test('scheduled scan restores existing folders, excludes file links, and records status', async () => {

@@ -1,0 +1,1148 @@
+{
+  "checkedAt": "2026-11-06T07:36:24.300Z",
+  "database": {
+    "collections": 35,
+    "objects": 37212,
+    "avgObjSize": 10317.527544877996,
+    "dataSize": 383935835,
+    "storageSize": 111636480,
+    "indexes": 86,
+    "indexSize": 8462336
+  },
+  "authorizedDatabases": [
+    {
+      "name": "checklist_delegation",
+      "sizeOnDisk": 1159168,
+      "empty": false
+    },
+    {
+      "name": "fabrication_db",
+      "sizeOnDisk": 151552,
+      "empty": false
+    },
+    {
+      "name": "ims",
+      "sizeOnDisk": 372736,
+      "empty": false
+    },
+    {
+      "name": "inventory-management-nextjs-antd",
+      "sizeOnDisk": 262144,
+      "empty": false
+    },
+    {
+      "name": "paras_pdf_extraction",
+      "sizeOnDisk": 120098816,
+      "empty": false
+    },
+    {
+      "name": "paras_pdf_extraction_e2e_01a4ba3b",
+      "sizeOnDisk": 147456,
+      "empty": false
+    },
+    {
+      "name": "paras_pdf_extraction_e2e_96c4d9f9",
+      "sizeOnDisk": 147456,
+      "empty": false
+    },
+    {
+      "name": "paras_pdf_extraction_trial",
+      "sizeOnDisk": 110592,
+      "empty": false
+    },
+    {
+      "name": "paras_pdf_trial_phase10",
+      "sizeOnDisk": 77824,
+      "empty": false
+    },
+    {
+      "name": "paras_rt_6505674f15ce4c0fa1c48ab0",
+      "sizeOnDisk": 229376,
+      "empty": false
+    },
+    {
+      "name": "paras_rt_7e322a5847384c2c89c4f305",
+      "sizeOnDisk": 163840,
+      "empty": false
+    },
+    {
+      "name": "paras_rt_dabefeb64a0046d08df4c885",
+      "sizeOnDisk": 163840,
+      "empty": false
+    },
+    {
+      "name": "paraschhallan",
+      "sizeOnDisk": 1122304,
+      "empty": false
+    },
+    {
+      "name": "parnami_report",
+      "sizeOnDisk": 73728,
+      "empty": false
+    },
+    {
+      "name": "sample_mflix",
+      "sizeOnDisk": 133697536,
+      "empty": false
+    },
+    {
+      "name": "shivkalpa",
+      "sizeOnDisk": 49152,
+      "empty": false
+    },
+    {
+      "name": "time-equipment-hr",
+      "sizeOnDisk": 397312,
+      "empty": false
+    },
+    {
+      "name": "webpush",
+      "sizeOnDisk": 532480,
+      "empty": false
+    },
+    {
+      "name": "admin",
+      "sizeOnDisk": 0,
+      "empty": false
+    },
+    {
+      "name": "local",
+      "sizeOnDisk": 0,
+      "empty": false
+    }
+  ],
+  "collections": [
+    {
+      "name": "dispatch_documents",
+      "count": 1001,
+      "logicalBytes": 121014595,
+      "storageBytes": 36552704,
+      "indexBytes": 221184,
+      "averageDocumentBytes": 120893,
+      "indexCount": 4,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 69632
+        },
+        {
+          "name": "companyKey_1_voucherGuid_1",
+          "bytes": 53248
+        },
+        {
+          "name": "sourceUpdatedAt_-1",
+          "bytes": 53248
+        },
+        {
+          "name": "voucherDate_-1_voucherTypeName_1",
+          "bytes": 45056
+        }
+      ]
+    },
+    {
+      "name": "dispatch_lines",
+      "count": 2118,
+      "logicalBytes": 101959919,
+      "storageBytes": 25186304,
+      "indexBytes": 1019904,
+      "averageDocumentBytes": 48139,
+      "indexCount": 7,
+      "largestIndexes": [
+        {
+          "name": "dispatch_register_order",
+          "bytes": 462848
+        },
+        {
+          "name": "companyKey_1_voucherGuid_1_lineIdentity_1",
+          "bytes": 159744
+        },
+        {
+          "name": "_id_",
+          "bytes": 86016
+        },
+        {
+          "name": "updatedAt_-1",
+          "bytes": 86016
+        },
+        {
+          "name": "processingState_1_updatedAt_-1",
+          "bytes": 81920
+        }
+      ]
+    },
+    {
+      "name": "dispatch_audit",
+      "count": 19716,
+      "logicalBytes": 62566181,
+      "storageBytes": 12140544,
+      "indexBytes": 2297856,
+      "averageDocumentBytes": 3173,
+      "indexCount": 5,
+      "largestIndexes": [
+        {
+          "name": "outcome_1_timestamp_-1_actor.type_1",
+          "bytes": 626688
+        },
+        {
+          "name": "ruleResult_1_timestamp_-1__id_-1",
+          "bytes": 602112
+        },
+        {
+          "name": "_id_",
+          "bytes": 413696
+        },
+        {
+          "name": "syncId_1_ruleResult_1_timestamp_-1",
+          "bytes": 393216
+        },
+        {
+          "name": "timestamp_-1",
+          "bytes": 262144
+        }
+      ]
+    },
+    {
+      "name": "entries",
+      "count": 3759,
+      "logicalBytes": 57431438,
+      "storageBytes": 14794752,
+      "indexBytes": 1572864,
+      "averageDocumentBytes": 15278,
+      "indexCount": 9,
+      "largestIndexes": [
+        {
+          "name": "sourceFingerprint_1",
+          "bytes": 540672
+        },
+        {
+          "name": "semanticKey_1_status_1",
+          "bytes": 319488
+        },
+        {
+          "name": "attemptId_1",
+          "bytes": 167936
+        },
+        {
+          "name": "rowId_1",
+          "bytes": 114688
+        },
+        {
+          "name": "_id_",
+          "bytes": 94208
+        }
+      ]
+    },
+    {
+      "name": "plate_sources.chunks",
+      "count": 50,
+      "logicalBytes": 11103499,
+      "storageBytes": 11804672,
+      "indexBytes": 73728,
+      "averageDocumentBytes": 222069,
+      "indexCount": 2,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        },
+        {
+          "name": "files_id_1_n_1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "ai_usage",
+      "count": 1004,
+      "logicalBytes": 8141528,
+      "storageBytes": 2154496,
+      "indexBytes": 167936,
+      "averageDocumentBytes": 8109,
+      "indexCount": 3,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 61440
+        },
+        {
+          "name": "startedAt_-1",
+          "bytes": 53248
+        },
+        {
+          "name": "provider_1_model_1_startedAt_-1",
+          "bytes": 53248
+        }
+      ]
+    },
+    {
+      "name": "production_save_queue",
+      "count": 2723,
+      "logicalBytes": 5989670,
+      "storageBytes": 1822720,
+      "indexBytes": 409600,
+      "averageDocumentBytes": 2199,
+      "indexCount": 3,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 217088
+        },
+        {
+          "name": "entryId_1_createdAt_-1",
+          "bytes": 102400
+        },
+        {
+          "name": "actor_1_status_1_createdAt_1",
+          "bytes": 90112
+        }
+      ]
+    },
+    {
+      "name": "import_backups",
+      "count": 3,
+      "logicalBytes": 5542339,
+      "storageBytes": 3067904,
+      "indexBytes": 36864,
+      "averageDocumentBytes": 1847446,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "production_save_attempts",
+      "count": 2768,
+      "logicalBytes": 4110671,
+      "storageBytes": 1085440,
+      "indexBytes": 598016,
+      "averageDocumentBytes": 1485,
+      "indexCount": 4,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 270336
+        },
+        {
+          "name": "attemptId_1",
+          "bytes": 143360
+        },
+        {
+          "name": "sourceEntryId_1_createdAt_-1",
+          "bytes": 122880
+        },
+        {
+          "name": "actor_1_actorDisplayName_1",
+          "bytes": 61440
+        }
+      ]
+    },
+    {
+      "name": "pdf_extraction_pages",
+      "count": 632,
+      "logicalBytes": 3347939,
+      "storageBytes": 1105920,
+      "indexBytes": 53248,
+      "averageDocumentBytes": 5297,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 53248
+        }
+      ]
+    },
+    {
+      "name": "plate_imports",
+      "count": 14,
+      "logicalBytes": 782884,
+      "storageBytes": 270336,
+      "indexBytes": 147456,
+      "averageDocumentBytes": 55920,
+      "indexCount": 4,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        },
+        {
+          "name": "contentHash_1",
+          "bytes": 36864
+        },
+        {
+          "name": "createdAt_-1",
+          "bytes": 36864
+        },
+        {
+          "name": "erpUpdatedAt_-1_createdAt_-1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "workspace_operations",
+      "count": 1195,
+      "logicalBytes": 596000,
+      "storageBytes": 270336,
+      "indexBytes": 196608,
+      "averageDocumentBytes": 498,
+      "indexCount": 2,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 143360
+        },
+        {
+          "name": "expiresAt_1",
+          "bytes": 53248
+        }
+      ]
+    },
+    {
+      "name": "learned_rules",
+      "count": 916,
+      "logicalBytes": 499639,
+      "storageBytes": 225280,
+      "indexBytes": 139264,
+      "averageDocumentBytes": 545,
+      "indexCount": 2,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 94208
+        },
+        {
+          "name": "group_1_party_1_active_1",
+          "bytes": 45056
+        }
+      ]
+    },
+    {
+      "name": "plate_save_attempts",
+      "count": 250,
+      "logicalBytes": 270023,
+      "storageBytes": 106496,
+      "indexBytes": 53248,
+      "averageDocumentBytes": 1080,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 53248
+        }
+      ]
+    },
+    {
+      "name": "plate_match_suggestions",
+      "count": 557,
+      "logicalBytes": 268533,
+      "storageBytes": 221184,
+      "indexBytes": 122880,
+      "averageDocumentBytes": 482,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 122880
+        }
+      ]
+    },
+    {
+      "name": "dispatch_sync_runs",
+      "count": 353,
+      "logicalBytes": 183351,
+      "storageBytes": 90112,
+      "indexBytes": 180224,
+      "averageDocumentBytes": 519,
+      "indexCount": 4,
+      "largestIndexes": [
+        {
+          "name": "syncId_1",
+          "bytes": 61440
+        },
+        {
+          "name": "_id_",
+          "bytes": 45056
+        },
+        {
+          "name": "bridgeId_1_startedAt_-1",
+          "bytes": 36864
+        },
+        {
+          "name": "startedAt_-1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "files",
+      "count": 69,
+      "logicalBytes": 86227,
+      "storageBytes": 102400,
+      "indexBytes": 237568,
+      "averageDocumentBytes": 1249,
+      "indexCount": 6,
+      "largestIndexes": [
+        {
+          "name": "driveFileId_1_modifiedTime_1",
+          "bytes": 45056
+        },
+        {
+          "name": "contentHash_1",
+          "bytes": 45056
+        },
+        {
+          "name": "_id_",
+          "bytes": 36864
+        },
+        {
+          "name": "status_1_updatedAt_-1",
+          "bytes": 36864
+        },
+        {
+          "name": "sourceSignature_1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "dispatch_bridge_heartbeats",
+      "count": 25,
+      "logicalBytes": 11525,
+      "storageBytes": 36864,
+      "indexBytes": 36864,
+      "averageDocumentBytes": 461,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "app_settings",
+      "count": 5,
+      "logicalBytes": 11015,
+      "storageBytes": 45056,
+      "indexBytes": 36864,
+      "averageDocumentBytes": 2203,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "plate_drive_queue",
+      "count": 14,
+      "logicalBytes": 7257,
+      "storageBytes": 36864,
+      "indexBytes": 73728,
+      "averageDocumentBytes": 518,
+      "indexCount": 2,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        },
+        {
+          "name": "status_1_createdAt_1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "dispatch_settings",
+      "count": 6,
+      "logicalBytes": 4341,
+      "storageBytes": 36864,
+      "indexBytes": 36864,
+      "averageDocumentBytes": 723,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "dispatch_sync_commands",
+      "count": 10,
+      "logicalBytes": 3238,
+      "storageBytes": 36864,
+      "indexBytes": 110592,
+      "averageDocumentBytes": 323,
+      "indexCount": 3,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        },
+        {
+          "name": "bridgeId_1_status_1_requestedAt_1",
+          "bytes": 36864
+        },
+        {
+          "name": "requestedAt_-1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "plate_sources.files",
+      "count": 14,
+      "logicalBytes": 1626,
+      "storageBytes": 36864,
+      "indexBytes": 73728,
+      "averageDocumentBytes": 116,
+      "indexCount": 2,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        },
+        {
+          "name": "filename_1_uploadDate_1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "workspace_access",
+      "count": 2,
+      "logicalBytes": 1351,
+      "storageBytes": 36864,
+      "indexBytes": 36864,
+      "averageDocumentBytes": 675,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "erp_user_display_names",
+      "count": 4,
+      "logicalBytes": 380,
+      "storageBytes": 36864,
+      "indexBytes": 36864,
+      "averageDocumentBytes": 95,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "machine_alias_learning",
+      "count": 1,
+      "logicalBytes": 235,
+      "storageBytes": 36864,
+      "indexBytes": 73728,
+      "averageDocumentBytes": 235,
+      "indexCount": 2,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        },
+        {
+          "name": "sourceKey_1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "operation_alias_learning",
+      "count": 1,
+      "logicalBytes": 226,
+      "storageBytes": 36864,
+      "indexBytes": 73728,
+      "averageDocumentBytes": 226,
+      "indexCount": 2,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        },
+        {
+          "name": "group_1_sourceKey_1",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "pdf_automation_sources",
+      "count": 1,
+      "logicalBytes": 151,
+      "storageBytes": 36864,
+      "indexBytes": 36864,
+      "averageDocumentBytes": 151,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "group_ai_daily_usage",
+      "count": 1,
+      "logicalBytes": 54,
+      "storageBytes": 36864,
+      "indexBytes": 36864,
+      "averageDocumentBytes": 54,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 36864
+        }
+      ]
+    },
+    {
+      "name": "group_ai_locks",
+      "count": 0,
+      "logicalBytes": 0,
+      "storageBytes": 24576,
+      "indexBytes": 24576,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 24576
+        }
+      ]
+    },
+    {
+      "name": "auth_challenges",
+      "count": 0,
+      "logicalBytes": 0,
+      "storageBytes": 36864,
+      "indexBytes": 90112,
+      "indexCount": 3,
+      "largestIndexes": [
+        {
+          "name": "expiresAt_1",
+          "bytes": 32768
+        },
+        {
+          "name": "phone_1_sentAt_-1",
+          "bytes": 32768
+        },
+        {
+          "name": "_id_",
+          "bytes": 24576
+        }
+      ]
+    },
+    {
+      "name": "plate_automation_locks",
+      "count": 0,
+      "logicalBytes": 0,
+      "storageBytes": 36864,
+      "indexBytes": 32768,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "name": "pdf_extraction_locks",
+      "count": 0,
+      "logicalBytes": 0,
+      "storageBytes": 24576,
+      "indexBytes": 24576,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 24576
+        }
+      ]
+    },
+    {
+      "name": "production_save_locks",
+      "count": 0,
+      "logicalBytes": 0,
+      "storageBytes": 32768,
+      "indexBytes": 32768,
+      "indexCount": 1,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "name": "otp_send_limits",
+      "count": 0,
+      "logicalBytes": 0,
+      "storageBytes": 28672,
+      "indexBytes": 65536,
+      "indexCount": 2,
+      "largestIndexes": [
+        {
+          "name": "_id_",
+          "bytes": 32768
+        },
+        {
+          "name": "expiresAt_1",
+          "bytes": 32768
+        }
+      ]
+    }
+  ],
+  "fieldSizes": [
+    {
+      "collection": "dispatch_documents",
+      "fields": [
+        {
+          "_id": "source",
+          "bytes": 86288058
+        },
+        {
+          "_id": "lines",
+          "bytes": 33973822
+        },
+        {
+          "_id": "companyKey",
+          "bytes": 89089
+        },
+        {
+          "_id": "company",
+          "bytes": 89089
+        },
+        {
+          "_id": "voucherGuid",
+          "bytes": 62062
+        },
+        {
+          "_id": "syncId",
+          "bytes": 53053
+        },
+        {
+          "_id": "partyName",
+          "bytes": 44253
+        },
+        {
+          "_id": "bridgeId",
+          "bytes": 36036
+        },
+        {
+          "_id": "reference",
+          "bytes": 28931
+        },
+        {
+          "_id": "voucherNumber",
+          "bytes": 28919
+        },
+        {
+          "_id": "voucherTypeName",
+          "bytes": 27977
+        },
+        {
+          "_id": "date",
+          "bytes": 27027
+        }
+      ]
+    },
+    {
+      "collection": "dispatch_lines",
+      "fields": [
+        {
+          "_id": "sourceOriginal",
+          "bytes": 34458758
+        },
+        {
+          "_id": "source",
+          "bytes": 33033450
+        },
+        {
+          "_id": "candidateOrders",
+          "bytes": 25350662
+        },
+        {
+          "_id": "jobCardLookup",
+          "bytes": 2628154
+        },
+        {
+          "_id": "fmsEntryLookup",
+          "bytes": 1566007
+        },
+        {
+          "_id": "events",
+          "bytes": 1385960
+        },
+        {
+          "_id": "flags",
+          "bytes": 437518
+        },
+        {
+          "_id": "company",
+          "bytes": 188502
+        },
+        {
+          "_id": "companyKey",
+          "bytes": 188502
+        },
+        {
+          "_id": "sourceFingerprint",
+          "bytes": 171558
+        },
+        {
+          "_id": "description",
+          "bytes": 154724
+        },
+        {
+          "_id": "proposedPayloads",
+          "bytes": 150851
+        }
+      ]
+    },
+    {
+      "collection": "dispatch_audit",
+      "fields": [
+        {
+          "_id": "extractedFields",
+          "bytes": 44445658
+        },
+        {
+          "_id": "flags",
+          "bytes": 2317364
+        },
+        {
+          "_id": "companyKey",
+          "bytes": 1754724
+        },
+        {
+          "_id": "message",
+          "bytes": 1420647
+        },
+        {
+          "_id": "actor",
+          "bytes": 1282014
+        },
+        {
+          "_id": "sourceDoc",
+          "bytes": 1222392
+        },
+        {
+          "_id": "syncId",
+          "bytes": 1044948
+        },
+        {
+          "_id": "lineItemRef",
+          "bytes": 930437
+        },
+        {
+          "_id": "client",
+          "bytes": 859503
+        },
+        {
+          "_id": "bridgeId",
+          "bytes": 719860
+        },
+        {
+          "_id": "ruleResult",
+          "bytes": 645241
+        },
+        {
+          "_id": "outcome",
+          "bytes": 591551
+        }
+      ]
+    }
+  ],
+  "auditGroups": [
+    {
+      "_id": {
+        "outcome": "UNPROCESSED",
+        "rule": "tally_source_ingest"
+      },
+      "events": 10061,
+      "bytes": 28625358
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "rule": "unmatched"
+      },
+      "events": 6642,
+      "bytes": 18805053
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "rule": "tally_source_ingest"
+      },
+      "events": 1313,
+      "bytes": 7514813
+    },
+    {
+      "_id": {
+        "outcome": "ALREADY_RECORDED",
+        "rule": "existing_invoice_challan_quantity"
+      },
+      "events": 409,
+      "bytes": 1496598
+    },
+    {
+      "_id": {
+        "outcome": "ALREADY_RECORDED",
+        "rule": "tally_source_ingest"
+      },
+      "events": 209,
+      "bytes": 1213015
+    },
+    {
+      "_id": {
+        "outcome": "SOURCE_CHANGED_AFTER_POST",
+        "rule": "tally_source_ingest"
+      },
+      "events": 204,
+      "bytes": 1210076
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "rule": "job_alone"
+      },
+      "events": 155,
+      "bytes": 974277
+    },
+    {
+      "_id": {
+        "outcome": "ERROR",
+        "rule": ""
+      },
+      "events": 170,
+      "bytes": 629803
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "rule": "description_itemcode_po"
+      },
+      "events": 162,
+      "bytes": 491675
+    },
+    {
+      "_id": {
+        "outcome": "ALREADY_RECORDED",
+        "rule": "job_alone"
+      },
+      "events": 74,
+      "bytes": 452062
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "rule": "tolerant_client_name"
+      },
+      "events": 171,
+      "bytes": 394729
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "rule": "job_with_item_disambiguation"
+      },
+      "events": 52,
+      "bytes": 336673
+    }
+  ],
+  "dispatch": [
+    {
+      "name": "dispatch_documents",
+      "count": 1001
+    },
+    {
+      "name": "dispatch_lines",
+      "count": 2118
+    },
+    {
+      "name": "dispatch_audit",
+      "count": 19716
+    }
+  ],
+  "recentRuns": [
+    {
+      "startedAt": "2026-11-06T07:27:15.817Z",
+      "status": "FAILED",
+      "syncMode": "LIVE",
+      "completedAt": "2026-11-06T07:27:21.921Z",
+      "error": "Executing this update would put you over your space quota"
+    },
+    {
+      "startedAt": "2026-11-06T07:26:17.461Z",
+      "status": "FAILED",
+      "syncMode": "RECONCILIATION",
+      "completedAt": "2026-11-06T07:26:32.549Z",
+      "error": "Executing this update would put you over your space quota"
+    },
+    {
+      "startedAt": "2026-11-06T07:25:35.099Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "completedAt": "2026-11-06T07:25:35.314Z",
+      "documentsRecorded": 2,
+      "linesRecorded": 9
+    },
+    {
+      "startedAt": "2026-11-06T07:23:19.765Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "completedAt": "2026-11-06T07:23:19.992Z",
+      "documentsRecorded": 18,
+      "linesRecorded": 57
+    },
+    {
+      "startedAt": "2026-11-06T07:22:34.396Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "completedAt": "2026-11-06T07:22:34.623Z",
+      "documentsRecorded": 2,
+      "linesRecorded": 9
+    },
+    {
+      "startedAt": "2026-11-06T07:20:21.795Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "completedAt": "2026-11-06T07:20:22.023Z",
+      "documentsRecorded": 18,
+      "linesRecorded": 60
+    },
+    {
+      "startedAt": "2026-11-06T07:19:47.562Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "completedAt": "2026-11-06T07:19:47.789Z",
+      "documentsRecorded": 1,
+      "linesRecorded": 1
+    },
+    {
+      "startedAt": "2026-11-06T07:17:27.915Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "completedAt": "2026-11-06T07:17:28.130Z",
+      "documentsRecorded": 19,
+      "linesRecorded": 63
+    }
+  ]
+}

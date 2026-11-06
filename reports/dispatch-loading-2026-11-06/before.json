@@ -1,0 +1,169 @@
+{
+  "checkedAt": "2026-11-06T09:06:32.883Z",
+  "reports": [
+    {
+      "path": "/api/dispatch/bridge/status?summary=1",
+      "status": 200,
+      "ms": 289,
+      "responseBytes": 2998,
+      "queries": [
+        {
+          "collection": "dispatch_settings",
+          "method": "find",
+          "ms": 67,
+          "rows": 6,
+          "bytes": 2686
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "find",
+          "ms": 272,
+          "rows": 1,
+          "bytes": 136
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/bridge/status",
+      "status": 500,
+      "ms": 25011,
+      "responseBytes": 38,
+      "queries": [
+        {
+          "collection": "dispatch_lines",
+          "method": "countDocuments",
+          "ms": 52,
+          "bytes": 4
+        },
+        {
+          "collection": "dispatch_documents",
+          "method": "countDocuments",
+          "ms": 61,
+          "bytes": 4
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "countDocuments",
+          "ms": 38,
+          "bytes": 1
+        },
+        {
+          "collection": "dispatch_audit",
+          "method": "countDocuments",
+          "ms": 44,
+          "bytes": 1
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "countDocuments",
+          "ms": 37,
+          "bytes": 3
+        },
+        {
+          "collection": "dispatch_settings",
+          "method": "find",
+          "ms": 85,
+          "rows": 6,
+          "bytes": 4801
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "countDocuments",
+          "ms": 224,
+          "bytes": 4
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "find",
+          "ms": 201,
+          "rows": 25,
+          "bytes": 13671
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "aggregate",
+          "ms": 51,
+          "rows": 5,
+          "bytes": 186
+        },
+        {
+          "collection": "dispatch_documents",
+          "method": "find",
+          "ms": 8957,
+          "rows": 30,
+          "bytes": 893091
+        },
+        {
+          "collection": "dispatch_sync_commands",
+          "method": "find",
+          "ms": 74,
+          "rows": 10,
+          "bytes": 3753
+        },
+        {
+          "collection": "dispatch_audit",
+          "method": "find",
+          "ms": 9005,
+          "rows": 150,
+          "bytes": 890792
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/entries?view=review",
+      "status": 200,
+      "ms": 1105,
+      "responseBytes": 80750,
+      "queries": [
+        {
+          "collection": "dispatch_lines",
+          "method": "aggregate",
+          "ms": 280,
+          "rows": 4,
+          "bytes": 147
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "find",
+          "ms": 1104,
+          "rows": 50,
+          "bytes": 80651
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/progress",
+      "status": 200,
+      "ms": 231,
+      "responseBytes": 573,
+      "queries": [
+        {
+          "collection": "dispatch_documents",
+          "method": "aggregate",
+          "ms": 40,
+          "rows": 2,
+          "bytes": 169
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "aggregate",
+          "ms": 64,
+          "rows": 5,
+          "bytes": 294
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "findOne",
+          "ms": 43,
+          "bytes": 79
+        },
+        {
+          "collection": "dispatch_documents",
+          "method": "findOne",
+          "ms": 230,
+          "bytes": 46
+        }
+      ]
+    }
+  ]
+}

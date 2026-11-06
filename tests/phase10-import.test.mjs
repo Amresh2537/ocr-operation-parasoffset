@@ -5,6 +5,7 @@ import { ObjectId } from 'mongodb';
 import { matches } from './helpers/memory-save-db.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { suppliedProductionFiles, suppliedSourceSpecs, jsonOnlySource } from '../src/lib/production-view.mjs';
+import { prepareSuppliedImport, commitSuppliedImport } from '../src/lib/supplied-import.mjs';
 const data = JSON.parse(readFileSync(new URL('../public/pdf-extraction-3-files.json', import.meta.url)));
 let state, rollback = false;
 
@@ -30,6 +31,26 @@ test('bundled JSON and explicit source selectors match the current public JSON',
 test('selection is mandatory; matching filenames cannot trigger an import', async () => {
   const input = reset(); delete input.fileIds[suppliedSourceSpecs[0].document];
   assert.equal((await call(input)).status, 400); assert.equal(state.import_backups.length, 0);
+});
+
+test('supplied JSON cannot restore OCR data over a completed and cleaned PDF', async () => {
+  const input = reset();
+  state.files[0].storageCompactedAt = new Date();
+  const response = await call({ ...input, sourceDocuments: [suppliedSourceSpecs[0].document] });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /cleaned/);
+  assert.equal(state.entries.length, 0);
+  assert.equal(state.import_backups.length, 0);
+});
+
+test('cleanup after supplied-import preflight also blocks the transactional replacement', async () => {
+  const input = reset();
+  const [plan] = await prepareSuppliedImport(db, [data.documents[0]], input);
+  assert.equal(plan.status, 'READY');
+  state.files[0].storageCompactedAt = new Date();
+  await assert.rejects(commitSuppliedImport(db, plan, () => { throw Error('No new entry should be made'); }, 'test', () => ''), /completed and cleaned/);
+  assert.equal(state.entries.length, 0);
+  assert.equal(state.import_backups.length, 0);
 });
 test('supplied JSON preserves ignored/cancelled/rejected rows without asking to approve them again', async () => {
   const input = reset();

@@ -13,7 +13,7 @@ import { extractNextProductionPage } from "@/lib/extractor";
 import { errorResponse } from "@/lib/http";
 import { EXTRACTION_VERSION } from "@/lib/prompt";
 import { jobNumberFromText, processFromFilename, repairExtractedJobName, repairExtractedProcess, repairKnownRegisterTerms } from "@/lib/production-auto-match";
-import { pdfContentHash, sourceFingerprint, sourceSignature } from "@/lib/duplicate-detection";
+import { pdfContentHash, pdfContentMd5, sourceFingerprint, sourceSignature } from "@/lib/duplicate-detection";
 import { MAX_EXTRACTION_ATTEMPTS, recoverStaleExtractions } from "@/lib/extraction-policy";
 import { getWorkspaceSkills } from "@/lib/workspace-skills";
 import { propagateProductionDates } from "@/lib/production-date.mjs";
@@ -51,6 +51,7 @@ export async function extractQueuedPdf(request, { params }) {
     await recoverStaleExtractions(db);
     const existingFile = await db.collection("files").findOne({ _id: objectId });
     if (!existingFile) return Response.json({ error: "PDF queue item not found." }, { status: 404 });
+    if (existingFile.storageCompactedAt) return Response.json({ error: 'This PDF is completed and verified in ERP. Its OCR data was cleaned; re-extraction is blocked to prevent duplicate work.' }, { status: 409 });
     if (jsonOnlySource(existingFile)) return Response.json({ error: "This source PDF uses supplied JSON only. AI extraction, retry and re-extraction are disabled." }, { status: 409 });
     previousStatus = existingFile.status;
     const allowedStatuses = automatic ? (automaticExtractionEligible({ ...existingFile, name: existingFile.name }) ? [existingFile.status] : []) : reextract ? ["EXTRACTED"] : ["QUEUED", "FAILED", "PARTIAL"];
@@ -87,6 +88,7 @@ export async function extractQueuedPdf(request, { params }) {
     ]);
     timer.mark("source-and-skills");
     const contentHash = pdfContentHash(buffer);
+    const contentMd5 = pdfContentMd5(buffer);
     if (!reextract && file.contentHash && file.contentHash !== contentHash
       && (file.completedPages?.length || Number(file.entryCount) > 0)) {
       throw new Error('The Drive PDF changed after checkpointing. Review the source before continuing.');
@@ -110,7 +112,7 @@ export async function extractQueuedPdf(request, { params }) {
       return Response.json({ message: duplicateReason });
     }
     // Retain identity even when OCR fails or only part of the PDF completes.
-    await db.collection("files").updateOne({ _id: objectId, extractionClaimId: claimId }, { $set: { contentHash } });
+    await db.collection("files").updateOne({ _id: objectId, extractionClaimId: claimId }, { $set: { contentHash, contentMd5 } });
     // Known uploads are handled even when no AI provider is connected.
     const aiConnection = await requireAiConnection();
     let checkpointPage = 1;

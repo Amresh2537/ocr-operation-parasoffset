@@ -17,7 +17,7 @@ function objectId(value) {
 
 function actorValue(actor) {
   if (!actor) return { type: "system" };
-  return { type: actor.type || "user", userId: actor.userId ? String(actor.userId) : undefined, phone: actor.phone ? String(actor.phone) : undefined };
+  return { type: actor.type || "user", userId: actor.userId ? String(actor.userId) : undefined, phone: actor.phone ? String(actor.phone) : undefined, ...(actor.runId ? { runId: String(actor.runId) } : {}) };
 }
 
 function effectiveSource(line) {
@@ -32,8 +32,17 @@ function dateDistance(left, right) {
 
 async function localConflictsForLine(db, line, source) {
   const conflicts = [];
+  const linkedPair = other => {
+    const currentDn = /delivery|^dn$/i.test(source.voucherTypeName || '');
+    const otherDn = /delivery|^dn$/i.test(other.voucherTypeName || '');
+    if (currentDn === otherDn) return false;
+    const dn = currentDn ? source : other;
+    const invoice = currentDn ? other : source;
+    return String(invoice.linkedDnNos || '').split(/[\s,]+/).includes(dn.voucherNumber)
+      && invoice.voucherDate >= dn.voucherDate;
+  };
   if (line.serialReference && line.jobReference && line.quantity != null) {
-    const reused = await db.collection("dispatch_lines").findOne({
+    const reusedRows = await db.collection("dispatch_lines").find({
       _id: { $ne: line._id },
       companyKey: line.companyKey,
       serialReference: line.serialReference,
@@ -41,7 +50,8 @@ async function localConflictsForLine(db, line, source) {
       quantity: line.quantity,
       voucherGuid: { $ne: line.voucherGuid },
       processingState: { $nin: ["REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"] },
-    }, { projection: { _id: 1, voucherNumber: 1 } });
+    }, { projection: { _id: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, linkedDnNos: 1 } }).limit(101).toArray();
+    const reused = reusedRows.find(other => !linkedPair(other)) || (reusedRows.length === 101 ? reusedRows[0] : null);
     if (reused) {
       conflicts.push({ kind: "SNO_REUSE", lineId: reused._id, voucherNumber: reused.voucherNumber });
       if (String(line.voucherTypeName || "").toLowerCase().includes("delivery")) conflicts.push({ kind: "ITEM_DIFFERENT_DN", lineId: reused._id, voucherNumber: reused.voucherNumber });
@@ -50,8 +60,9 @@ async function localConflictsForLine(db, line, source) {
   if (source.challanNo) {
     const sameChallan = await db.collection("dispatch_lines").find({
       _id: { $ne: line._id }, companyKey: line.companyKey, challanNo: source.challanNo, voucherGuid: { $ne: line.voucherGuid },
-    }, { projection: { voucherDate: 1, voucherNumber: 1 } }).limit(10).toArray();
+    }, { projection: { voucherDate: 1, voucherNumber: 1, voucherTypeName: 1, linkedDnNos: 1 } }).limit(10).toArray();
     for (const item of sameChallan) {
+      if (linkedPair(item)) continue;
       const distance = dateDistance(source.voucherDate, item.voucherDate);
       if (distance === 1) conflicts.push({ kind: "CHALLAN_DATE_SOFT", voucherNumber: item.voucherNumber });
       if (distance != null && distance > 1) conflicts.push({ kind: "CHALLAN_DATE_HARD", voucherNumber: item.voucherNumber });
@@ -101,7 +112,7 @@ function integrationFlag(error) {
   return [{ code: "integration_not_configured", severity: "technical", reason: String(error.message || DISPATCH_FLAG_REASONS.integration_not_configured).slice(0, 1000) }];
 }
 
-export async function evaluateDispatchLine(db, id, { actor, autoPost = false } = {}) {
+export async function evaluateDispatchLine(db, id, { actor, autoPost = false, linkedDnQuantityVerified = false, strictDocument = false, verifiedLinkedDnPayloads = [] } = {}) {
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (TERMINAL_STATES.has(line.processingState)) return line;
@@ -119,7 +130,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
       const single = await getDispatchTransaction(source.challanNo);
       if (single) transactions = [single];
     }
-    let evaluation = evaluateDispatchRules({ source, transactions, overrides: line.overrides || {} });
+    let evaluation = evaluateDispatchRules({ source, transactions, overrides: line.overrides || {}, strictDocument });
     let orders = [], jobCards = [], jobEntries = [];
     if (!evaluation.duplicate) {
       const [lookup, localConflicts, dnResult] = await Promise.all([
@@ -132,7 +143,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
         if (individual.some(rows => rows.length)) localConflicts.push({ kind: 'MULTI_CHALLAN_PARTIAL' });
       }
       const sourceForRules = dnResult.linkedChallans.length ? { ...source, linkedDnNos: dnResult.linkedChallans.join(', ') } : source;
-      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic' });
+      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic', linkedDnQuantityVerified, strictDocument });
       // Only the uniquely matched job needs an FMS read. Do not download a
       // fiscal year or query every client job to suggest a missing S.No.
       if (!source.jobReference && !source.jobCardNo && !source.serialReference && !jobEntries.length && evaluation.matchedOrders.length === 1) {
@@ -152,8 +163,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false } =
       const coarseDuplicate = duplicateCheck && (duplicateCheck.challanExists || duplicateCheck.invoiceExists || duplicateCheck.dnExists);
       if (coarseDuplicate && evaluation.outcome !== "ALREADY_RECORDED") {
         const siblings = await db.collection("dispatch_lines").find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, _id: { $ne: line._id }, processingState: { $in: ["POSTED", "ALREADY_RECORDED"] } }, { projection: { proposedPayloads: 1 } }).toArray();
-        const knownPayloads = siblings.flatMap((sibling) => sibling.proposedPayloads || []);
-        const knownSiblingTransactions = transactionsCoveredByPayloads(transactions, knownPayloads);
+        const knownPayloads = [...siblings.flatMap((sibling) => sibling.proposedPayloads || []), ...(strictDocument && linkedDnQuantityVerified ? verifiedLinkedDnPayloads : [])];
+        const knownSiblingTransactions = strictDocument
+          ? transactions.length > 0 && transactions.every(transaction => knownPayloads.some(payload => transactionMatchesPayload(transaction, payload, { strictDocument: true })))
+          : transactionsCoveredByPayloads(transactions, knownPayloads);
         if (!knownSiblingTransactions) {
           evaluation.flags.push({ code: "multi_chalan_dedup_gap", severity: "block", reason: DISPATCH_FLAG_REASONS.multi_chalan_dedup_gap });
           evaluation.outcome = "REVIEW_REQUIRED";
@@ -224,8 +237,8 @@ export async function processDispatchLines(db, ids, { actor = { type: "system" }
   return results;
 }
 
-async function duplicateBeforeWrite(payloads, knownSiblingPayloads = []) {
-  const verification = await verifyDispatchPayloads(payloads);
+async function duplicateBeforeWrite(payloads, knownSiblingPayloads = [], options = {}) {
+  const verification = await verifyDispatchPayloads(payloads, options);
   if (verification.complete) return { duplicate: true, verification };
   for (const payload of payloads) {
     const coarse = await checkDispatchDuplicate({ challanNo: payload.challanNo, invoiceNo: payload.invoiceNo || undefined, dnNo: payload.dnNo || undefined });
@@ -235,7 +248,9 @@ async function duplicateBeforeWrite(payloads, knownSiblingPayloads = []) {
         const single = await getDispatchTransaction(payload.challanNo);
         if (single) existing = [single];
       }
-      const accountedFor = transactionsCoveredByPayloads(existing, [...payloads, ...knownSiblingPayloads]);
+      const accountedFor = options.strictDocument
+        ? existing.length > 0 && existing.every(transaction => [...payloads, ...knownSiblingPayloads].some(payload => transactionMatchesPayload(transaction, payload, options)))
+        : transactionsCoveredByPayloads(existing, [...payloads, ...knownSiblingPayloads]);
       if (!accountedFor || verification.verified.length) return { duplicate: false, conflict: true, verification, coarse };
     }
   }
@@ -323,7 +338,15 @@ export async function postDispatchLine(db, id, { actor, expectedVersion } = {}) 
   }
 }
 
-export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, expectedLineId, expectedVersion } = {}) {
+export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, expectedLineId, expectedVersion, receivedPushRunId, verifiedLinkedDnPayloads = [] } = {}) {
+  let receivedPushAuthorized = false;
+  if (receivedPushRunId) {
+    const run = await db.collection('dispatch_push_runs').findOne({ _id: 'received-push', runId: receivedPushRunId, status: 'BUSY' });
+    const selected = run?.queue?.[run.cursor];
+    receivedPushAuthorized = selected?.companyKey === companyKey && selected?.voucherGuid === voucherGuid;
+    if (!receivedPushAuthorized) throw Object.assign(new Error('This voucher is not authorized by the active received-data push run.'), { status: 409 });
+  }
+  const verificationOptions = { strictDocument: receivedPushAuthorized };
   const lines = await db.collection("dispatch_lines").find({ companyKey, voucherGuid, sourcePresent: true, processingState: { $nin: ["SOURCE_REMOVED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL"] } }).sort({ sourceLineIndex: 1 }).toArray();
   if (!lines.length) throw Object.assign(new Error("No dispatch lines exist for this voucher."), { status: 404 });
   const selected = expectedLineId && lines.find((line) => String(line._id) === String(expectedLineId));
@@ -332,13 +355,17 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   if (!readyLines.length || (selected && selected.processingState !== "READY_TO_POST")) throw Object.assign(new Error("No selected voucher line is ready to post."), { status: 409 });
   if (lines.some((line) => line.processingState === "SOURCE_CHANGED_AFTER_POST")) throw Object.assign(new Error("A previously posted source line changed in Tally. Reconcile that ERP entry before posting this voucher."), { status: 409 });
   if (lines.some((line) => ["POSTING", "VERIFICATION_REQUIRED"].includes(line.processingState))) throw Object.assign(new Error("Verify the previous ERP write outcome for every voucher line before attempting another write."), { status: 409 });
-  if (readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
+  if (!receivedPushAuthorized && readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
   if (!dispatchWritesEnabled()) throw Object.assign(new Error("Dispatch writes are disabled on the hosted server."), { status: 503 });
   const payloads = readyLines.flatMap((line) => line.proposedPayloads || []);
+  if (receivedPushAuthorized) {
+    const keys = payloads.map(payload => JSON.stringify([payload.challanNo, payload.invoiceNo, payload.dnNo, payload.jobCardNo, payload.itemName, payload.dispatchQty]));
+    if (new Set(keys).size !== keys.length) throw Object.assign(new Error('Repeated indistinguishable item payloads require manual allocation before pushing.'), { status: 409 });
+  }
   if (readyLines.some((line) => !Array.isArray(line.proposedPayloads) || !line.proposedPayloads.length)) throw Object.assign(new Error("A verified ERP payload is missing for a ready voucher line."), { status: 409 });
   if (new Set(payloads.map((item) => item.challanNo)).size !== 1) throw Object.assign(new Error("A batch voucher must have one consistent challan number."), { status: 409 });
   if (lines.length > 1 && dispatchWriteMode() !== "legacy-batch") throw Object.assign(new Error("Multi-item vouchers require the legacy batch dispatch contract."), { status: 503 });
-  const knownSiblingPayloads = lines.filter((line) => ["POSTED", "ALREADY_RECORDED"].includes(line.processingState)).flatMap((line) => line.proposedPayloads || []);
+  const knownSiblingPayloads = [...lines.filter((line) => ["POSTED", "ALREADY_RECORDED"].includes(line.processingState)).flatMap((line) => line.proposedPayloads || []), ...(receivedPushAuthorized ? verifiedLinkedDnPayloads : [])];
   const attemptId = randomUUID();
   const locked = await db.collection("dispatch_documents").findOneAndUpdate(
     { companyKey, voucherGuid, $or: [{ writeLock: { $exists: false } }, { "writeLock.expiresAt": { $lt: new Date() } }] },
@@ -359,7 +386,7 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   async function settle(verification, response, error) {
     const results = [];
     for (const line of claimed) {
-      const matches = (line.proposedPayloads || []).map((payload) => verification?.verified?.find((transaction) => transactionMatchesPayload(transaction, payload))).filter(Boolean);
+      const matches = (line.proposedPayloads || []).map((payload) => verification?.verified?.find((transaction) => transactionMatchesPayload(transaction, payload, verificationOptions))).filter(Boolean);
       const complete = matches.length === (line.proposedPayloads || []).length;
       const state = complete ? error ? "ALREADY_RECORDED" : "POSTED" : error?.status === 409 ? "REVIEW_REQUIRED" : "VERIFICATION_REQUIRED";
       const flags = state === "REVIEW_REQUIRED" ? [...(line.flags || []), { code: "write_409_unclassified", severity: "block", reason: DISPATCH_FLAG_REASONS.write_409_unclassified }] : line.flags || [];
@@ -368,15 +395,15 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
     return results;
   }
   try {
-    const duplicate = await duplicateBeforeWrite(payloads, knownSiblingPayloads);
+    const duplicate = await duplicateBeforeWrite(payloads, knownSiblingPayloads, verificationOptions);
     // Await settlement so the voucher lock covers all persisted outcomes.
     if (duplicate.duplicate) return await settle(duplicate.verification, duplicate, { message: "Existing ERP transactions" });
     if (duplicate.conflict) return await settle(duplicate.verification, duplicate, { status: 409, message: "ERP identifiers already exist without a complete line match." });
     const response = await recordDispatchPayloads(payloads, { idempotencyKey: attemptId });
-    return await settle(await verifyDispatchPayloads(payloads), response);
+    return await settle(await verifyDispatchPayloads(payloads, verificationOptions), response);
   } catch (error) {
     let verification = null;
-    try { verification = await verifyDispatchPayloads(payloads); } catch { /* ERP may still be unavailable */ }
+    try { verification = await verifyDispatchPayloads(payloads, verificationOptions); } catch { /* ERP may still be unavailable */ }
     return await settle(verification, { status: error.status || 502, error: String(error.message || error) }, error);
   }
   } finally {

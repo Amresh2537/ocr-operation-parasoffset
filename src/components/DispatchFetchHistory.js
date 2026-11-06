@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import DispatchLoading from '@/components/DispatchLoading';
 import { requestJson } from '@/lib/client-request.mjs';
 import { fetchConnectionStatus, fetchRunLabel, fetchTime } from '@/lib/dispatch-fetch-history.mjs';
 
@@ -61,9 +62,10 @@ export default function DispatchFetchHistory({ onReview, onRefresh }) {
       {error && <p role="alert" className="dispatch-inline-error">{error}</p>}
       {message && <p role="status" className="dispatch-result-message">{message}</p>}
     </section>
+    {loading || (!current && !error) ? <DispatchLoading label="Loading data fetch history..." compact={Boolean(current)} /> : null}
     <div className="dispatch-fetch-stats">
-      <article><span>Last completed sync check</span><strong>{fetchTime(current?.latestCheck?.completedAt)}</strong><small>{current?.latestCheck ? fetchRunLabel(current.latestCheck) : 'No completed sync recorded for this selection'}</small></article>
-      <article><span>Last actual data received</span><strong>{fetchTime(current?.latestDocument?.sourceUpdatedAt)}</strong><small>{current?.latestDocument ? `${current.latestDocument.voucherTypeName} ${current.latestDocument.voucherNumber} · ${current.latestDocument.partyName || ''}` : 'No received voucher recorded for this selection'}</small></article>
+      <article><span>Last completed sync check</span><strong>{current ? fetchTime(current.latestCheck?.completedAt) : error ? 'Unavailable' : 'Loading…'}</strong><small>{current?.latestCheck ? fetchRunLabel(current.latestCheck) : !current ? error ? 'History could not be loaded' : 'Loading sync history...' : 'No completed sync recorded for this selection'}</small></article>
+      <article><span>Last actual data received</span><strong>{current ? fetchTime(current.latestDocument?.sourceUpdatedAt) : error ? 'Unavailable' : 'Loading…'}</strong><small>{current?.latestDocument ? `${current.latestDocument.voucherTypeName} ${current.latestDocument.voucherNumber} · ${current.latestDocument.partyName || ''}` : !current ? error ? 'Receipts could not be loaded' : 'Loading received vouchers...' : 'No received voucher recorded for this selection'}</small></article>
       <article><span>History last refreshed</span><strong>{fetchTime(current?.checkedAt)}</strong><small>{loading ? 'Refreshing…' : 'Sync checks and actual data receipts are tracked separately'}</small></article>
     </div>
     {current?.commands?.length > 0 && <section className="dispatch-card"><div className="dispatch-card-head"><h2>Recent sync requests</h2></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Requested at</th><th>Bridge</th><th>Mode</th><th>Request status</th></tr></thead><tbody>{current.commands.map(command => <tr key={command.id}><td>{fetchTime(command.requestedAt)}</td><td>{command.bridgeId}</td><td>{command.mode}</td><td>{command.status}{command.error && <small>{command.error}</small>}</td></tr>)}</tbody></table></div></section>}
@@ -81,7 +83,7 @@ export default function DispatchFetchHistory({ onReview, onRefresh }) {
           <td>{fetchTime(row.completedAt || row.startedAt)}<small>Started: {fetchTime(row.startedAt)}</small></td><td>{row.bridgeId}<small>{row.company}</small></td><td><b>{fetchRunLabel(row)}</b><small>{row.status === 'RECORDED' ? 'Source storage complete; ERP evaluation may still be pending' : row.status}</small>{row.error && <small className="dispatch-inline-error">{row.error}</small>}</td><td>{row.documentsRecorded ?? 0} vouchers · {row.linesRecorded ?? 0} items<small>{row.alreadyKnownDocuments || 0} already known · {row.staleDocuments || 0} older versions skipped</small></td><td>{row.syncMode}{row.reportOnly && <small>Report only</small>}</td><td><button type="button" onClick={() => showItems(row.syncId)}>View received items</button></td>
         </tr> : <tr key={row.id}><td>{fetchTime(row.timestamp)}<small>{row.bridgeId}</small></td><td>{row.docType} {row.docNo}<small>{row.client} · Voucher date: {row.date}</small></td><td>{row.extractedFields?.itemName || row.lineItemRef}<small>{row.extractedFields?.quantityText || [row.extractedFields?.quantity, row.extractedFields?.unit].filter(value => value != null && value !== '').join(' ') || 'Quantity not recorded'}</small></td><td>Job {row.extractedFields?.jobReference || '—'}<small>Challan {row.extractedFields?.challanNo || row.extractedFields?.voucherChallanNo || '—'}</small></td><td>{String(row.outcome || '').replaceAll('_', ' ')}<small>Historical receipt state, not current ERP status</small></td><td>{row.lineId && <button type="button" onClick={() => onReview(String(row.lineId))}>Open entry</button>}</td></tr>)}</tbody>
       </table></div>
-      {!current?.rows?.length && <p className="dispatch-register-help">{loading || !current ? 'Loading history…' : view === 'items' ? 'No item receipt records match. Empty syncs and checks of already known vouchers may have no item receipts; see the batch counts above.' : 'No fetch batches match. A connected bridge must send a sync before data appears here.'}</p>}
+      {!current?.rows?.length && <p className="dispatch-register-help">{loading || !current && !error ? 'Loading history…' : error && !current ? 'History could not be loaded. Use Refresh history to retry.' : view === 'items' ? 'No item receipt records match. Empty syncs and checks of already known vouchers may have no item receipts; see the batch counts above.' : 'No fetch batches match. A connected bridge must send a sync before data appears here.'}</p>}
       <div className="dispatch-register-pagination"><span>Page {page} of {current?.pages || 1}</span><button type="button" disabled={!current || page <= 1 || loading} onClick={() => setPage(value => value - 1)}>Previous page</button><button type="button" disabled={!current || page >= current.pages || loading} onClick={() => setPage(value => value + 1)}>Next page</button></div>
     </section>
   </div>;

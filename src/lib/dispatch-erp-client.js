@@ -202,7 +202,7 @@ export async function recordDispatchPayloads(payloads, { idempotencyKey = random
   return { mode, status: result.status, body: result.body };
 }
 
-export async function verifyDispatchPayloads(payloads) {
+export async function verifyDispatchPayloads(payloads, options = {}) {
   const verified = [];
   const missing = [];
   for (const payload of payloads || []) {
@@ -211,7 +211,7 @@ export async function verifyDispatchPayloads(payloads) {
       const single = await getDispatchTransaction(payload.challanNo);
       if (single) transactions = [single];
     }
-    const match = transactions.find((transaction) => transactionMatchesPayload(transaction, payload));
+    const match = transactions.find((transaction) => transactionMatchesPayload(transaction, payload, options));
     if (match) verified.push(match);
     else missing.push(payload);
   }

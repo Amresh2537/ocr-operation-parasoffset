@@ -4,6 +4,7 @@ import { database } from "@/lib/mongodb";
 import { findSavedCompletion } from "@/lib/erp-entry";
 import { errorResponse } from "@/lib/http";
 import { requireErpSession } from "@/lib/erp";
+import { schedulePdfRetention } from '@/lib/pdf-retention-background';
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,7 @@ export async function POST(_request, { params }) {
     const now = new Date();
     await db.collection("entries").updateOne({ _id: objectId }, { $set: { completionId: completion.id, status: "SAVED", savedAt: entry.savedAt || now, savedBy: entry.savedBy || String(session.user.userId), savedByDisplayName: namedEntry.savedByDisplayName, savedByNameStatus: namedEntry.savedByNameStatus, verifiedAt: now, verifiedBy: String(session.user.userId), error: null, updatedAt: now }, $push: { events: { at: now, status: "SAVED", message: "ERP completion verified manually." } } });
     await db.collection("production_save_attempts").updateMany({ sourceEntryId: id, attemptId: entry.attemptId }, { $set: { outcome: "SAVED", completionId: completion.id, verifiedAt: now } });
+    schedulePdfRetention(db, entry.fileId);
     return Response.json({ message: `ERP completion verified. ID: ${completion.id}` });
   } catch (error) { return errorResponse(error, 400); }
 }

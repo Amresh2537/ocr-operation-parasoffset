@@ -1,0 +1,297 @@
+{
+  "checkedAt": "2026-11-06T05:24:48.438Z",
+  "from": "2026-02-01",
+  "to": "2026-11-06",
+  "scope": "Received database records, read-only; complete Tally source coverage and current ERP accuracy require independent comparison.",
+  "localWriteConfiguration": {
+    "enabled": false,
+    "mode": "legacy-batch",
+    "appliesTo": "local environment only, hosted settings not established"
+  },
+  "documents": 460,
+  "totalLines": 884,
+  "activeLines": 884,
+  "documentsByType": {
+    "GST SALE": 281,
+    "Delivery Challan": 179
+  },
+  "activeStates": {
+    "REVIEW_REQUIRED": 735,
+    "ALREADY_RECORDED": 94,
+    "ERROR": 4,
+    "SOURCE_CHANGED_AFTER_POST": 51
+  },
+  "activeCategories": {
+    "manual_review": 735,
+    "already_in_erp_not_new_write": 94,
+    "technical_error": 4,
+    "source_changed_after_post": 51
+  },
+  "activeByTypeAndState": {
+    "GST SALE / REVIEW_REQUIRED": 434,
+    "Delivery Challan / REVIEW_REQUIRED": 301,
+    "Delivery Challan / ALREADY_RECORDED": 15,
+    "GST SALE / ALREADY_RECORDED": 79,
+    "GST SALE / ERROR": 2,
+    "Delivery Challan / ERROR": 2,
+    "Delivery Challan / SOURCE_CHANGED_AFTER_POST": 24,
+    "GST SALE / SOURCE_CHANGED_AFTER_POST": 27
+  },
+  "activeByMonth": {
+    "2026-04": 884
+  },
+  "activeModes": {
+    "LIVE / reportOnly=true": 314,
+    "RECONCILIATION / reportOnly=true": 570
+  },
+  "flags": {
+    "qty_exceeds_order / block": 21,
+    "qty_exceeds_pending / block": 105,
+    "chalan_date_mismatch / block": 188,
+    "multi_chalan_dedup_gap / block": 123,
+    "missing_dispatch_order / block": 626,
+    "multi_chalan / visibility": 172,
+    "missing_chalan / block": 106,
+    "chalan_date_mismatch / visibility": 46,
+    "party_name_mismatch / visibility": 50,
+    "dn_referenced_never_written / block": 31,
+    "dn_invoice_qty_mismatch / block": 28,
+    "sno_discrepancy_doc_vs_erp / block": 7,
+    "integration_not_configured / technical": 4,
+    "source_changed_after_post / block": 51
+  },
+  "auditOutcomes": {
+    "UNPROCESSED / system": 8827,
+    "REVIEW_REQUIRED / system": 1202,
+    "SOURCE_OPTIONAL / system": 7,
+    "REVIEW_REQUIRED / maintenance": 35,
+    "REVIEW_REQUIRED / user": 72,
+    "ALREADY_RECORDED / user": 3,
+    "ALREADY_RECORDED / maintenance": 2,
+    "REVIEW_REQUIRED / automatic-review": 5878,
+    "ALREADY_RECORDED / automatic-review": 443,
+    "READY_TO_POST / automatic-review": 22,
+    "ERROR / automatic-review": 126,
+    "UNPROCESSED / user": 1,
+    "SOURCE_CHANGED_AFTER_POST / system": 162,
+    "ALREADY_RECORDED / system": 115,
+    "ERROR / system": 11
+  },
+  "completedWithoutVerificationTimestamp": 37,
+  "completedWithBlockingFlags": 32,
+  "sourceChangedAfterPost": 51,
+  "missingLines": [],
+  "lineCountDifferences": [],
+  "sourceCoverage": [
+    {
+      "_id": "GST SALE",
+      "count": 281,
+      "firstDate": "2026-04-01",
+      "lastDate": "2026-04-29"
+    },
+    {
+      "_id": "Delivery Challan",
+      "count": 179,
+      "firstDate": "2026-04-01",
+      "lastDate": "2026-04-28"
+    }
+  ],
+  "sequenceGaps": [
+    {
+      "company": "PARAS OFFSET (P) LTD (KUNDLI UNIT) - (from 1-Apr-2019) - (from 1-Apr-22)",
+      "type": "GST SALE",
+      "prefix": "",
+      "suffix": "/2026-27",
+      "first": "1/2026-27",
+      "last": "281/2026-27",
+      "gaps": [],
+      "missing": 0
+    },
+    {
+      "company": "PARAS OFFSET (P) LTD (KUNDLI UNIT) - (from 1-Apr-2019) - (from 1-Apr-22)",
+      "type": "Delivery Challan",
+      "prefix": "POPL/",
+      "suffix": "/26-27",
+      "first": "POPL/1/26-27",
+      "last": "POPL/179/26-27",
+      "gaps": [],
+      "missing": 0
+    }
+  ],
+  "connections": [
+    {
+      "bridgeId": "tally-adi-pc-4401d090",
+      "lastSuccessfulSyncAt": "2026-10-25T11:47:34.958Z",
+      "updatedAt": "2026-10-25T11:59:18.618Z",
+      "watermark": 430173,
+      "bridgeHealth": "FAILED",
+      "consecutiveFailures": 3,
+      "lastReconciliationAt": "2026-10-25T11:42:04.125Z"
+    },
+    {
+      "bridgeId": "tally-adi-pc-a9c90fe1",
+      "lastSuccessfulSyncAt": "2026-10-25T13:32:35.577Z",
+      "updatedAt": "2026-10-25T15:04:50.735Z",
+      "watermark": 430173,
+      "bridgeHealth": "FAILED",
+      "consecutiveFailures": 6
+    },
+    {
+      "bridgeId": "tally-modi-09f7d721",
+      "lastReconciliationAt": "2026-11-05T12:48:12.470Z",
+      "updatedAt": "2026-11-05T12:48:12.470Z",
+      "bridgeHealth": "FAILED",
+      "consecutiveFailures": 4,
+      "lastSuccessfulSyncAt": "2026-11-05T11:44:12.223Z",
+      "watermark": 0
+    },
+    {
+      "bridgeHealth": "FAILED",
+      "bridgeId": "tally-modi-755b3782",
+      "consecutiveFailures": 5,
+      "updatedAt": "2026-11-04T11:31:12.308Z"
+    },
+    {
+      "bridgeHealth": "FAILED",
+      "bridgeId": "tally-modi-7ab743eb",
+      "consecutiveFailures": 1,
+      "updatedAt": "2026-11-04T11:44:33.452Z"
+    },
+    {
+      "bridgeId": "tally-modi-cb1ec8db",
+      "lastSuccessfulSyncAt": "2026-11-02T09:18:41.342Z",
+      "updatedAt": "2026-11-02T12:29:04.387Z",
+      "watermark": 451721,
+      "bridgeHealth": "FAILED",
+      "consecutiveFailures": 2,
+      "lastReconciliationAt": "2026-11-02T12:02:25.227Z"
+    }
+  ],
+  "recentRuns": [
+    {
+      "syncId": "cf2cbd87-0027-4c20-8140-34f5781ac5c6",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-06T05:22:13.266Z",
+      "status": "RECEIVING",
+      "syncMode": "RECONCILIATION"
+    },
+    {
+      "syncId": "cbff081f-c4d8-427f-a7c1-8a92c8a4123a",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:48:12.253Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:48:12.470Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 37,
+      "staleDocuments": 0
+    },
+    {
+      "syncId": "7ab0d2d0-244c-4c22-8c23-7d60db87eb17",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:46:00.176Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:46:00.393Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 19,
+      "staleDocuments": 0
+    },
+    {
+      "syncId": "527c0bb5-92e5-4063-97db-036ee1533e6d",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:43:43.517Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:43:43.733Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 25,
+      "staleDocuments": 0
+    },
+    {
+      "syncId": "f2f1a28b-5194-40c6-b8ea-7b11bb40d372",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:41:16.984Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:41:17.200Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 26,
+      "staleDocuments": 0
+    },
+    {
+      "syncId": "6d2c0da9-d1f3-4e64-8406-fd4bc99a3f35",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:38:24.820Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:38:25.060Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 40,
+      "staleDocuments": 0
+    },
+    {
+      "syncId": "0efb4338-66f5-4f8b-9008-2c1e9e969cd1",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:37:42.824Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:37:43.041Z",
+      "documentsRecorded": 2,
+      "linesRecorded": 5,
+      "staleDocuments": 0
+    },
+    {
+      "syncId": "28d103a6-b187-4de5-96a8-ef25039ba85e",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:34:25.665Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:34:25.882Z",
+      "documentsRecorded": 18,
+      "linesRecorded": 59,
+      "staleDocuments": 0
+    },
+    {
+      "syncId": "d945c568-7d09-4798-b1e7-b2213bf3d403",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:32:08.634Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:32:08.845Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 22,
+      "staleDocuments": 0
+    },
+    {
+      "syncId": "338f6f48-4909-4fa9-963f-e735394196b0",
+      "bridgeId": "tally-modi-09f7d721",
+      "reportOnly": true,
+      "startedAt": "2026-11-05T12:29:39.060Z",
+      "status": "RECORDED",
+      "syncMode": "RECONCILIATION",
+      "alreadyKnownDocuments": 0,
+      "completedAt": "2026-11-05T12:29:39.259Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 34,
+      "staleDocuments": 0
+    }
+  ]
+}

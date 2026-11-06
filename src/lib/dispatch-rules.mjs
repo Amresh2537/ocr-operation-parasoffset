@@ -218,7 +218,7 @@ function buildPayload(source, order, quantity) {
   };
 }
 
-export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review" }) {
+export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review", linkedDnQuantityVerified = false, strictDocument = false }) {
   const effective = { ...source, ...(overrides.values || {}) };
   const recorded = overrides.quantitySplits?.length ? null : recordedDispatchForSource(effective, transactions, { recoverMissingChallan: true });
   if (recorded) {
@@ -344,7 +344,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     const ordered = positiveNumber(match.order.orderQty);
     const quantitySeverity = overrides.confirmQuantityException ? "visibility" : "block";
     if (ordered !== null && match.quantity > ordered) flags.push(makeFlag("qty_exceeds_order", quantitySeverity));
-    if (pending !== null && match.quantity > pending) flags.push(makeFlag("qty_exceeds_pending", quantitySeverity, `Dispatch quantity ${match.quantity} exceeds pending quantity ${pending} on ERP order ${match.order.id}.`));
+    if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice') && pending !== null && match.quantity > pending) flags.push(makeFlag("qty_exceeds_pending", quantitySeverity, `Dispatch quantity ${match.quantity} exceeds pending quantity ${pending} on ERP order ${match.order.id}.`));
   }
 
   if (localConflicts.some((conflict) => conflict.kind === "SNO_REUSE")) flags.push(makeFlag("sno_reuse_different_dn"));
@@ -357,7 +357,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   if (localConflicts.some((conflict) => conflict.kind === "MULTI_CHALLAN_PARTIAL")) flags.push(makeFlag("multi_chalan_dedup_gap"));
 
   const payloads = matchedOrders.filter((match) => match.order && match.quantity).map((match) => buildPayload(effective, match.order, match.quantity));
-  const duplicate = payloads.length && payloads.every((payload) => transactions.some((transaction) => exactTransactionMatch(transaction, payload)));
+  const duplicate = payloads.length && payloads.every((payload) => transactions.some((transaction) => transactionMatchesPayload(transaction, payload, { strictDocument })));
   if (duplicate) return { outcome: "ALREADY_RECORDED", ruleResult, flags, payloads, matchedOrders: matchedOrders.map((match) => match.order), duplicate: true };
 
   const blocking = flags.some((flag) => flag.severity === "block");
@@ -372,8 +372,14 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   };
 }
 
-export function transactionMatchesPayload(transaction, payload) {
-  return exactTransactionMatch(transaction, payload);
+export function transactionMatchesPayload(transaction, payload, { strictDocument = false } = {}) {
+  if (!exactTransactionMatch(transaction, payload)) return false;
+  if (!strictDocument) return true;
+  if (payload.partyName && (!transaction.partyName || !clientMatches(transaction.partyName, payload.partyName))) return false;
+  for (const field of ['invoiceNo', 'dnNo']) {
+    if (payload[field] && normalizeDispatchText(transaction[field]) !== normalizeDispatchText(payload[field])) return false;
+  }
+  return !payload.dispatchDate || String(transaction.dispatchDate || '').slice(0, 10) === String(payload.dispatchDate).slice(0, 10);
 }
 
 export function transactionsCoveredByPayloads(transactions, payloads) {

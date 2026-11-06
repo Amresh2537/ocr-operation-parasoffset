@@ -8,14 +8,16 @@ const { transform, loadBindings } = require("next/dist/build/swc");
 await loadBindings();
 let active;
 globalThis.__dispatchHooks = {
-  useState: initial => active.useState(initial), useEffect: (effect, deps) => active.useEffect?.(effect, deps), useCallback: fn => fn, useMemo: fn => fn(),
+  useRef: initial => active.useState({ current: initial })[0], useState: initial => active.useState(initial), useEffect: (effect, deps) => active.useEffect?.(effect, deps), useCallback: fn => fn, useMemo: fn => fn(),
 };
 let source = (await readFile(new URL("../src/components/DispatchDashboard.js", import.meta.url), "utf8"))
   .replace(/['"]@\/lib\/client-request.mjs['"]/g, JSON.stringify(new URL('../src/lib/client-request.mjs', import.meta.url).href))
-  .replace('import { useCallback, useEffect, useMemo, useState } from "react";', 'const { useCallback, useEffect, useMemo, useState } = globalThis.__dispatchHooks;')
+  .replace('import { useCallback, useEffect, useMemo, useRef, useState } from "react";', 'const { useCallback, useEffect, useMemo, useRef, useState } = globalThis.__dispatchHooks;')
   .replace('const [entryResult, setEntryResult] = useState(null);', 'const [entryResult, setEntryResult] = useState(globalThis.__dispatchHooks.initialEntryResult || null);')
-  .replace('const [loading, setLoading] = useState(true);', 'const [loading, setLoading] = useState(!globalThis.__dispatchHooks.initialEntryResult);')
-  .replace('import { useRouter } from "next/navigation";', 'const useRouter = () => ({});')
+  .replace('const [loading, setLoading] = useState(true);', 'const [loading, setLoading] = useState(globalThis.__dispatchHooks.initialLoading || false);')
+  .replace('const [dataLoaded, setDataLoaded] = useState(false);', 'const [dataLoaded, setDataLoaded] = useState(!globalThis.__dispatchHooks.initialLoading);')
+  .replace('import { useRouter, usePathname } from "next/navigation";', 'const useRouter = () => ({}); const usePathname = () => globalThis.__dispatchHooks.pathname;')
+  .replace('"@/lib/dispatch-navigation.mjs"', JSON.stringify(new URL('../src/lib/dispatch-navigation.mjs', import.meta.url).href))
   .replace(/import (\w+) from ["'](?:@\/components\/[^"']+|next\/image)["'];/g, (_, name) => `const ${name} = '${name}';`)
   .replace('"@/lib/dispatch-pipeline.mjs"', JSON.stringify(new URL("../src/lib/dispatch-pipeline.mjs", import.meta.url).href))
   .replace('"@/lib/dispatch-entry-list.mjs"', JSON.stringify(new URL("../src/lib/dispatch-entry-list.mjs", import.meta.url).href))
@@ -28,7 +30,11 @@ after(() => { globalThis.fetch = originalFetch; delete globalThis.__dispatchHook
 const text = node => node == null ? "" : Array.isArray(node) ? node.map(text).join("") : typeof node !== "object" ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 const row = id => ({ id, voucherNumber: `INV/${id}`, itemName: `Item ${id}`, processingState: "READY_TO_POST", version: 2, sourceAlterId: 1, challanNo: "77", jobReference: "100", serialReference: "", linkedDnNos: "", syncMode: "LIVE", quantity: 20 });
-function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
+function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, initialPath = '/dispatch/daily-dashboard', initialLoading = false, statusFailure = false, statusResponder = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
+  globalThis.__dispatchHooks.pathname = initialPath;
+  globalThis.__dispatchHooks.initialLoading = initialLoading;
+  const originalWindow = globalThis.window;
+  globalThis.window = { ...originalWindow, history: { pushState: (_state, _title, path) => { globalThis.__dispatchHooks.pathname = path; } }, location: { replace() {} } };
   let index = 0;
   const state = [], requests = [], effects = [];
   globalThis.__dispatchHooks.initialEntryResult = registerRows ? { query: 'view=entries&search=&client=&job=&from=&to=&state=ALL&direction=desc&page=1', revision: {}, rows: registerRows, total: 450, page: 1, pages: 18, states: { REVIEW_REQUIRED: 450 } } : null;
@@ -40,7 +46,9 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
   } };
   globalThis.fetch = async (url, options = {}) => {
     const body = options.body ? JSON.parse(options.body) : null;
+    if (String(url).startsWith('/api/dispatch/bridge/status') && statusFailure) throw Error('Status unavailable');
     requests.push({ url, body });
+    if (String(url).startsWith('/api/dispatch/bridge/status') && statusResponder) return statusResponder(url, options);
     if (String(url).startsWith('/api/dispatch/job-lookup')) return Response.json(await lookup(url, options));
     if (String(url).startsWith('/api/dispatch/review')) return Response.json({ results: Array.from({ length: 5 }, (_, i) => ({ id: `other-${i}` })) });
     if (body?.action === "post") data = { ...data, reviewRows: [{ ...data.reviewRows[0], processingState: outcome }, data.reviewRows[1]] };
@@ -59,8 +67,70 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
     const line = nodes(render()).find(node => node.type === 'button' && text(node).includes(`Item ${id}`));
     assert.ok(line); await line.props.onClick();
   };
-  return { render, button, open, openFromEntries, requests, lookupEffect: () => { render(); return effects.find(item => item.effect.toString().includes("jobLookupRequest")).effect; }, backgroundEffect: () => { render(); return effects.find(item => item.deps.length === 4).effect; } };
+  return { render, button, open, openFromEntries, requests, initialEffect: () => { render(); return effects.find(item => item.effect.toString().includes('requestJson(statusUrl,')).effect; }, lookupEffect: () => { render(); return effects.find(item => item.effect.toString().includes("jobLookupRequest")).effect; }, backgroundEffect: () => { render(); return effects.find(item => item.deps.length === 4).effect; } };
 }
+
+test('dispatch URL selects Run history on first render and menu navigation changes its slug', () => {
+  const app = harness({ initialPath: '/dispatch/run-history' });
+  assert.equal(text(nodes(app.render()).find(node => node.type === 'h1')), 'Run history');
+  app.button('Entries').props.onClick();
+  assert.equal(globalThis.__dispatchHooks.pathname, '/dispatch/entries');
+  globalThis.__dispatchHooks.pathname = '/dispatch/run-history';
+  assert.equal(text(nodes(app.render()).find(node => node.type === 'h1')), 'Run history');
+  const refreshed = harness({ initialPath: globalThis.__dispatchHooks.pathname });
+  assert.equal(text(nodes(refreshed.render()).find(node => node.type === 'h1')), 'Run history');
+});
+
+test('initial dispatch load shows a loader instead of disconnected or empty-history messages', async () => {
+  const app = harness({ initialPath: '/dispatch/run-history', initialLoading: true });
+  let tree = app.render();
+  assert.ok(nodes(tree).some(node => node.type === 'DispatchLoading'));
+  assert.doesNotMatch(text(tree), /Tally bridge not connected|No runs received yet/);
+  const cleanup = app.initialEffect()();
+  await new Promise(resolve => setImmediate(resolve));
+  tree = app.render();
+  assert.ok(!nodes(tree).some(node => node.type === 'DispatchLoading'));
+  assert.match(text(tree), /No runs received yet/);
+  cleanup();
+});
+
+test('failed initial dispatch load ends the loader and does not pretend empty data was loaded', async () => {
+  const app = harness({ initialPath: '/dispatch/run-history', initialLoading: true, statusFailure: true });
+  const cleanup = app.initialEffect()();
+  await new Promise(resolve => setImmediate(resolve));
+  const tree = app.render();
+  assert.match(text(tree), /Status unavailable/);
+  assert.ok(!nodes(tree).some(node => node.type === 'DispatchLoading'));
+  assert.doesNotMatch(text(tree), /No runs received yet|Tally bridge not connected/);
+  assert.equal(app.button('Refresh data').props.disabled, false);
+  cleanup();
+});
+
+test('daily and gap reports mount before connection status resolves and survive its failure', async () => {
+  for (const path of ['/dispatch/daily-dashboard', '/dispatch/sequential-gaps']) {
+    const app = harness({ initialPath: path, initialLoading: true, statusFailure: true });
+    assert.ok(nodes(app.render()).some(node => node.type === 'DispatchPipeline'), 'report can begin its own reads immediately');
+    const cleanup = app.initialEffect()();
+    await new Promise(resolve => setImmediate(resolve));
+    const tree = app.render();
+    assert.match(text(tree), /Connection status is unavailable/);
+    assert.ok(nodes(tree).some(node => node.type === 'DispatchPipeline'), 'timeout cannot blank the report');
+    assert.doesNotMatch(text(tree), /Tally bridge not connected/);
+    const before = nodes(tree).find(node => node.type === 'DispatchPipeline').props.revision;
+    await app.button('Refresh data').props.onClick();
+    assert.ok(nodes(app.render()).find(node => node.type === 'DispatchPipeline').props.revision > before, 'refresh retries reports even if connection status fails again');
+    cleanup();
+  }
+});
+
+test('daily initial load uses only connection summary rather than full audit history', async () => {
+  const app = harness({ initialPath: '/dispatch/daily-dashboard', initialLoading: true });
+  const cleanup = app.initialEffect()();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(app.requests.some(request => request.url === '/api/dispatch/bridge/status?summary=1'));
+  assert.ok(!app.requests.some(request => request.url === '/api/dispatch/bridge/status'));
+  cleanup();
+});
 
 test('a status refresh keeps the loaded paginated register visible instead of falling back to recent rows', async () => {
   const app = harness({ registerRows: [row('older-invoice')] });
@@ -273,4 +343,35 @@ test('job filter keeps ERP suggestions searchable and accepts JC prefixes and le
   }
   field().props.onChange({ target: { value: '141' } });
   assert.ok(!text(app.render()).includes('Item a'), 'Numeric filters match the whole job number');
+});
+
+
+test('entries, review and received history stay available if the shared connection read fails', async () => {
+  for (const path of ['/dispatch/entries', '/dispatch/review-queue', '/dispatch/fetch-history']) {
+    const app = harness({ initialPath: path, initialLoading: true, statusFailure: true, admin: true });
+    const cleanup = app.initialEffect()();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.match(text(app.render()), /Connection status is unavailable/);
+    assert.doesNotMatch(text(app.render()), /Tally bridge not connected/);
+    if (path.endsWith('fetch-history')) assert.ok(nodes(app.render()).some(node => node.type === 'DispatchFetchHistory'));
+    else assert.ok(nodes(app.render()).some(node => node.type === 'input' && node.props['aria-label'] === 'Search document or item'));
+    cleanup();
+  }
+});
+
+test('a superseded status failure cannot replace a successful manual refresh', async () => {
+  let rejectOld, oldSignal, calls = 0;
+  const app = harness({ initialPath: '/dispatch/run-history', initialLoading: true, statusResponder: async (_url, options) => {
+    if (++calls === 1) { oldSignal = options.signal; return new Promise((_resolve, reject) => { rejectOld = reject; }); }
+    return Response.json({ connections: [], runs: [] });
+  } });
+  const cleanup = app.initialEffect()();
+  await new Promise(resolve => setImmediate(resolve));
+  await nodes(app.render()).find(node => node.type === 'button' && text(node).startsWith('Refresh')).props.onClick();
+  assert.equal(oldSignal.aborted, true);
+  rejectOld(Error('obsolete request timed out'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.doesNotMatch(text(app.render()), /obsolete request timed out/);
+  assert.match(text(app.render()), /No runs received yet/);
+  cleanup();
 });

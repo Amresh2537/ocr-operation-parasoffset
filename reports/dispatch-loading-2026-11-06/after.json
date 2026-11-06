@@ -1,0 +1,295 @@
+{
+  "checkedAt": "2026-11-06T09:57:18.089Z",
+  "reports": [
+    {
+      "path": "/api/dispatch/bridge/status?summary=1",
+      "status": 200,
+      "ms": 291,
+      "responseBytes": 3239,
+      "queries": [
+        {
+          "collection": "dispatch_settings",
+          "method": "find",
+          "ms": 76,
+          "rows": 6,
+          "bytes": 2686
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "find",
+          "ms": 275,
+          "rows": 1,
+          "bytes": 313
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/bridge/status",
+      "status": 200,
+      "ms": 75,
+      "responseBytes": 3239,
+      "queries": [
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "find",
+          "ms": 45,
+          "rows": 1,
+          "bytes": 313
+        },
+        {
+          "collection": "dispatch_settings",
+          "method": "find",
+          "ms": 74,
+          "rows": 6,
+          "bytes": 2686
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/bridge/status?view=runs",
+      "status": 200,
+      "ms": 137,
+      "responseBytes": 14067,
+      "queries": [
+        {
+          "collection": "dispatch_settings",
+          "method": "find",
+          "ms": 69,
+          "rows": 6,
+          "bytes": 2686
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "find",
+          "ms": 136,
+          "rows": 25,
+          "bytes": 10845
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/bridge/status?view=activity&page=1",
+      "status": 200,
+      "ms": 1853,
+      "responseBytes": 166097,
+      "queries": [
+        {
+          "collection": "dispatch_settings",
+          "method": "find",
+          "ms": 76,
+          "rows": 6,
+          "bytes": 2686
+        },
+        {
+          "collection": "dispatch_audit",
+          "method": "countDocuments",
+          "ms": 46,
+          "bytes": 5
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "find",
+          "ms": 146,
+          "rows": 25,
+          "bytes": 10845
+        },
+        {
+          "collection": "dispatch_sync_commands",
+          "method": "find",
+          "ms": 51,
+          "rows": 10,
+          "bytes": 1789
+        },
+        {
+          "collection": "dispatch_audit",
+          "method": "find",
+          "ms": 1849,
+          "rows": 25,
+          "bytes": 150201
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/bridge/status?view=activity&page=2",
+      "status": 200,
+      "ms": 1729,
+      "responseBytes": 173427,
+      "queries": [
+        {
+          "collection": "dispatch_settings",
+          "method": "find",
+          "ms": 64,
+          "rows": 6,
+          "bytes": 2686
+        },
+        {
+          "collection": "dispatch_audit",
+          "method": "countDocuments",
+          "ms": 45,
+          "bytes": 5
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "find",
+          "ms": 136,
+          "rows": 25,
+          "bytes": 10845
+        },
+        {
+          "collection": "dispatch_sync_commands",
+          "method": "find",
+          "ms": 50,
+          "rows": 10,
+          "bytes": 1789
+        },
+        {
+          "collection": "dispatch_audit",
+          "method": "find",
+          "ms": 1726,
+          "rows": 25,
+          "bytes": 157531
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/entries?view=review",
+      "status": 200,
+      "ms": 969,
+      "responseBytes": 83926,
+      "queries": [
+        {
+          "collection": "dispatch_lines",
+          "method": "aggregate",
+          "ms": 45,
+          "rows": 4,
+          "bytes": 147
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "find",
+          "ms": 966,
+          "rows": 50,
+          "bytes": 83827
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/progress",
+      "status": 200,
+      "ms": 78,
+      "responseBytes": 574,
+      "queries": [
+        {
+          "collection": "dispatch_documents",
+          "method": "findOne",
+          "ms": 39,
+          "bytes": 46
+        },
+        {
+          "collection": "dispatch_documents",
+          "method": "aggregate",
+          "ms": 47,
+          "rows": 2,
+          "bytes": 169
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "aggregate",
+          "ms": 60,
+          "rows": 5,
+          "bytes": 294
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "findOne",
+          "ms": 37,
+          "bytes": 79
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/pipeline?date=2026-11-06",
+      "status": 200,
+      "ms": 47,
+      "responseBytes": 61,
+      "queries": [
+        {
+          "collection": "dispatch_lines",
+          "method": "find",
+          "ms": 41,
+          "rows": 0,
+          "bytes": 2
+        },
+        {
+          "collection": "dispatch_lines",
+          "method": "aggregate",
+          "ms": 46,
+          "rows": 0,
+          "bytes": 2
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/pipeline?view=gaps&year=2026",
+      "status": 200,
+      "ms": 3261,
+      "responseBytes": 572,
+      "queries": [
+        {
+          "collection": "dispatch_documents",
+          "method": "find",
+          "ms": 3257,
+          "rows": 1001,
+          "bytes": 298138
+        }
+      ]
+    },
+    {
+      "path": "/api/dispatch/fetch-history",
+      "status": 200,
+      "ms": 185,
+      "responseBytes": 15595,
+      "queries": [
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "findOne",
+          "ms": 43,
+          "bytes": 423
+        },
+        {
+          "collection": "dispatch_documents",
+          "method": "findOne",
+          "ms": 57,
+          "bytes": 234
+        },
+        {
+          "collection": "dispatch_settings",
+          "method": "find",
+          "ms": 63,
+          "rows": 6,
+          "bytes": 2849
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "countDocuments",
+          "ms": 50,
+          "bytes": 3
+        },
+        {
+          "collection": "dispatch_sync_commands",
+          "method": "find",
+          "ms": 51,
+          "rows": 5,
+          "bytes": 1517
+        },
+        {
+          "collection": "dispatch_sync_runs",
+          "method": "find",
+          "ms": 139,
+          "rows": 25,
+          "bytes": 10470
+        }
+      ]
+    }
+  ]
+}

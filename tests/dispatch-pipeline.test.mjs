@@ -45,9 +45,9 @@ const routeSource = (await readFile(new URL("../src/app/api/dispatch/pipeline/ro
 function reportHarness(allowed = true) {
   const queries = [];
   const db = { collection(name) { return {
-    find(filter) {
-      queries.push({ name, filter });
-      return { sort() { return this; }, limit() { return this; }, async toArray() { return [{ _id: "row-1", voucherNumber: "INV/1", processingState: "READY_TO_POST" }]; } };
+    find(filter, options) {
+      const call = { name, filter, options }; queries.push(call);
+      return { sort(value) { call.sort = value; return this; }, limit(value) { call.limit = value; return this; }, async toArray() { return [{ _id: "row-1", voucherNumber: "INV/1", processingState: "READY_TO_POST" }]; } };
     },
     aggregate(pipeline) { queries.push({ name, pipeline }); return { async toArray() { return [{ _id: "READY_TO_POST", count: 501 }]; } }; },
   }; } };
@@ -76,4 +76,19 @@ test("daily counts cover the selected voucher date independently of the displaye
   assert.deepEqual(app.queries[1].pipeline[0].$match, app.queries[0].filter);
   assert.equal(body.rows.length, 1);
   assert.equal(body.states.READY_TO_POST, 501);
+});
+
+
+test('gap report uses the built-in index instead of sorting full source documents in memory', async () => {
+  const app = reportHarness();
+  const response = await app.GET(new Request('http://local/api/dispatch/pipeline?view=gaps&year=2026'));
+  assert.equal(response.status, 200);
+  const query = app.queries[0];
+  assert.deepEqual(query.options.hint, { _id: 1 });
+  assert.deepEqual(query.sort, { _id: 1 });
+  assert.equal(query.limit, 20001);
+  assert.equal(query.options.maxTimeMS, 8000);
+  assert.ok(query.options.signal instanceof AbortSignal);
+  assert.deepEqual(query.filter.voucherDate, { $gte: '2026-04-01', $lt: '2027-04-01' });
+  assert.equal(query.options.projection.rawPayload, undefined);
 });

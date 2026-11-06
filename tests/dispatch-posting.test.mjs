@@ -4,14 +4,15 @@ import { ObjectId } from 'mongodb';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 
-let writes = 0, verificationReads = 0, pauseAudit;
+let writes = 0, verificationReads = 0, pauseAudit, enabled = true, verificationOptions = [];
 const payload = { challanNo: '110', invoiceNo: '772/2026-27', jobCardNo: 900,
   itemName: 'KING QUEEN', dispatchQty: '100' };
 const services = {
-  dispatchWritesEnabled: () => true,
+  dispatchWritesEnabled: () => enabled,
   dispatchWriteMode: () => 'legacy-batch',
   checkDispatchDuplicate: async () => null,
-  verifyDispatchPayloads: async payloads => {
+  verifyDispatchPayloads: async (payloads, options) => {
+    verificationOptions.push(options);
     verificationReads++;
     return writes ? { complete: true, verified: payloads.map((item, index) => ({ ...item, id: index + 1 })), missing: [] }
       : { complete: false, verified: [], missing: payloads };
@@ -25,7 +26,7 @@ const { postDispatchVoucher } = await applicationModule('src/lib/dispatch-proces
   new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
 
 function setup() {
-  writes = 0; verificationReads = 0; pauseAudit = null;
+  writes = 0; verificationReads = 0; pauseAudit = null; enabled = true; verificationOptions = [];
   const lines = [0, 1].map(index => ({ _id: new ObjectId(), companyKey: 'paras', voucherGuid: '772',
     sourcePresent: true, sourceLineIndex: index, processingState: 'READY_TO_POST', version: 1,
     syncMode: 'LIVE', reportOnly: false, proposedPayloads: [{ ...payload, jobCardNo: 900 + index }] }));
@@ -66,4 +67,23 @@ test('each ready line must have its own payload even if another line has a split
   await assert.rejects(postDispatchVoucher(db, 'paras', '772'), /payload.*missing/i);
   assert.equal(writes, 0);
   assert.ok(db.state.dispatch_lines.every(line => line.processingState === 'READY_TO_POST'));
+});
+
+test('report-only posting needs a server-claimed push run for this exact voucher', async () => {
+  const db = setup();
+  db.state.dispatch_lines.forEach(row => { row.reportOnly = true; row.syncMode = 'RECONCILIATION'; });
+  await assert.rejects(postDispatchVoucher(db, 'paras', '772'), /report-only/i);
+  await assert.rejects(postDispatchVoucher(db, 'paras', '772', { receivedPushRunId: 'forged' }), /not authorized/i);
+  db.state.dispatch_push_runs = [{ _id: 'received-push', runId: 'approved', status: 'BUSY', cursor: 0, queue: [{ companyKey: 'paras', voucherGuid: '772' }] }];
+  await postDispatchVoucher(db, 'paras', '772', { receivedPushRunId: 'approved' });
+  assert.equal(writes, 1);
+  assert.ok(db.state.dispatch_lines.every(row => row.reportOnly && row.syncMode === 'RECONCILIATION' && row.processingState === 'POSTED'));
+  assert.ok(verificationOptions.every(options => options.strictDocument === true));
+});
+
+test('a valid received-push authorization cannot bypass the server write switch', async () => {
+  const db = setup(); enabled = false;
+  db.state.dispatch_push_runs = [{ _id: 'received-push', runId: 'approved', status: 'BUSY', cursor: 0, queue: [{ companyKey: 'paras', voucherGuid: '772' }] }];
+  await assert.rejects(postDispatchVoucher(db, 'paras', '772', { receivedPushRunId: 'approved' }), /writes are disabled/i);
+  assert.equal(writes, 0);
 });
