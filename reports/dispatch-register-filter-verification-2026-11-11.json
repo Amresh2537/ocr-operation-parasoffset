@@ -1,25 +1,25 @@
 {
-  "checkedAt": "2026-11-11T11:26:33.271Z",
+  "checkedAt": "2026-11-11T14:31:54.002Z",
   "databaseMutations": 0,
-  "rowsChecked": 2252,
+  "rowsChecked": 2376,
   "checks": [
     {
       "name": "all",
       "passed": true,
-      "expectedRows": 2252,
-      "actualRows": 2252
+      "expectedRows": 2376,
+      "actualRows": 2376
     },
     {
       "name": "document-search:voucherNumber",
       "passed": true,
-      "expectedRows": 145,
-      "actualRows": 145
+      "expectedRows": 148,
+      "actualRows": 148
     },
     {
       "name": "document-search:itemName",
       "passed": true,
-      "expectedRows": 478,
-      "actualRows": 478
+      "expectedRows": 515,
+      "actualRows": 515
     },
     {
       "name": "document-search:challanNo",
@@ -36,14 +36,14 @@
     {
       "name": "document-search:jobReference",
       "passed": true,
-      "expectedRows": 2,
-      "actualRows": 2
+      "expectedRows": 5,
+      "actualRows": 5
     },
     {
       "name": "document-search:lotReference",
       "passed": true,
-      "expectedRows": 1417,
-      "actualRows": 1417
+      "expectedRows": 1452,
+      "actualRows": 1452
     },
     {
       "name": "document-search:poNumber",
@@ -78,20 +78,20 @@
     {
       "name": "status:ALL",
       "passed": true,
-      "expectedRows": 2252,
-      "actualRows": 2252
+      "expectedRows": 2376,
+      "actualRows": 2376
     },
     {
       "name": "status:PENDING",
       "passed": true,
-      "expectedRows": 1937,
-      "actualRows": 1937
+      "expectedRows": 2034,
+      "actualRows": 2034
     },
     {
       "name": "status:COMPLETED",
       "passed": true,
-      "expectedRows": 315,
-      "actualRows": 315
+      "expectedRows": 342,
+      "actualRows": 342
     },
     {
       "name": "status:NEEDS_VERIFICATION",
@@ -108,8 +108,8 @@
     {
       "name": "status:REVIEW_REQUIRED",
       "passed": true,
-      "expectedRows": 1878,
-      "actualRows": 1878
+      "expectedRows": 1975,
+      "actualRows": 1975
     },
     {
       "name": "status:ERROR",
@@ -138,8 +138,8 @@
     {
       "name": "status:ALREADY_RECORDED",
       "passed": true,
-      "expectedRows": 315,
-      "actualRows": 315
+      "expectedRows": 342,
+      "actualRows": 342
     },
     {
       "name": "status:REJECTED",
@@ -186,8 +186,8 @@
     {
       "name": "entries:pre-April-cutoff",
       "passed": true,
-      "expectedRows": 2252,
-      "actualRows": 2252
+      "expectedRows": 2376,
+      "actualRows": 2376
     },
     {
       "name": "review:single-document-date",
@@ -198,18 +198,18 @@
     {
       "name": "review:pre-April-cutoff",
       "passed": true,
-      "expectedRows": 1937,
-      "actualRows": 1937
+      "expectedRows": 2034,
+      "actualRows": 2034
     },
     {
       "name": "date-sort-and-all-pages:asc",
       "passed": true,
-      "rows": 2252
+      "rows": 2376
     },
     {
       "name": "date-sort-and-all-pages:desc",
       "passed": true,
-      "rows": 2252
+      "rows": 2376
     }
   ]
 }

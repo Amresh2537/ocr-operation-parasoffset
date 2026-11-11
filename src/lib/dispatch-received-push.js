@@ -17,8 +17,8 @@ const runCollection = db => db.collection('dispatch_push_runs');
 export function receivedPushSnapshot(run) {
   if (!run) return null;
   const { runId, status, cursor, totals, startedAt, updatedAt, actor, lastResult } = run;
-  return { runId, status, processedVouchers: cursor, totalVouchers: run.queue.length, totals, startedAt, updatedAt,
-    startedBy: actor?.userId, nextType: run.queue[cursor]?.voucherTypeName || null, lastResult,
+  return { runId, status, processedVouchers: cursor, totalVouchers: run.queueLength ?? run.queue.length, totals, startedAt, updatedAt,
+    startedBy: actor?.userId, nextType: run.nextType ?? run.queue?.[cursor]?.voucherTypeName ?? null, lastResult,
     canEnd: status === 'RUNNING' || (status === 'BUSY' && Date.now() - new Date(updatedAt).getTime() > 10 * 60_000) };
 }
 
@@ -132,6 +132,19 @@ async function processVoucher(db, run, item) {
     const failed = results.find(result => result.status === 'rejected');
     if (failed) throw failed.reason;
     evaluated.push(...results.map(result => result.value));
+  }
+  // Concurrent evaluations can see a shared challan before its existing
+  // sibling's verified allocation is saved. Recheck only that dependency once
+  // after all independent line results have settled.
+  if (evaluated.some(row => row.processingState === 'ALREADY_RECORDED')) {
+    for (const [index, row] of evaluated.entries()) {
+      const blocks = (row.flags || []).filter(flag => ['block', 'technical'].includes(flag.severity));
+      if (row.processingState === 'REVIEW_REQUIRED' && blocks.length && blocks.every(flag => flag.code === 'multi_chalan_dedup_gap')) {
+        evaluated[index] = await evaluateDispatchLine(db, row._id, {
+          actor: { ...run.actor, type: 'received-push', runId: run.runId }, autoPost: false, strictDocument: true,
+        });
+      }
+    }
   }
   if (!delivery(item.voucherTypeName)) {
     const linked = evaluated.filter(row => !DONE.includes(row.processingState) && dispatchSourceReferences(row).linkedDnNos);

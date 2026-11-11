@@ -1,0 +1,21 @@
+{
+  "exportedLines": 2376,
+  "exportedCandidateLinks": 10680,
+  "summaryStates": {
+    "REVIEW_REQUIRED": 1972,
+    "SOURCE_CHANGED_AFTER_POST": 51,
+    "ERROR": 11,
+    "ALREADY_RECORDED": 342
+  },
+  "candidateDiagnostics": {
+    "noStoredCandidates": 522,
+    "allCandidatePendingZero": 462
+  },
+  "voucherCoverage": {
+    "headers": 1100,
+    "noLineDocuments": 30,
+    "cancelledNoLineDocuments": 30
+  },
+  "checkedAt": "2026-11-11T15:14:30.833Z",
+  "readyVouchers": 0
+}

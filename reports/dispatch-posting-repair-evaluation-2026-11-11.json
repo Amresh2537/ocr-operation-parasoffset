@@ -1,0 +1,141 @@
+{
+  "startedAt": "2026-11-11T16:39:31.722Z",
+  "mode": "evaluate-without-ERP-writes",
+  "evaluations": [
+    {
+      "id": "6aed7e969a8779359917589b",
+      "quantity": 7500,
+      "state": "ALREADY_RECORDED",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11676",
+          "dispatchDate": "2026-05-29",
+          "dispatchQty": "7500",
+          "itemName": "MIKASA 1MM SHADE CARD",
+          "partyName": "INNOVATIVE PRE-PRESS & PRINT PVT. LTD.",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 112,
+          "jobCardId": 137,
+          "dispatchOrderId": 235,
+          "invoiceNo": "",
+          "dnNo": "POPL/353/26-27",
+          "linkedDnNos": "",
+          "poNo": "",
+          "itemCode": "",
+          "unit": "Nos",
+          "orderQty": "222500",
+          "rate": "7.00/Nos",
+          "remarks": "Tally Delivery Challan POPL/353/26-27; source line 2",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ],
+      "existingTransactionId": 1241
+    },
+    {
+      "id": "6aed7e949a8779359917589a",
+      "quantity": 6000,
+      "state": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11676",
+          "dispatchDate": "2026-05-29",
+          "dispatchQty": "6000",
+          "itemName": "GREEN LAM MINI SHADE CARD",
+          "partyName": "INNOVATIVE PRE-PRESS & PRINT PVT. LTD.",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1068,
+          "jobCardId": 1155,
+          "dispatchOrderId": 1666,
+          "invoiceNo": "",
+          "dnNo": "POPL/353/26-27",
+          "linkedDnNos": "",
+          "poNo": "",
+          "itemCode": "",
+          "unit": "Nos",
+          "orderQty": "42500",
+          "rate": "6.00/Nos",
+          "remarks": "Tally Delivery Challan POPL/353/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "_id": "6aed7e969a8779359917589b",
+      "description": "MIKASA SHADE CARD\n4+0 (CTP OLD)\n3 FRAME X 7500",
+      "itemName": "PRINTED SHEETS",
+      "processingState": "ALREADY_RECORDED",
+      "quantity": 7500,
+      "voucherNumber": "POPL/353/26-27",
+      "flags": [],
+      "lastTechnicalError": "",
+      "proposedPayloads": [
+        {
+          "challanNo": "11676",
+          "dispatchDate": "2026-05-29",
+          "dispatchQty": "7500",
+          "itemName": "MIKASA 1MM SHADE CARD",
+          "partyName": "INNOVATIVE PRE-PRESS & PRINT PVT. LTD.",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 112,
+          "jobCardId": 137,
+          "dispatchOrderId": 235,
+          "invoiceNo": "",
+          "dnNo": "POPL/353/26-27",
+          "linkedDnNos": "",
+          "poNo": "",
+          "itemCode": "",
+          "unit": "Nos",
+          "orderQty": "222500",
+          "rate": "7.00/Nos",
+          "remarks": "Tally Delivery Challan POPL/353/26-27; source line 2",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ],
+      "erpTransactionId": 1241,
+      "verifiedAt": "2026-11-11T16:39:34.888Z"
+    },
+    {
+      "_id": "6aed7e949a8779359917589a",
+      "description": "GREEN LAM MINI SHADE CARD\n4+4 CTP NEW\n2 FRMAE X 3000",
+      "itemName": "PRINTED SHEETS",
+      "processingState": "READY_TO_POST",
+      "quantity": 6000,
+      "voucherNumber": "POPL/353/26-27",
+      "flags": [],
+      "lastTechnicalError": "",
+      "proposedPayloads": [
+        {
+          "challanNo": "11676",
+          "dispatchDate": "2026-05-29",
+          "dispatchQty": "6000",
+          "itemName": "GREEN LAM MINI SHADE CARD",
+          "partyName": "INNOVATIVE PRE-PRESS & PRINT PVT. LTD.",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1068,
+          "jobCardId": 1155,
+          "dispatchOrderId": 1666,
+          "invoiceNo": "",
+          "dnNo": "POPL/353/26-27",
+          "linkedDnNos": "",
+          "poNo": "",
+          "itemCode": "",
+          "unit": "Nos",
+          "orderQty": "42500",
+          "rate": "6.00/Nos",
+          "remarks": "Tally Delivery Challan POPL/353/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    }
+  ],
+  "erpPosts": 0,
+  "completedAt": "2026-11-11T16:39:39.797Z"
+}

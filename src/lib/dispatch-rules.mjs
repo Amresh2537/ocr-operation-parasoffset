@@ -39,7 +39,11 @@ export function splitChallanNumbers(value) {
 }
 
 function tokens(value) {
-  return normalizeDispatchText(value).split(" ").filter((token) => token.length >= 2 && !STOP_WORDS.has(token));
+  // Tally's stock category PRINTED TAGS and ERP's product TAG <name> use
+  // the same unit noun. Keep the product words (and all identity/quantity
+  // checks) authoritative instead of losing a match on this plural alone.
+  return normalizeDispatchText(value).split(" ").map((token) => token === "tags" ? "tag" : token)
+    .filter((token) => token.length >= 2 && !STOP_WORDS.has(token));
 }
 
 function positiveNumber(value) {
@@ -59,8 +63,11 @@ function sameNumber(left, right) {
 }
 
 function clientMatches(left, right) {
-  const a = normalizeDispatchText(left);
-  const b = normalizeDispatchText(right);
+  // A singular/plural book noun is a spelling variation in publisher names;
+  // retain every brand/location word rather than doing fuzzy name matching.
+  const partyText = value => normalizeDispatchText(value).split(' ').map(word => word === 'books' ? 'book' : word).join(' ');
+  const a = partyText(left);
+  const b = partyText(right);
   if (!a || !b) return false;
   if (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)) return true;
   const aWords = a.split(" ");
@@ -68,6 +75,11 @@ function clientMatches(left, right) {
   const shorter = aWords.length <= bWords.length ? aWords : bWords;
   const longer = aWords.length <= bWords.length ? bWords : aWords;
   return shorter.every((word) => longer.includes(word));
+}
+
+function sourceTitleLines(source) {
+  return [source.itemName, ...String(source.description || '').split(/\r?\n/)]
+    .map(normalizeDispatchText).filter(Boolean);
 }
 
 function itemScore(source, order) {
@@ -85,6 +97,7 @@ function itemScore(source, order) {
 
 function reliableAutomaticOrder(source, orders) {
   const evidence = new Set(tokens([source.itemName, source.description, source.rawText].filter(Boolean).join(' ')));
+  const titles = sourceTitleLines(source);
   const matches = orders.filter(order => {
     if (!clientMatches(source.partyName, order.partyName)) return false;
     const pending = Number(String(order.pendingQty ?? '').replaceAll(',', ''));
@@ -92,7 +105,7 @@ function reliableAutomaticOrder(source, orders) {
       || !positiveNumber(order.jobCardNo) || order.id == null) return false;
     const product = tokens(order.itemName);
     const specificProduct = product.length >= 2 && product.every(word => evidence.has(word));
-    const exactTitle = specificProduct && [source.itemName, source.description].some(value => normalizeDispatchText(value) === normalizeDispatchText(order.itemName));
+    const exactTitle = specificProduct && titles.includes(normalizeDispatchText(order.itemName));
     const exactPo = specificProduct && source.poNumber && order.poNo && normalizeDispatchText(source.poNumber) === normalizeDispatchText(order.poNo);
     const code = normalizeDispatchText(order.itemCode);
     const exactCode = code && normalizeDispatchText([source.itemName, source.description, source.rawText].filter(Boolean).join(' ')).split(' ').includes(code);
@@ -180,6 +193,51 @@ export function recordedDispatchForSource(source, transactions, { recoverMissing
   return matches.length === 1 ? matches[0] : null;
 }
 
+const GENERIC_DELIVERY_WORDS = new Set(['book', 'books', 'box', 'boxes', 'sheet', 'sheets', 'card', 'cards',
+  'shade', 'printed', 'material', 'tag', 'tags', 'label', 'labels', 'ctp', 'old', 'new']);
+
+function deliveryProductMatches(source, transaction) {
+  // Use the printed title only; packing quantities cannot supply a missing
+  // grade/edition number. Preserve single-digit numbers in both titles.
+  const words = value => normalizeDispatchText(value).split(' ').filter(word => word && !STOP_WORDS.has(word));
+  const product = words(transaction.itemName);
+  const titles = [source.itemName, String(source.description || '').split(/\r?\n/)[0]];
+  return product.length >= 2 && titles.some(title => {
+    const printed = words(title);
+    const branded = printed.some(word => /\p{L}/u.test(word) && !GENERIC_DELIVERY_WORDS.has(word));
+    const extraDimensions = product.filter(word => !printed.includes(word));
+    return branded && printed.every(word => product.includes(word)) && (product.every(word => printed.includes(word))
+      || (printed.length >= 3 && printed.every(word => product.includes(word))
+        && extraDimensions.length > 0 && extraDimensions.every(word => /^\d+(?:mm|cm|gsm|micron)$/.test(word))));
+  });
+}
+
+function deliveryTransactionMatchesSource(source, transaction) {
+  if (determineDispatchType(source) !== 'Delivery Note' || transaction.id == null) return false;
+  if (!normalizeDispatchText(source.voucherNumber) || !normalizeDispatchText(source.challanNo)
+    || !source.voucherDate || !source.partyName) return false;
+  if (normalizeDispatchText(transaction.dnNo) !== normalizeDispatchText(source.voucherNumber)
+    || normalizeDispatchText(transaction.challanNo) !== normalizeDispatchText(source.challanNo)
+    || String(transaction.dispatchDate || '').slice(0, 10) !== String(source.voucherDate).slice(0, 10)
+    || !sameNumber(transaction.dispatchQty, source.quantity)
+    || !clientMatches(source.partyName, transaction.partyName)) return false;
+  const job = integerReference(source.jobCardNo || source.jobReference);
+  if (job && Number(transaction.jobCardNo) !== job) return false;
+  if (source.orderId && String(transaction.dispatchOrderId || '') !== String(source.orderId)) return false;
+  const serials = sourceSerials(source);
+  if (serials.length > 1 || (serials.length && String(transaction.serialNumber || transaction.serialReference || '') !== String(serials[0]))) return false;
+  return deliveryProductMatches(source, transaction);
+}
+
+export function recordedDeliveryForSource(source, transactions, siblingSources) {
+  // A source/ERP allocation must be unique in both directions. Requiring the
+  // caller's sibling context prevents one ERP row satisfying two source lines.
+  if (!Array.isArray(siblingSources)) return null;
+  const matches = transactions.filter(transaction => deliveryTransactionMatchesSource(source, transaction));
+  if (matches.length !== 1 || siblingSources.some(other => deliveryTransactionMatchesSource(other, matches[0]))) return null;
+  return matches[0];
+}
+
 export function dispatchMatchSuggestion(source, matchedOrders, jobEntries = []) {
   if (matchedOrders.length !== 1 || (source.jobReference && source.serialReference)) return null;
   const order = matchedOrders[0];
@@ -218,16 +276,19 @@ function buildPayload(source, order, quantity) {
   };
 }
 
-export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review", linkedDnQuantityVerified = false, strictDocument = false }) {
+export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review", linkedDnQuantityVerified = false, strictDocument = false, siblingSources = null }) {
   const effective = { ...source, ...(overrides.values || {}) };
-  const recorded = overrides.quantitySplits?.length ? null : recordedDispatchForSource(effective, transactions, { recoverMissingChallan: true });
+  const recorded = overrides.quantitySplits?.length ? null : recordedDispatchForSource(effective, transactions, { recoverMissingChallan: true })
+    || recordedDeliveryForSource(effective, transactions, siblingSources);
   if (recorded) {
     const partyMismatch = recorded.partyName && effective.partyName && !clientMatches(recorded.partyName, effective.partyName);
     const dateMismatch = recorded.dispatchDate && String(recorded.dispatchDate).slice(0, 10) !== String(effective.voucherDate).slice(0, 10);
-    return { outcome: 'ALREADY_RECORDED', ruleResult: 'existing_invoice_challan_quantity',
+    const delivery = determineDispatchType(effective) === 'Delivery Note';
+    return { outcome: 'ALREADY_RECORDED', ruleResult: delivery ? 'existing_delivery_challan_quantity' : 'existing_invoice_challan_quantity',
       flags: [...(dateMismatch ? [makeFlag('chalan_date_mismatch', 'visibility', 'Existing ERP dispatch has a different date; invoice, challan, item and quantity are already recorded.')] : []),
         ...(partyMismatch ? [makeFlag('party_name_mismatch', 'visibility', `Existing ERP party is ${recorded.partyName}; invoice party is ${effective.partyName}. The uniquely matched invoice/item/quantity is already recorded; no duplicate is needed.`)] : [])],
-      payloads: [], matchedOrders: [], duplicate: true, existingTransaction: recorded };
+      payloads: delivery ? [buildPayload(effective, { ...recorded, id: recorded.dispatchOrderId }, effective.quantity)] : [],
+      matchedOrders: [], duplicate: true, existingTransaction: recorded };
   }
   const candidates = uniqueOrders(orders);
   const flags = [];
@@ -293,7 +354,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
         // Product grades such as History 6 and History 7 have identical fuzzy
         // word tokens. An exact printed title line preserves the grade, size
         // and edition and can resolve one order within the explicit JOB only.
-        const titles = [effective.itemName, ...String(effective.description || '').split(/\r?\n/)].map(normalizeDispatchText).filter(Boolean);
+        const titles = sourceTitleLines(effective);
         const generic = new Set(['box', 'boxes', 'book', 'books', 'material', 'materials', 'job']);
         const exact = byJob.filter(order => titles.includes(normalizeDispatchText(order.itemName))
           && tokens(order.itemName).some(token => !generic.has(token) && /\p{L}/u.test(token)));
@@ -310,6 +371,17 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
       if (lotMatches.length === 1) {
         matchedOrders = [{ order: lotMatches[0], quantity: sourceQuantity }];
         ruleResult = "lot_number";
+      }
+    }
+    if (!matchedOrders.length && !anchoredConflict && !jobReference && !serials.length
+      && missingJobInvoiceMode === 'automatic') {
+      // Packing/ISBN text on later lines must not hide a complete printed
+      // product title. Exact title identity also preserves one-digit grades
+      // that the broad similarity score intentionally does not use.
+      const reliable = reliableAutomaticOrder(effective, candidates);
+      if (reliable) {
+        matchedOrders = [{ order: reliable, quantity: sourceQuantity }];
+        ruleResult = 'exact_product_client';
       }
     }
     if (!matchedOrders.length && !anchoredConflict && candidates.length) {

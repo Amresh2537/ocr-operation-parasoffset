@@ -1,0 +1,2661 @@
+{
+  "checkedAt": "2026-11-11T16:30:57.400Z",
+  "erpWrites": 0,
+  "databaseMutations": 0,
+  "rows": 1981,
+  "freshOrderCount": 1880,
+  "classifications": {
+    "REVIEW_REQUIRED": 1888,
+    "READY_TO_POST": 45
+  },
+  "ready": [
+    {
+      "id": "6aec26439a87793599173c31",
+      "voucher": "POPL/7/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a1a0",
+      "type": "Delivery Challan",
+      "party": "PINWHEEL PUBLICATIONS",
+      "item": "PRINTED BOOKS",
+      "description": "MINI KG COLOURING BOOK -4\n17 B  X 200 + 1 B 110",
+      "quantity": 3510,
+      "job": "",
+      "serial": "",
+      "challan": "10425, 10428",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10425, 10428",
+          "dispatchDate": "2026-04-02",
+          "dispatchQty": "3510",
+          "itemName": "MINI KG COLOURING BOOK (1-2-3-4)",
+          "partyName": "PINWHEEL PUBLICATIONS",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1386,
+          "dispatchOrderId": 14,
+          "invoiceNo": "",
+          "dnNo": "POPL/7/26-27",
+          "linkedDnNos": "",
+          "poNo": "03/12/2025",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "16000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/7/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec26449a87793599173c32",
+      "voucher": "POPL/7/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a1a0",
+      "type": "Delivery Challan",
+      "party": "PINWHEEL PUBLICATIONS",
+      "item": "PRINTED BOOKS",
+      "description": "MINI KG COLOURING BOOK -3\n17 B X 200 + 1 B X 110",
+      "quantity": 3510,
+      "job": "",
+      "serial": "",
+      "challan": "10425, 10428",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10425, 10428",
+          "dispatchDate": "2026-04-02",
+          "dispatchQty": "3510",
+          "itemName": "MINI KG COLOURING BOOK (1-2-3-4)",
+          "partyName": "PINWHEEL PUBLICATIONS",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1386,
+          "dispatchOrderId": 14,
+          "invoiceNo": "",
+          "dnNo": "POPL/7/26-27",
+          "linkedDnNos": "",
+          "poNo": "03/12/2025",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "16000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/7/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec264c9a87793599173c39",
+      "voucher": "POPL/7/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a1a0",
+      "type": "Delivery Challan",
+      "party": "PINWHEEL PUBLICATIONS",
+      "item": "PRINTED BOOKS",
+      "description": "MINI LEVEL COLOURING BOOK -4\n4 B X 200 + 1 B X 140",
+      "quantity": 940,
+      "job": "",
+      "serial": "",
+      "challan": "10425, 10428",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10425, 10428",
+          "dispatchDate": "2026-04-02",
+          "dispatchQty": "940",
+          "itemName": "MINI 0 LEVEL COLOURING BOOK (1-2-3-4)",
+          "partyName": "PINWHEEL PUBLICATIONS",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1386,
+          "dispatchOrderId": 18,
+          "invoiceNo": "",
+          "dnNo": "POPL/7/26-27",
+          "linkedDnNos": "",
+          "poNo": "03/12/2025",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "16000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/7/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec26779a87793599173c54",
+      "voucher": "POPL/11/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a1c4",
+      "type": "Delivery Challan",
+      "party": "Rachna Sagar (P) Ltd.",
+      "item": "PRINTED BOOKS",
+      "description": "PRI AMAZING COCO-03 SEM-2\nISBN :- 9789356186248\n47 B X 12",
+      "quantity": 564,
+      "job": "2048",
+      "serial": "",
+      "challan": "10959",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "10959",
+          "dispatchDate": "2026-04-03",
+          "dispatchQty": "564",
+          "itemName": "PRI AMAZING COCO-03 SEM-2 (RSBPF5078)",
+          "partyName": "Rachna Sagar (P) Ltd.",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2048,
+          "dispatchOrderId": 4,
+          "invoiceNo": "",
+          "dnNo": "POPL/11/26-27",
+          "linkedDnNos": "",
+          "poNo": "11/03/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3200",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/11/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27269a87793599173cab",
+      "voucher": "POPL/28/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a219",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "LIL LEGENDS LEVEL -0\nLINES AND PATTERNS TRACING BOOK\nISBN :- 9789357287012\n12 B X 60 + 1 B X 8",
+      "quantity": 728,
+      "job": "2005",
+      "serial": "",
+      "challan": "10978,10980",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "728",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27289a87793599173cac",
+      "voucher": "POPL/28/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a219",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "LIL LEGENDS MITALI BOOK HINDI-1\nISBN :- 9789373013862\n13 B X 40 + 1 B X 15",
+      "quantity": 535,
+      "job": "2005",
+      "serial": "",
+      "challan": "10978,10980",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "535",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27299a87793599173cad",
+      "voucher": "POPL/28/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a219",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "LIL LEGENDS MITALI BOOK HINDI-2\nISBN :- 9789373011028\n14 B X 40",
+      "quantity": 560,
+      "job": "2005",
+      "serial": "",
+      "challan": "10978,10980",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "560",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec272a9a87793599173cae",
+      "voucher": "POPL/28/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a219",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "LIL LEGENDS MITALI BOOK HINDI-3\nISBN :- 9789373012797\n13 B X 40 + 1 B X 15",
+      "quantity": 535,
+      "job": "2005",
+      "serial": "",
+      "challan": "10978,10980",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "535",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec272b9a87793599173caf",
+      "voucher": "POPL/28/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a219",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "LIL LEGENDS MITALI BOOK HINDI-4\nISBN :- 9789373015255\n13 B X 40 + 1 B X 15",
+      "quantity": 535,
+      "job": "2005",
+      "serial": "",
+      "challan": "10978,10980",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "535",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec272d9a87793599173cb0",
+      "voucher": "POPL/28/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a219",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "LIL LEGENDS MITALI BOOK HINDI-5\nISBN :- 9789373015002\n13 B X 40 + 1 B X 15",
+      "quantity": 535,
+      "job": "2005",
+      "serial": "",
+      "challan": "10978,10980",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "535",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27309a87793599173cb2",
+      "voucher": "POPL/29/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a21a",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "Printed Books-Set",
+      "description": "LIL LEGENDS\nMY FIRST MINI LIBRARY\nISBN :- 9789359586144\n127 B X 16",
+      "quantity": 2032,
+      "job": "1599",
+      "serial": "",
+      "challan": "10978",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "10978",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "2032",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/29/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/29/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27e09a87793599173d1d",
+      "voucher": "55/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a256",
+      "type": "GST SALE",
+      "party": "Rachna Sagar (P) Ltd.",
+      "item": "PRINTED BOX",
+      "description": "E FLY WITH JOY STUDENT KIT HINDI BOX C\nW/O\nLARGE BOX\nISBN :- 9789373046570\n8 B X 50",
+      "quantity": 400,
+      "job": "1872",
+      "serial": "",
+      "challan": "11006",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11006",
+          "dispatchDate": "2026-04-07",
+          "dispatchQty": "400",
+          "itemName": "E FLY WITH JOY STUDENT KIT W/O HINDI BOX C (LARGE BOX)",
+          "partyName": "Rachna Sagar (P) Ltd.",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1872,
+          "dispatchOrderId": 6,
+          "invoiceNo": "55/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "14/02/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "17500",
+          "rate": "",
+          "remarks": "Tally GST SALE 55/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec29239a87793599173dce",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "Printed Books-Set",
+      "description": "LIL LEGENDS\nMY FIRST MINI LIBRARY\nISBN :- 9789359586144\n100 CRTN X 16",
+      "quantity": 1600,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "1600",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29249a87793599173dcf",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "THE ABACUS CLASS POWER OF DEEO\n1 CRTN X 300 + 1 CRTN X 288",
+      "quantity": 588,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "588",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29269a87793599173dd0",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "PEPPER'S FIRST PECK TRYING NEW THINGS\n1 CRTN X 300 + 1 CRTN X 296",
+      "quantity": 596,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "596",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29279a87793599173dd1",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "TROUBLE MILLY SEARCHING FOR CLAM\n1 CRTN X 300 + 1 CRTN X 284",
+      "quantity": 584,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "584",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29289a87793599173dd2",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "THE SKILFUL CLIMBER LEARNING TO PLAY\n1 CRTN X 300 + 1 CRTN X 294",
+      "quantity": 594,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "594",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29299a87793599173dd3",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "HUNGER PANGS EATING MINDFULLY\n1 CRTN X 300 + 1 CRTN X 289",
+      "quantity": 589,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "589",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec292b9a87793599173dd4",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "THE YELLOW PATCH LETTING GO OF TROBLES\n1 CRTN X 300 + 1 CRTN X 297",
+      "quantity": 597,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "597",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec292c9a87793599173dd5",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "FINAL GOODBYE HEALING FROM LOSS\n1 CRTN X 300 + 1 CRTN X 275",
+      "quantity": 575,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "575",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec292d9a87793599173dd6",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "WAKE UP BILLY STAYING ACTIVE AND READY\n1 CRTN X 300 + 1 CRTN X 259",
+      "quantity": 559,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "559",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec292e9a87793599173dd7",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "SLOW DOWN LEO STAYING CLAM AND FOCUSED\n1 CRTN X 300 + 1 CRTN X 323",
+      "quantity": 623,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "623",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29309a87793599173dd8",
+      "voucher": "POPL/72/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36f",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "THE LOST WALLET BEING CAREFUL\n1 CRTN X 300 + 1 CRTN X 289",
+      "quantity": 589,
+      "job": "1599",
+      "serial": "",
+      "challan": "11167, 11168, 11169",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "589",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec2d1b9a87793599173fe6",
+      "voucher": "POPL/138/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a691",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "Printed Books-Set",
+      "description": "LIL LEGENDS\nMY FIRST MINI LIBRARY\nISBN :- 9789359586144\n178 CRTN X 16 + 1 CRTN X 7",
+      "quantity": 2855,
+      "job": "1599",
+      "serial": "",
+      "challan": "11228",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11228",
+          "dispatchDate": "2026-04-20",
+          "dispatchQty": "2855",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/138/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/138/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec2e479a87793599174089",
+      "voucher": "225/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a6f4",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "SPYKAR UNDER JEANS\n5 CRTN X 5200",
+      "quantity": 26000,
+      "job": "1892",
+      "serial": "",
+      "challan": "11240",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11240",
+          "dispatchDate": "2026-04-22",
+          "dispatchQty": "26000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "225/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 225/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b329a877935991744a5",
+      "voucher": "248/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a72f",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "SPYKAR UNDER JEANS\n2 Crtn x 6000 + 1 Crtn x 3000",
+      "quantity": 15000,
+      "job": "1892",
+      "serial": "",
+      "challan": "11250",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "15000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b339a877935991744a6",
+      "voucher": "248/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a72f",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "Top Coper School\n3 Crtn x 4000 + 1 Crtn x 3200",
+      "quantity": 15200,
+      "job": "1892",
+      "serial": "",
+      "challan": "11250",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "15200",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b349a877935991744a7",
+      "voucher": "248/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a72f",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "Kootons\n1 Crtn x 7700",
+      "quantity": 7700,
+      "job": "1892",
+      "serial": "",
+      "challan": "11250",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "7700",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b369a877935991744a8",
+      "voucher": "248/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a72f",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "Wild Musk Yellow\n1 Crtn x 3200",
+      "quantity": 3200,
+      "job": "1892",
+      "serial": "",
+      "challan": "11250",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "3200",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b379a877935991744a9",
+      "voucher": "248/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a72f",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "Wild Musk Blue\n1 Crtn x 7900",
+      "quantity": 7900,
+      "job": "1892",
+      "serial": "",
+      "challan": "11250",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "7900",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6bca9a87793599174500",
+      "voucher": "266/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a78b",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "Tommy Hilfiger Tag\nWhite\n1 Crtn x 2280",
+      "quantity": 2280,
+      "job": "90",
+      "serial": "",
+      "challan": "11243",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11243",
+          "dispatchDate": "2026-04-27",
+          "dispatchQty": "2280",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "266/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 , 83",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 266/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6bcb9a87793599174501",
+      "voucher": "266/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a78b",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "Tommy Hilfiger Tag\nBlue\n1 Crtn x 4500",
+      "quantity": 4500,
+      "job": "90",
+      "serial": "",
+      "challan": "11243",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11243",
+          "dispatchDate": "2026-04-27",
+          "dispatchQty": "4500",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "266/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 , 83",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 266/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed73229a87793599175265",
+      "voucher": "282/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a8ad",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "SPYKAR UNDER JEANS\n5 Crtn x 6000",
+      "quantity": 30000,
+      "job": "90",
+      "serial": "",
+      "challan": "11327",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11327",
+          "dispatchDate": "2026-04-29",
+          "dispatchQty": "30000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "282/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 , 83",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 282/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed73239a87793599175266",
+      "voucher": "282/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a8ad",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "Blue\n1 Crtn x 5780",
+      "quantity": 5780,
+      "job": "90",
+      "serial": "",
+      "challan": "11327",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11327",
+          "dispatchDate": "2026-04-29",
+          "dispatchQty": "5780",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "282/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 , 83",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 282/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed77159a87793599175488",
+      "voucher": "385/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002aaf9",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "SPYKER TAG\n8 B X 6000",
+      "quantity": 48000,
+      "job": "1892",
+      "serial": "",
+      "challan": "11341",
+      "linkedDnNos": "POPL/191/26-27",
+      "storedFlags": [
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11341",
+          "dispatchDate": "2026-05-09",
+          "dispatchQty": "48000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Only for Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "385/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "POPL/191/26-27",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 385/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed77169a87793599175489",
+      "voucher": "385/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002aaf9",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "DISEL\n1 B X 2350",
+      "quantity": 2350,
+      "job": "1892",
+      "serial": "",
+      "challan": "11341",
+      "linkedDnNos": "POPL/191/26-27",
+      "storedFlags": [
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11341",
+          "dispatchDate": "2026-05-09",
+          "dispatchQty": "2350",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Only for Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "385/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "POPL/191/26-27",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 385/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed78839a8779359917554a",
+      "voucher": "421/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002ac7f",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "description": "How Things Work\nISBN : 9789363953994\n1 CRTN X 21",
+      "quantity": 21,
+      "job": "1066",
+      "serial": "",
+      "challan": "11123 , 11124 , 11125",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11123 , 11124 , 11125",
+          "dispatchDate": "2026-05-15",
+          "dispatchQty": "21",
+          "itemName": "HOW THINGS WORK (OM-25-POR-2313)",
+          "partyName": "OM BOOKS INTERNATIONAL",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1066,
+          "dispatchOrderId": 317,
+          "invoiceNo": "421/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "OM-25-POR-2311, OM-25-POR-2312, OM-25-POR-2313 & OM-25-POR-2314",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally GST SALE 421/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed78a99a87793599175563",
+      "voucher": "426/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002ac87",
+      "type": "GST SALE",
+      "party": "Rachna Sagar (P) Ltd.",
+      "item": "PRINTED BOOKS",
+      "description": "Pri e Divyam Sanskrit TB-06\nISBN :- 9789358445800\n14 B X 20",
+      "quantity": 280,
+      "job": "1335",
+      "serial": "",
+      "challan": "11011",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11011",
+          "dispatchDate": "2026-05-15",
+          "dispatchQty": "280",
+          "itemName": "PRI E DIVYAM SANSKRIT TB-06 (PRICE:RS.469)",
+          "partyName": "Rachna Sagar (P) Ltd.",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1335,
+          "dispatchOrderId": 503,
+          "invoiceNo": "426/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "RSBP2527",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "40500",
+          "rate": "",
+          "remarks": "Tally GST SALE 426/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed78a29a8779359917555f",
+      "voucher": "POPL/274/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002ac84",
+      "type": "Delivery Challan",
+      "party": "Om Book International",
+      "item": "PRINTED BOOKS",
+      "description": "POPUP GANESHA\nISBN:-9789363958289\n1 CRTN X 16",
+      "quantity": 16,
+      "job": "",
+      "serial": "",
+      "challan": "11123 , 11124 , 11125",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11123 , 11124 , 11125",
+          "dispatchDate": "2026-05-15",
+          "dispatchQty": "16",
+          "itemName": "POPUP GANESHA",
+          "partyName": "OM BOOKS INTERNATIONAL",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 751,
+          "dispatchOrderId": 440,
+          "invoiceNo": "",
+          "dnNo": "POPL/274/26-27",
+          "linkedDnNos": "",
+          "poNo": "OM-25-POR-1491",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/274/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aed791b9a877935991755a3",
+      "voucher": "432/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002acb1",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "SPYKER TAG\n4 CRTN X 5000 + 1 CRTN X 600",
+      "quantity": 5600,
+      "job": "1892",
+      "serial": "",
+      "challan": "11496",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11496",
+          "dispatchDate": "2026-05-16",
+          "dispatchQty": "5600",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "432/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 432/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed79419a877935991755ad",
+      "voucher": "434/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002acb3",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "SPYKER TAG\n3 CRTN X 5000",
+      "quantity": 15000,
+      "job": "1892",
+      "serial": "",
+      "challan": "11496",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11496",
+          "dispatchDate": "2026-05-16",
+          "dispatchQty": "15000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "434/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 434/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed7a2c9a8779359917563a",
+      "voucher": "460/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002ad56",
+      "type": "GST SALE",
+      "party": "Knit India Apparel Pvt. LTD.",
+      "item": "PRINTED TAGS",
+      "description": "SPYKAR UNDER JEANS\n1 B X 1450",
+      "quantity": 1450,
+      "job": "90",
+      "serial": "",
+      "challan": "11563",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11563",
+          "dispatchDate": "2026-05-19",
+          "dispatchQty": "1450",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "460/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 ,",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 460/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed7bcd9a8779359917570e",
+      "voucher": "500/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002ae50",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "description": "ENCYCLOPEDIA HISTORY\nMID NINETEENTH AND TWENTIETH CENTURIES\nISBN:- 9789386316738\n10CRTN X 100",
+      "quantity": 1000,
+      "job": "1971",
+      "serial": "",
+      "challan": "11141, 11143",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11141, 11143",
+          "dispatchDate": "2026-05-23",
+          "dispatchQty": "1000",
+          "itemName": "ENCYCLOPEDIA HISTORY: ANCIENT HISTORY",
+          "partyName": "OM BOOKS INTERNATIONAL",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1971,
+          "dispatchOrderId": 591,
+          "invoiceNo": "500/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "OM-25-POR-4307",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally GST SALE 500/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed7dfa9a87793599175841",
+      "voucher": "POPL/345/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002af72",
+      "type": "Delivery Challan",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "PRINTED BOOKS",
+      "description": "MY FIRST BOOK OF FLAGS\nISBN :- 9789373015163\n1 PKT X 4\nSAMPLE",
+      "quantity": 4,
+      "job": "1766",
+      "serial": "",
+      "challan": "11667,11668",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "block"
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11667,11668",
+          "dispatchDate": "2026-05-27",
+          "dispatchQty": "4",
+          "itemName": "LIL LEGENDS, TICK TOCK TABLES",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1766,
+          "dispatchOrderId": 443,
+          "invoiceNo": "",
+          "dnNo": "POPL/345/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-1650",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/345/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aed7e079a87793599175849",
+      "voucher": "POPL/347/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002af79",
+      "type": "Delivery Challan",
+      "party": "ALL INDIA S S JAIN CONFERENCE",
+      "item": "PRINTED SHEETS",
+      "description": "JAIN PRAKASH WEKLY\nNEWS PAPER\nMAY 4TH ISSUE\n??? :- 12\n1 B X 30",
+      "quantity": 30,
+      "job": "214",
+      "serial": "",
+      "challan": "11671",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [],
+      "payloads": [
+        {
+          "challanNo": "11671",
+          "dispatchDate": "2026-05-27",
+          "dispatchQty": "30",
+          "itemName": "JAIN PRAKASH WEEKLY NEWS PAPER MAY 3RD ISSUE",
+          "partyName": "ALL INDIA S S JAIN CONFERENCE",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 214,
+          "jobCardId": 230,
+          "dispatchOrderId": 543,
+          "invoiceNo": "",
+          "dnNo": "POPL/347/26-27",
+          "linkedDnNos": "",
+          "poNo": "",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "26250",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/347/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    }
+  ],
+  "exactTitles": [
+    {
+      "id": "6aec290a9a87793599173dba",
+      "voucher": "POPL/69/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36a",
+      "type": "Delivery Challan",
+      "party": "FRIENDS PUBLICATIONS (INDIA)",
+      "item": "PRINTED BOOKS",
+      "description": "CYBER STEPS 2\n22 B X 60 + 1 B  X 24",
+      "quantity": 1377,
+      "job": "",
+      "serial": "",
+      "challan": "10573",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block"
+        },
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "block"
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "payloads": [],
+      "matches": [
+        {
+          "id": 118,
+          "job": 2101,
+          "item": "CYBER STEPS- 2",
+          "party": "FRIENDS PUBLICATIONS (INDIA)",
+          "pending": "1656"
+        }
+      ]
+    },
+    {
+      "id": "6aec290b9a87793599173dbb",
+      "voucher": "POPL/69/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a36a",
+      "type": "Delivery Challan",
+      "party": "FRIENDS PUBLICATIONS (INDIA)",
+      "item": "PRINTED BOOKS",
+      "description": "CYBER STEPS -4\n25 B X 40 + 1 B X 16",
+      "quantity": 1016,
+      "job": "",
+      "serial": "",
+      "challan": "10573",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block"
+        },
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "block"
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "payloads": [],
+      "matches": [
+        {
+          "id": 119,
+          "job": 2101,
+          "item": "CYBER STEPS- 4",
+          "party": "FRIENDS PUBLICATIONS (INDIA)",
+          "pending": "1984"
+        }
+      ]
+    },
+    {
+      "id": "6aed78a59a87793599175561",
+      "voucher": "425/2026-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002ac85",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "description": "POPUP GANESHA\nISBN : 9789363958289\n1 CRTN X 16",
+      "quantity": 16,
+      "job": "",
+      "serial": "",
+      "challan": "11123",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block"
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "missing_job_reference_on_invoice",
+          "severity": "block",
+          "reason": "The source line has no JOB reference and was matched through a fallback rule."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11123",
+          "dispatchDate": "2026-05-15",
+          "dispatchQty": "16",
+          "itemName": "POPUP GANESHA",
+          "partyName": "OM BOOKS INTERNATIONAL",
+          "dispatchType": "Invoice",
+          "jobCardNo": 751,
+          "dispatchOrderId": 440,
+          "invoiceNo": "425/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "OM-25-POR-1491",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally GST SALE 425/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ],
+      "matches": [
+        {
+          "id": 440,
+          "job": 751,
+          "item": "POPUP GANESHA",
+          "party": "OM BOOKS INTERNATIONAL",
+          "pending": "2984"
+        }
+      ]
+    },
+    {
+      "id": "6aed78a29a8779359917555f",
+      "voucher": "POPL/274/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002ac84",
+      "type": "Delivery Challan",
+      "party": "Om Book International",
+      "item": "PRINTED BOOKS",
+      "description": "POPUP GANESHA\nISBN:-9789363958289\n1 CRTN X 16",
+      "quantity": 16,
+      "job": "",
+      "serial": "",
+      "challan": "11123 , 11124 , 11125",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block"
+        }
+      ],
+      "outcome": "READY_TO_POST",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11123 , 11124 , 11125",
+          "dispatchDate": "2026-05-15",
+          "dispatchQty": "16",
+          "itemName": "POPUP GANESHA",
+          "partyName": "OM BOOKS INTERNATIONAL",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 751,
+          "dispatchOrderId": 440,
+          "invoiceNo": "",
+          "dnNo": "POPL/274/26-27",
+          "linkedDnNos": "",
+          "poNo": "OM-25-POR-1491",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/274/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ],
+      "matches": [
+        {
+          "id": 440,
+          "job": 751,
+          "item": "POPUP GANESHA",
+          "party": "OM BOOKS INTERNATIONAL",
+          "pending": "2984"
+        }
+      ]
+    },
+    {
+      "id": "6aed79599a877935991755bb",
+      "voucher": "POPL/290/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002acc0",
+      "type": "Delivery Challan",
+      "party": "PINWHEEL PUBLICATIONS",
+      "item": "PRINTED BOOKS",
+      "description": "151 BED TIME STORIES\n54 PKT X 10",
+      "quantity": 540,
+      "job": "",
+      "serial": "",
+      "challan": "11503",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block"
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "payloads": [],
+      "matches": [
+        {
+          "id": 709,
+          "job": 1278,
+          "item": "151 BED TIME STORIES",
+          "party": "PINWHEEL PUBLICATIONS",
+          "pending": "1803"
+        }
+      ]
+    },
+    {
+      "id": "6aed7c819a8779359917577a",
+      "voucher": "POPL/330/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002ae91",
+      "type": "Delivery Challan",
+      "party": "PINWHEEL PUBLICATIONS",
+      "item": "PRINTED BOOKS",
+      "description": "KAWAI COLOURING ANIMALS\n3 B X 50 + 1 B X 26",
+      "quantity": 176,
+      "job": "",
+      "serial": "",
+      "challan": "11508,11509",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility"
+        },
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block"
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "payloads": [],
+      "matches": [
+        {
+          "id": 338,
+          "job": 1933,
+          "item": "KAWAI COLOURING ANIMALS",
+          "party": "PINWHEEL PUBLICATIONS",
+          "pending": "1950"
+        }
+      ]
+    },
+    {
+      "id": "6aed7e949a8779359917589a",
+      "voucher": "POPL/353/26-27",
+      "guid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002afc4",
+      "type": "Delivery Challan",
+      "party": "INNOVATIVE PRE-PRESS & PRINT PVT. LTD., DELHI",
+      "item": "PRINTED SHEETS",
+      "description": "GREEN LAM MINI SHADE CARD\n4+4 CTP NEW\n2 FRMAE X 3000",
+      "quantity": 6000,
+      "job": "",
+      "serial": "",
+      "challan": "11676",
+      "linkedDnNos": "",
+      "storedFlags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block"
+        }
+      ],
+      "outcome": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "payloads": [],
+      "matches": [
+        {
+          "id": 1666,
+          "job": 1068,
+          "item": "GREEN LAM MINI SHADE CARD",
+          "party": "INNOVATIVE PRE-PRESS & PRINT PVT. LTD.",
+          "pending": "6600"
+        }
+      ]
+    }
+  ]
+}

@@ -80,6 +80,28 @@ test('post-response worker catches failures without changing an acknowledged sou
   } finally { console.error = original; }
 });
 
+test('status polling requests queue summaries rather than all source fingerprints', async t => {
+  setup(t);
+  const base = db;
+  const reads = [];
+  db = { collection(name) {
+    if (name !== 'dispatch_push_runs') return base.collection(name);
+    return { async findOne(query, options) {
+      reads.push({ query, options });
+      assert.equal(options.projection.queue, undefined);
+      assert.deepEqual(options.projection.queueLength, { $size: { $ifNull: ['$queue', []] } });
+      assert.deepEqual(options.projection.nextType, { $arrayElemAt: ['$queue.voucherTypeName', '$cursor'] });
+      return query._id.endsWith(':HISTORY') ? { cursor: 276, queueLength: 863, nextType: 'Delivery Challan' } : null;
+    } };
+  } };
+  const response = await GET();
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.runs.HISTORY.queueLength, 863);
+  assert.equal(result.runs.CURRENT, null);
+  assert.equal(reads.length, 2);
+});
+
 test('scheduled dispatch processing requires the cron credential and cannot accept a caller-selected company', async t => {
   setup(t);
   let calls = 0;

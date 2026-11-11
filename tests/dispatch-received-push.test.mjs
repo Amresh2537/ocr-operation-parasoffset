@@ -29,7 +29,7 @@ const services = {
   },
   listDispatchTransactions: async () => [{ ...dnPayload(), id: 101, ...(wrongDn ? { dnNo: 'OTHER-DN' } : {}) }],
 };
-const { receivedPushPreview, startReceivedPush, stepReceivedPush, endReceivedPush, runAutomaticReceivedPush, runHostedReceivedPush } = await applicationModule('src/lib/dispatch-received-push.js', services,
+const { receivedPushSnapshot, receivedPushPreview, startReceivedPush, stepReceivedPush, endReceivedPush, runAutomaticReceivedPush, runHostedReceivedPush } = await applicationModule('src/lib/dispatch-received-push.js', services,
   new Set(['src/lib/dispatch-processing.js', 'src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
 
 const dnPayload = () => ({ dnNo: 'POPL/2/26-27', invoiceNo: '', dispatchType: 'Delivery Note', challanNo: '200', itemName: 'Science 8', jobCardNo: 100, dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'School' });
@@ -50,6 +50,17 @@ function authorizeHosted(t, db) {
   t.after(() => { if (previous === undefined) delete process.env.TALLY_COMPANY_NAME; else process.env.TALLY_COMPANY_NAME = previous; });
   db.state.dispatch_settings = [{ _id: 'received-automation', enabled: true, companyKey: 'paras', generation: 'g1', enabledBy: 'admin' }];
 }
+
+test('compact polling status preserves progress and next type without transferring the queue', () => {
+  const run = { runId: 'r1', status: 'RUNNING', cursor: 1, totals: { posted: 1 },
+    updatedAt: new Date(), actor: { userId: 'admin' },
+    queue: [{ voucherTypeName: 'Delivery Challan' }, { voucherTypeName: 'GST SALE' }] };
+  const compact = { ...run, queue: undefined, queueLength: 2, nextType: 'GST SALE' };
+  assert.deepEqual(receivedPushSnapshot(compact), receivedPushSnapshot(run));
+  assert.equal(receivedPushSnapshot({ ...compact, cursor: 2, status: 'COMPLETED', nextType: undefined }).nextType, null);
+  assert.equal(receivedPushSnapshot({ ...compact, queueLength: 0, cursor: 0, nextType: undefined }).totalVouchers, 0);
+  assert.equal(receivedPushSnapshot(null), null);
+});
 
 test('hosted automation requires separate administrator authorization and the server write switch', async t => {
   const db = setup([line('DN/2')]);

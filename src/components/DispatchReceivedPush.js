@@ -111,7 +111,7 @@ export default function DispatchReceivedPush({ onProgress }) {
       {!automation.writesEnabled && <p>Set DISPATCH_WRITE_ENABLED=true on the server to enable posting.</p>}
       {!automation.companyConfigured && <p>Configure the Tally company on the server before enabling automatic processing.</p>}
       <div className="dispatch-actions"><button type="button" onClick={toggleAutomation} disabled={Boolean(automationError) || automationBusy || (!automation.enabled && (!automation.writesEnabled || !automation.companyConfigured))}>{automationBusy ? 'Saving…' : automation.enabled ? 'Stop automatic clean writes' : 'Enable automatic clean writes'}</button></div>
-      {Object.entries(automation.runs || {}).map(([lane, state]) => state && <p key={lane}>{lane === 'CURRENT' ? 'Current-day records' : 'Historical records'}: {state.status} · {state.processedVouchers} / {state.totalVouchers} vouchers · {state.totals.posted} written · {state.totals.held} held</p>)}
+      {Object.entries(automation.runs || {}).map(([lane, state]) => state && <p key={lane}>{lane === 'CURRENT' ? 'Current-day records' : 'Historical records'}: {state.status} · {state.processedVouchers} / {state.totalVouchers} vouchers checked · {state.totals.posted} item lines written · {state.totals.held} item lines held · {state.totals.errors} processing / verification errors</p>)}
       </>}
     </div>
     {error && <p role="alert" className="dispatch-error">{error}</p>}
@@ -130,6 +130,6 @@ export default function DispatchReceivedPush({ onProgress }) {
       <p>{run.totals.posted} newly written · {run.totals.alreadyRecorded} already recorded · {run.totals.held} held item lines · {run.totals.errors} processing / verification errors</p>
       {run.lastResult && <p>{run.lastResult.voucherTypeName} {run.lastResult.voucherNumber}: {run.lastResult.message}</p>}
     </div>}
-    <p className="dispatch-progress-coverage">Keep this page open while the run proceeds. Pausing or leaving stops new vouchers after the current request; completed results are saved. Import report-only settings remain unchanged.</p>
+    <p className="dispatch-progress-coverage">For a manual push, keep this page open; leaving stops new vouchers after the current request. Enabled automatic clean writes runs on the server independently of this page. Completed results are saved.</p>
   </section>;
 }

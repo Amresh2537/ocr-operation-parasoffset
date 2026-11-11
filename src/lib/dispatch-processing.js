@@ -138,7 +138,15 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       const single = await getDispatchTransaction(source.challanNo);
       if (single) transactions = [single];
     }
-    let evaluation = evaluateDispatchRules({ source, transactions, overrides: line.overrides || {}, strictDocument });
+    let siblingSources = null;
+    if (/delivery|^dn$/i.test(source.voucherTypeName || '') && transactions.length) {
+      const siblings = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
+        sourcePresent: true, _id: { $ne: line._id }, quantity: source.quantity,
+        processingState: { $nin: ['SOURCE_REMOVED', 'SOURCE_CANCELLED', 'SOURCE_OPTIONAL', 'REJECTED'] },
+      }).toArray();
+      siblingSources = siblings.map(effectiveSource);
+    }
+    let evaluation = evaluateDispatchRules({ source, transactions, overrides: line.overrides || {}, strictDocument, siblingSources });
     let orders = [], jobCards = [], jobEntries = [];
     if (!evaluation.duplicate) {
       const [lookup, localConflicts, dnResult] = await Promise.all([
@@ -161,7 +169,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
     }
     const suggestedMatch = dispatchMatchSuggestion(source, evaluation.matchedOrders, jobEntries);
     let duplicateCheck = null;
-    if (evaluation.payloads.length) {
+    if (evaluation.payloads.length && evaluation.outcome !== 'ALREADY_RECORDED') {
       const first = evaluation.payloads[0];
       duplicateCheck = await checkDispatchDuplicate({
         challanNo: first.challanNo,

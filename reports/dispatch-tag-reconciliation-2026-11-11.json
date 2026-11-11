@@ -1,0 +1,36 @@
+{
+  "checkedAt": "2026-11-11T15:55:28.913Z",
+  "erpWrites": 0,
+  "applied": true,
+  "checkedOpenRows": 1,
+  "potentialNewMatchesFromStoredOrders": [
+    {
+      "id": "6aec26bc9a87793599173c74",
+      "voucher": "29/2026-27",
+      "item": "PRINTED TAGS",
+      "description": "MAN TOP KOOTONS\n1 B X 2500",
+      "challan": "10965",
+      "job": "2185",
+      "quantity": 2500,
+      "oldBlocking": [
+        "missing_dispatch_order"
+      ],
+      "orderId": 54
+    }
+  ],
+  "reconciled": {
+    "id": "6aec26bc9a87793599173c74",
+    "voucher": "29/2026-27",
+    "state": "ALREADY_RECORDED",
+    "erpTransactionId": 59,
+    "flags": [
+      {
+        "code": "party_name_mismatch",
+        "severity": "visibility",
+        "reason": "Existing ERP party is KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS); invoice party is Knit India Apparel Pvt. LTD.. The uniquely matched invoice/item/quantity is already recorded; no duplicate is needed."
+      }
+    ],
+    "verifiedAt": "2026-11-11T15:55:31.145Z"
+  },
+  "erpReads": 1
+}

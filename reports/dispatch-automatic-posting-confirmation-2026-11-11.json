@@ -1,0 +1,109 @@
+{
+  "checkedAt": "2026-11-11T16:48:12.671Z",
+  "workerResult": {},
+  "freshVerification": [
+    {
+      "voucherNumber": "POPL/353/26-27",
+      "erpTransactionId": 3316,
+      "checks": [
+        {
+          "challanNo": "11676",
+          "verified": true,
+          "ids": [
+            3316
+          ]
+        }
+      ]
+    }
+  ],
+  "writesEnabled": true,
+  "policy": {
+    "_id": "received-automation",
+    "enabled": true,
+    "updatedAt": "2026-11-11T14:03:30.617Z"
+  },
+  "states": [
+    {
+      "_id": "POSTED",
+      "count": 1
+    },
+    {
+      "_id": "ERROR",
+      "count": 3
+    },
+    {
+      "_id": "SOURCE_CHANGED_AFTER_POST",
+      "count": 51
+    },
+    {
+      "_id": "ALREADY_RECORDED",
+      "count": 346
+    },
+    {
+      "_id": "REVIEW_REQUIRED",
+      "count": 1975
+    }
+  ],
+  "runs": [
+    {
+      "_id": "automatic-received:paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22):HISTORY",
+      "status": "RUNNING",
+      "cursor": 405,
+      "updatedAt": "2026-11-11T16:48:12.883Z",
+      "totals": {
+        "posted": 0,
+        "alreadyRecorded": 3,
+        "held": 848,
+        "errors": 16
+      },
+      "lastResult": {
+        "voucherNumber": "85/2026-27",
+        "voucherTypeName": "GST SALE",
+        "posted": 0,
+        "alreadyRecorded": 0,
+        "held": 8,
+        "errors": 0,
+        "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+      },
+      "nextVoucher": {
+        "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+        "voucherGuid": "c1a67d4d-6340-4a63-a752-889fd4254599-0002a3b1",
+        "voucherTypeName": "GST SALE",
+        "voucherNumber": "86/2026-27",
+        "voucherDate": "2026-04-11",
+        "lines": [
+          {
+            "id": "6aec295b9a87793599173df6",
+            "sourceAlterId": 419225,
+            "sourceFingerprint": "946147cc7a843bb42434c46d78a94ef1483c7b8396766b5737e2f4440ae61f26"
+          }
+        ]
+      },
+      "queueLength": 863
+    },
+    {
+      "_id": "automatic-received:paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22):posting-repair",
+      "status": "COMPLETED",
+      "cursor": 1,
+      "updatedAt": "2026-11-11T16:40:50.846Z",
+      "totals": {
+        "posted": 1,
+        "alreadyRecorded": 0,
+        "held": 0,
+        "errors": 0
+      },
+      "lastResult": {
+        "voucherNumber": "POPL/353/26-27",
+        "voucherTypeName": "Delivery Challan",
+        "posted": 1,
+        "alreadyRecorded": 0,
+        "held": 0,
+        "errors": 0,
+        "message": "Voucher processed; only verified ERP results are counted as recorded."
+      },
+      "queueLength": 1
+    }
+  ],
+  "postedAuditCount": 1,
+  "confirmedNewAutomaticPosting": true
+}

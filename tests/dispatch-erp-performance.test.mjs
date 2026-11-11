@@ -65,9 +65,9 @@ test('independent ERP candidate reads start together rather than serially', asyn
     return Response.json(parsed.pathname.includes('job-cards') ? [{ jobCardNumber: 900, clientName: 'School' }]
       : parsed.pathname.includes('fms-service') ? [] : { data: [] });
   });
-  const lookup = lookupCandidatesForLine({ jobReference: '900', partyName: 'School', voucherDate: '2026-04-01' });
+  const lookup = lookupCandidatesForLine({ jobReference: '900', serialReference: '101', partyName: 'School', voucherDate: '2026-04-01' });
   try {
-    assert.equal(started.length, 3, 'FMS, job orders and job-card lookup start together; broad client lookup is a fallback');
+    assert.equal(started.length, 2, 'Required serial evidence and job orders start together; display metadata is deferred');
   } finally { release(); }
   assert.deepEqual((await lookup).orders, []);
 });
@@ -82,6 +82,19 @@ test('a targeted job match avoids downloading every order for the client', async
   });
   assert.equal((await lookupCandidatesForLine({ jobReference: '900', partyName: 'School' })).orders.length, 1);
   assert.equal(paths.some(path => path.includes('partyName=')), false);
+  assert.equal(paths.some(path => path.includes('fms-service') || path.includes('job-cards')), false);
+});
+
+test('dispatch JOB orders do not depend on an absent FMS record or job-card metadata', async t => {
+  credentials(t);
+  t.mock.method(globalThis, 'fetch', async url => {
+    const path = new URL(url).pathname;
+    if (path.includes('fms-service') || path.includes('job-cards')) return Response.json({ error: 'Job not found' }, { status: 404 });
+    return Response.json({ data: [{ id: 1, jobCardNo: 900, itemName: 'Science 8', pendingQty: '100' }] });
+  });
+  assert.equal((await lookupCandidatesForLine({ jobReference: '900', partyName: 'School' })).orders[0].id, 1);
+  await assert.rejects(lookupCandidatesForLine({ jobReference: '900', serialReference: '101', partyName: 'School' }), /Job not found/,
+    'A printed serial must still be checked against FMS');
 });
 
 test('an empty targeted job lookup still falls back to client orders', async t => {
@@ -92,6 +105,20 @@ test('an empty targeted job lookup still falls back to client orders', async t =
       : parsed.pathname.includes('fms-service') ? [] : { data: parsed.searchParams.has('partyName') ? [{ id: 1, jobCardNo: 900 }] : [] });
   });
   assert.equal((await lookupCandidatesForLine({ jobReference: '900', partyName: 'School' })).orders[0].id, 1);
+});
+
+test('client spelling/location alternatives are combined even if the full label returns older orders', async t => {
+  credentials(t);
+  const labels = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const party = new URL(url).searchParams.get('partyName'); labels.push(party);
+    return Response.json({ data: [{ id: party.includes(',') ? 1 : party.includes('Books') ? 3 : 2, jobCardNo: 900 }] });
+  });
+  const result = await lookupCandidatesForLine({ partyName: 'Om Book International, Delhi' });
+  assert.deepEqual(new Set(result.orders.map(order => order.id)), new Set([1, 2, 3]));
+  assert.ok(labels.includes('Om Book International'));
+  assert.ok(labels.includes('Om Books International'));
+  assert.ok(labels.includes('Om Book International, Delhi'));
 });
 
 test('malformed and incomplete paginated transaction responses fail closed instead of proving absence', async t => {

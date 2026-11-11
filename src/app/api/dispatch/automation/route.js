@@ -26,7 +26,14 @@ export async function GET() {
     const policy = await receivedAutomationPolicy(db);
     const company = companyKey(process.env.TALLY_COMPANY_NAME);
     const lanes = ['CURRENT', 'HISTORY'];
-    const runs = company ? await Promise.all(lanes.map(lane => db.collection('dispatch_push_runs').findOne({ _id: `automatic-received:${company}:${lane}` }))) : [];
+    // The dashboard polls this endpoint frequently. Compute the two queue
+    // summary fields in Mongo instead of transferring every source fingerprint.
+    const projection = { runId: 1, status: 1, cursor: 1, totals: 1, startedAt: 1, updatedAt: 1, lastResult: 1,
+      'actor.userId': 1, queueLength: { $size: { $ifNull: ['$queue', []] } },
+      nextType: { $arrayElemAt: ['$queue.voucherTypeName', '$cursor'] } };
+    const runs = company ? await Promise.all(lanes.map(lane => db.collection('dispatch_push_runs').findOne(
+      { _id: `automatic-received:${company}:${lane}` }, { projection, maxTimeMS: 8000 },
+    ))) : [];
     return Response.json({ enabled: Boolean(policy?.enabled && policy.companyKey === company),
       writesEnabled: dispatchWritesEnabled(), companyConfigured: Boolean(company),
       runs: Object.fromEntries(lanes.map((lane, index) => [lane, receivedPushSnapshot(runs[index])])) },

@@ -1,5 +1,29 @@
 # Dispatch register filter review
 
+## Latest recheck
+
+Re-ran all 35 read-only database checks against 2,376 dispatch lines and all 27
+filter/query/component tests. All passed. This recheck made no application code
+changes, database mutations or ERP calls.
+
+Verified invoice/item searches, client, job number (including labelled and
+zero-padded jobs), combined filters, inclusive date bounds, every status option,
+both date orders and every page in each order. Component tests also passed for
+voucher/job grouping, Clear filters, pagination reset and stale responses.
+
+Current database counts: 1,975 review required, 342 already recorded, 8 errors
+and 51 source changes. There are no POSTING or VERIFICATION_REQUIRED rows, so
+the screenshot's "ERP verification / in progress" filter correctly returns 0.
+This filter describes ERP write outcomes; background rule checks do not belong
+to those states. Date filters use voucher dates; available voucher dates shown
+in the live dashboard are 1 April through 13 June 2026.
+
+Live browser state was inspected, but the user navigated during interaction;
+the complete interactive browser filter sequence was not performed. Rendered
+component handlers and live database queries were verified separately.
+
+The sections below describe the earlier implementation review and its checks.
+
 Checked invoice/item search, client, job number, document-date bounds, both date
 orders, status, voucher/job grouping, Clear filters and pagination.
 
@@ -36,8 +60,9 @@ orders, status, voucher/job grouping, Clear filters and pagination.
 
 Job grouping intentionally applies to the current page, as stated in the UI.
 Date ranges and ordering use `voucherDate`, never the fetch timestamp. Review
-queue remains restricted to pending states even if a completed-state option is
-selected. States absent from live data are also covered with synthetic tests.
+queue defaults to pending states; an explicit completed-state option replaces
+that default and displays matching history. States absent from live data are
+also covered with synthetic tests.
 
 Live checks made zero database mutations and no bridge/ERP calls. No Tally
 receiving settings were changed. Changes are in the local project; the hosted

@@ -26,6 +26,26 @@ test('automatic resolution also supports exact PO/product evidence and whole ite
   assert.equal(evaluate({ description: 'VPKO 15912' }, [{ ...order, itemCode: '5912' }]).automaticMatch, null);
 });
 
+test('a complete title line survives packing text and preserves numeric grade identity without a printed JOB', () => {
+  const orders = [6, 7].map(grade => ({ ...order, id: grade, itemName: `AA Series History ${grade}` }));
+  const result = evaluate({ description: 'AA Series History 6\nISBN: 9789356186248\n10 CRTN X 10' }, orders);
+  assert.equal(result.outcome, 'READY_TO_POST');
+  assert.equal(result.payloads[0].dispatchOrderId, 6);
+  assert.equal(result.automaticMatch.orderId, 6);
+  assert.equal(evaluate({ description: 'AA Series History 6\n10 CRTN X 10' }, [orders[0], { ...orders[0], id: 99 }]).outcome, 'REVIEW_REQUIRED');
+  assert.equal(evaluate({ description: 'AA Series History\n10 CRTN X 10' }, orders).outcome, 'REVIEW_REQUIRED');
+  assert.equal(evaluate({ description: 'AA Series History 8\n10 CRTN X 10' }, orders).outcome, 'REVIEW_REQUIRED');
+});
+
+test('publisher book/books spelling supports an exact title but preserves brand and other holds', () => {
+  const popup = { ...order, itemName: 'POPUP GANESHA', partyName: 'OM BOOKS INTERNATIONAL' };
+  const changes = { partyName: 'Om Book International', description: 'POPUP GANESHA\nISBN: 9789363958289\n1 CRTN X 16', quantity: 16 };
+  assert.equal(evaluate(changes, [popup]).outcome, 'READY_TO_POST');
+  assert.equal(evaluate({ ...changes, partyName: 'Other Book International' }, [popup]).outcome, 'REVIEW_REQUIRED');
+  assert.equal(evaluate({ ...changes, challanNo: '' }, [popup]).outcome, 'REVIEW_REQUIRED');
+  assert.equal(evaluate(changes, [{ ...popup, pendingQty: '0' }]).outcome, 'REVIEW_REQUIRED');
+});
+
 test('generic, partial, conflicting-party and ambiguous matches still require review', () => {
   for (const [changes, orders] of [
     [{ description: '' }, [order]],

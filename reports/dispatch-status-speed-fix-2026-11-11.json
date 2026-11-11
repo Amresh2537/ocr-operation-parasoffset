@@ -1,0 +1,175 @@
+{
+  "checkedAt": "2026-11-11T16:25:29.438Z",
+  "readOnly": true,
+  "diagnosticAuthorization": true,
+  "samples": [
+    {
+      "status": 200,
+      "ms": 766,
+      "bytes": 659,
+      "queries": [
+        {
+          "collection": "dispatch_settings",
+          "ms": 121,
+          "bytes": 274
+        },
+        {
+          "collection": "dispatch_push_runs",
+          "ms": 92,
+          "bytes": 4
+        },
+        {
+          "collection": "dispatch_push_runs",
+          "ms": 611,
+          "bytes": 649
+        }
+      ],
+      "result": {
+        "enabled": true,
+        "writesEnabled": true,
+        "companyConfigured": true,
+        "runs": {
+          "CURRENT": null,
+          "HISTORY": {
+            "runId": "3c588fb4-8d6e-4499-adcb-52b8990f1b59",
+            "status": "BUSY",
+            "processedVouchers": 327,
+            "totalVouchers": 863,
+            "totals": {
+              "posted": 0,
+              "alreadyRecorded": 1,
+              "held": 705,
+              "errors": 13
+            },
+            "startedAt": "2026-11-11T14:03:39.844Z",
+            "updatedAt": "2026-11-11T16:25:26.505Z",
+            "startedBy": "7d041b8d-797a-4c09-af54-16bcba8eaf53",
+            "nextType": "Delivery Challan",
+            "lastResult": {
+              "voucherNumber": "POPL/380/26-27",
+              "voucherTypeName": "Delivery Challan",
+              "posted": 0,
+              "alreadyRecorded": 0,
+              "held": 2,
+              "errors": 0,
+              "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+            },
+            "canEnd": false
+          }
+        }
+      }
+    },
+    {
+      "status": 200,
+      "ms": 433,
+      "bytes": 659,
+      "queries": [
+        {
+          "collection": "dispatch_settings",
+          "ms": 217,
+          "bytes": 274
+        },
+        {
+          "collection": "dispatch_push_runs",
+          "ms": 215,
+          "bytes": 4
+        },
+        {
+          "collection": "dispatch_push_runs",
+          "ms": 215,
+          "bytes": 649
+        }
+      ],
+      "result": {
+        "enabled": true,
+        "writesEnabled": true,
+        "companyConfigured": true,
+        "runs": {
+          "CURRENT": null,
+          "HISTORY": {
+            "runId": "3c588fb4-8d6e-4499-adcb-52b8990f1b59",
+            "status": "BUSY",
+            "processedVouchers": 327,
+            "totalVouchers": 863,
+            "totals": {
+              "posted": 0,
+              "alreadyRecorded": 1,
+              "held": 705,
+              "errors": 13
+            },
+            "startedAt": "2026-11-11T14:03:39.844Z",
+            "updatedAt": "2026-11-11T16:25:26.505Z",
+            "startedBy": "7d041b8d-797a-4c09-af54-16bcba8eaf53",
+            "nextType": "Delivery Challan",
+            "lastResult": {
+              "voucherNumber": "POPL/380/26-27",
+              "voucherTypeName": "Delivery Challan",
+              "posted": 0,
+              "alreadyRecorded": 0,
+              "held": 2,
+              "errors": 0,
+              "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+            },
+            "canEnd": false
+          }
+        }
+      }
+    },
+    {
+      "status": 200,
+      "ms": 307,
+      "bytes": 659,
+      "queries": [
+        {
+          "collection": "dispatch_settings",
+          "ms": 95,
+          "bytes": 274
+        },
+        {
+          "collection": "dispatch_push_runs",
+          "ms": 207,
+          "bytes": 4
+        },
+        {
+          "collection": "dispatch_push_runs",
+          "ms": 208,
+          "bytes": 649
+        }
+      ],
+      "result": {
+        "enabled": true,
+        "writesEnabled": true,
+        "companyConfigured": true,
+        "runs": {
+          "CURRENT": null,
+          "HISTORY": {
+            "runId": "3c588fb4-8d6e-4499-adcb-52b8990f1b59",
+            "status": "BUSY",
+            "processedVouchers": 327,
+            "totalVouchers": 863,
+            "totals": {
+              "posted": 0,
+              "alreadyRecorded": 1,
+              "held": 705,
+              "errors": 13
+            },
+            "startedAt": "2026-11-11T14:03:39.844Z",
+            "updatedAt": "2026-11-11T16:25:26.505Z",
+            "startedBy": "7d041b8d-797a-4c09-af54-16bcba8eaf53",
+            "nextType": "Delivery Challan",
+            "lastResult": {
+              "voucherNumber": "POPL/380/26-27",
+              "voucherTypeName": "Delivery Challan",
+              "posted": 0,
+              "alreadyRecorded": 0,
+              "held": 2,
+              "errors": 0,
+              "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+            },
+            "canEnd": false
+          }
+        }
+      }
+    }
+  ]
+}

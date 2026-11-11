@@ -258,11 +258,13 @@ export async function lookupCandidatesForLine(line) {
   const overrideOrderId = line.overrides?.values?.orderId;
   const serial = String(line.overrides?.values?.serialReference || line.serialReference || "").match(/\d+/)?.[0];
   const job = String(line.overrides?.values?.jobCardNo || line.jobReference || "").match(/\d+/)?.[0];
-  const [overrideOrder, jobEntries, jobOrders, jobCards] = await Promise.all([
+  const [overrideOrder, jobEntries, jobOrders] = await Promise.all([
     overrideOrderId ? getDispatchOrder(overrideOrderId) : null,
-    findFmsEntries({ jobNo: job, serialNumber: serial, voucherDate: line.voucherDate }),
+    // FMS is evidence for a printed serial, not a prerequisite for matching
+    // an explicit JOB against its dispatch orders. Some valid dispatch JOBs
+    // have no FMS entry and that endpoint returns 404 for them.
+    serial ? findFmsEntries({ jobNo: job, serialNumber: serial, voucherDate: line.voucherDate }) : [],
     job ? listDispatchOrders({ jobCardNo: job }) : [],
-    job ? findErpJobCards(job) : [],
   ]);
   if (overrideOrder) add([overrideOrder]);
   add(jobOrders);
@@ -276,6 +278,25 @@ export async function lookupCandidatesForLine(line) {
   // An explicit JOB already limits the admissible order set. Downloading every
   // order for its client adds latency without resolving ambiguity within that
   // job. Keep the broader lookup as a fallback when the targeted read is empty.
-  if (!orders.length && line.partyName) add(await listDispatchOrders({ partyName: line.partyName }));
+  if (!orders.length && line.partyName) {
+    // Tally may append a comma/location or use Book where ERP uses Books.
+    // Read both complete labels so a nonempty result for an older label does
+    // not hide dispatch orders saved under the same client's shorter label.
+    const full = String(line.partyName).trim();
+    const core = full.split(',')[0].trim();
+    const labels = new Set([full, ...(core.length >= 4 ? [core] : [])]);
+    for (const label of [...labels]) {
+      if (/\bbooks?\b/i.test(label)) labels.add(label.replace(/\bbooks?\b/gi, word => word.toLowerCase() === 'book' ? 'Books' : 'Book'));
+    }
+    const groups = await Promise.all([...labels].map(partyName => listDispatchOrders({ partyName })));
+    groups.forEach(add);
+  }
+  let jobCards = [];
+  // Job-card metadata is displayed only when no dispatch orders were found.
+  // Do not download the job-card catalogue on the successful matching path.
+  if (!orders.length && job) {
+    try { jobCards = await findErpJobCards(job); }
+    catch (error) { if (error.status !== 404) throw error; }
+  }
   return { orders, jobCards, jobEntries };
 }
