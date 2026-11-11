@@ -1,0 +1,166 @@
+{
+  "checkedAt": "2026-11-11T14:05:02.182Z",
+  "databaseMutations": 0,
+  "erpWrites": 0,
+  "states": [
+    {
+      "_id": {
+        "state": "SOURCE_CHANGED_AFTER_POST",
+        "reportOnly": true,
+        "syncMode": "LIVE",
+        "present": true
+      },
+      "count": 51
+    },
+    {
+      "_id": {
+        "state": "REVIEW_REQUIRED",
+        "reportOnly": true,
+        "syncMode": "LIVE",
+        "present": true
+      },
+      "count": 1975
+    },
+    {
+      "_id": {
+        "state": "ERROR",
+        "reportOnly": true,
+        "syncMode": "LIVE",
+        "present": true
+      },
+      "count": 8
+    },
+    {
+      "_id": {
+        "state": "ALREADY_RECORDED",
+        "reportOnly": true,
+        "syncMode": "LIVE",
+        "present": true
+      },
+      "count": 342
+    }
+  ],
+  "documents": [
+    {
+      "_id": "GST SALE",
+      "count": 695,
+      "firstDate": "2026-04-01",
+      "lastDate": "2026-06-13",
+      "latestReceive": "2026-11-11T11:34:43.205Z"
+    },
+    {
+      "_id": "Delivery Challan",
+      "count": 405,
+      "firstDate": "2026-04-01",
+      "lastDate": "2026-06-13",
+      "latestReceive": "2026-11-11T11:34:43.205Z"
+    }
+  ],
+  "preApril": 0,
+  "policy": {
+    "_id": "received-automation",
+    "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+    "enabled": true,
+    "updatedAt": "2026-11-11T14:03:30.617Z"
+  },
+  "workers": [
+    {
+      "_id": "automatic-received:paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22):HISTORY",
+      "status": "BUSY",
+      "actor": {
+        "type": "automatic-received"
+      },
+      "startedAt": "2026-11-11T14:03:39.844Z",
+      "updatedAt": "2026-11-11T14:04:54.253Z",
+      "totals": {
+        "posted": 0,
+        "alreadyRecorded": 0,
+        "held": 15,
+        "errors": 0
+      },
+      "lastResult": {
+        "voucherNumber": "POPL/6/26-27",
+        "voucherTypeName": "Delivery Challan",
+        "posted": 0,
+        "alreadyRecorded": 0,
+        "held": 3,
+        "errors": 0,
+        "message": "Source changed, a previous attempt exists, or a sibling is locked. Review before pushing."
+      }
+    }
+  ],
+  "syncs": [
+    {
+      "_id": "6af452d3ea05174a633e9873",
+      "reportOnly": true,
+      "startedAt": "2026-11-11T11:34:43.002Z",
+      "status": "RECORDED",
+      "syncMode": "LIVE",
+      "completedAt": "2026-11-11T11:34:43.205Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 52
+    },
+    {
+      "_id": "6af452a8ea05174a633e9864",
+      "reportOnly": true,
+      "startedAt": "2026-11-11T11:34:00.668Z",
+      "status": "RECORDED",
+      "syncMode": "LIVE",
+      "completedAt": "2026-11-11T11:34:00.869Z",
+      "documentsRecorded": 2,
+      "linesRecorded": 9
+    },
+    {
+      "_id": "6af4522aea05174a633e97fd",
+      "reportOnly": true,
+      "startedAt": "2026-11-11T11:31:53.962Z",
+      "status": "RECORDED",
+      "syncMode": "LIVE",
+      "completedAt": "2026-11-11T11:31:54.164Z",
+      "documentsRecorded": 18,
+      "linesRecorded": 63
+    },
+    {
+      "_id": "6af45174ea05174a633e97e2",
+      "reportOnly": true,
+      "startedAt": "2026-11-11T11:28:52.079Z",
+      "status": "RECORDED",
+      "syncMode": "LIVE",
+      "completedAt": "2026-11-11T11:28:52.281Z",
+      "documentsRecorded": 20,
+      "linesRecorded": 45
+    }
+  ],
+  "postedAudits": [],
+  "freshErpChecks": [
+    {
+      "lineId": "6af45243ea05174a633e9814",
+      "state": "ALREADY_RECORDED",
+      "checked": true,
+      "expectedId": null,
+      "matchingTransactionFound": null,
+      "erpRowsReturned": 4
+    },
+    {
+      "lineId": "6af45311ea05174a633e98a1",
+      "state": "ALREADY_RECORDED",
+      "checked": true,
+      "expectedId": null,
+      "matchingTransactionFound": null,
+      "erpRowsReturned": 9
+    },
+    {
+      "lineId": "6af4530eea05174a633e989f",
+      "state": "ALREADY_RECORDED",
+      "checked": true,
+      "expectedId": 1456,
+      "matchingTransactionFound": true,
+      "erpRowsReturned": 9
+    }
+  ],
+  "localConfigurationOnly": {
+    "writesEnabled": true,
+    "companyConfigured": true,
+    "cronConfigured": false
+  }
+}

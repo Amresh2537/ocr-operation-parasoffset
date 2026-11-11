@@ -48,6 +48,15 @@ test('payload uses internal card ID, exact ERP name, positive reviewed count and
 test('daily total filters exact batch date and sums numeric quantities without writing daily logs', () => {
   assert.equal(tallyPlateDay([{ date: '05/07/2026', platesCount: 8 }, { date: '06/07/2026', platesCount: 100 }, { date: '05/07/2026', platesCount: '3' }], '2026-07-05'), 11);
 });
+
+test('plate receipts without an FMS identity must prove the exact card and job name', () => {
+  const fallback = { ...candidate, items: [{ key: 'name:Front Cover', name: 'Front Cover', fmsEntryId: null }] };
+  const plan = plateWritePlan(record, { ...row, itemKey: 'name:Front Cover' }, fallback);
+  const receipt = { id: 1, date: plan.payload.date, platesCount: 8, notes: plan.marker, jobCardId: 999, jobName: 'Other item' };
+  assert.equal(matchingPlateBatch(receipt, plan), false);
+  assert.equal(matchingPlateBatch({ ...receipt, jobCardId: 42, jobName: 'Front Cover' }, plan), true);
+  assert.equal(matchingPlateBatch({ ...receipt, jobCardId: undefined, jobName: undefined }, plan), false);
+});
 const services = { database: async () => { throw new Error('Use isolated test DB'); }, erpRequest: async () => { throw new Error('No real ERP requests in tests'); }, verifyPlateSelection: async () => candidate };
 const { submitApprovedPlates } = await applicationModule('src/lib/plate-save.js', services, new Set(['src/lib/mongodb.js', 'src/lib/erp.js', 'src/lib/plate-erp.js']));
 function harness({ failRow, timeout = false } = {}) {

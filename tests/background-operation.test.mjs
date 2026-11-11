@@ -117,6 +117,32 @@ test('closing a page cancels polling without aborting or replaying accepted proc
   assert.equal(polls, 1);
 });
 
+test('logical view retirement stops polling without a native abort or another processing POST', async t => {
+  let active = true, posts = 0, polls = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    assert.equal('isActive' in options, false, 'lifetime callback is not a transport option');
+    if (options.method === 'POST') {
+      posts++;
+      return Response.json({ operation: { statusUrl: '/api/operations/11111111-1111-1111-1111-111111111111' } }, { status: 202 });
+    }
+    polls++; active = false;
+    return Response.json({ status: 'RUNNING' });
+  });
+  assert.equal(await requestJson('/api/dispatch/review', { method: 'POST', isActive: () => active }), undefined);
+  assert.equal(posts, 1); assert.equal(polls, 1);
+  assert.equal(await requestJson('/api/dispatch/review', { method: 'POST', isActive: () => active }), undefined);
+  assert.equal(posts, 1, 'an inactive view cannot start new work');
+});
+
+test('retiring while waiting between operation polls prevents another read', async () => {
+  let active = true, polls = 0;
+  const result = await waitForOperation({ statusUrl: '/api/operations/11111111-1111-1111-1111-111111111111' }, async () => {
+    polls++; return { status: 'RUNNING' };
+  }, { isActive: () => active, pause: async () => { active = false; } });
+  assert.equal(result, undefined);
+  assert.equal(polls, 1);
+});
+
 test('temporary status request failures retry only polling and do not lose the extraction result', async () => {
   const operation = { statusUrl: '/api/operations/11111111-1111-1111-1111-111111111111' };
   let reads = 0;

@@ -1,0 +1,761 @@
+{
+  "checkedAt": "2026-11-11T07:25:11.103Z",
+  "cutoffExclusive": "2026-10-30",
+  "dateBasis": "entry.workDate or written source date evidence; never fetched/created timestamps",
+  "eligible": [
+    {
+      "id": "6abf4cd59fe5feba3318a037",
+      "name": "printing (6).pdf",
+      "status": "EXTRACTED",
+      "rows": 45,
+      "firstDate": "2026-09-28",
+      "lastDate": "2026-09-28",
+      "undatedRows": 0
+    },
+    {
+      "id": "6abf4cd59fe5feba3318a039",
+      "name": "binding (4).pdf",
+      "status": "EXTRACTED",
+      "rows": 41,
+      "firstDate": "2026-09-28",
+      "lastDate": "2026-09-28",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ac9da4113fe977cf60ea7e4",
+      "name": "printing 8,9_10_26.pdf",
+      "status": "EXTRACTED",
+      "rows": 119,
+      "firstDate": "2026-10-08",
+      "lastDate": "2026-10-09",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ac9da4113fe977cf60ea7e5",
+      "name": "binding 8,9_10_26.pdf",
+      "status": "EXTRACTED",
+      "rows": 38,
+      "firstDate": "2026-10-08",
+      "lastDate": "2026-10-09",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ac9da4113fe977cf60ea7e6",
+      "name": "post press 8,9_10_26 (1).pdf",
+      "status": "EXTRACTED",
+      "rows": 24,
+      "firstDate": "2026-10-07",
+      "lastDate": "2026-10-09",
+      "undatedRows": 0
+    },
+    {
+      "id": "6acca74a13fe977cf60efb92",
+      "name": "post press 10-10-2026.pdf",
+      "status": "EXTRACTED",
+      "rows": 56,
+      "firstDate": "2026-10-10",
+      "lastDate": "2026-10-12",
+      "undatedRows": 0
+    },
+    {
+      "id": "6acca74a13fe977cf60efb93",
+      "name": "binding 10-10-2026.pdf",
+      "status": "EXTRACTED",
+      "rows": 20,
+      "firstDate": "2026-10-10",
+      "lastDate": "2026-10-10",
+      "undatedRows": 0
+    },
+    {
+      "id": "6acca74a13fe977cf60efb94",
+      "name": "printing  10 - 10 -2026.pdf",
+      "status": "EXTRACTED",
+      "rows": 51,
+      "firstDate": "2026-10-10",
+      "lastDate": "2026-10-10",
+      "undatedRows": 0
+    },
+    {
+      "id": "6acde01e13fe977cf60f0b17",
+      "name": "printing 11-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 51,
+      "firstDate": "2026-10-12",
+      "lastDate": "2026-10-12",
+      "undatedRows": 0
+    },
+    {
+      "id": "6acde01e13fe977cf60f0b18",
+      "name": "binding 11-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 8,
+      "firstDate": "2026-10-12",
+      "lastDate": "2026-10-12",
+      "undatedRows": 0
+    },
+    {
+      "id": "6acde01f13fe977cf60f0b19",
+      "name": "post press 11-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 28,
+      "firstDate": "2026-10-10",
+      "lastDate": "2026-10-12",
+      "undatedRows": 0
+    },
+    {
+      "id": "6acf161713fe977cf60f2d03",
+      "name": "binding 13- 10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 19,
+      "firstDate": "2026-10-12",
+      "lastDate": "2026-10-13",
+      "undatedRows": 0
+    },
+    {
+      "id": "6acf161713fe977cf60f2d04",
+      "name": "printing 13-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 84,
+      "firstDate": "2026-10-13",
+      "lastDate": "2026-10-13",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad073b113fe977cf60f437b",
+      "name": "post press 14-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 38,
+      "firstDate": "2026-10-14",
+      "lastDate": "2026-10-15",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad073b113fe977cf60f437c",
+      "name": "printing 14-10-26 (1).pdf",
+      "status": "PARTIAL",
+      "rows": 40,
+      "firstDate": "2026-10-14",
+      "lastDate": "2026-10-14",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad073b113fe977cf60f437d",
+      "name": "binding 14-10-26 (1).pdf",
+      "status": "EXTRACTED",
+      "rows": 28,
+      "firstDate": "2026-10-14",
+      "lastDate": "2026-10-16",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad1b80413fe977cf60f67f3",
+      "name": "binding 15-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 49,
+      "firstDate": "2026-10-15",
+      "lastDate": "2026-10-15",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad1b80413fe977cf60f67f4",
+      "name": "printing 15-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 80,
+      "firstDate": "2025-10-15",
+      "lastDate": "2026-10-15",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad308e013fe977cf60f7c79",
+      "name": "binding 16-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 61,
+      "firstDate": "2026-10-16",
+      "lastDate": "2026-10-17",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad308e013fe977cf60f7c7a",
+      "name": "post press 16-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 30,
+      "firstDate": "2016-10-16",
+      "lastDate": "2026-10-16",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad5ab0a13fe977cf60fa33f",
+      "name": "printing 17-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 57,
+      "firstDate": "2026-10-17",
+      "lastDate": "2026-10-18",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad5ab0a13fe977cf60fa340",
+      "name": "binding 17-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 50,
+      "firstDate": "2026-10-17",
+      "lastDate": "2026-10-17",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad5ab0a13fe977cf60fa341",
+      "name": "post press 17-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 56,
+      "firstDate": "2026-10-17",
+      "lastDate": "2026-10-18",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad8477713fe977cf60fcbb5",
+      "name": "post press 19_10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 49,
+      "firstDate": "2026-10-19",
+      "lastDate": "2026-10-20",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad8477713fe977cf60fcbb6",
+      "name": "binding 19-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 28,
+      "firstDate": "2026-10-19",
+      "lastDate": "2026-10-20",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad8477713fe977cf60fcbb7",
+      "name": "printing 19-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 92,
+      "firstDate": "2026-10-19",
+      "lastDate": "2026-10-19",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad9d74333bdc39745d192e9",
+      "name": "post press 21-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 34,
+      "firstDate": "2026-10-20",
+      "lastDate": "2026-10-21",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad9d74333bdc39745d192ea",
+      "name": "binding 21-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 54,
+      "firstDate": "2026-10-21",
+      "lastDate": "2026-10-21",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ad9d74333bdc39745d192eb",
+      "name": "printing 21-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 126,
+      "firstDate": "2026-10-21",
+      "lastDate": "2026-10-28",
+      "undatedRows": 0
+    },
+    {
+      "id": "6adb07c633bdc39745d1b0b8",
+      "name": "printing 22-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 59,
+      "firstDate": "2026-10-22",
+      "lastDate": "2026-10-22",
+      "undatedRows": 0
+    },
+    {
+      "id": "6adb07c633bdc39745d1b0b9",
+      "name": "binding 22-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 82,
+      "firstDate": "2016-10-22",
+      "lastDate": "2026-10-22",
+      "undatedRows": 0
+    },
+    {
+      "id": "6adef13103c707252172f896",
+      "name": "printing 23,24-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 143,
+      "firstDate": "2026-10-23",
+      "lastDate": "2026-10-25",
+      "undatedRows": 0
+    },
+    {
+      "id": "6adef13103c707252172f897",
+      "name": "binding 23,24-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 53,
+      "firstDate": "2026-10-23",
+      "lastDate": "2026-10-24",
+      "undatedRows": 0
+    },
+    {
+      "id": "6adef13103c707252172f898",
+      "name": "post press 23,24-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 78,
+      "firstDate": "2026-10-23",
+      "lastDate": "2026-10-25",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae0309803c7072521734a61",
+      "name": "printing 26-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 92,
+      "firstDate": "1926-10-25",
+      "lastDate": "2026-10-26",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae0309803c7072521734a62",
+      "name": "post press 26-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 33,
+      "firstDate": "2016-10-26",
+      "lastDate": "2026-10-26",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae0309803c7072521734a63",
+      "name": "binding 26-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 48,
+      "firstDate": "2026-10-26",
+      "lastDate": "2026-10-26",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae1843003c7072521739e98",
+      "name": "printing 27-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 91,
+      "firstDate": "2026-10-27",
+      "lastDate": "2026-10-27",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae1843003c7072521739e99",
+      "name": "binding 27-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 52,
+      "firstDate": "2026-10-26",
+      "lastDate": "2026-10-27",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae1843003c7072521739e9a",
+      "name": "post press 27-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 29,
+      "firstDate": "2026-10-26",
+      "lastDate": "2026-10-27",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae2d55303c707252173bc6a",
+      "name": "printing 28-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 100,
+      "firstDate": "2026-10-28",
+      "lastDate": "2026-10-28",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae2d55303c707252173bc6b",
+      "name": "post press 28-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 39,
+      "firstDate": "2026-10-25",
+      "lastDate": "2026-10-28",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae2d55303c707252173bc6c",
+      "name": "binding 28-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 76,
+      "firstDate": "2026-10-20",
+      "lastDate": "2026-10-28",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae4265b03c707252173d461",
+      "name": "post press 29-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 34,
+      "firstDate": "2026-10-28",
+      "lastDate": "2026-10-29",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae4265b03c707252173d462",
+      "name": "binding 29-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 53,
+      "firstDate": "2026-10-29",
+      "lastDate": "2026-10-29",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae4271503c707252173d472",
+      "name": "printing 29-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 62,
+      "firstDate": "2026-10-29",
+      "lastDate": "2026-10-29",
+      "undatedRows": 0
+    }
+  ],
+  "held": [
+    {
+      "id": "6abf4cd59fe5feba3318a038",
+      "name": "post press (2).pdf",
+      "status": "EXTRACTED",
+      "rows": 49,
+      "firstDate": "2026-09-10",
+      "lastDate": "2026-09-28",
+      "undatedRows": 4,
+      "reason": "missing_document_dates"
+    },
+    {
+      "id": "6acf161713fe977cf60f2d02",
+      "name": "post press 13-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 37,
+      "firstDate": "2026-10-12",
+      "lastDate": "2026-10-13",
+      "undatedRows": 1,
+      "reason": "missing_document_dates"
+    },
+    {
+      "id": "6ad1b80413fe977cf60f67f2",
+      "name": "post press 15-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 33,
+      "firstDate": "2026-10-15",
+      "lastDate": "2026-10-15",
+      "undatedRows": 2,
+      "reason": "missing_document_dates"
+    },
+    {
+      "id": "6ad308e013fe977cf60f7c78",
+      "name": "printing 16-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 55,
+      "firstDate": "2026-10-16",
+      "lastDate": "2026-10-16",
+      "undatedRows": 3,
+      "reason": "missing_document_dates"
+    },
+    {
+      "id": "6adb07c633bdc39745d1b0ba",
+      "name": "post press 22 -10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 40,
+      "firstDate": "2026-10-21",
+      "lastDate": "2026-10-22",
+      "undatedRows": 2,
+      "reason": "missing_document_dates"
+    },
+    {
+      "id": "6af2b114ea05174a633e725d",
+      "name": "post press 6-11-26.pdf",
+      "status": "DUPLICATE",
+      "rows": 0,
+      "firstDate": null,
+      "lastDate": null,
+      "undatedRows": 0,
+      "reason": "missing_document_dates"
+    },
+    {
+      "id": "6af2b114ea05174a633e725e",
+      "name": "printing 6 -11-26.pdf",
+      "status": "DUPLICATE",
+      "rows": 0,
+      "firstDate": null,
+      "lastDate": null,
+      "undatedRows": 0,
+      "reason": "missing_document_dates"
+    }
+  ],
+  "retained": [
+    {
+      "id": "6ae578b39a87793599168658",
+      "name": "post press 30-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 35,
+      "firstDate": "2026-10-29",
+      "lastDate": "2026-10-30",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae578b39a87793599168659",
+      "name": "binding 30-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 74,
+      "firstDate": "2026-10-30",
+      "lastDate": "2026-10-30",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae578b39a8779359916865a",
+      "name": "printing 30-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 77,
+      "firstDate": "2026-10-30",
+      "lastDate": "2026-10-30",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae826469a8779359916a4d7",
+      "name": "post press 31-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 47,
+      "firstDate": "2026-10-30",
+      "lastDate": "2026-11-01",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae826469a8779359916a4d8",
+      "name": "printing 31-10-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 74,
+      "firstDate": "2026-10-31",
+      "lastDate": "2026-10-31",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae826469a8779359916a4d9",
+      "name": "binding 31_10_26.pdf",
+      "status": "EXTRACTED",
+      "rows": 109,
+      "firstDate": "2026-10-21",
+      "lastDate": "2026-10-31",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae971769a877935991711f2",
+      "name": "post press 2-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 38,
+      "firstDate": "2026-10-21",
+      "lastDate": "2026-11-02",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae971769a877935991711f3",
+      "name": "binding 2-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 48,
+      "firstDate": "2026-11-01",
+      "lastDate": "2026-11-11",
+      "undatedRows": 0
+    },
+    {
+      "id": "6ae971769a877935991711f4",
+      "name": "printimg 2-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 61,
+      "firstDate": "2026-10-02",
+      "lastDate": "2026-11-02",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aeac2ce9a87793599172634",
+      "name": "binding 3-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 36,
+      "firstDate": "2026-11-03",
+      "lastDate": "2026-11-03",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aeac2ce9a87793599172635",
+      "name": "printing 3-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 86,
+      "firstDate": "2026-11-03",
+      "lastDate": "2026-11-03",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aeac2ce9a87793599172636",
+      "name": "post press 3-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 27,
+      "firstDate": "2026-03-11",
+      "lastDate": "2026-11-03",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aec155c9a87793599173abd",
+      "name": "post press 4 -11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 25,
+      "firstDate": "2026-11-04",
+      "lastDate": "2026-11-04",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aec155c9a87793599173abe",
+      "name": "printing 4-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 79,
+      "firstDate": "2026-10-04",
+      "lastDate": "2026-11-04",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aec155c9a87793599173abf",
+      "name": "binding 4-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 53,
+      "firstDate": "2026-11-04",
+      "lastDate": "2026-11-04",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aed6b179a877935991751a1",
+      "name": "printing 5-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 70,
+      "firstDate": "2026-11-05",
+      "lastDate": "2026-11-08",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aed6b179a877935991751a2",
+      "name": "post press 5-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 25,
+      "firstDate": "2026-11-04",
+      "lastDate": "2026-11-05",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aed6b179a877935991751a3",
+      "name": "binding 5-11-26.pdf",
+      "status": "PARTIAL",
+      "rows": 1,
+      "firstDate": "2026-11-05",
+      "lastDate": "2026-11-05",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aeeb96130f18abcb9aa4025",
+      "name": "post press 6-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 20,
+      "firstDate": "2026-11-06",
+      "lastDate": "2026-11-06",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aeeb96130f18abcb9aa4026",
+      "name": "printing 6 -11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 56,
+      "firstDate": "2026-11-06",
+      "lastDate": "2026-11-06",
+      "undatedRows": 0
+    },
+    {
+      "id": "6aeeba8d30f18abcb9aa4048",
+      "name": "binding 6-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 36,
+      "firstDate": "2026-11-06",
+      "lastDate": "2026-11-07",
+      "undatedRows": 0
+    },
+    {
+      "id": "6af2b114ea05174a633e725c",
+      "name": "binding 7-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 14,
+      "firstDate": "2026-10-07",
+      "lastDate": "2026-11-07",
+      "undatedRows": 0
+    },
+    {
+      "id": "6af2bb7fea05174a633e7355",
+      "name": "post press 7-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 15,
+      "firstDate": "2026-11-02",
+      "lastDate": "2026-11-07",
+      "undatedRows": 0
+    },
+    {
+      "id": "6af2bb7fea05174a633e7356",
+      "name": "printing 7-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 17,
+      "firstDate": "2026-11-07",
+      "lastDate": "2026-11-07",
+      "undatedRows": 0
+    },
+    {
+      "id": "6af400ecea05174a633e87a4",
+      "name": "post press 10-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 13,
+      "firstDate": "2026-11-10",
+      "lastDate": "2026-11-16",
+      "undatedRows": 0
+    },
+    {
+      "id": "6af400ecea05174a633e87a5",
+      "name": "binding 10-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 17,
+      "firstDate": "2026-11-10",
+      "lastDate": "2026-11-10",
+      "undatedRows": 0
+    },
+    {
+      "id": "6af400ecea05174a633e87a6",
+      "name": "printing 10-11-26.pdf",
+      "status": "EXTRACTED",
+      "rows": 22,
+      "firstDate": "2026-11-10",
+      "lastDate": "2026-11-10",
+      "undatedRows": 0
+    }
+  ],
+  "sizes": [
+    {
+      "collection": "files",
+      "count": 46,
+      "bytes": 57578
+    },
+    {
+      "collection": "entries",
+      "count": 2580,
+      "bytes": 40177476
+    },
+    {
+      "collection": "pdf_extraction_pages",
+      "count": 433,
+      "bytes": 2240093
+    },
+    {
+      "collection": "ai_usage",
+      "count": 547,
+      "bytes": 4993734
+    }
+  ],
+  "readOnly": true
+}

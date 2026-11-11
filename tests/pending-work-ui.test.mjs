@@ -336,7 +336,7 @@ test('latest groups and their rows are usable while older pages are still loadin
     assert.match(text(tree),/Newest row ready/);
     assert.match(text(nodes(tree).find(n=>n.type==='button'&&n.props['aria-pressed']===true)), /JC 891/);
     assert.doesNotMatch(text(tree),/Loading older groups in the background/);
-  }finally{h.dispose();assert.equal(backgroundSignal.aborted,true);}
+  }finally{h.dispose();assert.equal(backgroundSignal.aborted,false,'completed background transport is detached before view cleanup');}
 });
 
 test('hover-prefetched list and selected rows render without duplicate reads',async()=>{

@@ -20,7 +20,7 @@ test('both supplied invoice formats retain invoice, item, tax and full source de
     return new Response(tallyExportForRequest(fixture, options.body));
   });
   const result = await readChangedVouchers({ companyName: 'PARAS', tallyUrl: 'http://test', bridgeId: 'test', voucherTypes: ['Sales'], watermark: 0 });
-  assert.equal(result.bridgeVersion, '1.0.9');
+  assert.equal(result.bridgeVersion, '1.0.11');
   const [a, b] = result.documents.map(document => tallyDocumentSchema.parse(document));
   assert.equal(a.lines[0].jobReference, '891');
   assert.equal(a.lines[0].serialReference, '1903');

@@ -13,9 +13,12 @@ export async function GET(request) {
   try {
     const bridgeId = new URL(request.url).searchParams.get("bridgeId") || "";
     if (!bridgeId || bridgeId.length > 200) return Response.json({ error: "Invalid bridge ID." }, { status: 400 });
+    const requestedModes = new URL(request.url).searchParams.get('modes');
+    const modes = requestedModes?.split(',').filter(mode => ['LIVE', 'BACKFILL', 'RECONCILIATION'].includes(mode));
+    if (requestedModes !== null && !modes.length) return Response.json({ command: null });
     const db = await database();
     const command = await db.collection("dispatch_sync_commands").findOneAndUpdate(
-      { bridgeId, $or: [{ status: "QUEUED" }, { status: "CLAIMED", claimedAt: { $lt: new Date(Date.now() - 15 * 60_000) } }] },
+      { bridgeId, ...(modes ? { mode: { $in: modes } } : {}), $or: [{ status: "QUEUED" }, { status: "CLAIMED", claimedAt: { $lt: new Date(Date.now() - 15 * 60_000) } }] },
       { $set: { status: "CLAIMED", claimedAt: new Date() } },
       { sort: { requestedAt: 1 }, returnDocument: "after" },
     );

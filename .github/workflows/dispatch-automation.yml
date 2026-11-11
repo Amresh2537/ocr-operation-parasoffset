@@ -1,0 +1,33 @@
+name: Background dispatch processing
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: dispatch-automation-production
+  cancel-in-progress: false
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      AUTOMATION_URL: ${{ secrets.DISPATCH_AUTOMATION_URL || secrets.PDF_AUTOMATION_URL }}
+      AUTOMATION_SECRET: ${{ secrets.DISPATCH_AUTOMATION_SECRET || secrets.PDF_AUTOMATION_SECRET }}
+    steps:
+      - name: Check scheduler configuration
+        shell: bash
+        run: |
+          test -n "$AUTOMATION_URL" || { echo 'Set DISPATCH_AUTOMATION_URL to the production app URL.'; exit 1; }
+          test -n "$AUTOMATION_SECRET" || { echo 'Set DISPATCH_AUTOMATION_SECRET to the server CRON_SECRET.'; exit 1; }
+          [[ "$AUTOMATION_URL" == https://* ]] || { echo 'Use an HTTPS production app URL.'; exit 1; }
+      - name: Process received dispatch records
+        shell: bash
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 310 \
+            --header "Authorization: Bearer $AUTOMATION_SECRET" \
+            "${AUTOMATION_URL%/}/api/automation/dispatch"

@@ -1,0 +1,20 @@
+[
+  {
+    "directory": "dispatch-audit-xml-2026-11-11T10-40-18-812Z",
+    "verifiedBatches": 2,
+    "rows": 500,
+    "xmlBytes": 2000000
+  },
+  {
+    "directory": "dispatch-audit-xml-2026-11-11T10-45-39-112Z",
+    "verifiedBatches": 24,
+    "rows": 6000,
+    "xmlBytes": 24000000
+  },
+  {
+    "directory": "dispatch-audit-xml-2026-11-11T10-57-47-350Z",
+    "verifiedBatches": 30,
+    "rows": 7253,
+    "xmlBytes": 29012000
+  }
+]

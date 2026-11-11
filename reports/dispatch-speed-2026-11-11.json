@@ -1,0 +1,65 @@
+{
+  "checkedAt": "2026-11-11T07:03:23.063Z",
+  "documentsFrom": "2026-04-01",
+  "readOnly": true,
+  "measurements": {
+    "mongoConnection": {
+      "available": true,
+      "elapsedMs": 2357
+    },
+    "aprilDocuments": {
+      "count": 1060,
+      "elapsedMs": 97
+    },
+    "aprilLines": {
+      "count": 2252,
+      "elapsedMs": 96
+    },
+    "registerPage": {
+      "returned": 50,
+      "serverMs": 1,
+      "documentsExamined": 50,
+      "keysExamined": 50,
+      "elapsedMs": 163
+    },
+    "sourceStorage": {
+      "totalStoredDocuments": 1060,
+      "uncompressedMB": 122.73,
+      "diskMB": 34.79,
+      "elapsedMs": 1302
+    },
+    "postingStates": {
+      "states": [
+        {
+          "_id": "ERROR",
+          "count": 8
+        },
+        {
+          "_id": "ALREADY_RECORDED",
+          "count": 315
+        },
+        {
+          "_id": "SOURCE_CHANGED_AFTER_POST",
+          "count": 51
+        },
+        {
+          "_id": "REVIEW_REQUIRED",
+          "count": 1878
+        }
+      ],
+      "elapsedMs": 111
+    },
+    "erporders": {
+      "available": true,
+      "status": 200,
+      "responseBytes": 371,
+      "elapsedMs": 1400
+    },
+    "erptransactions": {
+      "available": true,
+      "status": 200,
+      "responseBytes": 550,
+      "elapsedMs": 1015
+    }
+  }
+}

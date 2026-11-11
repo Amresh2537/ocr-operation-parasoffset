@@ -1,4 +1,5 @@
 import "server-only";
+import { auditSourceSummary } from './dispatch-audit-source.mjs';
 
 function safeValue(value, depth = 0) {
   if (depth > 5) return "[truncated]";
@@ -26,7 +27,7 @@ export async function appendDispatchAudit(db, line, event) {
     date: line.voucherDate || "",
     client: line.partyName || "",
     lineItemRef: line.lineIdentity || "",
-    extractedFields: safeValue(line.sourceOriginal || line.sourceSnapshot || line.source || {}),
+    extractedFields: safeValue(auditSourceSummary(line.sourceOriginal || line.sourceSnapshot || line.source || {})),
     ruleResult: event.ruleResult ?? line.ruleResult ?? "",
     flags: safeValue(event.flags ?? line.flags ?? []),
     overrideApplied: Boolean(line.overrides && (Object.keys(line.overrides.values || {}).length || line.overrides.quantitySplits?.length || line.overrides.confirmQuantityException)),

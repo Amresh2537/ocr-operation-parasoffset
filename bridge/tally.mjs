@@ -9,7 +9,8 @@ export function dispatchReferences(text) {
   return { challanNo, linkedDnNos };
 }
 
-export const BRIDGE_VERSION = "1.0.9";
+export const BRIDGE_VERSION = "1.0.11";
+const DOCUMENTS_FROM = "2026-04-01";
 
 function escapeXml(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
@@ -116,7 +117,11 @@ export async function testTally(config) {
   return { ok: true, companies };
 }
 
-export async function readChangedVouchers(config, { onBatch, onProgress = () => {} } = {}) {
+export function compareDocumentOrder(a, b) {
+  return a.date.localeCompare(b.date) || a.number.localeCompare(b.number, 'en', { numeric: true }) || a.guid.localeCompare(b.guid);
+}
+
+export async function readChangedVouchers(config, { onBatch, onProgress = () => {}, documentsFrom = DOCUMENTS_FROM, afterDocument = null, maxDocuments = Infinity } = {}) {
   if (!config.companyName.trim()) throw new Error("Choose the exact Tally company name first.");
   onProgress({ stage: 'company', message: 'Checking the Tally company connection' });
   const companyResult = await testTally(config);
@@ -129,6 +134,8 @@ export async function readChangedVouchers(config, { onBatch, onProgress = () => 
   let lineCount = 0;
   let documentBytes = 0;
   let documentCount = 0;
+  let hasMore = false;
+  let resumeCursor = afterDocument;
   const diagnostics = { vouchersRead: 0, matchingType: 0, missingRequiredFields: 0, voucherTypes: [] };
   const observedTypes = new Set();
   const consumeDetails = async (records) => {
@@ -257,7 +264,8 @@ export async function readChangedVouchers(config, { onBatch, onProgress = () => 
   };
   onProgress({ stage: 'index', message: 'Reading the lightweight voucher index (IDs and dates only)' });
   await postTally(config.tallyUrl, collectionRequest(config.companyName, config.watermark, false, { index: true }), config.tallyTimeoutSeconds, async records => {
-    let selected = [];
+    const indexed = [];
+    const seen = new Set();
     for await (const voucher of records) {
       diagnostics.vouchersRead++;
       const alterId = Number(tagValue(voucher, 'ALTERID')) || 0;
@@ -269,17 +277,24 @@ export async function readChangedVouchers(config, { onBatch, onProgress = () => 
       const item = { guid: tagValue(voucher, 'GUID') || attribute(voucher, 'REMOTEID'), masterId: tagValue(voucher, 'MASTERID'),
         alterId, type, number: tagValue(voucher, 'VOUCHERNUMBER'), date: tallyDate(tagValue(voucher, 'DATE')) };
       if (!item.guid || !item.number || !item.date) { diagnostics.missingRequiredFields++; continue; }
-      if (selected.some(previous => previous.guid === item.guid)) throw new Error('Tally index contains duplicate voucher IDs. No checkpoint was advanced.');
-      selected.push(item);
-      if (selected.length === 20) { await readPage(selected); selected = []; }
+      if (item.date < DOCUMENTS_FROM || item.date < documentsFrom) continue;
+      if (afterDocument && compareDocumentOrder(item, afterDocument) <= 0) continue;
+      if (seen.has(item.guid)) throw new Error('Tally index contains duplicate voucher IDs. No checkpoint was advanced.');
+      seen.add(item.guid);
+      indexed.push(item);
+      if (indexed.length > 100000) throw new Error('Tally index exceeds the safe voucher limit. No checkpoint was advanced.');
     }
-    if (selected.length) await readPage(selected);
+    indexed.sort(compareDocumentOrder);
+    hasMore = indexed.length > maxDocuments;
+    const selected = indexed.slice(0, maxDocuments);
+    for (let offset = 0; offset < selected.length; offset += 20) await readPage(selected.slice(offset, offset + 20));
+    resumeCursor = selected.at(-1) || afterDocument;
   }, 'Lightweight voucher index', bytes => onProgress({ stage: 'index_download', message: 'Downloading the lightweight voucher index', bytes }));
   diagnostics.voucherTypes = [...observedTypes];
   return {
     syncId: randomUUID(), bridgeId: config.bridgeId, bridgeVersion: BRIDGE_VERSION, company: config.companyName,
     companyIdentity: company.guid || `unverified:${company.name}`, previousAlterId: Number(config.watermark) || 0,
-    maxAlterId, reportOnly: config.reportOnly !== false, documents, documentCount, diagnostics,
+    maxAlterId, reportOnly: config.reportOnly !== false, documents, documentCount, diagnostics, hasMore, resumeCursor,
   };
 }
 

@@ -84,3 +84,15 @@ test("blocks cross-site mutation attempts before OTP verification", async () => 
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, "Cross-site request blocked.");
 });
+
+test('dispatch scheduler authenticates at the proxy without a browser session and rejects forged cron credentials', async t => {
+  const before = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'dispatch-cron-test-secret-with-more-than-32-characters';
+  t.after(() => { if (before === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = before; });
+  const path = '/api/automation/dispatch';
+  assert.equal((await proxy(apiRequest(path))).status, 401);
+  assert.equal((await proxy(apiRequest(path, { headers: { Authorization: 'Bearer forged' } }))).status, 401);
+  const valid = { Authorization: `Bearer ${process.env.CRON_SECRET}` };
+  assert.equal((await proxy(apiRequest(path, { headers: valid }))).headers.get('x-middleware-next'), '1');
+  assert.equal((await proxy(apiRequest(path, { method: 'POST', headers: valid }))).status, 401);
+});

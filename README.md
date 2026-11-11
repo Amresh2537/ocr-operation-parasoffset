@@ -148,7 +148,7 @@ On the Tally computer:
    ```
 
 4. Open [http://127.0.0.1:8787](http://127.0.0.1:8787).
-5. Enter the hosted application URL, exact Tally company name, finalized voucher types, and automatic-sync interval. Fifteen minutes is the recommended starting interval.
+5. Enter the hosted application URL, exact Tally company name, finalized voucher types, and automatic-sync interval. New installations use a one-minute interval; existing saved intervals are preserved.
 6. The bridge automatically creates a 256-bit token on its first start. In **Bridge identity**, select **Copy token**. No token-generation command or manually written token is required.
 7. Paste that exact value into the hosted application's environment as `TALLY_BRIDGE_TOKEN`. Do not paste it into Tally Prime.
 8. Set the same exact company as `TALLY_COMPANY_NAME`, enable dispatch access, deploy, select **Test Tally**, and run the first sync in report-only mode.
@@ -165,7 +165,31 @@ Bridge state is stored locally in ignored `bridge-data/config.json`. The token i
 
 The Windows user must remain signed in, Tally Prime must be running with the configured company open, and the Tally HTTP service must remain enabled on port `9000`. The bridge control panel uses port `8787`; these are separate services. To remove startup later, run `uninstall-autostart.cmd` in the standalone folder. Uninstalling startup does not delete `bridge-data/config.json`, the token, or the saved watermark.
 
-Keep **Report-only cutover** enabled until historical Tally vouchers have been reconciled with existing ERP dispatch transactions. Standard Tally XML does not reliably expose deleted vouchers on every installation; configure and verify an installation-specific deleted-voucher TDL feed before treating deletions as automatic.
+**Report-only cutover** records source data without automatic ERP posting. To use automatic clean writes, configure `DISPATCH_WRITE_ENABLED=true` on the hosted application and turn off **Report-only cutover** in the bridge. Current data can start before historical reconciliation finishes. Standard Tally XML does not reliably expose deleted vouchers on every installation; configure and verify an installation-specific deleted-voucher TDL feed before treating deletions as automatic.
+
+### Current data and April backfill
+
+Bridge 1.0.11 runs current-source sync, historical-source backfill and ERP processing independently. Source documents before **1 April 2026** are excluded. Business lists and processing selections use the Tally voucher date; ALTERID remains the change checkpoint and fetch timestamps remain operational metadata.
+
+On a fresh installation, current sync first imports today's documents and establishes its change checkpoint. Backfill receives the complete April history in parallel, in chunks of up to 200 vouchers with a persisted document-date cursor. A bootstrap generation prevents a historical worker started before the initial live checkpoint from skipping intervening source changes. Subsequent current syncs fetch every change after the live ALTERID. Backfill never advances that checkpoint. Interrupted chunks replay safely; the cursor advances only after all source uploads in the chunk have been acknowledged.
+
+With **Automatic sync** enabled, both source workers start automatically. **Backfill from 1 April** is also available in the local control panel and hosted connection controls; a manually started backfill continues until complete even if periodic current sync is disabled. Keep the bridge running. Each lane has its own lock, and dashboard commands are deduplicated within their lane.
+
+New bridge uploads defer ERP evaluation, so source acknowledgement does not wait for matching or posting. Processing continues between source syncs. Clean live records post automatically when writes are enabled. Clean backfill records use a separate, server-claimed queue with strict document verification and delivery-note dependencies; no manual push is needed. Explicit report-only reconciliations remain report-only. Turning report-only off restarts the April scan to make previously received historical records eligible. Uncertain writes go through readback verification, and ambiguous matches remain held with a five-minute retry cooldown.
+
+Independent ERP lookups run concurrently. Overlapping identical GETs share only their in-flight request; subsequent duplicate checks and post-write verification read fresh data. Verification reads each challan once per pass for a multi-item voucher. The local status panel shows the current and historical workers separately, including processing errors and timings.
+
+Deploy the hosted app before installing the updated `release/paras-tally-bridge` program files. Preserve the installed `bridge-data` directory, token and settings. A read-only performance audit is available with `node --env-file=.env.local scripts/audit-dispatch-speed-readonly.mjs`; it reports timings and counts without writing application records or contacting ERP write endpoints.
+
+### Hosted dispatch processing with an existing bridge
+
+The hosted app can process stored dispatch records automatically without updating or changing the Tally bridge. Set `DISPATCH_WRITE_ENABLED=true` and the exact `TALLY_COMPANY_NAME` on the server. A dispatch administrator then enables **Automatic clean writes** on the Daily dashboard. This separately authorizes the strict received-data queue, including existing report-only imports; it does not change their import flags or the bridge configuration.
+
+Current-day and historical processing have independent durable queues. Each verifies prior uncertain writes before selecting new work, rechecks every voucher, and preserves document-date ordering and delivery-note dependencies within its queue. Ambiguous matches, conflicting quantities, changed posted source, and unverifiable writes remain held. Stopping automatic writes revokes the queue generation before further ERP requests; already-sent requests still require readback verification.
+
+Source uploads and maintenance requests schedule processing after their response. To continue when no source requests arrive and no browser is open, enable `.github/workflows/dispatch-automation.yml`. Set repository secrets `DISPATCH_AUTOMATION_URL` to the HTTPS app URL and `DISPATCH_AUTOMATION_SECRET` to the server's `CRON_SECRET` (at least 32 characters). Existing `PDF_AUTOMATION_URL` / `PDF_AUTOMATION_SECRET` are accepted as fallbacks. The workflow calls `/api/automation/dispatch` every five minutes; scheduler execution can be delayed by GitHub. The endpoint cannot enable writes or change the authorized company.
+
+This worker processes data already received. It does not fetch Tally directly, and cannot add current-source/backfill concurrency to an older installed bridge. Those source-side changes require a separate bridge update.
 
 ### Google Drive access
 

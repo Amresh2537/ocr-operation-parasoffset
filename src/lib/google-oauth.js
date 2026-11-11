@@ -80,18 +80,26 @@ async function sharedTokens({ signal } = {}) {
   if (!process.env.MONGODB_URI?.trim()) return null;
   try {
     const record = await (await database({ ensureIndexes: false, interactive: true })).collection("app_settings").findOne({ _id: SHARED_TOKEN_ID }, { maxTimeMS: 5000, signal });
-    return record?.encryptedTokens ? unseal(record.encryptedTokens) : null;
+    return record ? { tokens: record.encryptedTokens ? unseal(record.encryptedTokens) : null,
+      encryptedTokens: record.encryptedTokens, disabled: record.disabled === true } : null;
   } catch {
-    return null;
+    return { unavailable: true };
   }
 }
 
-async function saveSharedTokens(tokens) {
-  await (await database()).collection("app_settings").updateOne(
-    { _id: SHARED_TOKEN_ID },
-    { $set: { encryptedTokens: seal(tokens), updatedAt: new Date() } },
-    { upsert: true },
-  );
+export async function saveSharedTokens(tokens, { migration = false, expectedEncryptedTokens } = {}) {
+  const collection = (await database()).collection('app_settings');
+  const encryptedTokens = seal(tokens), updatedAt = new Date();
+  if (migration) {
+    // Migration must never overwrite a disconnect or a newer explicit connect.
+    try { await collection.insertOne({ _id: SHARED_TOKEN_ID, encryptedTokens, disabled: false, updatedAt }); return encryptedTokens; }
+    catch (error) { if (error.code === 11000) return null; throw error; }
+  }
+  const refreshing = expectedEncryptedTokens !== undefined;
+  const result = await collection.updateOne(
+    { _id: SHARED_TOKEN_ID, ...(refreshing ? { encryptedTokens: expectedEncryptedTokens, disabled: { $ne: true } } : {}) },
+    { $set: { encryptedTokens, disabled: false, updatedAt } }, { upsert: !refreshing });
+  return result.matchedCount || result.upsertedCount ? encryptedTokens : null;
 }
 
 export async function finishGoogleOAuth(request, code, returnedState) {
@@ -104,7 +112,9 @@ export async function finishGoogleOAuth(request, code, returnedState) {
   if (!validState) throw new Error("Google sign-in state is invalid or expired. Please try again.");
 
   const { tokens } = await (await oauthClient(request)).getToken(code);
-  const previous = await sharedTokens();
+  const connection = await sharedTokens();
+  if (connection?.unavailable) throw new Error('Shared Google Drive connection could not be verified. Try again.');
+  const previous = connection?.disabled ? null : connection?.tokens;
   const durableTokens = { ...previous, ...tokens, refresh_token: tokens.refresh_token || previous?.refresh_token };
   if (!durableTokens.refresh_token) throw new Error("Google did not return a durable Drive refresh token.");
   await saveSharedTokens(durableTokens);
@@ -113,14 +123,20 @@ export async function finishGoogleOAuth(request, code, returnedState) {
 
 export async function getGoogleOAuthClient() {
   if (!isGoogleOAuthConfigured()) return null;
-  let tokens = await sharedTokens();
+  let connection = await sharedTokens();
+  if (connection?.unavailable) throw new Error('Shared Google Drive connection could not be verified. Try again.');
+  if (connection?.disabled) return null;
+  let tokens = connection?.tokens;
   const cookieStore = await cookies();
   const legacyTokenValue = cookieStore.get(TOKEN_COOKIE)?.value;
   const legacyTokens = legacyTokenValue ? unseal(legacyTokenValue) : null;
-  if (!tokens && legacyTokens?.refresh_token) {
-    await saveSharedTokens(legacyTokens);
+  if (!connection && legacyTokens?.refresh_token) {
+    await saveSharedTokens(legacyTokens, { migration: true });
     cookieStore.delete(TOKEN_COOKIE);
-    tokens = legacyTokens;
+    connection = await sharedTokens();
+    if (connection?.unavailable) throw new Error('Shared Google Drive connection could not be verified. Try again.');
+    if (connection?.disabled) return null;
+    tokens = connection?.tokens;
   }
   if (!tokens?.refresh_token && !tokens?.access_token) return null;
   const { google } = await import('googleapis');
@@ -128,7 +144,10 @@ export async function getGoogleOAuthClient() {
   const client = new google.auth.OAuth2(clientId, clientSecret);
   client.setCredentials(tokens);
   client.on("tokens", (refreshed) => {
-    saveSharedTokens({ ...tokens, ...refreshed, refresh_token: refreshed.refresh_token || tokens.refresh_token }).catch(() => {});
+    const next = { ...tokens, ...refreshed, refresh_token: refreshed.refresh_token || tokens.refresh_token };
+    saveSharedTokens(next, { expectedEncryptedTokens: connection.encryptedTokens }).then(encryptedTokens => {
+      if (encryptedTokens) { connection = { ...connection, encryptedTokens }; tokens = next; }
+    }).catch(() => {});
   });
   return client;
 }
@@ -139,13 +158,15 @@ export async function hasGoogleOAuthSession({ signal } = {}) {
   const legacy = unseal(cookieStore.get(TOKEN_COOKIE)?.value || '');
   // Status checks neither construct the Drive SDK nor migrate legacy tokens.
   // Real Drive use still migrates them through getGoogleOAuthClient().
-  return Boolean(tokens ? tokens.refresh_token || tokens.access_token : legacy?.refresh_token);
+  if (tokens?.disabled || tokens?.unavailable) return false;
+  return Boolean(tokens ? tokens.tokens?.refresh_token || tokens.tokens?.access_token : legacy?.refresh_token);
 }
 
 export async function clearGoogleOAuthSession() {
   const cookieStore = await cookies();
   cookieStore.delete(TOKEN_COOKIE);
   if (process.env.MONGODB_URI?.trim()) {
-    await (await database()).collection("app_settings").deleteOne({ _id: SHARED_TOKEN_ID });
+    await (await database()).collection('app_settings').updateOne({ _id: SHARED_TOKEN_ID },
+      { $set: { disabled: true, updatedAt: new Date() }, $unset: { encryptedTokens: '' } }, { upsert: true });
   }
 }

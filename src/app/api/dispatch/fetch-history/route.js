@@ -24,7 +24,7 @@ export async function GET(request) {
       () => db.collection('dispatch_settings').find({ _id: /^tally:/ }, { ...readOptions, projection: { bridgeId: 1, company: 1, bridgeHealth: 1, lastAttemptAt: 1, lastSuccessfulSyncAt: 1, lastBridgeError: 1, updatedAt: 1 } }).sort({ updatedAt: -1 }).limit(50).toArray(),
       () => db.collection('dispatch_sync_runs').findOne({ ...scope, status: { $in: ['RECORDED', 'EVALUATED'] } }, { ...readOptions, projection: runProjection, sort: { startedAt: -1 } }),
       () => db.collection('dispatch_documents').findOne(scope, { ...readOptions, projection: { bridgeId: 1, voucherNumber: 1, voucherTypeName: 1, partyName: 1, voucherDate: 1, sourceUpdatedAt: 1 }, sort: { sourceUpdatedAt: -1, _id: -1 } }),
-      () => db.collection(collection).find(filter, { ...readOptions, projection: view === 'items' ? itemProjection : runProjection }).sort(view === 'items' ? { timestamp: -1, _id: -1 } : { startedAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
+      () => db.collection(collection).find(filter, { ...readOptions, projection: view === 'items' ? itemProjection : runProjection }).sort(view === 'items' ? { date: -1, docNo: 1, timestamp: -1, _id: -1 } : { startedAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
       () => db.collection(collection).countDocuments(filter, readOptions),
       () => db.collection('dispatch_sync_commands').find(scope, { ...readOptions, projection: { commandId: 1, bridgeId: 1, status: 1, mode: 1, requestedAt: 1, completedAt: 1, error: 1 } }).sort({ requestedAt: -1 }).limit(5).toArray(),
     ].map(work => scheduleMongoRead(work, { priority: 'interactive', signal })));

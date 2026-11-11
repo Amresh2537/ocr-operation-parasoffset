@@ -25,15 +25,15 @@ export default function DispatchFetchHistory({ onReview, onRefresh }) {
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     const timer = setTimeout(() => {
       setLoading(true); setError('');
-      requestJson(`/api/dispatch/fetch-history?${query}`, { signal: controller.signal })
-        .then(body => { if (!controller.signal.aborted) setData({ ...body, query }); })
-        .catch(error => { if (!controller.signal.aborted) setError(error.message); })
-        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+      requestJson(`/api/dispatch/fetch-history?${query}`)
+        .then(body => { if (active) setData({ ...body, query }); })
+        .catch(error => { if (active) setError(error.message); })
+        .finally(() => { if (active) setLoading(false); });
     }, 250);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => { active = false; clearTimeout(timer); };
   }, [query, revision]);
   function change(setter, value) { setter(value); setPage(1); }
   async function run(mode) {

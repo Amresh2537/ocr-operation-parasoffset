@@ -1,11 +1,14 @@
 import { backgroundEligible, waitForOperation } from './background-operation-client.mjs';
 
 export async function requestJson(url, options = {}) {
+  const { isActive = () => true, ...requestOptions } = options;
+  if (!isActive()) return;
   const headers = new Headers(options.headers);
   const background = backgroundEligible(url, options.method || 'GET');
   if (background) headers.set('x-background-operation', '1');
-  const body = await requestOnce(url, { ...options, headers });
-  return background && body.operation ? waitForOperation(body.operation, requestOnce, { signal: options.signal }) : body;
+  const body = await requestOnce(url, { ...requestOptions, headers });
+  if (!isActive()) return;
+  return background && body.operation ? waitForOperation(body.operation, requestOnce, { signal: options.signal, isActive }) : body;
 }
 
 // Bound the entire response, including JSON transfer, so a stalled connection
@@ -13,8 +16,14 @@ export async function requestJson(url, options = {}) {
 async function requestOnce(url, options = {}) {
   const { timeoutMs = (options.method || 'GET').toUpperCase() === 'GET' ? 30_000 : 310_000, ...fetchOptions } = options;
   const controller = new AbortController();
-  const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
-  const signal = fetchOptions.signal ? AbortSignal.any([fetchOptions.signal, controller.signal]) : controller.signal;
+  // Detach the caller after the body settles. A view's later cleanup must not
+  // abort a completed fetch/body through a permanently linked composite signal.
+  const callerSignal = fetchOptions.signal;
+  const cancel = () => controller.abort(callerSignal.reason);
+  if (callerSignal?.aborted) cancel();
+  else callerSignal?.addEventListener('abort', cancel, { once: true });
+  const timeout = globalThis.setTimeout(() => controller.abort(new DOMException('Request deadline exceeded.', 'TimeoutError')), timeoutMs);
+  const signal = controller.signal;
   try {
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
@@ -57,5 +66,6 @@ async function requestOnce(url, options = {}) {
     throw error;
   } finally {
     globalThis.clearTimeout(timeout);
+    callerSignal?.removeEventListener('abort', cancel);
   }
 }

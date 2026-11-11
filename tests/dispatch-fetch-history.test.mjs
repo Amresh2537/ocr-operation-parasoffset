@@ -67,8 +67,9 @@ test('received item history is paged from immutable ingestion audits and keeps r
   assert.equal(body.rows[0].docNo, '772/2026-27');
   assert.notEqual(body.latestDocument.sourceUpdatedAt, body.latestCheck.completedAt);
   const itemRead = calls.find(call => call.name === 'dispatch_audit' && call.options);
+  assert.deepEqual(itemRead.sort, { date: -1, docNo: 1, timestamp: -1, _id: -1 });
   assert.equal(itemRead.skip, 25); assert.equal(itemRead.limit, 25);
-  assert.deepEqual(itemRead.filter, { bridgeId: 'new-pc', ruleResult: 'tally_source_ingest' });
+  assert.deepEqual(itemRead.filter, { bridgeId: 'new-pc', ruleResult: 'tally_source_ingest', date: { $gte: '2026-04-01' } });
   assert.equal(itemRead.options.projection['extractedFields.itemName'], 1);
   assert.ok(!('rawUsage' in itemRead.options.projection));
   const connectionRead = calls.find(call => call.name === 'dispatch_settings');

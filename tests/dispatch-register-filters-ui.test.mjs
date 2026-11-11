@@ -1,0 +1,239 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const require = createRequire(import.meta.url);
+const { transform, loadBindings } = require('next/dist/build/swc');
+await loadBindings();
+let state, index, effects, request, pathname;
+globalThis.__dispatchRegisterHooks = {
+  useState(initial) {
+    const key = index++;
+    if (!(key in state)) state[key] = initial;
+    return [state[key], value => { state[key] = typeof value === 'function' ? value(state[key]) : value; }];
+  },
+  useMemo: fn => fn(), useCallback: fn => fn, useRef: value => ({ current: value }),
+  useEffect: fn => { effects.push(fn); },
+  useRouter: () => ({}), usePathname: () => pathname,
+  request: (...args) => request(...args),
+};
+let source = await readFile(new URL('../src/components/DispatchDashboard.js', import.meta.url), 'utf8');
+source = source
+  .replace('import Image from "next/image";', 'const Image = "img";')
+  .replace(/import \{ ([^}]+) \} from "react";/, 'const { $1 } = globalThis.__dispatchRegisterHooks;')
+  .replace(/import \{ ([^}]+) \} from "next\/navigation";/, 'const { $1 } = globalThis.__dispatchRegisterHooks;')
+  .replace(/import (\w+) from "@\/components\/[^"\n]+";/g, 'const $1 = "$1";')
+  .replace('import { requestJson } from "@/lib/client-request.mjs";', 'const requestJson = (...args) => globalThis.__dispatchRegisterHooks.request(...args);')
+  .replace(/"@\/lib\/([^"\n]+\.mjs)"/g, (_match, name) => JSON.stringify(new URL(`../src/lib/${name}`, import.meta.url).href));
+const compiled = await transform(source, { filename: 'DispatchDashboard.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
+const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
+const Dashboard = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;
+after(() => { delete globalThis.__dispatchRegisterHooks; });
+const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
+const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+const render = () => { index = 0; effects = []; return Dashboard({ user: { phone: '1234567890' } }); };
+const control = label => nodes(render()).find(node => node.props?.['aria-label'] === label);
+const dateInput = label => nodes(render()).find(node => node.type === 'label' && text(node).startsWith(label)).props.children.find(node => node?.type === 'input');
+const button = label => nodes(render()).find(node => node.type === 'button' && text(node) === label);
+const change = (label, value) => control(label).props.onChange({ target: { value } });
+const entryQuery = () => { render(); const fn = effects.find(fn => fn.toString().includes('/api/dispatch/entries?')); return fn; };
+function setup() { state = []; pathname = '/dispatch/entries'; request = async url => ({ rows: [], page: Number(new URL(url, 'http://local').searchParams.get('page')), pages: 3, total: 120, states: {} }); render(); }
+async function loadEntries() {
+  const effect = entryQuery();
+  let task;
+  const original = globalThis.setTimeout;
+  let cleanup;
+  try {
+    globalThis.setTimeout = fn => { task = fn; return 0; };
+    cleanup = effect();
+  } finally { globalThis.setTimeout = original; }
+  await task();
+  return cleanup;
+}
+
+test('every register filter reaches the request; changing a filter resets pagination', async () => {
+  setup();
+  await loadEntries();
+  button('Next page').props.onClick();
+  const fields = [
+    ['Search document or item', 'DN/123', 'search'], ['Search client', 'A+B', 'client'],
+    ['Filter by job number', 'JOB CARD 900', 'job'], ['Sort review queue by date', 'asc', 'direction'],
+    ['Filter by state', 'ALREADY_RECORDED', 'state'],
+  ];
+  for (const [label, value, key] of fields) {
+    change(label, value);
+    let query;
+    request = async url => { query = new URL(url, 'http://local').searchParams; return { rows: [], page: 1, pages: 3, total: 120, states: {} }; };
+    await loadEntries();
+    assert.equal(query.get(key), value);
+    assert.equal(query.get('page'), '1');
+    button('Next page').props.onClick();
+  }
+  dateInput('From date').props.onChange({ target: { value: '2026-04-01' } });
+  dateInput('To date').props.onChange({ target: { value: '2026-04-30' } });
+  request = async url => {
+    const query = new URL(url, 'http://local').searchParams;
+    assert.equal(query.get('from'), '2026-04-01'); assert.equal(query.get('to'), '2026-04-30');
+    assert.equal(query.get('search'), 'DN/123'); assert.equal(query.get('client'), 'A+B');
+    assert.equal(query.get('job'), 'JOB CARD 900'); assert.equal(query.get('state'), 'ALREADY_RECORDED');
+    return { rows: [], page: 1, pages: 1, total: 0, states: {} };
+  };
+  await loadEntries();
+});
+
+test('Clear filters resets text, dates, state, date order, grouping and pagination', async () => {
+  setup();
+  change('Search document or item', 'invoice'); change('Search client', 'client'); change('Filter by job number', '900');
+  change('Sort review queue by date', 'asc'); change('Filter by state', 'ERROR'); change('Group entries', 'job');
+  dateInput('From date').props.onChange({ target: { value: '2026-04-01' } });
+  dateInput('To date').props.onChange({ target: { value: '2026-04-30' } });
+  await loadEntries(); button('Next page').props.onClick();
+  button('Clear filters').props.onClick();
+  for (const label of ['Search document or item', 'Search client', 'Filter by job number']) assert.equal(control(label).props.value, '');
+  assert.equal(dateInput('From date').props.value, ''); assert.equal(dateInput('To date').props.value, '');
+  assert.equal(control('Sort review queue by date').props.value, 'desc');
+  assert.equal(control('Group entries').props.value, 'voucher'); assert.equal(control('Filter by state').props.value, 'ALL');
+  request = async url => { assert.equal(new URL(url, 'http://local').searchParams.get('page'), '1'); return { rows: [], page: 1, pages: 1, total: 0, states: {} }; };
+  await loadEntries();
+});
+
+test('newest/oldest and per-page voucher/job grouping render actual row order', async () => {
+  setup();
+  const rows = [
+    { id: 'b', voucherGuid: 'v2', voucherNumber: '2', voucherTypeName: 'Sales', voucherDate: '2026-04-02', itemName: 'NEWER', jobReference: '10', processingState: 'ALREADY_RECORDED' },
+    { id: 'a', voucherGuid: 'v1', voucherNumber: '1', voucherTypeName: 'Sales', voucherDate: '2026-04-01', itemName: 'OLDER', jobReference: '2', processingState: 'POSTED' },
+  ];
+  request = async url => ({ rows, page: Number(new URL(url, 'http://local').searchParams.get('page')), pages: 1, total: 2, states: { POSTED: 1, ALREADY_RECORDED: 1 } });
+  await loadEntries();
+  const items = () => nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items');
+  assert.ok(text(items()).indexOf('NEWER') < text(items()).indexOf('OLDER'));
+  change('Sort review queue by date', 'asc'); await loadEntries();
+  assert.ok(text(items()).indexOf('OLDER') < text(items()).indexOf('NEWER'));
+  change('Group entries', 'job');
+  assert.match(text(items()), /Job 2/); assert.match(text(items()), /Job 10/);
+  assert.ok(text(items()).indexOf('Job 2') < text(items()).indexOf('Job 10'));
+  assert.equal(button('Next page').props.disabled, true); assert.equal(button('Previous page').props.disabled, true);
+});
+
+test('older cancelled results cannot overwrite a newer filter response', async () => {
+  setup();
+  let resolveOld;
+  request = () => new Promise(resolve => { resolveOld = resolve; });
+  const effect = entryQuery();
+  let task;
+  const original = globalThis.setTimeout;
+  globalThis.setTimeout = fn => { task = fn; return 0; };
+  const cleanup = effect();
+  globalThis.setTimeout = original;
+  const pending = task();
+  cleanup();
+  change('Search client', 'Newest client');
+  request = async () => ({ rows: [], page: 1, pages: 1, total: 7, states: {} });
+  await loadEntries();
+  resolveOld({ rows: [], page: 1, pages: 1, total: 99, states: {} });
+  await pending;
+  assert.match(text(render()), /7 matching entries/);
+  assert.doesNotMatch(text(render()), /99 matching entries/);
+});
+
+test('entry view cleanup retires results without sending a native fetch abort', async () => {
+  setup();
+  let resolve, options, calls = 0;
+  request = (_url, value) => { calls++; options = value; return new Promise(done => { resolve = done; }); };
+  const effect = entryQuery();
+  let task;
+  const original = globalThis.setTimeout;
+  let cleanup;
+  try {
+    globalThis.setTimeout = fn => { task = fn; return 0; };
+    cleanup = effect();
+  } finally { globalThis.setTimeout = original; }
+  const pending = task();
+  assert.equal(calls, 1);
+  assert.equal(options?.signal, undefined, 'filter cleanup must not propagate a native abort into fetch');
+  cleanup();
+  resolve({ rows: [], page: 1, pages: 1, total: 99, states: {} });
+  await pending;
+  assert.doesNotMatch(text(render()), /99 matching entries/);
+});
+
+test('entry request timeouts still display an error and end the loader', async () => {
+  setup();
+  request = async () => { throw Object.assign(new Error('Request timed out. Refresh to check the latest status.'), { code: 'REQUEST_TIMEOUT' }); };
+  await loadEntries();
+  assert.match(text(render()), /Request timed out/);
+  assert.ok(nodes(render()).some(node => node.props?.role === 'alert'));
+  assert.equal(nodes(render()).some(node => node.type === 'DispatchLoading' && node.props.label === 'Loading dispatch entries...'), false);
+});
+
+test('background queue cleanup stops future checks without aborting or replaying its accepted POST', async () => {
+  setup();
+  let resolve;
+  const requests = [];
+  request = (url, options) => { requests.push({ url, options }); return new Promise(done => { resolve = done; }); };
+  render();
+  const effect = effects.find(fn => fn.toString().includes('/api/dispatch/review'));
+  const original = globalThis.setTimeout;
+  const tasks = [];
+  try {
+    globalThis.setTimeout = fn => { tasks.push(fn); return 0; };
+    const cleanup = effect();
+    const pending = tasks[0]();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].options.method, 'POST');
+    assert.equal(requests[0].options.signal, undefined);
+    cleanup();
+    assert.equal(requests[0].options.isActive(), false);
+    resolve({ results: [{ id: 'completed-in-background' }] });
+    await pending;
+    assert.equal(tasks.length, 1, 'no new queue timer after cleanup');
+    assert.equal(requests.length, 1, 'accepted work must not be replayed or start a stale status read');
+  } finally { globalThis.setTimeout = original; }
+});
+
+test('status effect disposed before starting does not issue a stale request', async () => {
+  setup();
+  let calls = 0;
+  request = async () => { calls++; return {}; };
+  render();
+  const effect = effects.find(fn => fn.toString().includes('Promise.resolve'));
+  const cleanup = effect(); cleanup();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 0);
+});
+
+test('review queue Already recorded selection actually renders recorded items and Clear filters returns to pending', async () => {
+  setup(); pathname = '/dispatch/review-queue';
+  change('Filter by state', 'ALREADY_RECORDED');
+  request = async url => {
+    const query = new URL(url, 'http://local').searchParams;
+    assert.equal(query.get('view'), 'review'); assert.equal(query.get('state'), 'ALREADY_RECORDED');
+    return { rows: [{ id: 'recorded', voucherGuid: 'v1', voucherNumber: 'INV/123', voucherDate: '2026-04-02', itemName: 'RECORDED ITEM', processingState: 'ALREADY_RECORDED' }], page: 1, pages: 1, total: 1, states: { ALREADY_RECORDED: 1 } };
+  };
+  await loadEntries();
+  assert.match(text(render()), /1 matching entries/);
+  assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /RECORDED ITEM/);
+  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Dispatch history'));
+  button('Clear filters').props.onClick();
+  assert.equal(control('Filter by state').props.value, 'ALL');
+  assert.match(text(control('Filter by state')), /All pending work/);
+  request = async url => {
+    assert.equal(new URL(url, 'http://local').searchParams.get('state'), 'ALL');
+    return { rows: [{ id: 'pending', voucherGuid: 'v2', itemName: 'PENDING ITEM', processingState: 'REVIEW_REQUIRED' }], page: 1, pages: 1, total: 1, states: { REVIEW_REQUIRED: 1 } };
+  };
+  await loadEntries();
+  assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /PENDING ITEM/);
+  assert.doesNotMatch(text(render()), /RECORDED ITEM/);
+  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Pending dispatch work'));
+});
+
+test('review queue displays each explicit terminal status instead of hiding returned server rows', async () => {
+  for (const [filter, actual] of [['COMPLETED', 'POSTED'], ['POSTED', 'POSTED'], ['REJECTED', 'REJECTED'], ['SOURCE_OPTIONAL', 'SOURCE_OPTIONAL']]) {
+    setup(); pathname = '/dispatch/review-queue';
+    change('Filter by state', filter);
+    request = async () => ({ rows: [{ id: 'r', voucherGuid: 'v', itemName: 'STATUS MATCH', processingState: actual }], page: 1, pages: 1, total: 1, states: { [actual]: 1 } });
+    await loadEntries();
+    assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /STATUS MATCH/, filter);
+  }
+});

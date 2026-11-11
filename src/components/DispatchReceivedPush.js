@@ -9,6 +9,10 @@ export default function DispatchReceivedPush({ onProgress }) {
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
+  const [automation, setAutomation] = useState(null);
+  const [automationBusy, setAutomationBusy] = useState(false);
+  const [automationError, setAutomationError] = useState('');
+  const [automationRefresh, setAutomationRefresh] = useState(0);
   const stop = useRef(false);
   const mounted = useRef(false);
   const working = useRef(false);
@@ -16,6 +20,44 @@ export default function DispatchReceivedPush({ onProgress }) {
     mounted.current = true;
     return () => { mounted.current = false; stop.current = true; };
   }, []);
+  useEffect(() => {
+    let active = true;
+    async function loadAutomation() {
+      try {
+        const data = await requestJson('/api/dispatch/automation');
+        if (active) { setAutomation(data); setAutomationError(''); }
+      } catch (error) {
+        if (active) setAutomationError(error.message);
+      }
+    }
+    void loadAutomation();
+    return () => {
+      active = false;
+    };
+  }, [automationRefresh]);
+  useEffect(() => {
+    if (!automation?.enabled) return;
+    let active = true, pending = false;
+    const timer = setInterval(async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const data = await requestJson('/api/dispatch/automation');
+        if (active) { setAutomation(data); setAutomationError(''); }
+      } catch (error) { if (active) setAutomationError(error.message); }
+      finally { pending = false; }
+    }, 10000);
+    return () => { active = false; clearInterval(timer); };
+  }, [automation?.enabled]);
+  async function toggleAutomation() {
+    if (!automation || automationError || automationBusy) return;
+    setAutomationBusy(true); setError('');
+    try {
+      const result = await requestJson('/api/dispatch/automation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !automation.enabled }) });
+      if (mounted.current) setAutomation(current => ({ ...current, enabled: result.enabled }));
+    } catch (error) { if (mounted.current) setError(error.message); }
+    finally { if (mounted.current) setAutomationBusy(false); }
+  }
   async function inspect() {
     if (working.current) return;
     working.current = true; setBusy(true); setError('');
@@ -59,7 +101,19 @@ export default function DispatchReceivedPush({ onProgress }) {
   }
   return <section className="dispatch-card dispatch-received-push" aria-labelledby="received-push-title">
     <div className="dispatch-card-head"><div><p>RECEIVED DATA → ERP</p><h2 id="received-push-title">Push clean received records</h2></div><button type="button" onClick={inspect} disabled={busy}>{busy && !running ? 'Checking…' : 'Check received data / refresh status'}</button></div>
-    <p className="dispatch-progress-scope">Use stored data from 1 February 2026 onwards. Each voucher is rechecked before posting. Delivery notes run first, then invoices. Review cases and previous write attempts stay held.</p>
+    <p className="dispatch-progress-scope">Use stored data from 1 April 2026 onwards. Each voucher is rechecked before posting. Delivery notes run first, then invoices. Review cases and previous write attempts stay held.</p>
+    <div className="dispatch-contract-note" aria-label="Automatic clean writes">
+      <b>Automatic clean writes: {automationError ? 'status unavailable' : automation ? automation.enabled ? 'enabled' : 'off' : 'checking…'}</b>
+      <p>When enabled, the server processes received records in the background after source uploads and maintenance requests. This includes stored report-only imports authorized here. The Tally bridge settings stay unchanged. Review cases stay held.</p>
+      {!automation && !automationError && <p role="status">Loading automatic posting settings…</p>}
+      {automationError && <p role="alert">Could not load automatic posting settings: {automationError} <button type="button" onClick={() => setAutomationRefresh(value => value + 1)}>Retry automatic posting settings</button></p>}
+      {automation && <>
+      {!automation.writesEnabled && <p>Set DISPATCH_WRITE_ENABLED=true on the server to enable posting.</p>}
+      {!automation.companyConfigured && <p>Configure the Tally company on the server before enabling automatic processing.</p>}
+      <div className="dispatch-actions"><button type="button" onClick={toggleAutomation} disabled={Boolean(automationError) || automationBusy || (!automation.enabled && (!automation.writesEnabled || !automation.companyConfigured))}>{automationBusy ? 'Saving…' : automation.enabled ? 'Stop automatic clean writes' : 'Enable automatic clean writes'}</button></div>
+      {Object.entries(automation.runs || {}).map(([lane, state]) => state && <p key={lane}>{lane === 'CURRENT' ? 'Current-day records' : 'Historical records'}: {state.status} · {state.processedVouchers} / {state.totalVouchers} vouchers · {state.totals.posted} written · {state.totals.held} held</p>)}
+      </>}
+    </div>
     {error && <p role="alert" className="dispatch-error">{error}</p>}
     {preview && <>
       <p>{preview.vouchers.toLocaleString('en-IN')} candidate vouchers · {preview.deliveryNotes} delivery notes · {preview.invoices} invoices / other · {preview.candidates} item lines. These are candidates to recheck, not confirmed clean writes.</p>

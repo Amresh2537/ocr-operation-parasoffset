@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { ObjectId } from "mongodb";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { expandDispatchSources, compressDispatchSources } from '../src/lib/dispatch-source-compression.mjs';
 
 const source = (await readFile(new URL("../src/app/api/dispatch/lines/[id]/source/route.js", import.meta.url), "utf8"))
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
@@ -29,10 +30,18 @@ function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = 
     }
     openDownloadStream() { return Readable.from([Buffer.from("%PDF-test")]); }
   }
-  const deps = { GridFSBucket, ObjectId, Readable, pipeline, database: async () => db, canAccessDispatch: async () => allowed, erpSession: async () => ({ user: { userId: "reviewer" } }), errorResponse: error => Response.json({ error: error.message }, { status: error.status || 500 }) };
+  const deps = { expandDispatchSources, GridFSBucket, ObjectId, Readable, pipeline, database: async () => db, canAccessDispatch: async () => allowed, erpSession: async () => ({ user: { userId: "reviewer" } }), errorResponse: error => Response.json({ error: error.message }, { status: error.status || 500 }) };
   return { ...new Function(...Object.keys(deps), `${source}\nreturn { GET, POST };`)(...Object.values(deps)), uploads, lookups };
 }
 const params = { params: Promise.resolve({ id: String(lineId) }) };
+
+test('Tally download expands stored compressed XML back to the exact original evidence', async () => {
+  const xml = `<VOUCHER>${'<TEXT>Original हिन्दी</TEXT>'.repeat(200)}</VOUCHER>`;
+  const app = harness({ invoiceSource: compressDispatchSources({ tallyXml: xml }) });
+  const response = await app.GET(new Request('http://localhost/source?format=tally'), params);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).source.tallyXml, xml);
+});
 function uploadRequest({ alterId = "7", confirmed = "true", content = "%PDF-1.7\nexample" } = {}) {
   const body = new FormData();
   body.set("file", new Blob([content], { type: "application/pdf" }), "bill.pdf");

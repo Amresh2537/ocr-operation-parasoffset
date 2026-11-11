@@ -1,0 +1,54 @@
+import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
+import { database } from '@/lib/mongodb';
+import { canAccessDispatch } from '@/lib/mode';
+import { erpSession, isErpAdminSession } from '@/lib/erp';
+import { companyKey } from '@/lib/dispatch-bridge';
+import { dispatchWritesEnabled } from '@/lib/dispatch-erp-client';
+import { receivedAutomationId, receivedAutomationPolicy } from '@/lib/dispatch-automation-policy.mjs';
+import { receivedPushSnapshot } from '@/lib/dispatch-received-push';
+import { scheduleReceivedProcessing } from '@/lib/dispatch-hosted-worker';
+import { errorResponse } from '@/lib/http';
+
+export const runtime = 'nodejs';
+export const maxDuration = 300;
+
+async function adminSession() {
+  if (!(await canAccessDispatch())) return null;
+  const session = await erpSession();
+  return session && await isErpAdminSession(session) ? session : null;
+}
+
+export async function GET() {
+  if (!(await adminSession())) return Response.json({ error: 'Dispatch administrator access required.' }, { status: 403 });
+  try {
+    const db = await database({ ensureIndexes: false, interactive: true });
+    const policy = await receivedAutomationPolicy(db);
+    const company = companyKey(process.env.TALLY_COMPANY_NAME);
+    const lanes = ['CURRENT', 'HISTORY'];
+    const runs = company ? await Promise.all(lanes.map(lane => db.collection('dispatch_push_runs').findOne({ _id: `automatic-received:${company}:${lane}` }))) : [];
+    return Response.json({ enabled: Boolean(policy?.enabled && policy.companyKey === company),
+      writesEnabled: dispatchWritesEnabled(), companyConfigured: Boolean(company),
+      runs: Object.fromEntries(lanes.map((lane, index) => [lane, receivedPushSnapshot(runs[index])])) },
+    { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) { return errorResponse(error); }
+}
+
+const schema = z.object({ enabled: z.boolean() }).strict();
+export async function POST(request) {
+  const session = await adminSession();
+  if (!session) return Response.json({ error: 'Dispatch administrator access required.' }, { status: 403 });
+  try {
+    const { enabled } = schema.parse(await request.json());
+    const company = companyKey(process.env.TALLY_COMPANY_NAME);
+    if (enabled && (!company || !dispatchWritesEnabled())) {
+      return Response.json({ error: 'Configure TALLY_COMPANY_NAME and DISPATCH_WRITE_ENABLED=true on this server before enabling automatic clean writes.' }, { status: 503 });
+    }
+    const db = await database();
+    await db.collection('dispatch_settings').updateOne({ _id: receivedAutomationId }, {
+      $set: { enabled, companyKey: company, generation: randomUUID(), enabledBy: String(session.user.userId), updatedAt: new Date() },
+    }, { upsert: true });
+    if (enabled) scheduleReceivedProcessing(db);
+    return Response.json({ enabled }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) { return errorResponse(error, 400); }
+}

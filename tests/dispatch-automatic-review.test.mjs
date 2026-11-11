@@ -54,6 +54,16 @@ test('automatic job resolution never removes missing challan, quantity or DN blo
   assert.ok(wrongJob.flags.some(flag => flag.code === 'sno_discrepancy_doc_vs_erp'));
 });
 
+test('an exact printed product title resolves grade variants within the explicit job without dropping numeric identity', () => {
+  const orders = [1, 6, 7].map(grade => ({ ...order, id: grade, jobCardNo: 2255, itemName: `AA Series History ${grade}` }));
+  const result = evaluate({ itemName: 'PRINTED BOOKS', description: 'AA series history -6\n28 Crtn x 70 + 1 Crtn x 40', jobReference: '2255' }, orders);
+  assert.equal(result.outcome, 'READY_TO_POST');
+  assert.equal(result.matchedOrders[0].id, 6);
+  const ambiguous = evaluate({ itemName: 'PRINTED BOOKS', description: 'AA series history -6', jobReference: '2255' }, [orders[1], { ...orders[1], id: 99 }]);
+  assert.equal(ambiguous.outcome, 'REVIEW_REQUIRED');
+  assert.ok(ambiguous.flags.some(flag => flag.code === 'missing_dispatch_order'));
+});
+
 test('third step asks for unresolved fields instead of every absent optional source field', () => {
   assert.deepEqual(dispatchReviewFields({ ...source, automaticMatch: { jobCardNo: 900 } }), { challan: false, job: false, serial: false, dn: false });
   const fields = dispatchReviewFields({ ...source, challanNo: '', flags: [{ code: 'missing_chalan', severity: 'block' }] });
@@ -62,12 +72,12 @@ test('third step asks for unresolved fields instead of every absent optional sou
   assert.equal(fields.dn, false);
 });
 
-let writes = 0;
+let writes = 0, audits = 0;
 const erpServices = {
   listDispatchTransactions: async () => [], getDispatchTransaction: async () => null,
   lookupCandidatesForLine: async () => ({ orders: [order], jobCards: [], jobEntries: [] }),
   findFmsEntries: async () => [], checkDispatchDuplicate: async () => null,
-  appendDispatchAudit: async () => {}, dispatchWritesEnabled: () => true,
+  appendDispatchAudit: async () => { audits++; }, dispatchWritesEnabled: () => true,
   recordDispatchPayloads: async () => { writes++; throw Error('Review must not write'); },
 };
 const { evaluateDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', erpServices, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
@@ -95,6 +105,31 @@ test('rechecking stored invoice text recovers printed references for matching an
   assert.equal(writes, 0);
 });
 
+test('stored older-bridge XML recovers omitted product text and references during evaluation without refetching Tally', async () => {
+  const row = { ...source, _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'older-bridge', processingState: 'REVIEW_REQUIRED', version: 1,
+    description: 'Royal Gift', jobReference: '', serialReference: '-', source: { tallyXml: '<ALLINVENTORYENTRIES.LIST><BASICUSERDESCRIPTION>Royal Gift</BASICUSERDESCRIPTION><BASICUSERDESCRIPTION>Carton JOB:900 S.NO:101</BASICUSERDESCRIPTION></ALLINVENTORYENTRIES.LIST>' } };
+  const db = memorySaveDb({ dispatch_lines: [row] });
+  const result = await evaluateDispatchLine(db, row._id, { autoPost: false });
+  assert.equal(result.description, 'Royal Gift\nCarton JOB:900 S.NO:101');
+  assert.equal(result.jobReference, '900');
+  assert.equal(result.serialReference, '101');
+  assert.equal(result.processingState, 'READY_TO_POST');
+  assert.equal(writes, 0);
+});
+
+test('identical automatic rechecks refresh the row without growing duplicate audit events; explicit reviews stay logged', async () => {
+  audits = 0;
+  const row = { ...source, _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'repeat', processingState: 'UNPROCESSED', version: 1 };
+  const db = memorySaveDb({ dispatch_lines: [row] });
+  await evaluateDispatchLine(db, row._id, { autoPost: false });
+  assert.equal(audits, 1);
+  await evaluateDispatchLine(db, row._id, { autoPost: false });
+  assert.equal(audits, 1);
+  await evaluateDispatchLine(db, row._id, { autoPost: false, actor: { type: 'user', userId: 'admin' } });
+  assert.equal(audits, 2);
+  assert.equal(writes, 0);
+});
+
 let allowed = true, db, processingOptions, processedIds, dbReads = 0;
 const routeServices = {
   canAccessDispatch: async () => allowed,
@@ -115,7 +150,7 @@ test('background review requires dispatch access and validates the excluded row'
 });
 
 test('background review is bounded, excludes selected/posted/uncertain rows and cannot auto-post', async () => {
-  const rows = Array.from({ length: 8 }, () => ({ _id: new ObjectId(), sourcePresent: true, processingState: 'REVIEW_REQUIRED' }));
+  const rows = Array.from({ length: 8 }, () => ({ _id: new ObjectId(), voucherDate: '2026-04-01', sourcePresent: true, processingState: 'REVIEW_REQUIRED' }));
   const selected = rows[0];
   const excluded = ['POSTED', 'ALREADY_RECORDED', 'POSTING', 'VERIFICATION_REQUIRED', 'REJECTED'].map(processingState => ({ _id: new ObjectId(), sourcePresent: true, processingState }));
   db = memorySaveDb({ dispatch_lines: [selected, ...excluded, ...rows.slice(1), { _id: new ObjectId(), sourcePresent: true, processingState: 'REVIEW_REQUIRED', reviewAutomationVersion: 1 }] });
@@ -126,4 +161,13 @@ test('background review is bounded, excludes selected/posted/uncertain rows and 
   assert.ok(excluded.every(row => !processedIds.includes(String(row._id))));
   assert.equal(processingOptions.autoPost, false);
   assert.equal(processingOptions.concurrency, 2);
+});
+
+test('background review excludes pre-April rows and processes by document date rather than fetch time', async () => {
+  const row = (voucherDate, updatedAt) => ({ _id: new ObjectId(), sourcePresent: true, processingState: 'UNPROCESSED', voucherDate, updatedAt: new Date(updatedAt) });
+  const old = row('2026-02-01', '2026-01-01'), later = row('2026-04-02', '2026-01-01'), first = row('2026-04-01', '2026-11-11');
+  db = memorySaveDb({ dispatch_lines: [old, later, first] });
+  const response = await POST(new Request('http://local/api/dispatch/review', { method: 'POST' }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(processedIds, [String(first._id), String(later._id)]);
 });

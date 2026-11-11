@@ -49,7 +49,8 @@ export function plateWritePlan(record, row, candidate) {
 }
 export function matchingPlateBatch(batch, plan) {
   return Number.isSafeInteger(Number(batch?.id)) && Number(batch.id) > 0
-    && (!plan.fmsEntryId || Number(batch.fmsEntryId) === Number(plan.fmsEntryId))
+    && (plan.fmsEntryId ? Number(batch.fmsEntryId) === Number(plan.fmsEntryId)
+      : Number(batch.jobCardId) === Number(plan.payload.jobCardId) && batch.jobName === plan.payload.jobName)
     && batch.date === plan.payload.date && Number(batch.platesCount) === plan.payload.platesCount
     && String(batch.notes || '').includes(plan.marker);
 }

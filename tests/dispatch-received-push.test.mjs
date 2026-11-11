@@ -5,21 +5,23 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 import { transactionMatchesPayload, evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
 
-let enabled = true, writes = [], evaluations = [], hold = false, pauseEvaluation, wrongDn = false;
+let enabled = true, writes = [], evaluations = [], hold = false, pauseEvaluation, wrongDn = false, maintenanceCalls = 0;
 const services = {
+  runDispatchMaintenance: async () => { maintenanceCalls++; return { verified: [] }; },
   appendDispatchAudit: async () => {},
   dispatchWritesEnabled: () => enabled,
   evaluateDispatchLine: async (db, id, options) => {
     evaluations.push({ id: String(id), ...options });
-    if (pauseEvaluation) await pauseEvaluation();
+    if (pauseEvaluation) await pauseEvaluation(id);
     const row = db.state.dispatch_lines.find(row => String(row._id) === String(id));
     row.processingState = hold ? 'REVIEW_REQUIRED' : 'READY_TO_POST';
     row.flags = hold ? [{ code: 'missing_dispatch_order', severity: 'block' }] : [];
     return { ...row };
   },
   postDispatchVoucher: async (db, company, guid, options) => {
-    assert.equal(db.state.dispatch_push_runs[0].status, 'BUSY');
-    assert.equal(db.state.dispatch_push_runs[0].runId, options.receivedPushRunId);
+    const run = db.state.dispatch_push_runs.find(run => run._id === (options.receivedPushKey || 'received-push'));
+    assert.equal(run.status, 'BUSY');
+    assert.equal(run.runId, options.receivedPushRunId);
     writes.push(guid);
     const rows = db.state.dispatch_lines.filter(row => row.companyKey === company && row.voucherGuid === guid && row.processingState === 'READY_TO_POST');
     for (const row of rows) row.processingState = 'POSTED';
@@ -27,7 +29,7 @@ const services = {
   },
   listDispatchTransactions: async () => [{ ...dnPayload(), id: 101, ...(wrongDn ? { dnNo: 'OTHER-DN' } : {}) }],
 };
-const { receivedPushPreview, startReceivedPush, stepReceivedPush, endReceivedPush } = await applicationModule('src/lib/dispatch-received-push.js', services,
+const { receivedPushPreview, startReceivedPush, stepReceivedPush, endReceivedPush, runAutomaticReceivedPush, runHostedReceivedPush } = await applicationModule('src/lib/dispatch-received-push.js', services,
   new Set(['src/lib/dispatch-processing.js', 'src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
 
 const dnPayload = () => ({ dnNo: 'POPL/2/26-27', invoiceNo: '', dispatchType: 'Delivery Note', challanNo: '200', itemName: 'Science 8', jobCardNo: 100, dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'School' });
@@ -38,13 +40,96 @@ function line(guid, extra = {}) {
     quantity: 100, itemName: 'Science 8', partyName: 'School', challanNo: '200', proposedPayloads: [dnPayload()], ...extra };
 }
 function setup(rows) {
-  enabled = true; writes = []; evaluations = []; hold = false; pauseEvaluation = null; wrongDn = false;
+  enabled = true; writes = []; evaluations = []; hold = false; pauseEvaluation = null; wrongDn = false; maintenanceCalls = 0;
   return memorySaveDb({ dispatch_lines: rows, dispatch_documents: rows.map(row => ({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherNumber: row.voucherNumber, voucherTypeName: row.voucherTypeName, documentState: 'RECEIVED' })) });
 }
 
-test('preview uses received open lines from February, excludes attempted/changed/completed rows, and orders DNs before invoices', async () => {
+function authorizeHosted(t, db) {
+  const previous = process.env.TALLY_COMPANY_NAME;
+  process.env.TALLY_COMPANY_NAME = 'PARAS';
+  t.after(() => { if (previous === undefined) delete process.env.TALLY_COMPANY_NAME; else process.env.TALLY_COMPANY_NAME = previous; });
+  db.state.dispatch_settings = [{ _id: 'received-automation', enabled: true, companyKey: 'paras', generation: 'g1', enabledBy: 'admin' }];
+}
+
+test('hosted automation requires separate administrator authorization and the server write switch', async t => {
+  const db = setup([line('DN/2')]);
+  assert.deepEqual(await runHostedReceivedPush(db), { disabled: true });
+  authorizeHosted(t, db);
+  enabled = false;
+  assert.deepEqual(await runHostedReceivedPush(db), { disabled: true });
+  assert.equal(writes.length, 0);
+});
+
+test('hosted automation posts clean report-only imports without changing bridge settings or crossing company scope', async t => {
+  const db = setup([line('DN/2'), line('OTHER', { companyKey: 'another' })]);
+  authorizeHosted(t, db);
+  const result = await runHostedReceivedPush(db);
+  assert.equal(result.run.totals.posted, 1);
+  assert.deepEqual(writes, ['DN/2']);
+  assert.equal(db.state.dispatch_lines[0].reportOnly, true);
+  assert.equal(db.state.dispatch_lines[0].syncMode, 'RECONCILIATION');
+  assert.equal(db.state.dispatch_lines[1].processingState, 'UNPROCESSED');
+});
+
+test('stopping hosted automation fences a saved queue before its next voucher', async t => {
+  const db = setup([line('DN/2'), line('DN/3')]);
+  authorizeHosted(t, db);
+  const first = await runHostedReceivedPush(db, { maxSteps: 1 });
+  assert.equal(first.run.status, 'RUNNING');
+  db.state.dispatch_settings[0].enabled = false;
+  const stopped = await stepReceivedPush(db, first.run.runId, 'automatic-received:paras');
+  assert.equal(stopped.status, 'STOPPED');
+  assert.deepEqual(writes, ['DN/2']);
+});
+
+test('hosted automation holds review cases and attempted rows, and cannot run against a changed configured company', async t => {
+  const db = setup([line('DN/2'), line('attempted', { attemptId: 'previous' })]);
+  authorizeHosted(t, db);
+  process.env.TALLY_COMPANY_NAME = 'Different company';
+  assert.deepEqual(await runHostedReceivedPush(db), { disabled: true });
+  process.env.TALLY_COMPANY_NAME = 'PARAS'; hold = true;
+  const result = await runHostedReceivedPush(db);
+  assert.equal(result.run.totals.held, 1);
+  assert.equal(writes.length, 0);
+});
+
+test('current hosted records can post while historical processing is blocked, with independent durable queues', async t => {
+  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const old = line('OLD'), current = line('CURRENT', { voucherDate: today });
+  const db = setup([old, current]); authorizeHosted(t, db);
+  let release, started;
+  const gate = new Promise(resolve => { release = resolve; });
+  const waiting = new Promise(resolve => { started = resolve; });
+  pauseEvaluation = async id => { if (String(id) === String(old._id)) { started(); await gate; } };
+  const history = runHostedReceivedPush(db, { lane: 'HISTORY' });
+  await waiting;
+  try {
+    const result = await runHostedReceivedPush(db, { lane: 'CURRENT' });
+    assert.equal(result.run.totals.posted, 1);
+    assert.deepEqual(writes, ['CURRENT']);
+    assert.equal(db.state.dispatch_push_runs.find(run => run._id.endsWith(':HISTORY')).status, 'BUSY');
+  } finally { release(); await history; }
+  assert.deepEqual(writes, ['CURRENT', 'OLD']);
+});
+
+test('overlapping hosted triggers leave an active voucher alone instead of verifying its in-flight write', async t => {
+  const db = setup([line('DN/2')]); authorizeHosted(t, db);
+  let release, started;
+  const gate = new Promise(resolve => { release = resolve; });
+  const waiting = new Promise(resolve => { started = resolve; });
+  pauseEvaluation = async () => { started(); await gate; };
+  const pending = runHostedReceivedPush(db);
+  await waiting;
+  try {
+    assert.equal((await runHostedReceivedPush(db)).busy, true);
+    assert.equal(maintenanceCalls, 1);
+  } finally { release(); await pending; }
+  assert.deepEqual(writes, ['DN/2']);
+});
+
+test('preview uses received open lines from April, excludes attempted/changed/completed rows, and orders DNs before invoices', async () => {
   const db = setup([
-    line('INV/1', { voucherTypeName: 'GST SALE', voucherDate: '2026-02-01' }), line('DN/10'), line('DN/2'),
+    line('INV/1', { voucherTypeName: 'GST SALE', voucherDate: '2026-04-01' }), line('DN/10'), line('DN/2'), line('OLD', { voucherDate: '2026-03-31' }),
     line('jan', { voucherDate: '2026-01-31' }), line('old-posted', { processingState: 'POSTED' }),
     line('changed', { processingState: 'SOURCE_CHANGED_AFTER_POST' }), line('attempted', { attemptId: 'old' }),
   ]);
@@ -209,4 +294,56 @@ test('the real evaluator and writer attach a later invoice to a verified DN rath
   assert.equal(transactions[1].dispatchType, 'Only for Invoice');
   assert.equal(transactions[1].dispatchDate, '2026-04-10');
   assert.equal(db.state.dispatch_lines[1].reportOnly, true);
+});
+
+
+test('automatic backfill posts clean scoped vouchers without starting a manual push', async () => {
+  const db = setup([line('dn', { bridgeId: 'bridge-a', syncMode: 'BACKFILL', reportOnly: false }),
+    line('other', { bridgeId: 'bridge-b' }), line('current', { bridgeId: 'bridge-a', syncMode: 'LIVE' })]);
+  const scope = { bridgeId: 'bridge-a', companyKey: 'paras', syncMode: { $ne: 'LIVE' } };
+  const result = await runAutomaticReceivedPush(db, scope);
+  assert.equal(result.run.status, 'COMPLETED');
+  assert.deepEqual(writes, ['dn']);
+  assert.equal(db.state.dispatch_push_runs[0]._id, 'automatic:bridge-a:paras');
+  assert.equal(db.state.dispatch_lines.find(row => row.voucherGuid === 'current').processingState, 'UNPROCESSED');
+  assert.equal(evaluations[0].strictDocument, true);
+  const repeat = await runAutomaticReceivedPush(db, scope);
+  assert.equal(repeat.run.runId, result.run.runId);
+  assert.deepEqual(writes, ['dn'], 'Completed vouchers cannot be resent on a later worker tick');
+});
+
+test('automatic queue preserves the server write switch and skips recently held rows', async () => {
+  const db = setup([line('held', { bridgeId: 'bridge-a', syncMode: 'BACKFILL', reportOnly: false, processingState: 'REVIEW_REQUIRED', evaluatedAt: new Date() })]);
+  const scope = { bridgeId: 'bridge-a', companyKey: 'paras' };
+  enabled = false;
+  assert.deepEqual(await runAutomaticReceivedPush(db, scope), { disabled: true });
+  enabled = true;
+  assert.deepEqual(await runAutomaticReceivedPush(db, scope), { run: null });
+  assert.equal(evaluations.length, 0);
+  assert.equal(writes.length, 0);
+  db.state.dispatch_lines[0].evaluatedAt = new Date(Date.now() - 6 * 60_000);
+  hold = true;
+  const held = await runAutomaticReceivedPush(db, scope);
+  assert.equal(held.run.totals.held, 1);
+  assert.equal(writes.length, 0);
+});
+
+test('an interrupted automatic worker resumes its snapshot after the lock deadline', async () => {
+  const db = setup([line('dn', { bridgeId: 'bridge-a', syncMode: 'BACKFILL', reportOnly: false })]);
+  const scope = { bridgeId: 'bridge-a', companyKey: 'paras' };
+  const run = await startReceivedPush(db, { userId: 'bridge-a' }, { key: 'automatic:bridge-a:paras', scope, automatic: true });
+  Object.assign(db.state.dispatch_push_runs[0], { status: 'BUSY', updatedAt: new Date(Date.now() - 11 * 60_000) });
+  const recovered = await runAutomaticReceivedPush(db, scope);
+  assert.equal(recovered.run.runId, run.runId);
+  assert.equal(recovered.run.status, 'COMPLETED');
+  assert.deepEqual(writes, ['dn']);
+});
+
+
+test('automatic backfill never selects explicit report-only reconciliations', async () => {
+  const db = setup([line('report', { bridgeId: 'bridge-a' }), line('report-backfill', { bridgeId: 'bridge-a', syncMode: 'BACKFILL' })]);
+  const result = await runAutomaticReceivedPush(db, { bridgeId: 'bridge-a', companyKey: 'paras' });
+  assert.equal(result.run, null);
+  assert.deepEqual(writes, []);
+  assert.equal(evaluations.length, 0);
 });

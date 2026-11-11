@@ -1,0 +1,215 @@
+{
+  "checkedAt": "2026-11-11T11:26:33.271Z",
+  "databaseMutations": 0,
+  "rowsChecked": 2252,
+  "checks": [
+    {
+      "name": "all",
+      "passed": true,
+      "expectedRows": 2252,
+      "actualRows": 2252
+    },
+    {
+      "name": "document-search:voucherNumber",
+      "passed": true,
+      "expectedRows": 145,
+      "actualRows": 145
+    },
+    {
+      "name": "document-search:itemName",
+      "passed": true,
+      "expectedRows": 478,
+      "actualRows": 478
+    },
+    {
+      "name": "document-search:challanNo",
+      "passed": true,
+      "expectedRows": 1,
+      "actualRows": 1
+    },
+    {
+      "name": "document-search:linkedDnNos",
+      "passed": true,
+      "expectedRows": 1,
+      "actualRows": 1
+    },
+    {
+      "name": "document-search:jobReference",
+      "passed": true,
+      "expectedRows": 2,
+      "actualRows": 2
+    },
+    {
+      "name": "document-search:lotReference",
+      "passed": true,
+      "expectedRows": 1417,
+      "actualRows": 1417
+    },
+    {
+      "name": "document-search:poNumber",
+      "passed": true,
+      "expectedRows": 1,
+      "actualRows": 1
+    },
+    {
+      "name": "client",
+      "passed": true,
+      "expectedRows": 21,
+      "actualRows": 21
+    },
+    {
+      "name": "job",
+      "passed": true,
+      "expectedRows": 1,
+      "actualRows": 1
+    },
+    {
+      "name": "job-card-label",
+      "passed": true,
+      "expectedRows": 1,
+      "actualRows": 1
+    },
+    {
+      "name": "combined",
+      "passed": true,
+      "expectedRows": 1,
+      "actualRows": 1
+    },
+    {
+      "name": "status:ALL",
+      "passed": true,
+      "expectedRows": 2252,
+      "actualRows": 2252
+    },
+    {
+      "name": "status:PENDING",
+      "passed": true,
+      "expectedRows": 1937,
+      "actualRows": 1937
+    },
+    {
+      "name": "status:COMPLETED",
+      "passed": true,
+      "expectedRows": 315,
+      "actualRows": 315
+    },
+    {
+      "name": "status:NEEDS_VERIFICATION",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:UNPROCESSED",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:REVIEW_REQUIRED",
+      "passed": true,
+      "expectedRows": 1878,
+      "actualRows": 1878
+    },
+    {
+      "name": "status:ERROR",
+      "passed": true,
+      "expectedRows": 8,
+      "actualRows": 8
+    },
+    {
+      "name": "status:READY_TO_POST",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:VERIFICATION_REQUIRED",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:POSTED",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:ALREADY_RECORDED",
+      "passed": true,
+      "expectedRows": 315,
+      "actualRows": 315
+    },
+    {
+      "name": "status:REJECTED",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:SOURCE_CANCELLED",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:SOURCE_REMOVED",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:SOURCE_CHANGED_AFTER_POST",
+      "passed": true,
+      "expectedRows": 51,
+      "actualRows": 51
+    },
+    {
+      "name": "status:POSTING",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "status:SOURCE_OPTIONAL",
+      "passed": true,
+      "expectedRows": 0,
+      "actualRows": 0
+    },
+    {
+      "name": "entries:single-document-date",
+      "passed": true,
+      "expectedRows": 20,
+      "actualRows": 20
+    },
+    {
+      "name": "entries:pre-April-cutoff",
+      "passed": true,
+      "expectedRows": 2252,
+      "actualRows": 2252
+    },
+    {
+      "name": "review:single-document-date",
+      "passed": true,
+      "expectedRows": 20,
+      "actualRows": 20
+    },
+    {
+      "name": "review:pre-April-cutoff",
+      "passed": true,
+      "expectedRows": 1937,
+      "actualRows": 1937
+    },
+    {
+      "name": "date-sort-and-all-pages:asc",
+      "passed": true,
+      "rows": 2252
+    },
+    {
+      "name": "date-sort-and-all-pages:desc",
+      "passed": true,
+      "rows": 2252
+    }
+  ]
+}

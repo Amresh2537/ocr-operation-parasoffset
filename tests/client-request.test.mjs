@@ -78,3 +78,40 @@ test('database retry backoff honours the original deadline and caller cancellati
   await rejected;
   assert.equal(calls, 2);
 });
+
+test('view cleanup cannot abort an already completed response or HTTP error', async t => {
+  for (const status of [200, 409]) {
+    const caller = new AbortController();
+    let networkSignal;
+    t.mock.method(globalThis, 'fetch', async (_url, { signal }) => {
+      networkSignal = signal;
+      return Response.json(status === 200 ? { rows: [] } : { error: 'Review required' }, { status });
+    });
+    const request = requestJson('/api/dispatch/entries', { signal: caller.signal });
+    if (status === 200) await request;
+    else await assert.rejects(request, error => error.status === 409);
+    caller.abort();
+    assert.equal(networkSignal.aborted, false, 'completed transport must be detached from view cleanup');
+  }
+});
+
+test('view cleanup during connection/body transfer is caught and preserves its cancellation reason', async t => {
+  for (const stage of ['connection', 'body']) {
+    const caller = new AbortController();
+    const reason = new DOMException('Dispatch entry request superseded or view closed.', 'AbortError');
+    let started;
+    const ready = new Promise(resolve => { started = resolve; });
+    t.mock.method(globalThis, 'fetch', async (_url, { signal }) => {
+      const pending = () => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        started();
+      });
+      return stage === 'connection' ? pending() : { ok: true, json: pending };
+    });
+    const request = requestJson('/api/dispatch/entries', { signal: caller.signal });
+    const caught = assert.rejects(request, error => error === reason && error.name === 'AbortError');
+    await ready;
+    caller.abort(reason);
+    await caught;
+  }
+});

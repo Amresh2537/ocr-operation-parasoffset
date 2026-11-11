@@ -2,20 +2,23 @@ export function backgroundEligible(url, method) {
   return method.toUpperCase() === 'POST' && /^\/api\/(?:imports\/[^/?]+\/extract|plates\/imports\/[^/?]+\/extract|plates\/(?:automation|match)|dispatch\/review)(?:\?|$)/.test(String(url));
 }
 
-export async function waitForOperation(operation, read, { signal, pause = delay } = {}) {
+export async function waitForOperation(operation, read, { signal, pause = delay, isActive = () => true } = {}) {
   if (!/^\/api\/operations\/[a-f0-9-]{36}$/i.test(operation?.statusUrl || '')) throw new Error('Invalid processing status response.');
   let failures = 0;
   while (true) {
+    if (!isActive()) return;
     signal?.throwIfAborted();
     let snapshot;
     try { snapshot = await read(operation.statusUrl, { signal, timeoutMs: 30_000 }); }
     catch (error) {
+      if (!isActive()) return;
       signal?.throwIfAborted();
       const transient = error?.code === 'REQUEST_TIMEOUT' || error?.name === 'TypeError' || [408, 502, 503, 504].includes(error?.status);
       if (transient && ++failures < 3) { await pause(1500, signal); continue; }
       if (transient) throw Object.assign(new Error('Processing status is temporarily unavailable. Check the document or queue before starting it again.'), { status: 503, reasonCode: 'operation_status_unavailable' });
       throw error;
     }
+    if (!isActive()) return;
     failures = 0;
     if (snapshot.status === 'FINISHED') {
       if (snapshot.httpStatus >= 400) throw Object.assign(new Error(snapshot.result?.error || 'Processing could not complete.'), {

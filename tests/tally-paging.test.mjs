@@ -131,3 +131,42 @@ test('a single oversized voucher fails explicitly instead of silently dropping s
   await assert.rejects(readChangedVouchers(config, { onBatch: async () => uploads++ }), /safe single-voucher upload size.*No source was truncated/);
   assert.equal(uploads, 0);
 });
+
+
+test('detail reads exclude pre-April vouchers and follow document date despite alteration order', async t => {
+  const source = `<ENVELOPE>${record(1).replace('20261102', '20260331')}${record(2).replace('20261102', '20260402')}${record(3).replace('20261102', '20260401')}</ENVELOPE>`;
+  const requested = [];
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    if (body.includes('BridgeCompanies')) return new Response(company);
+    if (!body.includes('BridgeVoucherIndex')) requested.push(...selectedIds(body));
+    return new Response(tallyExportForRequest(source, body));
+  });
+  const result = await readChangedVouchers(config);
+  assert.deepEqual(requested, [3, 2]);
+  assert.deepEqual(result.documents.map(row => row.date), ['2026-04-01', '2026-04-02']);
+  assert.equal(result.maxAlterId, 103);
+});
+
+
+test('backfill chunks resume in document order without omissions, including equal dates and numeric voucher numbers', async t => {
+  const source = fixture(41), received = [], detailRequests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    if (body.includes('BridgeCompanies')) return new Response(company);
+    if (!body.includes('BridgeVoucherIndex')) detailRequests.push(selectedIds(body));
+    return new Response(tallyExportForRequest(source, body));
+  });
+  let cursor = null, more = true;
+  while (more) {
+    const batch = await readChangedVouchers(config, { afterDocument: cursor, maxDocuments: 13,
+      onBatch: async page => received.push(...page.documents.map(row => row.voucherGuid)) });
+    received.push(...batch.documents.map(row => row.voucherGuid));
+    assert.ok(batch.documentCount <= 13);
+    cursor = batch.resumeCursor;
+    more = batch.hasMore;
+  }
+  assert.deepEqual(received, Array.from({ length: 41 }, (_, index) => `v-${index + 1}`));
+  assert.ok(detailRequests.every(ids => ids.length <= 13));
+  const current = await readChangedVouchers(config, { documentsFrom: '2026-11-03' });
+  assert.equal(current.documentCount, 0, 'Initial current-only fetch skips older documents');
+  assert.equal(current.maxAlterId, 141, 'The current worker checkpoints the complete observed change index');
+});

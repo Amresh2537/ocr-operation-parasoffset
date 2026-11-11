@@ -1,3 +1,5 @@
+import { dispatchProgressFrom } from '../src/lib/dispatch-progress.mjs';
+import { storeDispatchSources, expandDispatchSources } from '../src/lib/dispatch-source-compression.mjs';
 import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource } from '../src/lib/dispatch-source-refresh.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -18,7 +20,8 @@ function harness(existing = null, prior = null, receipt = null, { receiptReadFai
     async updateMany(filter, update) { updates.push({ name, filter, update }); return {}; },
   }; } };
   const deps = {
-    dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource,
+    storeDispatchSources,
+    dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource, dispatchProgressFrom,
     database: async () => db, authenticateBridgeRequest: () => true,
     companyKey: (value) => String(value || "").toLowerCase(),
     tallyBatchSchema: { parse: (value) => value },
@@ -26,6 +29,7 @@ function harness(existing = null, prior = null, receipt = null, { receiptReadFai
     processDispatchLines: async () => { evaluations += 1; if (failEvaluation) throw Error('ERP lookup unavailable'); return []; },
     postDispatchVoucher: async () => { throw new Error("Unexpected ERP write"); },
     dispatchWritesEnabled: () => false, appendDispatchAudit: async () => {}, createHash, randomUUID,
+    scheduleReceivedProcessing: () => {},
   };
   const POST = new Function(...Object.keys(deps), `${source}\nreturn POST;`)(...Object.values(deps));
   return { POST, updates, evaluations: () => evaluations };
@@ -36,6 +40,21 @@ function request({ reportOnly = true, syncMode = "LIVE", maxAlterId = 500 } = {}
     documents: [{ voucherGuid: "v1", alterId: 100, voucherTypeName: "GST SALE", voucherNumber: "1", date: "2026-04-01", lines: [{ lineIdentity: "l1", itemName: "Book", quantity: 10 }] }],
   }) };
 }
+
+test('enabled storage compression keeps the durable receipt and original XML evidence intact', async t => {
+  const previous = process.env.DISPATCH_SOURCE_COMPRESSION;
+  process.env.DISPATCH_SOURCE_COMPRESSION = 'gzip-v1';
+  t.after(() => { if (previous === undefined) delete process.env.DISPATCH_SOURCE_COMPRESSION; else process.env.DISPATCH_SOURCE_COMPRESSION = previous; });
+  const input = await request().json();
+  const xml = `<VOUCHER>${'<EVIDENCE>Original हिन्दी source</EVIDENCE>'.repeat(200)}</VOUCHER>`;
+  input.documents[0].source = { tallyXml: xml };
+  const app = harness();
+  assert.equal((await app.POST({ json: async () => input })).status, 200);
+  const stored = app.updates.find(row => row.name === 'dispatch_documents' && row.update.$set?.source);
+  assert.ok(stored.update.$set.source.tallyXml.startsWith('~dispatch-gzip-v1:'));
+  assert.equal(expandDispatchSources(stored.update.$set).source.tallyXml, xml);
+  assert.ok(app.updates.some(row => row.name === 'dispatch_sync_runs' && row.update.$set?.status === 'RECORDED'));
+});
 
 test("report-only ingestion persists source before ERP evaluation", async () => {
   const app = harness();
@@ -225,4 +244,80 @@ test('ERP evaluation failure preserves recorded source instead of marking its re
   assert.equal(failed.length, 1);
   assert.equal(failed[0].filter.status, 'RECEIVING', 'failure persistence cannot match a RECORDED receipt');
   assert.ok(app.updates.some(row => row.name === 'dispatch_sync_runs' && row.update.$set?.status === 'RECORDED'));
+});
+
+
+test('legacy bridge vouchers before April are acknowledged without storage or evaluation', async () => {
+  const app = harness();
+  const input = await request({ syncMode: 'RECONCILIATION' }).json();
+  input.documents[0].date = '2026-03-31';
+  const response = await app.POST({ json: async () => input });
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.equal(body.documentsRecorded, 0);
+  assert.equal(body.alreadyKnownDocuments, 1);
+  assert.equal(app.evaluations(), 0);
+  assert.ok(!app.updates.some(row => ['dispatch_lines', 'dispatch_documents'].includes(row.name)));
+});
+
+
+test('identical reconciliation lines retain their processing result without redundant item writes', async () => {
+  const input = await request({ syncMode: 'RECONCILIATION' }).json();
+  const document = input.documents[0];
+  const prior = { _id: 'line-1', sourceAlterId: document.alterId, sourcePresent: true,
+    sourceFingerprint: dispatchSourceFingerprint(document, document.lines[0]), processingState: 'READY_TO_POST',
+    reportOnly: true, syncMode: 'RECONCILIATION', sourceLineIndex: 0 };
+  const app = harness(document, prior);
+  const response = await app.POST({ json: async () => input });
+  assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+  assert.equal((await response.json()).linesRecorded, 1);
+  assert.ok(!app.updates.some(row => row.name === 'dispatch_lines' && row.update.$set?.sourceFingerprint));
+});
+
+
+test('backfill receipts never advance or regress the independent live checkpoint', async () => {
+  for (const maxAlterId of [100, 800]) {
+    const app = harness();
+    const response = await app.POST(request({ syncMode: 'BACKFILL', maxAlterId }));
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).watermark, 400);
+    const settings = app.updates.find(row => row.name === 'dispatch_settings');
+    assert.equal(settings.update.$max, undefined);
+    assert.equal(settings.update.$set.watermark, undefined);
+  }
+});
+
+test('new bridge live ingestion acknowledges storage without ERP lookups or writes', async () => {
+  const input = await request({ reportOnly: false }).json();
+  input.deferProcessing = true;
+  const app = harness(null, null, null, { failEvaluation: true });
+  const response = await app.POST({ json: async () => input });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).evaluationPending, true);
+  assert.equal(app.evaluations(), 0);
+  assert.equal(app.updates.find(row => row.name === 'dispatch_settings').update.$max.watermark, 500);
+});
+
+test('parallel backfill cannot downgrade live posting ownership of a received line', async () => {
+  const input = await request({ syncMode: 'BACKFILL', reportOnly: true }).json();
+  const app = harness(structuredClone(input.documents[0]), { _id: 'line-1', sourceAlterId: 100, sourcePresent: true,
+    processingState: 'UNPROCESSED', version: 1, syncMode: 'LIVE', reportOnly: false });
+  const response = await app.POST({ json: async () => input });
+  assert.equal(response.status, 200);
+  const line = app.updates.find(row => row.name === 'dispatch_lines' && row.update.$set?.sourceOriginal).update.$set;
+  assert.equal(line.syncMode, 'LIVE');
+  assert.equal(line.reportOnly, false);
+});
+
+
+test('nightly report-only reconciliation preserves an already authorized automatic backfill queue', async () => {
+  const input = await request({ syncMode: 'RECONCILIATION', reportOnly: true }).json();
+  const app = harness(structuredClone(input.documents[0]), { _id: 'line-1', sourceAlterId: 100, sourcePresent: true,
+    processingState: 'UNPROCESSED', version: 1, syncMode: 'BACKFILL', reportOnly: false });
+  const response = await app.POST({ json: async () => input });
+  assert.equal(response.status, 200);
+  assert.equal(app.evaluations(), 0, 'The report-only import itself cannot evaluate or write');
+  const line = app.updates.find(row => row.name === 'dispatch_lines' && row.update.$set?.sourceOriginal).update.$set;
+  assert.equal(line.syncMode, 'BACKFILL');
+  assert.equal(line.reportOnly, false, 'The existing automatic worker retains ownership');
 });

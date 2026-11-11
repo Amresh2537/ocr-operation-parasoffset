@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import PdfPageViewer from "@/components/PdfPageViewer";
+import { requestJson } from '@/lib/client-request.mjs';
 
 export default function DispatchSource({ lineId }) {
   const [source, setSource] = useState(null);
@@ -14,13 +15,11 @@ export default function DispatchSource({ lineId }) {
   const [confirmed, setConfirmed] = useState(false);
   const url = `/api/dispatch/lines/${lineId}/source`;
   useEffect(() => {
-    const controller = new AbortController();
-    fetch(url, { cache: "no-store", signal: controller.signal }).then(async response => {
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Could not load the source bill.");
-      setSource(body);
-    }).catch(error => { if (error.name !== "AbortError") setError(error.message); });
-    return () => controller.abort();
+    let active = true;
+    requestJson(url).then(body => {
+      if (active) { setSource(body); setError(''); }
+    }).catch(error => { if (active) setError(error.message); });
+    return () => { active = false; };
   }, [url, revision]);
   async function upload(event) {
     event.preventDefault();

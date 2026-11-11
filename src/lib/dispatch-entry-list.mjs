@@ -1,3 +1,4 @@
+import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { needsDispatchReview } from './dispatch-pipeline.mjs';
 
 export const dispatchPendingStates = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_REMOVED'];
@@ -24,10 +25,12 @@ const searchableJobFields = ['jobReference', 'overrides.values.jobCardNo', 'auto
 const sourceJobTextFields = ['itemName', 'description', 'source.description', 'source.stockItemName', 'source.narration', 'source.orderTerms', 'sourceOriginal.description'];
 // A job may still be present in imported text before extraction/review populates
 // jobReference. Require a JOB/JC label so invoice, ISBN and serials cannot match.
-const sourceJobPattern = '\\b(?:JOB(?:\\s*(?:CARD\\s*)?NO\\.?)?|JC)\\s*[:#-]*\\s*(\\d+)\\b';
+const jobLabelPattern = '(?:JOB(?:\\s*CARD)?(?:\\s*NO\\.?)?|JC)';
+const sourceJobPattern = `\\b${jobLabelPattern}\\s*[:#-]*\\s*(\\d+)\\b`;
 const fieldValue = (row, path) => path.split('.').reduce((value, key) => value?.[key], row);
 function jobSearchPattern(value) {
-  const job = String(value || '').trim().replace(/^(?:JOB|JC)\s*[:#-]?\s*/i, '').trim();
+  const job = String(value || '').trim().replace(new RegExp(`^${jobLabelPattern}\\s*[:#-]*\\s*`, 'i'), '').trim();
+  if (!job) return '(?!)';
   return /^\d+$/.test(job) ? `(?:^|\\D)0*${escaped(job.replace(/^0+(?=\d)/, ''))}(?:\\D|$)` : escaped(job);
 }
 
@@ -72,6 +75,11 @@ export function dispatchPendingReason(row) {
 }
 
 const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const documentSearchFields = ['voucherNumber', 'challanNo', 'linkedDnNos', 'partyName', 'itemName', 'description', 'jobReference', 'serialReference', 'poNumber', 'lotReference'];
+export function dispatchTextMatches(row, query) {
+  const text = String(query || '').trim().toLowerCase();
+  return !text || documentSearchFields.some(field => String(row[field] || '').toLowerCase().includes(text));
+}
 export function dispatchListQuery(params) {
   const get = key => String(params.get(key) || '').trim();
   const page = Number(get('page') || 1);
@@ -81,7 +89,9 @@ export function dispatchListQuery(params) {
   const validStates = ['ALL', 'PENDING', 'COMPLETED', 'NEEDS_VERIFICATION', ...dispatchPendingStates, ...dispatchCompletedStates, 'REJECTED', 'SOURCE_OPTIONAL'];
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || !validStates.includes(state) || !['asc', 'desc'].includes(direction) || !['entries', 'review'].includes(view)) throw Object.assign(new Error('Invalid dispatch list filters.'), { status: 400 });
   const and = [];
-  if (view === 'review') and.push({ processingState: { $in: dispatchPendingStates } });
+  // Review defaults to pending work. An explicit history status must replace
+  // that default scope, rather than intersecting with it and matching nothing.
+  if (view === 'review' && state === 'ALL') and.push({ processingState: { $in: dispatchPendingStates } });
   const states = state === 'PENDING' ? dispatchPendingStates : state === 'COMPLETED' ? dispatchCompletedStates : state === 'NEEDS_VERIFICATION' ? ['POSTING', 'VERIFICATION_REQUIRED'] : null;
   if (states) and.push({ processingState: { $in: states } });
   else if (state !== 'ALL') and.push({ processingState: state });
@@ -90,7 +100,7 @@ export function dispatchListQuery(params) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw Object.assign(new Error('Enter a valid date range.'), { status: 400 });
   }
   if (from && to && from > to) throw Object.assign(new Error('From date must be on or before To date.'), { status: 400 });
-  if (from || to) and.push({ voucherDate: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) } });
+  and.push({ voucherDate: { $gte: from && from > dispatchProgressFrom ? from : dispatchProgressFrom, ...(to ? { $lte: to } : {}) } });
   for (const key of ['search', 'client', 'job']) if (get(key).length > 150) throw Object.assign(new Error('Search must be 150 characters or fewer.'), { status: 400 });
   if (get('client')) and.push({ partyName: { $regex: escaped(get('client')), $options: 'i' } });
   if (get('job')) {
@@ -105,6 +115,6 @@ export function dispatchListQuery(params) {
       as: 'job', in: { $regexMatch: { input: { $convert: { input: '$$job', to: 'string', onError: '', onNull: '' } }, regex: pattern, options: 'i' } },
     } }] } });
   }
-  if (get('search')) and.push({ $or: ['voucherNumber', 'challanNo', 'partyName', 'itemName', 'description', 'serialReference', 'poNumber'].map(field => ({ [field]: { $regex: escaped(get('search')), $options: 'i' } })) });
+  if (get('search')) and.push({ $or: documentSearchFields.map(field => ({ [field]: { $regex: escaped(get('search')), $options: 'i' } })) });
   return { filter: and.length ? { $and: and } : {}, page, pageSize: 50, sort: { voucherDate: direction === 'asc' ? 1 : -1, companyKey: 1, voucherTypeName: 1, voucherNumber: 1, voucherGuid: 1, sourceLineIndex: 1, lineIdentity: 1, _id: 1 } };
 }

@@ -761,6 +761,9 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .dispatch-actions button,.dispatch-inline-field button { min-height:36px; padding:8px 12px; border:1px solid #9eb8c2; border-radius:7px; background:#eef5f7; color:#215668; font-size:11px; font-weight:750; cursor:pointer; }
 .dispatch-actions button:first-child { border-color:#28738a; background:#28738a; color:#fff; }
 .dispatch-actions button:disabled,.dispatch-inline-field button:disabled { opacity:.5; cursor:not-allowed; }
+.dispatch-received-push .dispatch-contract-note > b { font-size:14px; }
+.dispatch-received-push .dispatch-contract-note .dispatch-actions { margin-top:12px; }
+.dispatch-received-push .dispatch-contract-note .dispatch-actions button { min-height:44px; padding:10px 16px; font-size:14px; }
 .dispatch-split-fields { display:grid; gap:9px; margin:0; padding:12px; border:1px solid #d5e1e5; border-radius:9px; }
 .dispatch-split-fields legend { padding:0 5px; color:#36515d; font-size:11px; font-weight:800; }
 .dispatch-split-fields p,.dispatch-fix-form > p { margin:0; color:#57717d; font-size:11px; }

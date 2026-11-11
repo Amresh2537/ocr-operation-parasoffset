@@ -17,12 +17,20 @@ export default function DispatchPipeline({ view, revision, onReview, onSync, syn
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    const controller = new AbortController();
-    requestJson(`/api/dispatch/pipeline?view=${view}&date=${date}&year=${year}`, { signal: controller.signal }).then(body => {
-      if (controller.signal.aborted) return;
-      setReport({ ...body, key: `${view}:${date}:${year}` }); setError("");
-    }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
-    return () => controller.abort();
+    let active = true;
+    async function loadReport() {
+      try {
+        const body = await requestJson(`/api/dispatch/pipeline?view=${view}&date=${date}&year=${year}`);
+        if (!active) return;
+        setReport({ ...body, key: `${view}:${date}:${year}` }); setError("");
+      } catch (error) {
+        if (active) setError(error.message);
+      }
+    }
+    void loadReport();
+    return () => {
+      active = false;
+    };
   }, [view, date, year, revision, pushRevision]);
   const current = report?.key === `${view}:${date}:${year}` ? report : null;
   const moveDay = amount => { const next = new Date(`${date}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + amount); setDate(next.toISOString().slice(0, 10)); };
@@ -40,6 +48,7 @@ export default function DispatchPipeline({ view, revision, onReview, onSync, syn
     </div>
     {view !== 'gaps' && <DispatchProgress revision={`${revision}:${pushRevision}`} onReview={() => onReview()} />}
     {view !== 'gaps' && admin && <DispatchReceivedPush onProgress={() => setPushRevision(value => value + 1)} />}
+    {view !== 'gaps' && !admin && <section className="dispatch-card"><div className="dispatch-card-head"><h2>Automatic clean writes</h2></div><p>A dispatch administrator must sign in to view or change automatic ERP posting settings.</p></section>}
     {error ? <p role="alert" className="dispatch-error">{error}</p> : !current ? <DispatchLoading label={view === 'gaps' ? 'Loading sequential gaps…' : 'Loading daily dispatch report…'} /> : view === "gaps" ? <>
       <div className="dispatch-contract-note"><b>Observed sequence only</b><span>This checks received vouchers within each company, voucher type and numbering series. It cannot establish missing vouchers before the first or after the last received number. Cancelled vouchers remain part of the sequence.</span></div>
       {current.truncated && <p role="status">Showing gaps within the first 20,000 received vouchers. This financial year report is incomplete.</p>}

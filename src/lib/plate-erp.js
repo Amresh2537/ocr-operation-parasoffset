@@ -18,7 +18,13 @@ export async function exactPlateCandidates(rawCards, row, request = erpRequest) 
 export async function verifyPlateSelection(row, approvedCandidate, request = erpRequest) {
   const result = await request('GET', `/api/job-cards?search=${encodeURIComponent(approvedCandidate.jobCardNumber)}`);
   if (result.code !== 200 || !Array.isArray(result.body)) throw new Error('ERP Job Card could not be verified.');
-  const raw = result.body.filter(card => String(card.id) === String(approvedCandidate.cardId));
+  let raw = result.body.filter(card => String(card.id) === String(approvedCandidate.cardId));
+  if (!raw.length) {
+    const catalogue = await request('GET', '/api/job-cards');
+    if (catalogue.code !== 200 || !Array.isArray(catalogue.body)) throw new Error('ERP Job Card could not be verified.');
+    raw = catalogue.body.filter(card => String(card.id) === String(approvedCandidate.cardId));
+  }
+  if (raw.length !== 1) throw new Error('Approved ERP Job Card could not be uniquely verified.');
   const candidates = await exactPlateCandidates(raw, row, request);
   const selected = candidates.find(card => card.cardKey === row.cardKey);
   if (!selected || selected.closed) throw new Error('Approved ERP Job Card changed, is closed, or no longer exists.');

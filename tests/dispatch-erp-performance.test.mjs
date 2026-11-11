@@ -1,0 +1,162 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { applicationModule } from './helpers/phase10-module-loader.mjs';
+
+const { listDispatchTransactions, verifyDispatchPayloads, lookupCandidatesForLine, findFmsEntries, recordDispatchPayloads } = await applicationModule('src/lib/dispatch-erp-client.js', {}, new Set());
+
+function credentials(t) {
+  const before = process.env.ERP_AUTH_SERVICE_KEY;
+  process.env.ERP_AUTH_SERVICE_KEY = 'mock-service-key';
+  t.after(() => { if (before === undefined) delete process.env.ERP_AUTH_SERVICE_KEY; else process.env.ERP_AUTH_SERVICE_KEY = before; });
+}
+
+test('overlapping identical ERP reads share a request but later verification reads fresh data', async t => {
+  credentials(t);
+  let release, started, calls = 0;
+  const waiting = new Promise(resolve => { started = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    started();
+    await gate;
+    return Response.json({ data: [{ id: calls }] });
+  });
+  const first = listDispatchTransactions({ challanNo: '100' });
+  await waiting;
+  const second = listDispatchTransactions({ challanNo: '100' });
+  assert.equal(calls, 1);
+  release();
+  assert.deepEqual(await first, await second);
+  assert.equal((await listDispatchTransactions({ challanNo: '100' }))[0].id, 2);
+});
+
+test('failed shared ERP reads are cleared for retry', async t => {
+  credentials(t);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++calls === 1) throw Error('Disconnected');
+    return Response.json({ data: [] });
+  });
+  await assert.rejects(listDispatchTransactions({ challanNo: 'retry' }), /could not be reached/);
+  assert.deepEqual(await listDispatchTransactions({ challanNo: 'retry' }), []);
+  assert.equal(calls, 2);
+});
+
+test('multi-item voucher verification reads each challan once per verification pass', async t => {
+  credentials(t);
+  const payloads = [1, 2, 3].map(jobCardNo => ({ challanNo: '100', invoiceNo: 'INV/1', jobCardNo, itemName: `Book ${jobCardNo}`, dispatchQty: '10' }));
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return Response.json({ data: payloads }); });
+  assert.equal((await verifyDispatchPayloads(payloads)).complete, true);
+  assert.equal(calls, 1);
+  await verifyDispatchPayloads(payloads);
+  assert.equal(calls, 2, 'Post-write verification cannot reuse a pre-write response');
+});
+
+test('independent ERP candidate reads start together rather than serially', async t => {
+  credentials(t);
+  const started = [];
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  t.mock.method(globalThis, 'fetch', async url => {
+    const parsed = new URL(url);
+    started.push(parsed.pathname + parsed.search);
+    await gate;
+    return Response.json(parsed.pathname.includes('job-cards') ? [{ jobCardNumber: 900, clientName: 'School' }]
+      : parsed.pathname.includes('fms-service') ? [] : { data: [] });
+  });
+  const lookup = lookupCandidatesForLine({ jobReference: '900', partyName: 'School', voucherDate: '2026-04-01' });
+  try {
+    assert.equal(started.length, 3, 'FMS, job orders and job-card lookup start together; broad client lookup is a fallback');
+  } finally { release(); }
+  assert.deepEqual((await lookup).orders, []);
+});
+
+test('a targeted job match avoids downloading every order for the client', async t => {
+  credentials(t);
+  const paths = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const parsed = new URL(url); paths.push(parsed.pathname + parsed.search);
+    return Response.json(parsed.pathname.includes('job-cards') ? [{ jobCardNumber: 900 }]
+      : parsed.pathname.includes('fms-service') ? [] : { data: [{ id: 1, jobCardNo: 900 }] });
+  });
+  assert.equal((await lookupCandidatesForLine({ jobReference: '900', partyName: 'School' })).orders.length, 1);
+  assert.equal(paths.some(path => path.includes('partyName=')), false);
+});
+
+test('an empty targeted job lookup still falls back to client orders', async t => {
+  credentials(t);
+  t.mock.method(globalThis, 'fetch', async url => {
+    const parsed = new URL(url);
+    return Response.json(parsed.pathname.includes('job-cards') ? [{ jobCardNumber: 900 }]
+      : parsed.pathname.includes('fms-service') ? [] : { data: parsed.searchParams.has('partyName') ? [{ id: 1, jobCardNo: 900 }] : [] });
+  });
+  assert.equal((await lookupCandidatesForLine({ jobReference: '900', partyName: 'School' })).orders[0].id, 1);
+});
+
+test('malformed and incomplete paginated transaction responses fail closed instead of proving absence', async t => {
+  credentials(t);
+  for (const body of [{ error: 'Invalid response' }, { data: null }, { data: [], total: 2 }]) {
+    t.mock.method(globalThis, 'fetch', async () => Response.json(body));
+    await assert.rejects(listDispatchTransactions({ challanNo: 'malformed' }), /invalid|incomplete/i);
+    t.mock.restoreAll();
+  }
+});
+
+test('hitting the ERP pagination limit cannot silently return a partial ledger', async t => {
+  credentials(t);
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [{ id: 1 }], total: 21 }));
+  await assert.rejects(listDispatchTransactions({ pageSize: 1 }), /limit|incomplete/i);
+});
+
+test('serial lookup continues to the next page when FMS omits its total', async t => {
+  credentials(t);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: ++calls === 1
+    ? Array.from({ length: 500 }, (_, index) => ({ serialNumber: index + 1 })) : [{ serialNumber: 9999, jobNo: 900 }] }));
+  const rows = await findFmsEntries({ serialNumber: '9999', voucherDate: '2031-04-01' });
+  assert.equal(rows[0]?.jobNo, 900);
+  assert.equal(calls, 2);
+});
+
+test('post-write verification cannot share an unfinished pre-write read', async t => {
+  credentials(t);
+  const before = { enabled: process.env.DISPATCH_WRITE_ENABLED, mode: process.env.ERP_DISPATCH_WRITE_MODE };
+  process.env.DISPATCH_WRITE_ENABLED = 'true'; process.env.ERP_DISPATCH_WRITE_MODE = 'service';
+  t.after(() => {
+    for (const [key, value] of [['DISPATCH_WRITE_ENABLED', before.enabled], ['ERP_DISPATCH_WRITE_MODE', before.mode]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  let releaseOld, releaseNew, reads = 0;
+  const oldGate = new Promise(resolve => { releaseOld = resolve; });
+  const newGate = new Promise(resolve => { releaseNew = resolve; });
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    if (options.method === 'POST') return Response.json({ id: 1 });
+    const read = ++reads;
+    await (read === 1 ? oldGate : newGate);
+    return Response.json({ data: read === 1 ? [] : [{ id: 1 }] });
+  });
+  const old = listDispatchTransactions({ challanNo: 'epoch' });
+  await recordDispatchPayloads([{ challanNo: 'epoch' }]);
+  const fresh = listDispatchTransactions({ challanNo: 'epoch' });
+  try {
+    assert.equal(reads, 2);
+    releaseOld(); await old;
+    const overlapping = listDispatchTransactions({ challanNo: 'epoch' });
+    assert.equal(reads, 2, 'completion of an old read must not evict the new in-flight request');
+    releaseNew();
+    assert.deepEqual(await fresh, [{ id: 1 }]);
+    await overlapping;
+  } finally { releaseOld(); releaseNew(); await Promise.all([old, fresh]); }
+});
+
+test('verification cannot count the same ERP transaction twice for repeated physical payloads', async t => {
+  credentials(t);
+  const value = { challanNo: '110', jobCardNo: 900, itemName: 'History 6', dispatchQty: '100' };
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [{ ...value, id: 7 }] }));
+  const result = await verifyDispatchPayloads([value, { ...value }]);
+  assert.equal(result.complete, false);
+  assert.equal(result.verified.length, 1);
+  assert.equal(result.missing.length, 1);
+});

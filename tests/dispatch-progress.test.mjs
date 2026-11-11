@@ -84,7 +84,7 @@ test('progress endpoint requires dispatch access before reading and ignores the 
   const body = await response.json();
   assert.equal(body.documents, 460);
   assert.equal(body.pending, 790);
-  assert.equal(body.from, '2026-02-01');
+  assert.equal(body.from, '2026-04-01');
   assert.equal(body.remainingToReceive, null);
   const lineRead = reads.find(row => row.name === 'dispatch_lines');
   assert.deepEqual(lineRead.pipeline[0].$match, { voucherDate: { $gte: body.from, $lte: body.to }, sourcePresent: true });

@@ -24,6 +24,32 @@ test('server recovers live Against Delivery Challan lists without a bridge updat
   assert.equal(fresh.lines[0].serialReference, '');
 });
 
+test('server recovers complete item descriptions, PO and challan evidence from older bridge uploads', () => {
+  const incoming = { ...document, source: { tallyXml: '<VOUCHER><BASICSHIPDOCUMENTNO>CH-20</BASICSHIPDOCUMENTNO><BASICORDERREF>PO-12</BASICORDERREF></VOUCHER>' },
+    lines: [{ ...line, description: 'PRINTED BOOK', serialReference: '-', source: { tallyXml: '<ALLINVENTORYENTRIES.LIST><BASICUSERDESCRIPTION>PRINTED BOOK</BASICUSERDESCRIPTION><BASICUSERDESCRIPTION>Science 8 JOB:900 S.NO:101</BASICUSERDESCRIPTION></ALLINVENTORYENTRIES.LIST>' } }] };
+  const normalized = normalizeTallySource(incoming);
+  assert.equal(normalized.challanNo, 'CH-20');
+  assert.equal(normalized.lines[0].challanNo, 'CH-20');
+  assert.equal(normalized.lines[0].poNumber, 'PO-12');
+  assert.equal(normalized.lines[0].description, 'PRINTED BOOK\nScience 8 JOB:900 S.NO:101');
+  assert.equal(normalized.lines[0].jobReference, '900');
+  assert.equal(normalized.lines[0].serialReference, '101');
+  assert.equal(incoming.lines[0].description, 'PRINTED BOOK');
+});
+
+test('normalization preserves explicit fields and never borrows a sibling item description or challan', () => {
+  const incoming = { ...document, source: { tallyXml: '<VOUCHER><CHALLANNO>HEADER</CHALLANNO></VOUCHER>' }, lines: [
+    { ...line, description: 'Confirmed title', challanNo: 'CONFIRMED', poNumber: 'CONFIRMED-PO', source: { tallyXml: '<BASICUSERDESCRIPTION>Conflicting title</BASICUSERDESCRIPTION><CHALLANNO>ITEM</CHALLANNO>' } },
+    { ...line, lineIdentity: 'l2', source: {} },
+  ] };
+  const normalized = normalizeTallySource(incoming);
+  assert.equal(normalized.lines[0].description, 'Confirmed title');
+  assert.equal(normalized.lines[0].challanNo, 'CONFIRMED');
+  assert.equal(normalized.lines[0].poNumber, 'CONFIRMED-PO');
+  assert.equal(normalized.lines[1].challanNo, 'HEADER');
+  assert.equal(normalized.lines[1].description, undefined);
+});
+
 test('fingerprints detect missing fields, corrections, clearing, quantity and nested header/item changes', () => {
   for (const change of [
     fresh => { fresh.lines[0].poNumber = 'PO-NEW'; },

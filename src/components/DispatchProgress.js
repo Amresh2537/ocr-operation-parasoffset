@@ -14,17 +14,17 @@ export default function DispatchProgress({ revision, onReview }) {
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     let timer;
     async function load() {
       setLoading(true);
       try {
-        const body = await requestJson('/api/dispatch/progress', { signal: controller.signal });
-        if (!controller.signal.aborted) { setData(body); setError(''); }
+        const body = await requestJson('/api/dispatch/progress');
+        if (active) { setData(body); setError(''); }
       } catch (error) {
-        if (!controller.signal.aborted) setError(error.message);
+        if (active) setError(error.message);
       } finally {
-        if (!controller.signal.aborted) {
+        if (active) {
           setLoading(false);
           // Refresh after completion so slow reads never overlap.
           timer = setTimeout(load, 30000);
@@ -32,11 +32,11 @@ export default function DispatchProgress({ revision, onReview }) {
       }
     }
     load();
-    return () => { controller.abort(); clearTimeout(timer); };
+    return () => { active = false; clearTimeout(timer); };
   }, [revision, refresh]);
   return <section className="dispatch-card dispatch-progress" aria-labelledby="dispatch-progress-title" aria-busy={loading}>
     <div className="dispatch-card-head"><div><p>OVERALL PROGRESS</p><h2 id="dispatch-progress-title">Received &amp; pending</h2></div><button type="button" onClick={() => setRefresh(value => value + 1)} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh progress'}</button></div>
-    <p className="dispatch-progress-scope">{data ? `${date(data.from)} onwards · All voucher dates through ${date(data.to)}` : 'From 1 February 2026 onwards'} · Updates every 30 seconds</p>
+    <p className="dispatch-progress-scope">{data ? `${date(data.from)} onwards · All voucher dates through ${date(data.to)}` : 'From 1 April 2026 onwards'} · Updates every 30 seconds</p>
     {error && <p role="alert" className="dispatch-error">Progress could not refresh: {error}{data ? '. Showing the last successful counts below.' : ''}</p>}
     {!data ? <p role="status">{error ? 'Counts unavailable. Refresh to retry.' : 'Loading received and pending counts…'}</p> : <>
       <div className="dispatch-progress-contact"><b>{error ? 'Update unavailable' : dispatchReceiptStatus(data.sync, data.checkedAt)}</b><span>Last data received: {time(data.sync?.lastReceiptAt)}</span><span>Counts checked: {time(data.checkedAt)}</span></div>

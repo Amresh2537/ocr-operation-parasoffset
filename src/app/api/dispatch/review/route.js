@@ -5,6 +5,7 @@ import { canAccessDispatch } from '@/lib/mode';
 import { erpSession } from '@/lib/erp';
 import { processDispatchLines } from '@/lib/dispatch-processing';
 import { errorResponse } from '@/lib/http';
+import { dispatchProgressFrom } from '@/lib/dispatch-progress.mjs';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -24,13 +25,14 @@ export async function POST(request) {
     const cutoff = new Date(Date.now() - 10 * 60_000);
     const rows = await db.collection('dispatch_lines').find({
       sourcePresent: true,
+      voucherDate: { $gte: dispatchProgressFrom },
       ...(exclude ? { _id: { $ne: new ObjectId(exclude) } } : {}),
       $or: [
         { processingState: 'UNPROCESSED' },
         { processingState: 'ERROR', evaluatedAt: { $lt: cutoff } },
         { processingState: 'REVIEW_REQUIRED', reviewAutomationVersion: { $ne: 1 } },
       ],
-    }, { projection: { _id: 1 } }).sort({ updatedAt: 1, _id: 1 }).limit(5).toArray();
+    }, { projection: { _id: 1 } }).sort({ voucherDate: 1, voucherNumber: 1, sourceLineIndex: 1, _id: 1 }).limit(5).toArray();
     const session = await erpSession();
     const results = await processDispatchLines(db, rows.map(row => row._id), {
       actor: { type: 'automatic-review', userId: session?.user?.userId, phone: session?.user?.phone }, autoPost: false, concurrency: 2,

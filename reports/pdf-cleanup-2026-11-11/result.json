@@ -1,0 +1,22 @@
+{
+  "deleted": {
+    "entries": 2580,
+    "pdf_extraction_pages": 433,
+    "ai_usage": 547
+  },
+  "retainedImportMarkers": 46,
+  "completedAt": "2026-11-11T07:52:11.445Z",
+  "verified": true,
+  "remaining": {
+    "entries": 0,
+    "pdf_extraction_pages": 0,
+    "ai_usage": 0
+  },
+  "logicalBytesBefore": 449464573,
+  "logicalBytesAfter": 402031643,
+  "logicalBytesReduced": 47432930,
+  "allocatedBytesAfter": 149184512,
+  "backupPath": "backups/pdf-before-2026-10-30-2026-11-11T07-41-16-005Z/mongo-records.ejson.gz",
+  "importMarkerStatus": "IGNORED",
+  "verifiedAt": "2026-11-11T07:54:32.978Z"
+}

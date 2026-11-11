@@ -2,10 +2,11 @@ import "server-only";
 import { randomUUID } from 'node:crypto';
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
-import { evaluateDispatchLine, postDispatchVoucher } from './dispatch-processing';
+import { evaluateDispatchLine, postDispatchVoucher, runDispatchMaintenance } from './dispatch-processing';
 import { dispatchWritesEnabled, listDispatchTransactions } from './dispatch-erp-client';
 import { transactionMatchesPayload } from './dispatch-rules.mjs';
 import { appendDispatchAudit } from './dispatch-audit';
+import { receivedAutomationAllowed, receivedAutomationPolicy } from './dispatch-automation-policy.mjs';
 
 const OPEN = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR'];
 const DONE = ['POSTED', 'ALREADY_RECORDED'];
@@ -30,11 +31,12 @@ export async function endReceivedPush(db, runId, actor) {
   return receivedPushSnapshot({ ...run, ...next });
 }
 
-export async function receivedPushPreview(db) {
+export async function receivedPushPreview(db, { scope = {}, automatic = false } = {}) {
   const to = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
-  const rows = await db.collection('dispatch_lines').find({ sourcePresent: true,
+  const rows = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true,
     voucherDate: { $gte: dispatchProgressFrom, $lte: to }, processingState: { $in: OPEN },
     $or: [{ attemptId: { $exists: false } }, { attemptId: null }],
+    ...(automatic ? { $and: [...(scope.$and || []), { $or: [{ processingState: 'UNPROCESSED' }, { evaluatedAt: { $exists: false } }, { evaluatedAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] }] } : {}),
   }, { projection: { companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, sourceAlterId: 1, sourceFingerprint: 1 }, maxTimeMS: 10000 }).limit(50001).toArray();
   if (rows.length > 50000) throw failure('The received-data queue is too large for one run. Narrow the source scope before pushing.', 400);
   const groups = new Map();
@@ -50,13 +52,14 @@ export async function receivedPushPreview(db) {
     writesEnabled: dispatchWritesEnabled(), queue };
 }
 
-export async function startReceivedPush(db, actor) {
+export async function startReceivedPush(db, actor, { key = 'received-push', scope = {}, automatic = false } = {}) {
   if (!dispatchWritesEnabled()) throw failure('ERP posting is disabled on this server. Enable DISPATCH_WRITE_ENABLED before starting a push.', 503);
-  const previous = await runCollection(db).findOne({ _id: 'received-push' });
+  const previous = await runCollection(db).findOne({ _id: key });
   if (previous && ['RUNNING', 'BUSY'].includes(previous.status)) return receivedPushSnapshot(previous);
-  const preview = await receivedPushPreview(db);
+  const preview = await receivedPushPreview(db, { scope, automatic });
+  if (automatic && !preview.queue.length) return previous ? receivedPushSnapshot(previous) : null;
   const now = new Date();
-  const run = { _id: 'received-push', runId: randomUUID(), status: preview.queue.length ? 'RUNNING' : 'COMPLETED',
+  const run = { _id: key, runId: randomUUID(), status: preview.queue.length ? 'RUNNING' : 'COMPLETED',
     queue: preview.queue, cursor: 0, actor, startedAt: now, updatedAt: now, totals: { posted: 0, alreadyRecorded: 0, held: 0, errors: 0 }, lastResult: null };
   if (!previous) {
     try { await runCollection(db).insertOne(run); }
@@ -111,6 +114,9 @@ async function verifyLinkedNotes(db, lines) {
 async function processVoucher(db, run, item) {
   const rows = await db.collection('dispatch_lines').find({ companyKey: item.companyKey, voucherGuid: item.voucherGuid, sourcePresent: true }).sort({ sourceLineIndex: 1 }).toArray();
   const candidates = rows.filter(row => !DONE.includes(row.processingState));
+  if (run.actor?.type === 'automatic-backfill' && candidates.some(row => row.reportOnly || row.syncMode !== 'BACKFILL')) {
+    return { posted: 0, alreadyRecorded: 0, held: candidates.length, errors: 0, message: 'Automatic posting paused: the voucher is now report-only or belongs to the current-data worker.' };
+  }
   if (!candidates.length) return { posted: 0, alreadyRecorded: rows.length, held: 0, errors: 0, message: 'Already completed; no resend.' };
   const snapshot = new Map(item.lines.map(line => [line.id, line]));
   if (candidates.some(row => {
@@ -119,7 +125,14 @@ async function processVoucher(db, run, item) {
   })) return { posted: 0, alreadyRecorded: 0, held: candidates.length, errors: 0, message: 'Source changed, a previous attempt exists, or a sibling is locked. Review before pushing.' };
   const evaluated = [];
   let verifiedLinkedDnPayloads = [];
-  for (const row of candidates) evaluated.push(await evaluateDispatchLine(db, row._id, { actor: { ...run.actor, type: 'received-push', runId: run.runId }, autoPost: false, strictDocument: true }));
+  // Match independent item lines concurrently; ERP writes remain voucher-atomic.
+  for (let offset = 0; offset < candidates.length; offset += 3) {
+    const results = await Promise.allSettled(candidates.slice(offset, offset + 3).map(row =>
+      evaluateDispatchLine(db, row._id, { actor: { ...run.actor, type: 'received-push', runId: run.runId }, autoPost: false, strictDocument: true })));
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
+    evaluated.push(...results.map(result => result.value));
+  }
   if (!delivery(item.voucherTypeName)) {
     const linked = evaluated.filter(row => !DONE.includes(row.processingState) && dispatchSourceReferences(row).linkedDnNos);
     if (linked.length) {
@@ -135,7 +148,7 @@ async function processVoucher(db, run, item) {
   }
   const ready = evaluated.filter(row => row.processingState === 'READY_TO_POST');
   if (!ready.length) return { posted: 0, alreadyRecorded, held: 0, errors: 0, message: 'Existing ERP records found; no duplicate write.' };
-  const results = await postDispatchVoucher(db, item.companyKey, item.voucherGuid, { actor: { ...run.actor, type: 'received-push', runId: run.runId }, receivedPushRunId: run.runId, verifiedLinkedDnPayloads });
+  const results = await postDispatchVoucher(db, item.companyKey, item.voucherGuid, { actor: { ...run.actor, type: 'received-push', runId: run.runId }, receivedPushRunId: run.runId, receivedPushKey: run._id, verifiedLinkedDnPayloads });
   return { posted: results.filter(row => row.processingState === 'POSTED').length,
     alreadyRecorded: alreadyRecorded + results.filter(row => row.processingState === 'ALREADY_RECORDED').length,
     held: results.filter(row => !DONE.includes(row.processingState)).length,
@@ -143,10 +156,15 @@ async function processVoucher(db, run, item) {
     message: 'Voucher processed; only verified ERP results are counted as recorded.' };
 }
 
-export async function stepReceivedPush(db, runId) {
+export async function stepReceivedPush(db, runId, key = 'received-push') {
   if (!dispatchWritesEnabled()) throw failure('ERP posting has been disabled. The push is paused.', 503);
-  const run = await runCollection(db).findOneAndUpdate({ _id: 'received-push', runId, status: 'RUNNING' }, { $set: { status: 'BUSY', updatedAt: new Date() } }, { returnDocument: 'after' });
+  const run = await runCollection(db).findOneAndUpdate({ _id: key, runId, status: 'RUNNING' }, { $set: { status: 'BUSY', updatedAt: new Date() } }, { returnDocument: 'after' });
   if (!run) throw failure('This run is processing, stopped or completed. Refresh its status before continuing.');
+  if (run.actor?.type === 'automatic-received' && !(await receivedAutomationAllowed(db, run))) {
+    const stopped = { status: 'STOPPED', updatedAt: new Date() };
+    await runCollection(db).updateOne({ _id: key, runId, status: 'BUSY' }, { $set: stopped });
+    return receivedPushSnapshot({ ...run, ...stopped });
+  }
   const item = run.queue[run.cursor];
   if (!item) throw failure('No pending voucher exists in this run.');
   let result;
@@ -156,7 +174,7 @@ export async function stepReceivedPush(db, runId) {
     const rows = await db.collection('dispatch_lines').find({ companyKey: item.companyKey, voucherGuid: item.voucherGuid, sourcePresent: true, processingState: { $in: OPEN } }).toArray();
     for (const row of rows.filter(row => !row.attemptId)) {
       const flags = [...(row.flags || []).filter(flag => flag.code !== 'received_push_review'), { code: 'received_push_review', severity: 'block', reason: message }];
-      const set = { processingState: 'REVIEW_REQUIRED', flags, version: Number(row.version || 0) + 1, updatedAt: new Date() };
+      const set = { processingState: 'REVIEW_REQUIRED', flags, evaluatedAt: new Date(), version: Number(row.version || 0) + 1, updatedAt: new Date() };
       const changed = await db.collection('dispatch_lines').updateOne({ _id: row._id, version: row.version === undefined ? { $exists: false } : row.version }, { $set: set });
       if (changed.modifiedCount) await appendDispatchAudit(db, { ...row, ...set }, { actor: { ...run.actor, type: 'received-push', runId }, outcome: 'REVIEW_REQUIRED', flags, message, resolved: false });
     }
@@ -169,4 +187,69 @@ export async function stepReceivedPush(db, runId) {
   const saved = await runCollection(db).updateOne({ _id: run._id, runId, status: 'BUSY', cursor: run.cursor }, { $set: next });
   if (!saved.modifiedCount) throw failure('This run was ended or replaced. Check recorded line results before starting another run.');
   return receivedPushSnapshot({ ...run, ...next });
+}
+
+// Called by the bridge's independent processing worker. Uses the same strict,
+// server-claimed voucher authorization as an administrator's clean-record push.
+export async function runAutomaticReceivedPush(db, scope) {
+  if (!dispatchWritesEnabled()) return { disabled: true };
+  scope = { ...scope, syncMode: 'BACKFILL', reportOnly: false };
+  const key = `automatic:${scope.bridgeId}:${scope.companyKey}`;
+  // Recover an interrupted worker after its HTTP and voucher-lock deadlines.
+  // Existing write intents still go through verification, never a blind resend.
+  await runCollection(db).updateOne({ _id: key, status: 'BUSY', updatedAt: { $lt: new Date(Date.now() - 10 * 60_000) } },
+    { $set: { status: 'RUNNING', updatedAt: new Date() } });
+  const run = await startReceivedPush(db, { type: 'automatic-backfill', userId: scope.bridgeId }, { key, scope, automatic: true });
+  if (!run || run.status !== 'RUNNING') return { run };
+  try { return { run: await stepReceivedPush(db, run.runId, key) }; }
+  catch (error) { if (error.status === 409) return { busy: true, run }; throw error; }
+}
+
+// Hosted worker for an existing bridge, including explicitly authorized stored
+// report-only imports. The same strict voucher queue performs every write.
+export async function runHostedReceivedPush(db, { maxSteps = 100, budgetMs = 180_000, lane = 'ALL' } = {}) {
+  if (!['ALL', 'CURRENT', 'HISTORY'].includes(lane)) throw failure('Invalid hosted processing lane.', 400);
+  if (!dispatchWritesEnabled()) return { disabled: true };
+  const policy = await receivedAutomationPolicy(db);
+  if (!policy?.enabled || !policy.companyKey) return { disabled: true };
+  const actor = { type: 'automatic-received', userId: policy.enabledBy,
+    companyKey: policy.companyKey, generation: policy.generation };
+  if (!(await receivedAutomationAllowed(db, { actor }))) return { disabled: true };
+  const key = `automatic-received:${policy.companyKey}${lane === 'ALL' ? '' : `:${lane}`}`;
+  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const scope = { companyKey: policy.companyKey,
+    ...(lane === 'ALL' ? {} : { $and: [{ voucherDate: lane === 'CURRENT' ? { $gte: today } : { $lt: today } }] }) };
+  const collection = runCollection(db);
+  await collection.updateOne({ _id: key, status: 'BUSY', updatedAt: { $lt: new Date(Date.now() - 10 * 60_000) } },
+    { $set: { status: 'RUNNING', updatedAt: new Date() } });
+  const previous = await collection.findOne({ _id: key });
+  if (previous && ['RUNNING', 'BUSY'].includes(previous.status) && !(await receivedAutomationAllowed(db, previous))) {
+    if (previous.status === 'BUSY') return { busy: true };
+    await collection.updateOne({ _id: key, runId: previous.runId, status: 'RUNNING' }, { $set: { status: 'STOPPED', updatedAt: new Date() } });
+  }
+  if (previous?.status === 'BUSY') return { busy: true, run: receivedPushSnapshot(previous) };
+  const startedAt = Date.now();
+  let run;
+  try {
+    await runDispatchMaintenance(db, { scope, limit: 6, evaluate: false, allowPost: false });
+    run = await startReceivedPush(db, actor, { key, scope, automatic: true });
+    for (let step = 0; step < maxSteps && run?.status === 'RUNNING' && Date.now() - startedAt < budgetMs; step++) {
+      run = await stepReceivedPush(db, run.runId, key);
+    }
+    return { run };
+  } catch (error) {
+    if (error.status === 409) return { busy: true, run };
+    throw error;
+  }
+}
+
+export async function runHostedDispatchWorkers(db) {
+  const lanes = ['CURRENT', 'HISTORY'];
+  const outcomes = await Promise.allSettled(lanes.map(lane => runHostedReceivedPush(db, { lane })));
+  return Object.fromEntries(outcomes.map((outcome, index) => {
+    if (outcome.status === 'fulfilled') return [lanes[index], outcome.value];
+    const error = { deferred: true, errorType: outcome.reason.name, code: outcome.reason.code || null };
+    console.error(JSON.stringify({ event: 'dispatch_received_lane_deferred', lane: lanes[index], ...error }));
+    return [lanes[index], error];
+  }));
 }

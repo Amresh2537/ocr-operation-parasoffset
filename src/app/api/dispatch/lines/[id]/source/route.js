@@ -5,6 +5,7 @@ import { database } from "@/lib/mongodb";
 import { canAccessDispatch } from "@/lib/mode";
 import { erpSession } from "@/lib/erp";
 import { errorResponse } from "@/lib/http";
+import { expandDispatchSources } from '@/lib/dispatch-source-compression.mjs';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ async function context(params) {
   if (!line) throw fail("Dispatch line not found.", 404);
   const document = await db.collection("dispatch_documents").findOne({ companyKey: line.companyKey, voucherGuid: line.voucherGuid });
   if (!document) throw fail("Source voucher not found.", 404);
-  return { db, line, document, bucket: new GridFSBucket(db, { bucketName: "dispatch_pdfs" }) };
+  return { db, line: expandDispatchSources(line), document: expandDispatchSources(document), bucket: new GridFSBucket(db, { bucketName: "dispatch_pdfs" }) };
 }
 
 export async function GET(request, { params }) {

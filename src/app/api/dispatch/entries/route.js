@@ -3,6 +3,7 @@ import { database } from '@/lib/mongodb';
 import { canAccessDispatch } from '@/lib/mode';
 import { errorResponse } from '@/lib/http';
 import { dispatchListQuery } from '@/lib/dispatch-entry-list.mjs';
+import { dispatchEntryPagePipeline } from '@/lib/dispatch-entry-page.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,11 +16,17 @@ export async function GET(request) {
     const readOptions = { maxTimeMS: 8000, signal };
     const db = await database({ ensureIndexes: false, interactive: true });
     const projection = Object.fromEntries(['companyKey', 'voucherGuid', 'voucherTypeName', 'voucherNumber', 'voucherDate', 'partyName', 'lineIdentity', 'sourceLineIndex', 'itemName', 'description', 'quantity', 'quantityText', 'unit', 'rate', 'amount', 'poNumber', 'jobReference', 'lotReference', 'serialReference', 'challanNo', 'linkedDnNos', 'processingState', 'sourcePresent', 'sourceAlterId', 'updatedAt', 'version', 'flags', 'ruleResult', 'candidateOrders', 'suggestedMatch', 'automaticMatch', 'evaluatedAt', 'overrides', 'reportOnly', 'syncMode', 'lastTechnicalError', 'proposedPayloads', 'existingDispatch', 'erpTransactions', 'verifiedAt', 'erpTransactionId'].map(field => [field, 1]));
-    const [rows, counts] = await Promise.all([
-      () => db.collection('dispatch_lines').find(filter, { ...readOptions, projection }).collation({ locale: 'en', numericOrdering: true }).sort(sort).skip((page - 1) * pageSize).limit(pageSize).toArray(),
+    const readPage = page => db.collection('dispatch_lines').aggregate(dispatchEntryPagePipeline({ filter, sort, page, pageSize, projection }), { ...readOptions, collation: { locale: 'en', numericOrdering: true } }).toArray();
+    let [rows, counts] = await Promise.all([
+      () => readPage(page),
       () => db.collection('dispatch_lines').aggregate([{ $match: filter }, { $group: { _id: '$processingState', count: { $sum: 1 } } }], readOptions).toArray(),
     ].map(work => scheduleMongoRead(work, { priority: 'interactive', signal })));
     const total = counts.reduce((sum, item) => sum + item.count, 0);
-    return Response.json({ rows: rows.map(({ _id, ...row }) => ({ id: String(_id), ...row })), total, page, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)), states: Object.fromEntries(counts.map(item => [item._id, item.count])) }, { headers: { 'Cache-Control': 'no-store' } });
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(page, pages);
+    if (currentPage !== page) {
+      rows = total ? await scheduleMongoRead(() => readPage(currentPage), { priority: 'interactive', signal }) : [];
+    }
+    return Response.json({ rows: rows.map(({ _id, ...row }) => ({ id: String(_id), ...row })), total, page: currentPage, pageSize, pages, states: Object.fromEntries(counts.map(item => [item._id, item.count])) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error); }
 }

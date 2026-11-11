@@ -13,7 +13,8 @@ const hooks = { useState: initial => currentUseState(initial), useEffect: () => 
 globalThis.__dispatchSourceKeys = hooks;
 const source = readFileSync(new URL('../src/components/DispatchSource.js', import.meta.url), 'utf8')
   .replace('import { useEffect, useState } from "react";', 'const { useEffect, useState } = globalThis.__dispatchSourceKeys;')
-  .replace('import PdfPageViewer from "@/components/PdfPageViewer";', "const PdfPageViewer = 'PdfPageViewer';");
+  .replace('import PdfPageViewer from "@/components/PdfPageViewer";', "const PdfPageViewer = 'PdfPageViewer';")
+  .replace("'@/lib/client-request.mjs'", JSON.stringify(new URL('../src/lib/client-request.mjs', import.meta.url).href));
 const compiled = await transform(source, { filename: 'DispatchSource.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
 const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
 const Source = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
-import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispatchJobs, dispatchListQuery, dispatchPendingReason } from '../src/lib/dispatch-entry-list.mjs';
+import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispatchJobs, dispatchListQuery, dispatchPendingReason, dispatchStateMatches, dispatchTextMatches } from '../src/lib/dispatch-entry-list.mjs';
+import { dispatchEntryPagePipeline } from '../src/lib/dispatch-entry-page.mjs';
 
 const row = (id, voucherNumber, sourceLineIndex, extra = {}) => ({ id, companyKey: 'paras', voucherTypeName: 'Sales', voucherGuid: voucherNumber, voucherNumber, sourceLineIndex, voucherDate: '2026-10-29', ...extra });
 test('register uses voucher date, natural invoice numbers and original bill item order', () => {
@@ -44,7 +45,7 @@ test('server filters validate date ranges and pagination and escape literal sear
 
 test('job lookup searches whole numeric references including split payloads and leading zeros', () => {
   const { filter } = dispatchListQuery(new URLSearchParams('job=JOB%2000900'));
-  const expression = filter.$and[0].$expr.$anyElementTrue[0].$map;
+  const expression = filter.$and.find(part => part.$expr).$expr.$anyElementTrue[0].$map;
   const regex = new RegExp(expression.in.$regexMatch.regex, 'i');
   for (const value of ['900', '00900', 'JOB: 900']) assert.ok(regex.test(value));
   for (const value of ['1900', '9001']) assert.ok(!regex.test(value));
@@ -62,7 +63,7 @@ const services = {
         calls.push({ filter, options });
         return { collation(value) { calls.push({ collation: value }); return this; }, sort(value) { calls.push({ sort: value }); return this; }, skip(value) { calls.push({ skip: value }); return this; }, limit(value) { calls.push({ limit: value }); return this; }, async toArray() { return [{ _id: 'old-entry-151', ...row('old-entry-151', '2', 0) }]; } };
       },
-      aggregate(pipeline) { calls.push({ pipeline }); return { async toArray() { return [{ _id: 'READY_TO_POST', count: 151 }, { _id: 'ERROR', count: 2 }]; } }; },
+      aggregate(pipeline, options) { calls.push({ pipeline, options }); return { async toArray() { return pipeline.some(stage => stage.$lookup) ? [{ _id: 'old-entry-151', ...row('old-entry-151', '2', 0) }] : [{ _id: 'READY_TO_POST', count: 151 }, { _id: 'ERROR', count: 2 }]; } }; },
     }) };
   },
 };
@@ -86,11 +87,13 @@ test('register paginates full database history and counts all filtered states in
   assert.equal(body.pages, 4);
   assert.equal(body.rows[0].id, 'old-entry-151');
   assert.equal(body.states.ERROR, 2);
-  assert.ok(calls.some(call => call.skip === 150));
-  assert.ok(calls.some(call => call.limit === 50));
-  assert.deepEqual(calls.find(call => call.pipeline).pipeline[0].$match, calls[0].filter);
-  assert.deepEqual(calls.find(call => call.collation).collation, { locale: 'en', numericOrdering: true });
-  assert.equal(calls[0].options.projection.sourceLineIndex, 1);
+  const page = calls.find(call => call.pipeline?.some(stage => stage.$lookup));
+  const counts = calls.find(call => call.pipeline?.some(stage => stage.$group));
+  assert.ok(page.pipeline.some(stage => stage.$skip === 150));
+  assert.ok(page.pipeline.some(stage => stage.$limit === 50));
+  assert.deepEqual(counts.pipeline[0].$match, page.pipeline[0].$match);
+  assert.deepEqual(page.options.collation, { locale: 'en', numericOrdering: true });
+  assert.equal(page.pipeline.find(stage => stage.$lookup).$lookup.pipeline[0].$project.sourceLineIndex, 1);
   assert.match(response.headers.get('cache-control'), /no-store/);
 });
 
@@ -106,7 +109,7 @@ test('job filter finds automatic matches, suggestions, overrides and recorded sp
     { erpTransactions: [{ jobCardNo: 1411 }] },
   ];
   for (const query of ['1411', '001411', 'JC 1411', 'JC-1411', 'JOB: 001411']) {
-    const expression = dispatchListQuery(new URLSearchParams({ job: query })).filter.$and[0].$expr.$anyElementTrue[0].$map;
+    const expression = dispatchListQuery(new URLSearchParams({ job: query })).filter.$and.find(part => part.$expr).$expr.$anyElementTrue[0].$map;
     const regex = new RegExp(expression.in.$regexMatch.regex, 'i');
     for (const row of rows) {
       assert.equal(dispatchJobMatches(row, query), true, JSON.stringify({ row, query }));
@@ -147,4 +150,96 @@ test('891 filter finds a printed JOB reference before the extracted job field is
     assert.equal(matchesServerSource({ description }), false, description);
   }
   assert.ok(dispatchListQuery(new URLSearchParams('view=review&job=891')).filter.$and.some(part => part.processingState), 'Review queue retains pending-only scope');
+});
+
+
+test('register always excludes pre-April documents even when an earlier filter is requested', () => {
+  for (const query of ['', 'from=2026-02-01', 'from=2026-04-01']) {
+    assert.equal(dispatchListQuery(new URLSearchParams(query)).filter.$and.find(part => part.voucherDate).voucherDate.$gte, '2026-04-01');
+  }
+  assert.equal(dispatchListQuery(new URLSearchParams('from=2026-05-01')).filter.$and.find(part => part.voucherDate).voucherDate.$gte, '2026-05-01');
+  const rows = [row('later', '1', 0, { voucherDate: '2026-04-02', updatedAt: '2026-04-02' }), row('earlier', '2', 0, { voucherDate: '2026-04-01', updatedAt: '2026-11-10' })];
+  assert.deepEqual(rows.sort((a, b) => compareDispatchEntries(a, b, { direction: 'asc' })).map(row => row.id), ['earlier', 'later']);
+});
+
+test('document search includes DN, challan, job and lot references with identical literal UI/server matching', () => {
+  for (const field of ['voucherNumber', 'challanNo', 'linkedDnNos', 'partyName', 'itemName', 'description', 'jobReference', 'serialReference', 'poNumber', 'lotReference']) {
+    const row = { [field]: 'Prefix A+B[12]. suffix' };
+    const { filter } = dispatchListQuery(new URLSearchParams({ search: 'a+b[12].' }));
+    const clauses = filter.$and.find(part => part.$or).$or;
+    assert.equal(dispatchTextMatches(row, '  a+b[12].  '), true, field);
+    assert.equal(clauses.some(clause => Object.entries(clause).some(([key, rule]) => new RegExp(rule.$regex, rule.$options).test(row[key] || ''))), true, field);
+    assert.equal(dispatchTextMatches({ [field]: 'AAB12X' }, 'a+b[12].'), false, field);
+  }
+});
+
+test('job number labels accept JOB CARD and JOB NO without partial numeric matches', () => {
+  for (const query of ['900', '00900', 'JOB 900', 'JOB NO. 900', 'JOB CARD 900', 'JOB CARD NO.: 00900', 'JC#900']) {
+    assert.equal(dispatchJobMatches({ jobReference: '900' }, query), true, query);
+    assert.equal(dispatchJobMatches({ jobReference: '1900' }, query), false, query);
+    assert.equal(dispatchJobMatches({ description: 'Printed box JOB CARD: 00900' }, query), true, query);
+    const expression = dispatchListQuery(new URLSearchParams({ job: query })).filter.$and.find(part => part.$expr).$expr.$anyElementTrue[0].$map;
+    assert.equal(new RegExp(expression.in.$regexMatch.regex, 'i').test('00900'), true, query);
+  }
+  for (const query of ['JOB', 'JC', 'JOB CARD NO.:']) assert.equal(dispatchJobMatches({ jobReference: '900' }, query), false, 'a label without a job number must not match every entry');
+});
+
+test('every displayed status option matches exactly its documented state set', () => {
+  const states = ['UNPROCESSED', 'REVIEW_REQUIRED', 'ERROR', 'READY_TO_POST', 'VERIFICATION_REQUIRED', 'POSTED', 'ALREADY_RECORDED', 'REJECTED', 'SOURCE_CANCELLED', 'SOURCE_REMOVED', 'SOURCE_CHANGED_AFTER_POST', 'POSTING', 'SOURCE_OPTIONAL'];
+  for (const state of states) for (const actual of states) assert.equal(dispatchStateMatches({ processingState: actual }, state), actual === state);
+  assert.deepEqual(states.filter(processingState => dispatchStateMatches({ processingState }, 'COMPLETED')), ['POSTED', 'ALREADY_RECORDED']);
+  assert.deepEqual(states.filter(processingState => dispatchStateMatches({ processingState }, 'NEEDS_VERIFICATION')), ['VERIFICATION_REQUIRED', 'POSTING']);
+  assert.equal(states.filter(processingState => dispatchStateMatches({ processingState }, 'ALL')).length, states.length);
+  assert.equal(dispatchStateMatches({ processingState: 'SOURCE_OPTIONAL' }, 'PENDING'), false);
+});
+
+test('combined filters are ANDed, date bounds are inclusive document dates, and oldest/newest order is stable', () => {
+  const { filter, sort } = dispatchListQuery(new URLSearchParams({ search: 'DN/12', client: 'A+B', job: '900', from: '2026-04-01', to: '2026-04-30', state: 'ALREADY_RECORDED', direction: 'asc' }));
+  assert.equal(filter.$and.length, 5);
+  assert.deepEqual(filter.$and.find(part => part.voucherDate), { voucherDate: { $gte: '2026-04-01', $lte: '2026-04-30' } });
+  assert.equal(sort.voucherDate, 1);
+  assert.equal(sort._id, 1);
+  assert.equal('updatedAt' in sort, false);
+  assert.equal(dispatchListQuery(new URLSearchParams('direction=desc')).sort.voucherDate, -1);
+});
+
+test('pagination clamps a removed final page to the last matching page', async () => {
+  calls = []; allowed = true;
+  const response = await GET(new Request('http://local/api/dispatch/entries?page=7&state=ALREADY_RECORDED'));
+  const body = await response.json();
+  assert.equal(body.page, 4);
+  assert.equal(body.pages, 4);
+  const pageReads = calls.filter(call => call.pipeline?.some(stage => stage.$lookup));
+  assert.ok(pageReads.some(call => call.pipeline.some(stage => stage.$skip === 150)));
+  assert.equal(pageReads.length, 2);
+  assert.deepEqual(pageReads[0].pipeline[0].$match, pageReads[1].pipeline[0].$match);
+});
+
+test('page sorting discards bulky source and ERP fields before sorting and loads details only after the limit', () => {
+  const query = dispatchListQuery(new URLSearchParams('direction=asc&page=40'));
+  const pipeline = dispatchEntryPagePipeline({ ...query, projection: { itemName: 1, candidateOrders: 1 } });
+  assert.deepEqual(Object.keys(pipeline[1].$replaceWith), Object.keys(query.sort));
+  assert.equal('source' in pipeline[1].$replaceWith, false);
+  assert.equal('candidateOrders' in pipeline[1].$replaceWith, false);
+  const sort = pipeline.findIndex(stage => stage.$sort);
+  const limit = pipeline.findIndex(stage => stage.$limit);
+  const lookup = pipeline.findIndex(stage => stage.$lookup);
+  assert.ok(sort > 1 && lookup > limit && limit > sort);
+  assert.equal(pipeline.find(stage => stage.$skip).$skip, 1950);
+  assert.equal(pipeline[lookup].$lookup.pipeline[0].$project.candidateOrders, 1, 'selected row ERP options are retained');
+});
+
+test('review history status replaces pending-only default instead of creating an impossible intersection', () => {
+  for (const state of ['ALREADY_RECORDED', 'POSTED', 'REJECTED', 'SOURCE_OPTIONAL', 'COMPLETED']) {
+    const { filter } = dispatchListQuery(new URLSearchParams({ view: 'review', state, client: 'School', from: '2026-04-01', to: '2026-06-08' }));
+    const statusClauses = filter.$and.filter(part => part.processingState);
+    assert.equal(statusClauses.length, 1, state);
+    assert.deepEqual(statusClauses[0], state === 'COMPLETED' ? { processingState: { $in: ['POSTED', 'ALREADY_RECORDED'] } } : { processingState: state });
+    assert.ok(filter.$and.some(part => part.partyName), 'other filters remain active');
+    assert.deepEqual(filter.$and.find(part => part.voucherDate), { voucherDate: { $gte: '2026-04-01', $lte: '2026-06-08' } });
+  }
+  const defaultScope = dispatchListQuery(new URLSearchParams('view=review')).filter.$and.find(part => part.processingState).processingState.$in;
+  assert.ok(defaultScope.includes('REVIEW_REQUIRED'));
+  assert.equal(defaultScope.includes('ALREADY_RECORDED'), false);
+  assert.equal(defaultScope.includes('POSTED'), false);
 });

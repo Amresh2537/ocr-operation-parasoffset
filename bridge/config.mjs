@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { hostname } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,9 @@ function defaults() {
     voucherTypes: ["Delivery Note", "Sales"],
     reportOnly: true,
     autoSync: false,
-    syncIntervalMinutes: 10,
+    syncIntervalMinutes: 1,
+    backfillComplete: false,
+    backfillCursor: null,
     watermark: 0,
     companyIdentity: "",
     lastSuccessfulSyncAt: null,
@@ -49,18 +51,38 @@ export async function loadConfig() {
   }
 }
 
-export async function saveConfig(config) {
+let pendingWrite = Promise.resolve();
+
+async function persist(config) {
   await mkdir(dataDirectory, { recursive: true });
-  await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  const temporary = `${configPath}.${randomUUID()}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(config, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  await rename(temporary, configPath);
   return config;
 }
 
+function serialize(operation) {
+  const result = pendingWrite.then(operation);
+  pendingWrite = result.catch(() => {});
+  return result;
+}
+
+export function saveConfig(config) {
+  return serialize(() => persist(config));
+}
+
+// Merge against the latest durable configuration, never a worker's old snapshot.
+export function updateConfig(update) {
+  return serialize(async () => {
+    let current;
+    try { current = { ...defaults(), ...JSON.parse(await readFile(configPath, "utf8")) }; }
+    catch (error) { if (error.code !== 'ENOENT') throw error; current = defaults(); }
+    return persist(typeof update === 'function' ? update(current) : { ...current, ...update });
+  });
+}
+
 export async function rotateToken() {
-  const config = await loadConfig();
-  config.token = generatedToken();
-  config.tokenGeneratedAt = new Date().toISOString();
-  await saveConfig(config);
-  return config;
+  return updateConfig({ token: generatedToken(), tokenGeneratedAt: new Date().toISOString() });
 }
 
 export { configPath };

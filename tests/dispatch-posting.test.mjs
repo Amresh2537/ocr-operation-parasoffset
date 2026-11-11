@@ -4,7 +4,7 @@ import { ObjectId } from 'mongodb';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 
-let writes = 0, verificationReads = 0, pauseAudit, enabled = true, verificationOptions = [];
+let writes = 0, verificationReads = 0, pauseAudit, beforeVerification, enabled = true, verificationOptions = [];
 const payload = { challanNo: '110', invoiceNo: '772/2026-27', jobCardNo: 900,
   itemName: 'KING QUEEN', dispatchQty: '100' };
 const services = {
@@ -14,6 +14,7 @@ const services = {
   verifyDispatchPayloads: async (payloads, options) => {
     verificationOptions.push(options);
     verificationReads++;
+    if (beforeVerification) await beforeVerification();
     return writes ? { complete: true, verified: payloads.map((item, index) => ({ ...item, id: index + 1 })), missing: [] }
       : { complete: false, verified: [], missing: payloads };
   },
@@ -22,11 +23,11 @@ const services = {
     if (audit.outcome === 'POSTED' && pauseAudit) await pauseAudit();
   },
 };
-const { postDispatchVoucher } = await applicationModule('src/lib/dispatch-processing.js', services,
+const { postDispatchVoucher, runDispatchMaintenance } = await applicationModule('src/lib/dispatch-processing.js', services,
   new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
 
 function setup() {
-  writes = 0; verificationReads = 0; pauseAudit = null; enabled = true; verificationOptions = [];
+  writes = 0; verificationReads = 0; pauseAudit = null; beforeVerification = null; enabled = true; verificationOptions = [];
   const lines = [0, 1].map(index => ({ _id: new ObjectId(), companyKey: 'paras', voucherGuid: '772',
     sourcePresent: true, sourceLineIndex: index, processingState: 'READY_TO_POST', version: 1,
     syncMode: 'LIVE', reportOnly: false, proposedPayloads: [{ ...payload, jobCardNo: 900 + index }] }));
@@ -86,4 +87,40 @@ test('a valid received-push authorization cannot bypass the server write switch'
   db.state.dispatch_push_runs = [{ _id: 'received-push', runId: 'approved', status: 'BUSY', cursor: 0, queue: [{ companyKey: 'paras', voucherGuid: '772' }] }];
   await assert.rejects(postDispatchVoucher(db, 'paras', '772', { receivedPushRunId: 'approved' }), /writes are disabled/i);
   assert.equal(writes, 0);
+});
+
+test('stopping hosted automation during duplicate lookup prevents the ERP request and releases unsent intents', async t => {
+  const db = setup();
+  const previous = process.env.TALLY_COMPANY_NAME;
+  process.env.TALLY_COMPANY_NAME = 'PARAS';
+  t.after(() => { if (previous === undefined) delete process.env.TALLY_COMPANY_NAME; else process.env.TALLY_COMPANY_NAME = previous; });
+  db.state.dispatch_lines.forEach(row => { row.reportOnly = true; });
+  const policy = { _id: 'received-automation', companyKey: 'paras', enabled: true, generation: 'g1' };
+  db.state.dispatch_settings = [policy];
+  db.state.dispatch_push_runs = [{ _id: 'automatic-received:paras:CURRENT', runId: 'approved', status: 'BUSY', cursor: 0,
+    actor: { type: 'automatic-received', generation: 'g1', companyKey: 'paras' }, queue: [{ companyKey: 'paras', voucherGuid: '772' }] }];
+  beforeVerification = async () => { policy.enabled = false; };
+  const result = await postDispatchVoucher(db, 'paras', '772', { receivedPushRunId: 'approved', receivedPushKey: 'automatic-received:paras:CURRENT' });
+  assert.equal(writes, 0);
+  assert.ok(result.every(row => row.processingState === 'READY_TO_POST' && !row.attemptId));
+  assert.equal(db.state.dispatch_documents[0].writeLock, undefined);
+});
+
+
+test('maintenance selects April onwards by document date and backs off unresolved retries', async () => {
+  enabled = true;
+  const queries = [];
+  const db = { collection() { return { find(filter) {
+    const query = { filter }; queries.push(query);
+    return { sort(value) { query.sort = value; return this; }, limit() { return this; }, project() { return this; }, async toArray() { return []; } };
+  } }; } };
+  await runDispatchMaintenance(db);
+  for (const query of [queries[0], queries[2]]) {
+    assert.equal(query.filter.voucherDate.$gte, '2026-04-01');
+    assert.equal(query.sort.voucherDate, 1);
+    assert.equal(query.sort.updatedAt, undefined);
+  }
+  const retry = queries[0].filter.$and[0].$or;
+  assert.ok(retry.some(part => part.processingState === 'UNPROCESSED'));
+  assert.ok(retry.some(part => part.evaluatedAt?.$lt instanceof Date));
 });

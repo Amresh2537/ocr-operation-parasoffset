@@ -33,7 +33,7 @@ function serviceKey() {
   return key;
 }
 
-async function apiRequest(path, { method = "GET", body, auth = "dispatch", idempotencyKey } = {}) {
+async function executeRequest(path, { method = "GET", body, auth = "dispatch", idempotencyKey } = {}) {
   const headers = { Accept: "application/json" };
   if (auth === "dispatch" && dispatchKey()) headers.Authorization = `Bearer ${dispatchKey()}`;
   else headers["x-service-key"] = serviceKey();
@@ -78,6 +78,27 @@ async function apiRequest(path, { method = "GET", body, auth = "dispatch", idemp
   return { status: response.status, body: parsed };
 }
 
+// Share only overlapping reads. Nothing survives request completion, so ERP
+// duplicate checks and post-write verification always obtain fresh responses.
+const pendingReads = new Map();
+let readGeneration = 0;
+async function apiRequest(path, options = {}) {
+  if (options.method && options.method !== 'GET') {
+    // A GET started before a write can still be pending after that write is
+    // acknowledged. Neither post-write reads nor other callers may join it.
+    readGeneration++;
+    pendingReads.clear();
+    try { return await executeRequest(path, options); }
+    finally { readGeneration++; pendingReads.clear(); }
+  }
+  const key = JSON.stringify([readGeneration, baseUrl(), path, options.auth || 'dispatch', dispatchKey(), process.env.ERP_AUTH_SERVICE_KEY]);
+  if (!pendingReads.has(key)) {
+    const pending = executeRequest(path, options).finally(() => pendingReads.delete(key));
+    pendingReads.set(key, pending);
+  }
+  return pendingReads.get(key);
+}
+
 function queryString(values) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values || {})) {
@@ -88,15 +109,27 @@ function queryString(values) {
 }
 
 async function pagedDispatchList(resource, filters = {}) {
-  const pageSize = Math.min(500, Number(filters.pageSize) || 500);
-  const rows = [];
-  for (let page = Number(filters.page) || 1; page <= 20; page += 1) {
-    const result = await apiRequest(`${resource}${queryString({ ...filters, page, pageSize })}`);
-    const data = Array.isArray(result.body?.data) ? result.body.data : [];
-    rows.push(...data);
-    if (data.length < pageSize || (result.body?.total != null && rows.length >= Number(result.body.total))) break;
+  const pageSize = Math.min(500, Number(filters.pageSize ?? 500));
+  const startPage = Number(filters.page ?? 1);
+  if (!Number.isSafeInteger(pageSize) || pageSize < 1 || !Number.isSafeInteger(startPage) || startPage < 1 || startPage > 20) {
+    throw new DispatchApiError('Invalid ERP pagination parameters.', { status: 400, code: 'ERP_LIST_INVALID' });
   }
-  return rows;
+  const rows = [];
+  for (let page = startPage; page <= 20; page += 1) {
+    const result = await apiRequest(`${resource}${queryString({ ...filters, page, pageSize })}`);
+    if (!Array.isArray(result.body?.data)) throw new DispatchApiError('ERP returned an invalid list response; absence cannot be established.', { code: 'ERP_LIST_INVALID' });
+    const data = result.body.data;
+    const total = result.body.total == null ? null : Number(result.body.total);
+    if (total !== null && (!Number.isSafeInteger(total) || total < 0 || result.body.total === '')) {
+      throw new DispatchApiError('ERP returned an invalid list total.', { code: 'ERP_LIST_INVALID' });
+    }
+    if (total !== null && total > 20 * pageSize) throw new DispatchApiError('ERP list exceeds the safe pagination limit.', { status: 503, code: 'ERP_LIST_LIMIT' });
+    rows.push(...data);
+    const received = (startPage - 1) * pageSize + rows.length;
+    if (total !== null ? received >= total : data.length < pageSize) return rows;
+    if (!data.length) throw new DispatchApiError('ERP returned an incomplete list; absence cannot be established.', { code: 'ERP_LIST_INCOMPLETE' });
+  }
+  throw new DispatchApiError('ERP list exceeds the safe pagination limit; the partial result cannot be used for matching or duplicate checks.', { status: 503, code: 'ERP_LIST_LIMIT' });
 }
 
 export async function listDispatchOrders(filters = {}) {
@@ -149,26 +182,19 @@ export async function findErpJobCards(search) {
 export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) {
   if (jobNo && /^\d+$/.test(String(jobNo))) {
     const result = await apiRequest(`/api/fms-service/entries/${encodeURIComponent(String(jobNo))}`);
-    return Array.isArray(result.body) ? result.body : [];
+    if (!Array.isArray(result.body)) throw new DispatchApiError('FMS returned an invalid job-entry response.', { code: 'FMS_LIST_INVALID' });
+    return result.body;
   }
   if (!serialNumber) return [];
   const year = Number(String(voucherDate || "").slice(0, 4));
   const month = Number(String(voucherDate || "").slice(5, 7));
   const fyYear = Number.isInteger(year) && year > 2000 ? year - (month < 4 ? 1 : 0) : null;
   if (!fyYear) return [];
-  const cacheKey = String(fyYear);
+  const cacheKey = JSON.stringify([baseUrl(), dispatchKey(), process.env.ERP_AUTH_SERVICE_KEY, fyYear]);
   const cache = globalThis.__dispatchFmsYearCache ||= new Map();
   let cached = cache.get(cacheKey);
   if (!cached || Date.now() - cached.at > 60_000) {
-    const entries = [];
-    for (let page = 1; page <= 20; page += 1) {
-      const result = await apiRequest(`/api/fms-service/entries${queryString({ fyStart: `${fyYear}-04-01`, fyEnd: `${fyYear + 1}-03-31`, page, pageSize: 500 })}`);
-      const data = Array.isArray(result.body?.data) ? result.body.data : [];
-      entries.push(...data);
-      const total = Number(result.body?.total || 0);
-      if (total > 10_000) throw new DispatchApiError("FMS fiscal-year entry count exceeds the safe serial lookup limit.", { status: 503, code: "FMS_LOOKUP_LIMIT" });
-      if (data.length < 500 || entries.length >= total) break;
-    }
+    const entries = await pagedDispatchList('/api/fms-service/entries', { fyStart: `${fyYear}-04-01`, fyEnd: `${fyYear + 1}-03-31` });
     cached = { at: Date.now(), entries };
     cache.set(cacheKey, cached);
   }
@@ -203,16 +229,23 @@ export async function recordDispatchPayloads(payloads, { idempotencyKey = random
 }
 
 export async function verifyDispatchPayloads(payloads, options = {}) {
-  const verified = [];
-  const missing = [];
+  const verified = [], missing = [];
+  const transactionsByChallan = new Map();
+  const used = new Set();
   for (const payload of payloads || []) {
-    let transactions = await listDispatchTransactions({ challanNo: payload.challanNo });
-    if (!transactions.length) {
-      const single = await getDispatchTransaction(payload.challanNo);
-      if (single) transactions = [single];
+    if (!transactionsByChallan.has(payload.challanNo)) {
+      let transactions = await listDispatchTransactions({ challanNo: payload.challanNo });
+      if (!transactions.length) {
+        const single = await getDispatchTransaction(payload.challanNo);
+        if (single) transactions = [single];
+      }
+      transactionsByChallan.set(payload.challanNo, transactions);
     }
-    const match = transactions.find((transaction) => transactionMatchesPayload(transaction, payload, options));
-    if (match) verified.push(match);
+    const identity = (transaction, index) => JSON.stringify(transaction.id != null
+      ? ['id', String(transaction.id)] : ['row', String(payload.challanNo).trim().toLowerCase(), index]);
+    const candidates = transactionsByChallan.get(payload.challanNo);
+    const index = candidates.findIndex((transaction, index) => !used.has(identity(transaction, index)) && transactionMatchesPayload(transaction, payload, options));
+    if (index >= 0) { used.add(identity(candidates[index], index)); verified.push(candidates[index]); }
     else missing.push(payload);
   }
   return { complete: missing.length === 0 && verified.length === (payloads || []).length, verified, missing };
@@ -225,11 +258,24 @@ export async function lookupCandidatesForLine(line) {
   const overrideOrderId = line.overrides?.values?.orderId;
   const serial = String(line.overrides?.values?.serialReference || line.serialReference || "").match(/\d+/)?.[0];
   const job = String(line.overrides?.values?.jobCardNo || line.jobReference || "").match(/\d+/)?.[0];
-  if (overrideOrderId) add([await getDispatchOrder(overrideOrderId)]);
-  const jobEntries = await findFmsEntries({ jobNo: job, serialNumber: serial, voucherDate: line.voucherDate });
-  if (job) add(await listDispatchOrders({ jobCardNo: job }));
-  if (!job) for (const jobNo of [...new Set(jobEntries.map((entry) => entry.jobNo).filter(Boolean))].slice(0, 10)) add(await listDispatchOrders({ jobCardNo: jobNo }));
-  if (line.partyName) add(await listDispatchOrders({ partyName: line.partyName }));
-  const jobCards = job ? await findErpJobCards(job) : [];
+  const [overrideOrder, jobEntries, jobOrders, jobCards] = await Promise.all([
+    overrideOrderId ? getDispatchOrder(overrideOrderId) : null,
+    findFmsEntries({ jobNo: job, serialNumber: serial, voucherDate: line.voucherDate }),
+    job ? listDispatchOrders({ jobCardNo: job }) : [],
+    job ? findErpJobCards(job) : [],
+  ]);
+  if (overrideOrder) add([overrideOrder]);
+  add(jobOrders);
+  if (!job) {
+    const jobs = [...new Set(jobEntries.map(entry => entry.jobNo).filter(Boolean))].slice(0, 10);
+    for (let offset = 0; offset < jobs.length; offset += 3) {
+      const groups = await Promise.all(jobs.slice(offset, offset + 3).map(jobCardNo => listDispatchOrders({ jobCardNo })));
+      groups.forEach(add);
+    }
+  }
+  // An explicit JOB already limits the admissible order set. Downloading every
+  // order for its client adds latency without resolving ambiguity within that
+  // job. Keep the broader lookup as a fallback when the targeted read is empty.
+  if (!orders.length && line.partyName) add(await listDispatchOrders({ partyName: line.partyName }));
   return { orders, jobCards, jobEntries };
 }

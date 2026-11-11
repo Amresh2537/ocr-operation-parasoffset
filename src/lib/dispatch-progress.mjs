@@ -1,4 +1,4 @@
-export const dispatchProgressFrom = '2026-02-01';
+export const dispatchProgressFrom = '2026-04-01';
 
 // Count canonical documents and current active lines, never repeated sync receipts.
 export function dispatchProgressSummary(documentGroups, stateGroups) {

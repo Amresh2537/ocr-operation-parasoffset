@@ -1,3 +1,4 @@
+import { dispatchProgressFrom } from './dispatch-progress.mjs';
 export function fetchRunLabel(run) {
   if (run.status === 'FAILED') return Number(run.documentsRecorded) > 0 ? 'Failed after partial receipt' : 'Fetch failed';
   if (run.status === 'RECEIVING') return 'Receiving data';
@@ -28,7 +29,7 @@ export function fetchHistoryQuery(params) {
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || !['batches', 'items'].includes(view) || bridgeId.length > 200 || search.length > 150
     || (syncId && !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(syncId))) throw Object.assign(new Error('Invalid fetch history filters.'), { status: 400 });
   const scope = bridgeId ? { bridgeId } : {};
-  const filter = { ...scope, ...(syncId ? { syncId } : {}), ...(view === 'items' ? { ruleResult: 'tally_source_ingest' } : {}) };
+  const filter = { ...scope, ...(syncId ? { syncId } : {}), ...(view === 'items' ? { ruleResult: 'tally_source_ingest', date: { $gte: dispatchProgressFrom } } : {}) };
   if (search) {
     const regex = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter.$or = (view === 'items' ? ['docNo', 'client', 'extractedFields.itemName', 'extractedFields.jobReference'] : ['syncId', 'bridgeId', 'company']).map(field => ({ [field]: { $regex: regex, $options: 'i' } }));

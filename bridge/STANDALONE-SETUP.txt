@@ -17,7 +17,7 @@ FIRST SETUP
 New installations prefill the hosted Paras URL, local Tally port 9000, the
 PARAS OFFSET (P) LTD (KUNDLI UNIT) company, and Delivery Note, Sales voucher
 types. All fields remain editable. Report-only starts enabled; automatic sync
-starts disabled with a 10-minute interval. Tick Automatic sync to enable it.
+starts disabled with a one-minute interval. Tick Automatic sync to enable it.
 Existing saved settings take precedence over defaults. Updating program files
 does not change the saved bridge token or ID. A fresh installation creates a
 new token; keep bridge-data when updating to retain the existing token.
@@ -31,7 +31,7 @@ new token; keep bridge-data when updating to retain the existing token.
    - Tally URL: http://127.0.0.1:9000
    - Exact company name from Tally
    - Final voucher types, normally Delivery Note, Sales
-   - Automatic sync: tick to enable; prefilled interval is 10 minutes
+   - Automatic sync: tick to enable; prefilled interval is one minute
    - Report-only enabled during initial verification
 5. Select Save settings and Test Tally.
 6. Select Copy token. Add that exact tly_... value to the hosted application as
@@ -177,3 +177,32 @@ tally-http.mjs file must be copied too. Keep the existing bridge-data folder.
 Start once and confirm Bridge 1.0.9 in the local page. No separate diagnostic
 package is needed. Token rotation or Windows/Tally setting changes are not
 part of this update. The 20-voucher detail-read cap and live progress remain.
+
+CURRENT DATA, RESUMABLE BACKFILL AND CLEAN WRITES (1.0.11)
+-------------------------------------------------------
+Deploy the updated hosted application FIRST. Stop the installed bridge, replace
+all program files from this package, keep bridge-data, then restart the bridge.
+
+Only documents dated 1 April 2026 onward are imported. Document date controls
+business ordering; ALTERID is only the live change checkpoint.
+
+Tick Automatic sync for independent current and April-backfill workers. Current
+sync starts immediately, then repeats at the saved interval. Existing intervals
+are preserved; change the interval to one minute for more frequent updates.
+On a new installation, current sync receives today's records first. The other
+worker fills April history in resumable chunks of up to 200 vouchers. Backfill
+cannot block current sync or overwrite its checkpoint. Use Backfill from 1 April
+in this panel or the hosted app to start/resume history explicitly. Keep the
+bridge running; manually started backfill continues even without periodic sync.
+
+ERP processing runs independently every two seconds when a worker is available.
+For automatic clean entries, set DISPATCH_WRITE_ENABLED=true in the hosted app
+and turn OFF Report-only cutover here. A full historical reconciliation is no
+longer required before current entries can start. Backfill then uses the same
+strict verified-write queue as Push clean received records, automatically.
+Explicit report-only reconciliations do not write. Ambiguous entries stay held;
+uncertain writes require readback and are never blindly resent.
+
+The progress panel shows current and backfill counts separately. A source sync
+completing means its documents were stored; the independent ERP queue can still
+be processing. Errors from ERP processing remain visible in worker status.

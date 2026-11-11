@@ -1,3 +1,4 @@
+import { dispatchProgressFrom } from '@/lib/dispatch-progress.mjs';
 import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource } from '@/lib/dispatch-source-refresh.mjs';
 import { database } from "@/lib/mongodb";
 import { authenticateBridgeRequest, companyKey, tallyBatchSchema } from "@/lib/dispatch-bridge";
@@ -5,7 +6,9 @@ import { errorResponse } from "@/lib/http";
 import { postDispatchVoucher, processDispatchLines } from "@/lib/dispatch-processing";
 import { dispatchWritesEnabled } from "@/lib/dispatch-erp-client";
 import { appendDispatchAudit } from "@/lib/dispatch-audit";
+import { scheduleReceivedProcessing } from '@/lib/dispatch-hosted-worker';
 import { createHash, randomUUID } from "node:crypto";
+import { storeDispatchSources } from '@/lib/dispatch-source-compression.mjs';
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -75,6 +78,12 @@ export async function POST(request) {
     let alreadyKnownDocuments = 0;
     const lineIdsToProcess = [];
     for (const document of batch.documents) {
+      // Older installed bridges may still upload pre-April vouchers. Acknowledge
+      // them without storing or evaluating them; receipt totals remain exact.
+      if (document.date < dispatchProgressFrom) {
+        alreadyKnownDocuments += 1;
+        continue;
+      }
       const lockId = randomUUID();
       let existing;
       try {
@@ -95,7 +104,7 @@ export async function POST(request) {
       const documentState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "RECEIVED";
       await db.collection("dispatch_documents").updateOne(
         { companyKey: key, voucherGuid: document.voucherGuid },
-        { $set: { ...document, company: batch.company, companyKey: key, voucherDate: document.date, documentState, bridgeId: batch.bridgeId, syncId: batch.syncId, reportOnly: batch.reportOnly, sourceUpdatedAt: now, updatedAt: now }, $setOnInsert: { createdAt: now } },
+        { $set: storeDispatchSources({ ...document, company: batch.company, companyKey: key, voucherDate: document.date, documentState, bridgeId: batch.bridgeId, syncId: batch.syncId, reportOnly: batch.reportOnly, syncMode: batch.syncMode, sourceUpdatedAt: now, updatedAt: now }), $setOnInsert: { createdAt: now } },
         { upsert: true },
       );
       const identities = document.lines.map((line) => line.lineIdentity);
@@ -103,12 +112,25 @@ export async function POST(request) {
         const processingState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "UNPROCESSED";
         const prior = await db.collection("dispatch_lines").findOne(
           { companyKey: key, voucherGuid: document.voucherGuid, lineIdentity: line.lineIdentity },
-          { projection: { _id: 1, sourceAlterId: 1, sourcePresent: 1, sourceOriginal: 1, sourceFingerprint: 1, processingState: 1, version: 1, attemptId: 1, erpTransactionId: 1 } },
+          { projection: { _id: 1, sourceAlterId: 1, sourcePresent: 1, sourceOriginal: 1, sourceFingerprint: 1, processingState: 1, version: 1, attemptId: 1, erpTransactionId: 1, reportOnly: 1, syncMode: 1, sourceLineIndex: 1 } },
         );
         const sourceChanged = dispatchLineSourceChanged(existing, document, line, prior);
         const wasWritten = prior && (["POSTED", "ALREADY_RECORDED", "VERIFICATION_REQUIRED", "POSTING", "SOURCE_CHANGED_AFTER_POST"].includes(prior.processingState) || prior.attemptId || prior.erpTransactionId);
         const nextState = sourceChanged && wasWritten ? "SOURCE_CHANGED_AFTER_POST" :
           !sourceChanged && prior ? prior.processingState : processingState;
+        // A reconciliation of identical source must not rewrite and re-audit
+        // every item. Keep durable processing results and pick up queued work
+        // through maintenance, without manufacturing a new fetch timestamp.
+        if (prior?.sourceFingerprint && !sourceChanged && nextState === prior.processingState
+          && prior.reportOnly === batch.reportOnly && prior.syncMode === batch.syncMode && prior.sourceLineIndex === lineIndex) {
+          linesRecorded += 1;
+          if (!wasWritten && ["UNPROCESSED", "ERROR"].includes(nextState)) lineIdsToProcess.push(prior._id);
+          continue;
+        }
+        const keepWritable = prior?.reportOnly === false && (
+          (batch.syncMode !== 'LIVE' && prior.syncMode === 'LIVE')
+          || (batch.syncMode === 'RECONCILIATION' && prior.syncMode === 'BACKFILL')
+        );
         const update = {
           ...line, company: batch.company, companyKey: key, voucherGuid: document.voucherGuid,
           sourceOriginal: { ...line, voucherTypeName: document.voucherTypeName, voucherNumber: document.voucherNumber, voucherDate: document.date, partyName: document.partyName, voucherReference: document.reference, voucherChallanNo: document.challanNo, voucherLinkedDnNos: document.linkedDnNos },
@@ -119,13 +141,13 @@ export async function POST(request) {
           sourceAlterId: document.alterId, sourceLineIndex: lineIndex, sourcePresent: true,
           sourceFingerprint: dispatchSourceFingerprint(document, line),
           processingState: nextState, bridgeId: batch.bridgeId, syncId: batch.syncId,
-          reportOnly: batch.reportOnly, syncMode: batch.syncMode, updatedAt: now,
+          reportOnly: keepWritable ? false : batch.reportOnly, syncMode: keepWritable ? prior.syncMode : batch.syncMode, updatedAt: now,
           ...(sourceChanged ? { version: Number(prior.version || 0) + 1 } : {}),
           ...(sourceChanged && wasWritten ? { flags: [{ code: document.isCancelled ? "source_cancelled" : "source_changed_after_post", severity: "block", reason: document.isCancelled ? "The posted Tally voucher was cancelled; reconcile its ERP transaction manually." : "The Tally voucher changed after an ERP write; reconcile the existing transaction before reposting." }] } : {}),
         };
         const result = await db.collection("dispatch_lines").updateOne(
           { companyKey: key, voucherGuid: document.voucherGuid, lineIdentity: line.lineIdentity },
-          { $set: update, ...(sourceChanged ? { $unset: { proposedPayloads: "", ruleResult: "", evaluatedAt: "", suggestedMatch: "", automaticMatch: "", erpCandidates: "", candidateOrders: "", ...(!wasWritten ? { overrides: "", flags: "", lastTechnicalError: "" } : {}) } } : {}), $setOnInsert: { ...(!sourceChanged ? { version: 0 } : {}), events: [{ at: now, state: processingState, message: "Tally source line recorded." }], createdAt: now } },
+          { $set: storeDispatchSources(update), ...(sourceChanged ? { $unset: { proposedPayloads: "", ruleResult: "", evaluatedAt: "", suggestedMatch: "", automaticMatch: "", erpCandidates: "", candidateOrders: "", ...(!wasWritten ? { overrides: "", flags: "", lastTechnicalError: "" } : {}) } } : {}), $setOnInsert: { ...(!sourceChanged ? { version: 0 } : {}), events: [{ at: now, state: processingState, message: "Tally source line recorded." }], createdAt: now } },
           { upsert: true },
         );
         await appendDispatchAudit(db, { ...update, _id: result.upsertedId || prior?._id }, { outcome: nextState, ruleResult: "tally_source_ingest", flags: update.flags || [], message: sourceChanged ? "Changed Tally source version recorded." : "Tally source line recorded for this sync attempt.", resolved: ["POSTED", "ALREADY_RECORDED"].includes(nextState) });
@@ -146,16 +168,16 @@ export async function POST(request) {
 
     await db.collection("dispatch_settings").updateOne(
       { _id: settingId },
-      { $set: { bridgeId: batch.bridgeId, company: batch.company, companyKey: key, companyIdentity: batch.companyIdentity || setting?.companyIdentity || "", ...(batch.syncMode === "RECONCILIATION" ? { lastReconciliationAt: now, lastReconciliationSyncId: batch.syncId } : { watermark: Math.max(Number(setting?.watermark || 0), batch.maxAlterId), reportOnly: batch.reportOnly, lastSuccessfulSyncAt: now, lastSyncId: batch.syncId }), updatedAt: now }, $setOnInsert: { createdAt: now } },
+      { $set: { bridgeId: batch.bridgeId, company: batch.company, companyKey: key, companyIdentity: batch.companyIdentity || setting?.companyIdentity || "", ...(batch.syncMode !== "LIVE" ? { lastReconciliationAt: now, lastReconciliationSyncId: batch.syncId } : { reportOnly: batch.reportOnly, lastSuccessfulSyncAt: now, lastSyncId: batch.syncId }), updatedAt: now }, $setOnInsert: { createdAt: now }, ...(batch.syncMode === "LIVE" ? { $max: { watermark: batch.maxAlterId } } : {}) },
       { upsert: true },
     );
     await db.collection("dispatch_sync_runs").updateOne({ syncId: batch.syncId }, { $set: { status: "RECORDED", documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, completedAt: now } });
     // Report-only imports acknowledge durable source storage before ERP lookups.
     // Maintenance picks up UNPROCESSED lines in separate, smaller requests.
-    const deferredEvaluation = batch.reportOnly || batch.syncMode === "RECONCILIATION";
+    const deferredEvaluation = batch.deferProcessing || batch.reportOnly || batch.syncMode === "RECONCILIATION";
     const results = deferredEvaluation ? [] : await processDispatchLines(db, lineIdsToProcess.filter(Boolean).slice(0, 25), { autoPost: false });
     const posted = [];
-    if (batch.syncMode === "LIVE" && !batch.reportOnly && dispatchWritesEnabled()) {
+    if (!deferredEvaluation && batch.syncMode === "LIVE" && !batch.reportOnly && dispatchWritesEnabled()) {
       for (const voucherGuid of [...new Set(batch.documents.map((document) => document.voucherGuid))]) {
         try {
           const documentLines = await db.collection("dispatch_lines").find({ companyKey: key, voucherGuid, sourcePresent: true }).toArray();
@@ -169,7 +191,8 @@ export async function POST(request) {
       }
     }
     if (!deferredEvaluation) await db.collection("dispatch_sync_runs").updateOne({ syncId: batch.syncId }, { $set: { status: "EVALUATED", evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, processingErrors: results.filter((item) => item.state === "ERROR").length + posted.filter((item) => item.state === "ERROR").length, evaluationCompletedAt: new Date() } });
-    return Response.json({ message: deferredEvaluation ? "Tally batch recorded; ERP evaluation queued for maintenance." : "Tally batch recorded and evaluated.", evaluationPending: deferredEvaluation, syncId: batch.syncId, documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, watermark: batch.syncMode === "RECONCILIATION" ? Number(setting?.watermark || 0) : batch.maxAlterId });
+    scheduleReceivedProcessing(db);
+    return Response.json({ message: deferredEvaluation ? "Tally batch recorded; ERP evaluation queued for maintenance." : "Tally batch recorded and evaluated.", evaluationPending: deferredEvaluation, syncId: batch.syncId, documentsRecorded, linesRecorded, staleDocuments, alreadyKnownDocuments, evaluatedLines: results.length, postedLines: posted.filter((item) => item.state === "POSTED").length, watermark: batch.syncMode !== "LIVE" ? Number(setting?.watermark || 0) : batch.maxAlterId });
   } catch (error) {
     if (db && syncId && sourceClaimed) await db.collection("dispatch_sync_runs").updateOne({ syncId, status: 'RECEIVING' }, { $set: { status: "FAILED", error: String(error.message || error).slice(0, 1000), completedAt: new Date() } });
     return errorResponse(error, 400);

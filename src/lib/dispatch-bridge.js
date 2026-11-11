@@ -60,6 +60,7 @@ export const tallyBatchSchema = z.object({
   previousAlterId: z.number().int().nonnegative(),
   maxAlterId: z.number().int().nonnegative(),
   reportOnly: z.boolean().default(true),
+  deferProcessing: z.boolean().default(false),
   syncMode: z.enum(["LIVE", "BACKFILL", "RECONCILIATION"]).default("LIVE"),
   batchGroupId: z.string().uuid().optional(),
   snapshotComplete: z.boolean().default(false),

@@ -1,3 +1,4 @@
+import { dispatchProgressFrom } from '../src/lib/dispatch-progress.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -51,7 +52,7 @@ function reportHarness(allowed = true) {
     },
     aggregate(pipeline) { queries.push({ name, pipeline }); return { async toArray() { return [{ _id: "READY_TO_POST", count: 501 }]; } }; },
   }; } };
-  const deps = { database: async () => db, canAccessDispatch: async () => allowed, dispatchSequenceGaps, errorResponse: error => Response.json({ error: error.message }, { status: 500 }) };
+  const deps = { dispatchProgressFrom, database: async () => db, canAccessDispatch: async () => allowed, dispatchSequenceGaps, errorResponse: error => Response.json({ error: error.message }, { status: 500 }) };
   return { GET: new Function(...Object.keys(deps), `${routeSource}\nreturn GET;`)(...Object.values(deps)), queries };
 }
 
@@ -72,7 +73,7 @@ test("pipeline report rejects invalid dates and financial years before querying"
 test("daily counts cover the selected voucher date independently of the displayed rows", async () => {
   const app = reportHarness();
   const body = await (await app.GET(new Request("http://local/api/dispatch/pipeline?date=2026-10-26"))).json();
-  assert.deepEqual(app.queries[0].filter, { voucherDate: "2026-10-26", sourcePresent: true });
+  assert.deepEqual(app.queries[0].filter, { voucherDate: { $eq: "2026-10-26", $gte: "2026-04-01" }, sourcePresent: true });
   assert.deepEqual(app.queries[1].pipeline[0].$match, app.queries[0].filter);
   assert.equal(body.rows.length, 1);
   assert.equal(body.states.READY_TO_POST, 501);

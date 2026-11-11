@@ -5,13 +5,13 @@ import { automationAuthorized } from './pdf-automation-auth.mjs';
 import { workspaceRequestAllowed } from './workspace-access-rules.mjs';
 
 const publicPaths = new Set(['/api/erp/auth/send-otp', '/api/erp/auth/verify-otp', '/api/erp/auth/session', '/api/erp/auth/logout']);
-const bridgePaths = new Set(['/api/dispatch/bridge/ingest', '/api/dispatch/bridge/maintenance', '/api/dispatch/bridge/heartbeat', '/api/dispatch/bridge/command']);
+const bridgePaths = new Set(['/api/dispatch/bridge/ingest', '/api/dispatch/bridge/maintenance', '/api/dispatch/bridge/heartbeat', '/api/dispatch/bridge/command', '/api/dispatch/bridge/storage']);
 const deny = (error, status) => Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
 
 export function createWorkspaceProxy(getAccess) {
   return async function authorize(request) {
     const pathname = request.nextUrl.pathname;
-    if (['/api/automation/pdf', '/api/automation/plates'].includes(pathname)) {
+    if (['/api/automation/pdf', '/api/automation/plates', '/api/automation/dispatch'].includes(pathname)) {
       return request.method === 'GET' && automationAuthorized(request) ? NextResponse.next() : deny('Unauthorized trigger.', 401);
     }
     // Local agents have independent constant-time token guards in their routes.

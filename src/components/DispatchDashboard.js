@@ -10,7 +10,7 @@ import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
 import DispatchFetchHistory from "@/components/DispatchFetchHistory";
 import { needsDispatchReview } from "@/lib/dispatch-pipeline.mjs";
-import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispatchJobs, dispatchPendingReason, dispatchStateMatches } from "@/lib/dispatch-entry-list.mjs";
+import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispatchJobs, dispatchPendingReason, dispatchStateMatches, dispatchTextMatches } from "@/lib/dispatch-entry-list.mjs";
 import { dispatchReviewFields } from "@/lib/dispatch-review.mjs";
 import SidebarIcon from "@/components/SidebarIcon";
 
@@ -99,6 +99,10 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [dataLoaded, setDataLoaded] = useState(false);
   const [loadedStatusUrl, setLoadedStatusUrl] = useState(statusUrl);
   const statusRequest = useRef(null);
+  useEffect(() => () => {
+    if (statusRequest.current) statusRequest.current.active = false;
+    statusRequest.current = null;
+  }, []);
   const statusReady = dataLoaded && loadedStatusUrl === statusUrl;
   const [reportRevision, setReportRevision] = useState(0);
   const [entryLoading, setEntryLoading] = useState(false);
@@ -126,6 +130,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [entryPage, setEntryPage] = useState(1);
   const [entryResult, setEntryResult] = useState(null);
   const [entryError, setEntryError] = useState("");
+  const reviewHistory = activeView === 'review' && ['COMPLETED', 'POSTED', 'ALREADY_RECORDED', 'REJECTED', 'SOURCE_OPTIONAL'].includes(stateFilter);
   const [autoReview, setAutoReview] = useState("");
   const [showAllCorrections, setShowAllCorrections] = useState(false);
   const [busyMessage, setBusyMessage] = useState("");
@@ -134,106 +139,121 @@ export default function DispatchDashboard({ user, admin = false }) {
   // snapshot while the same query is being fetched again.
   const currentEntries = entryResult?.query === entryQuery ? entryResult : null;
   const changeEntryFilter = (setter, value) => { setter(value); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
-  const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
+  const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
 
   useEffect(() => {
     if (!jobLookupRequest || !selectedLineId) return;
     const { jobNo, immediate } = jobLookupRequest;
-    const controller = new AbortController();
+    let active = true;
     const timer = setTimeout(async () => {
       try {
-        const body = await requestJson(`/api/dispatch/job-lookup?jobNo=${encodeURIComponent(jobNo)}`, { signal: controller.signal });
-        if (!controller.signal.aborted) setJobLookup({ ...body, jobCardNo: jobNo });
+        const body = await requestJson(`/api/dispatch/job-lookup?jobNo=${encodeURIComponent(jobNo)}`);
+        if (active) setJobLookup({ ...body, jobCardNo: jobNo });
       } catch (error) {
-        if (!controller.signal.aborted) setJobLookup({ jobCardNo: jobNo, cards: [], orders: [], error: error.message });
+        if (active) setJobLookup({ jobCardNo: jobNo, cards: [], orders: [], error: error.message });
       }
     }, immediate ? 0 : 400);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => { active = false; clearTimeout(timer); };
   }, [jobLookupRequest, selectedLineId]);
 
   useEffect(() => {
     if (!['entries', 'review'].includes(activeView)) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
+    // Retire this view's result without aborting the browser transport. The
+    // request helper still enforces the connection/body deadline. Aborting an
+    // obsolete fetch here was surfacing AbortError in the development runtime.
+    let active = true;
+    const timer = setTimeout(async () => {
       setEntryError(''); setEntryLoading(true);
-      requestJson(`/api/dispatch/entries?${entryQuery}`, { signal: controller.signal })
-        .then(body => { if (!controller.signal.aborted) setEntryResult({ ...body, query: entryQuery, revision: data }); })
-        .catch(error => { if (!controller.signal.aborted) setEntryError(error.message || 'Could not load dispatch entries.'); })
-        .finally(() => { if (!controller.signal.aborted) setEntryLoading(false); });
+      try {
+        const body = await requestJson(`/api/dispatch/entries?${entryQuery}`);
+        if (active) {
+          setEntryResult({ ...body, query: entryQuery, revision: data });
+          // Background processing can shrink the final page while it is open.
+          setEntryPage(current => Math.min(current, body.page));
+        }
+      } catch (error) {
+        if (active) setEntryError(error.message || 'Could not load dispatch entries.');
+      } finally {
+        if (active) setEntryLoading(false);
+      }
     }, 250);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [activeView, entryQuery, data]);
 
-  const loadStatus = useCallback(async ({ quiet = false } = {}) => {
-    statusRequest.current?.abort();
-    const controller = new AbortController();
-    statusRequest.current = controller;
+  const loadStatus = useCallback(async ({ quiet = false, isActive = () => true } = {}) => {
+    if (!isActive()) return;
+    if (statusRequest.current) statusRequest.current.active = false;
+    const request = { active: true };
+    statusRequest.current = request;
     setReportRevision(value => value + 1);
     if (!quiet) setLoading(true);
     setError("");
     try {
-      const body = await requestJson(statusUrl, { signal: controller.signal });
-      if (controller.signal.aborted) return;
+      const body = await requestJson(statusUrl);
+      if (!request.active || !isActive()) return;
       const nextData = { ...empty, ...body, stats: { ...empty.stats, ...body.stats } };
       setData(nextData); setDataLoaded(true); setLoadedStatusUrl(statusUrl);
       return nextData;
     } catch (requestError) {
-      if (controller.signal.aborted) return;
+      if (!request.active || !isActive()) return;
       if (requestError.status === 401) { window.location.replace("/"); return; }
       setError(requestError instanceof Error ? requestError.message : "Dispatch status could not be loaded.");
     } finally {
-      if (statusRequest.current === controller) setLoading(false);
+      if (statusRequest.current === request) setLoading(false);
     }
   }, [statusUrl]);
 
   useEffect(() => {
     if (!['entries', 'review'].includes(activeView) || busyAction) return;
-    const controller = new AbortController();
+    let active = true;
     let timer;
     async function checkQueue() {
+      if (!active) return;
       setAutoReview(current => current || 'Checking pending entries in the background.');
       try {
         const query = selectedLineId ? `?exclude=${encodeURIComponent(selectedLineId)}` : '';
-        const result = await requestJson(`/api/dispatch/review${query}`, { method: 'POST', signal: controller.signal });
-        if (controller.signal.aborted) return;
+        const result = await requestJson(`/api/dispatch/review${query}`, { method: 'POST', isActive: () => active });
+        if (!active) return;
         // Keep the current list, source panel and typed corrections steady
         // while a reviewer is working. Other rows are still checked by ERP.
-        if (result.results.length && !selectedLineId) await loadStatus({ quiet: true });
-        if (controller.signal.aborted) return;
+        if (result.results.length && !selectedLineId) await loadStatus({ quiet: true, isActive: () => active });
+        if (!active) return;
         setAutoReview(result.results.length ? 'Background ERP checks are running. You can continue reviewing this entry.' : 'Background checks are up to date. New entries will be checked automatically.');
         timer = setTimeout(checkQueue, result.results.length === 5 ? 2000 : 30000);
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (!active) return;
         setAutoReview(`Automatic checking paused: ${error.message}. You can use Recheck rules on an entry.`);
         timer = setTimeout(checkQueue, 30000);
       }
     }
     timer = setTimeout(checkQueue, 1000);
-    return () => { controller.abort(); clearTimeout(timer); };
+    return () => { active = false; clearTimeout(timer); };
   }, [activeView, selectedLineId, busyAction, loadStatus]);
 
   useEffect(() => {
-    let active = true;
-    statusRequest.current?.abort();
-    const controller = new AbortController();
-    statusRequest.current = controller;
+    if (statusRequest.current) statusRequest.current.active = false;
+    const request = { active: true };
+    statusRequest.current = request;
     Promise.resolve().then(() => {
-      if (!active) return;
+      if (!request.active) return;
       setLoading(true); setError('');
-      return requestJson(statusUrl, { signal: controller.signal });
+      return requestJson(statusUrl);
     })
       .then((body) => {
-        if (active && body && !controller.signal.aborted) { setData({ ...empty, ...body, stats: { ...empty.stats, ...body.stats } }); setDataLoaded(true); setLoadedStatusUrl(statusUrl); }
+        if (request.active && body) { setData({ ...empty, ...body, stats: { ...empty.stats, ...body.stats } }); setDataLoaded(true); setLoadedStatusUrl(statusUrl); }
       })
       .catch((requestError) => {
-        if (!active || controller.signal.aborted) return;
+        if (!request.active) return;
         if (requestError.status === 401) { window.location.replace("/"); return; }
         setError(requestError instanceof Error ? requestError.message : "Dispatch status could not be loaded.");
       })
       .finally(() => {
-        if (active && statusRequest.current === controller) setLoading(false);
+        if (request.active && statusRequest.current === request) setLoading(false);
       });
-    return () => { active = false; controller.abort(); if (statusRequest.current === controller) statusRequest.current = null; };
+    return () => { request.active = false; if (statusRequest.current === request) statusRequest.current = null; };
   }, [statusUrl]);
 
   const signOut = async () => {
@@ -247,22 +267,22 @@ export default function DispatchDashboard({ user, admin = false }) {
   };
 
   const filteredRows = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const rows = currentEntries?.rows || (activeView === "entries" ? data.entryRows : data.reviewRows);
+    const rows = currentEntries?.rows || (activeView === "entries" || reviewHistory ? data.entryRows : data.reviewRows);
     const candidates = focusedRow ? rows.some(row => row.id === focusedRow.id) ? rows.map(row => row.id === focusedRow.id ? focusedRow : row) : [focusedRow, ...rows] : rows;
     return candidates.filter((row) => {
-      if (activeView === "review" && !needsDispatchReview(row)) return false;
-      if (currentEntries) return true;
+      if (activeView === "review" && stateFilter === 'ALL' && !dispatchStateMatches(row, 'PENDING')) return false;
+      // A freshly evaluated selected row can have changed status since the
+      // server page was loaded. Keep the active status filter authoritative.
+      // Other filters may match source fields omitted by the list projection.
+      if (currentEntries) return dispatchStateMatches(row, stateFilter);
       if (!dispatchStateMatches(row, stateFilter)) return false;
       if (!dispatchJobMatches(row, jobSearch)) return false;
       if (fromDate && String(row.voucherDate || '') < fromDate) return false;
       if (toDate && String(row.voucherDate || '') > toDate) return false;
       if (clientSearch.trim() && !String(row.partyName || "").toLowerCase().includes(clientSearch.trim().toLowerCase())) return false;
-      if (!query) return true;
-      return [row.voucherNumber, row.partyName, row.itemName, row.description, row.jobReference, row.poNumber, row.lotReference, row.serialReference]
-        .some((value) => String(value || "").toLowerCase().includes(query));
+      return dispatchTextMatches(row, search);
     }).sort((left, right) => compareDispatchEntries(left, right, { direction: dateSort, group: groupBy }));
-  }, [data.entryRows, data.reviewRows, search, clientSearch, stateFilter, dateSort, activeView, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy]);
+  }, [data.entryRows, data.reviewRows, search, clientSearch, stateFilter, dateSort, activeView, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy, reviewHistory]);
   const entryGroups = dispatchEntryGroups(filteredRows, groupBy);
 
   const filteredAudit = data.auditRows;
@@ -277,7 +297,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       const response = await fetch("/api/dispatch/sync-request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, bridgeId }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Could not queue the Tally sync.");
-      setSyncMessage(mode === "RECONCILIATION" ? "Full report-only reconciliation queued on the Tally bridge." : "Sync requested. The Tally bridge will pick it up shortly.");
+      setSyncMessage(mode === "BACKFILL" ? "April backfill queued. Current-data sync continues independently." : mode === "RECONCILIATION" ? "Full report-only reconciliation queued on the Tally bridge." : "Sync requested. The Tally bridge will pick it up shortly.");
       await loadStatus({ quiet: true });
     } catch (requestError) { setError(requestError.message); }
     finally { setSyncBusy(false); }
@@ -455,8 +475,8 @@ export default function DispatchDashboard({ user, admin = false }) {
         {["entries", "review"].includes(activeView) && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Use the filters below to find pending work or a specific job.</span></div>}
         {["entries", "review"].includes(activeView) ? <section className="dispatch-card dispatch-wide-card dispatch-entry-workspace">
           <p role="status" aria-live="polite" className={`dispatch-review-busy${busyAction ? '' : ' idle'}`}><span className="dispatch-loading-dot" aria-hidden="true" />{busyAction ? busyMessage || 'Processing entry…' : autoReview || 'Checking pending entries in the background.'}</p>
-          <div className="dispatch-card-head"><div><p>DISPATCH ENTRIES</p><h2>{activeView === "review" ? "Pending dispatch work" : "Dispatch register"}</h2></div><span>{currentEntries ? `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : 'Loading full register — recent snapshot shown'}</span></div>
-          <p className="dispatch-register-help">{activeView === 'review' ? 'These items need a check before they can be completed. Select an item to see what is missing and how to fix it.' : 'Find all received dispatch items here, including items waiting for review and entries already recorded in ERP.'}</p>
+          <div className="dispatch-card-head"><div><p>DISPATCH ENTRIES</p><h2>{reviewHistory ? 'Dispatch history' : activeView === "review" ? "Pending dispatch work" : "Dispatch register"}</h2></div><span>{currentEntries ? `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : 'Loading full register — recent snapshot shown'}</span></div>
+          <p className="dispatch-register-help">{reviewHistory ? 'Showing entries matching the selected status. Choose All pending work or Clear filters to return to the pending queue.' : activeView === 'review' ? 'These items need a check before they can be completed. Select an item to see what is missing and how to fix it.' : 'Find all received dispatch items here, including items waiting for review and entries already recorded in ERP.'}</p>
           <ol className="dispatch-work-guide" aria-label="How to review a dispatch entry">
             <li><b>1</b><span><strong>Select an item</strong><small>Search by invoice, client or job.</small></span></li>
             <li><b>2</b><span><strong>Compare the details</strong><small>Tally data and ERP orders appear together.</small></span></li>
@@ -471,8 +491,8 @@ export default function DispatchDashboard({ user, admin = false }) {
             <label className="dispatch-date-filter">Date order<select value={dateSort} onChange={(event) => changeEntryFilter(setDateSort, event.target.value)} aria-label="Sort review queue by date"><option value="desc">Date, newest first</option><option value="asc">Date, oldest first</option></select></label>
             <label className="dispatch-date-filter">Group items<select value={groupBy} onChange={event => setGroupBy(event.target.value)} aria-label="Group entries"><option value="voucher">Group by invoice / DN</option><option value="job">Group by Job No. (this page)</option></select></label>
             <label className="dispatch-date-filter">Entry status<select value={stateFilter} onChange={(event) => changeEntryFilter(setStateFilter, event.target.value)} aria-label="Filter by state">
-              <option value="ALL">All statuses</option>
-              <option value="PENDING">All pending work</option>
+              <option value="ALL">{activeView === 'review' ? 'All pending work' : 'All statuses'}</option>
+              {activeView !== 'review' && <option value="PENDING">All pending work</option>}
               <option value="COMPLETED">Completed / already in ERP</option>
               <option value="NEEDS_VERIFICATION">ERP verification / in progress</option>
               <option value="UNPROCESSED">Unprocessed</option>
@@ -552,7 +572,7 @@ export default function DispatchDashboard({ user, admin = false }) {
               {selectedRow?.reportOnly ? <div className="dispatch-contract-note"><b>Report-only source</b><span>This row can be reviewed, but ERP posting is disabled for this sync.</span></div> : null}
             </div>
             </div> : <EmptyState title="Select an entry" copy="Choose an entry to compare Tally data with the proposed ERP entry, resolve the issue and continue." />}
-          </div> : currentEntries ? <EmptyState title={activeView === "review" && !search && !clientSearch && !jobSearch && !fromDate && !toDate && stateFilter === "ALL" ? "Review queue clear" : "Nothing matches this filter"} copy={activeView === "review" ? "No pending entries match these filters. Clear filters to check all pending work." : "Change the filters or run another bridge sync."} /> : null}
+          </div> : currentEntries ? <EmptyState title={activeView === "review" && !search && !clientSearch && !jobSearch && !fromDate && !toDate && stateFilter === "ALL" ? "Review queue clear" : "Nothing matches this filter"} copy={reviewHistory ? 'No entries match the selected status and other filters. Clear filters to return to pending work.' : activeView === "review" ? "No pending entries match these filters. Clear filters to check all pending work." : "Change the filters or run another bridge sync."} /> : null}
         </section> : null}
 
         {activeView === "activity" ? <section className="dispatch-card dispatch-wide-card">
@@ -568,14 +588,14 @@ export default function DispatchDashboard({ user, admin = false }) {
             <dl><div><dt>Documents</dt><dd>{run.documentsRecorded ?? 0}</dd></div><div><dt>Lines</dt><dd>{run.linesRecorded ?? 0}</dd></div><div><dt>Max ALTERID</dt><dd>{run.maxAlterId ?? "—"}</dd></div></dl>
           </article>)}</div> : <EmptyState title="No sync activity yet" copy="Runs uploaded by the Windows bridge will be recorded here." />}
           <div className="dispatch-card-head"><div><p>REQUESTS</p><h2>Dashboard sync requests</h2></div></div>
-          {data.commands.length ? <div className="dispatch-audit-list">{data.commands.map((command) => <article key={command.id}><time>{dateTime(command.requestedAt)}</time><b>{command.mode === "RECONCILIATION" ? "Full reconciliation" : "Incremental sync"}</b><span className={`dispatch-status ${stateTone(command.status)}`}>{stateLabel(command.status)}</span>{command.error ? <p>{command.error}</p> : null}</article>)}</div> : null}
+          {data.commands.length ? <div className="dispatch-audit-list">{data.commands.map((command) => <article key={command.id}><time>{dateTime(command.requestedAt)}</time><b>{command.mode === "BACKFILL" ? "April backfill" : command.mode === "RECONCILIATION" ? "Full reconciliation" : "Incremental sync"}</b><span className={`dispatch-status ${stateTone(command.status)}`}>{stateLabel(command.status)}</span>{command.error ? <p>{command.error}</p> : null}</article>)}</div> : null}
           </details>
         </section> : null}
 
         {logSourceId && activeView === "activity" && <section className="dispatch-card"><div className="dispatch-card-head"><h2>Current source bill</h2><button type="button" onClick={() => setLogSourceId("")}>Close source bill</button></div><DispatchSource key={logSourceId} lineId={logSourceId} /></section>}
 
         {activeView === "setup" && admin ? <>
-          <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("RECONCILIATION")} disabled={syncBusy || !connection}>Full report-only reconciliation</button></div>
+          <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("BACKFILL")} disabled={syncBusy || !connection}>Backfill from 1 April</button><button type="button" onClick={() => requestSync("RECONCILIATION")} disabled={syncBusy || !connection}>Full report-only reconciliation</button></div>
           <section className="dispatch-card dispatch-wide-card">
             <div className="dispatch-card-head"><div><p>WINDOWS CONNECTOR</p><h2>Connect the accounts computer</h2></div><span className={`dispatch-status ${connection && !connection.stale ? "success" : "warning"}`}>{connection && !connection.stale ? "BRIDGE CONNECTED" : setupReady ? "WAITING FOR BRIDGE" : "SETUP NEEDED"}</span></div>
             <div className="dispatch-port-guide">

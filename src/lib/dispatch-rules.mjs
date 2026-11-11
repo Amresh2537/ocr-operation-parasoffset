@@ -290,9 +290,16 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
         matchedOrders = [{ order: byJob[0], quantity: sourceQuantity }];
         ruleResult = "job_alone";
       } else {
+        // Product grades such as History 6 and History 7 have identical fuzzy
+        // word tokens. An exact printed title line preserves the grade, size
+        // and edition and can resolve one order within the explicit JOB only.
+        const titles = [effective.itemName, ...String(effective.description || '').split(/\r?\n/)].map(normalizeDispatchText).filter(Boolean);
+        const generic = new Set(['box', 'boxes', 'book', 'books', 'material', 'materials', 'job']);
+        const exact = byJob.filter(order => titles.includes(normalizeDispatchText(order.itemName))
+          && tokens(order.itemName).some(token => !generic.has(token) && /\p{L}/u.test(token)));
         const ranked = byJob.map((order) => ({ order, score: itemScore(effective, order) })).sort((a, b) => b.score - a.score);
-        if (ranked[0]?.score >= 20 && (!ranked[1] || ranked[0].score - ranked[1].score >= 8)) {
-          matchedOrders = [{ order: ranked[0].order, quantity: sourceQuantity }];
+        if (exact.length === 1 || (ranked[0]?.score >= 20 && (!ranked[1] || ranked[0].score - ranked[1].score >= 8))) {
+          matchedOrders = [{ order: exact.length === 1 ? exact[0] : ranked[0].order, quantity: sourceQuantity }];
           ruleResult = "job_with_item_disambiguation";
         }
       }

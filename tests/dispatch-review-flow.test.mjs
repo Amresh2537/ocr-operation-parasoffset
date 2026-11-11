@@ -67,7 +67,7 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
     const line = nodes(render()).find(node => node.type === 'button' && text(node).includes(`Item ${id}`));
     assert.ok(line); await line.props.onClick();
   };
-  return { render, button, open, openFromEntries, requests, initialEffect: () => { render(); return effects.find(item => item.effect.toString().includes('requestJson(statusUrl,')).effect; }, lookupEffect: () => { render(); return effects.find(item => item.effect.toString().includes("jobLookupRequest")).effect; }, backgroundEffect: () => { render(); return effects.find(item => item.deps.length === 4).effect; } };
+  return { render, button, open, openFromEntries, requests, initialEffect: () => { render(); return effects.find(item => item.effect.toString().includes('requestJson(statusUrl)')).effect; }, lookupEffect: () => { render(); return effects.find(item => item.effect.toString().includes("jobLookupRequest")).effect; }, backgroundEffect: () => { render(); return effects.find(item => item.deps.length === 4).effect; } };
 }
 
 test('dispatch URL selects Run history on first render and menu navigation changes its slug', () => {
@@ -368,7 +368,7 @@ test('a superseded status failure cannot replace a successful manual refresh', a
   const cleanup = app.initialEffect()();
   await new Promise(resolve => setImmediate(resolve));
   await nodes(app.render()).find(node => node.type === 'button' && text(node).startsWith('Refresh')).props.onClick();
-  assert.equal(oldSignal.aborted, true);
+  assert.equal(oldSignal.aborted, false, 'superseding a status read does not abort its browser transport');
   rejectOld(Error('obsolete request timed out'));
   await new Promise(resolve => setImmediate(resolve));
   assert.doesNotMatch(text(app.render()), /obsolete request timed out/);
