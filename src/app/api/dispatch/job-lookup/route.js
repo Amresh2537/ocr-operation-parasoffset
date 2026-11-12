@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 export async function GET(request) {
   if (!(await canAccessDispatch())) return Response.json({ error: "Dispatch administrator access required." }, { status: 403 });
   try {
-    const jobNo = new URL(request.url).searchParams.get("jobNo")?.trim() || "";
-    if (!/^\d{1,10}$/.test(jobNo)) return Response.json({ error: "Enter a numeric job card number." }, { status: 400 });
+    const inputJob = new URL(request.url).searchParams.get("jobNo")?.trim() || "";
+    if (!/^\d{1,10}$/.test(inputJob)) return Response.json({ error: "Enter a numeric job card number." }, { status: 400 });
+    const jobNo = String(Number(inputJob));
     const [cards, orders] = await Promise.all([findErpJobCards(jobNo), listDispatchOrders({ jobCardNo: jobNo })]);
     const exactCards = cards.filter((card) => String(card.jobCardNumber ?? card.jobCardNo ?? "") === jobNo);
     const exactOrders = orders.filter((order) => String(order.jobCardNo) === jobNo);

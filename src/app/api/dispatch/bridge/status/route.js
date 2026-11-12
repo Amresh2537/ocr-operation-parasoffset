@@ -4,6 +4,7 @@ import { isBridgeTokenConfigured } from '@/lib/dispatch-bridge';
 import { canAccessDispatch } from '@/lib/mode';
 import { errorResponse } from '@/lib/http';
 import { expandDispatchSources } from '@/lib/dispatch-source-compression.mjs';
+import { dispatchLastContact } from '@/lib/dispatch-connection-health.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export async function GET(request) {
     const options = { maxTimeMS: 8000, signal };
     const db = await database({ ensureIndexes: false, interactive: true });
     const tasks = [
-      () => db.collection('dispatch_settings').find({ _id: /^tally:/ }, { ...options, projection: { company: 1, bridgeId: 1, bridgeHealth: 1, lastAttemptAt: 1, lastSuccessfulSyncAt: 1, lastBridgeError: 1, watermark: 1 } }).sort({ updatedAt: -1 }).limit(10).toArray(),
+      () => db.collection('dispatch_settings').find({ _id: /^tally:/ }, { ...options, projection: { company: 1, bridgeId: 1, bridgeHealth: 1, lastAttemptAt: 1, lastSuccessfulSyncAt: 1, lastBridgeError: 1, watermark: 1, updatedAt: 1 } }).sort({ updatedAt: -1 }).limit(10).toArray(),
       () => db.collection('dispatch_sync_runs').find({}, { ...options, projection: runProjection }).sort({ startedAt: -1 }).limit(view === 'summary' ? 1 : 25).toArray(),
     ];
     const auditPageSize = 25;
@@ -49,7 +50,7 @@ export async function GET(request) {
         company: Boolean(process.env.TALLY_COMPANY_NAME?.trim()), companyName: process.env.TALLY_COMPANY_NAME?.trim() || '',
         writesEnabled: String(process.env.DISPATCH_WRITE_ENABLED).toLowerCase() === 'true', writeMode: process.env.ERP_DISPATCH_WRITE_MODE || 'legacy-batch',
       },
-      connections: settings.map(({ _id, ...row }) => ({ id: String(_id), ...row, stale: !row.lastAttemptAt || Date.now() - new Date(row.lastAttemptAt).getTime() > staleAfterMinutes * 60_000 })),
+      connections: settings.map(({ _id, ...row }) => ({ id: String(_id), ...row, stale: !dispatchLastContact(row) || Date.now() - dispatchLastContact(row) > staleAfterMinutes * 60_000 })),
       lastRun: runs[0] ? serialize(runs[0]) : null,
       ...(view !== 'summary' ? { runs: runs.map(serialize) } : {}),
       ...(view === 'activity' ? { auditRows: auditRows.map(serialize), commands: commands.map(serialize), auditPage: page, auditPages: Math.max(1, Math.ceil(auditTotal / auditPageSize)), auditTotal } : {}),

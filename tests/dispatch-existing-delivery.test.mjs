@@ -66,3 +66,18 @@ test('application persists the verified DN allocation for safe sibling and later
   assert.equal(line.proposedPayloads[0].dispatchOrderId, 235);
   assert.equal(writes, 0);
 });
+
+test('order fallback cannot bypass the one-to-one allocation check for competing delivery lines', async () => {
+  const line = { ...source, itemName: transaction.itemName, jobReference: '112', _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'dn353', sourcePresent: true, processingState: 'REVIEW_REQUIRED', version: 1 };
+  const sibling = { ...line, _id: new ObjectId() };
+  const db = memorySaveDb({ dispatch_lines: [line, sibling] });
+  const { evaluateDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', {
+    listDispatchTransactions: async () => [transaction],
+    lookupCandidatesForLine: async () => ({ orders: [{ id: 235, jobCardNo: 112, itemName: transaction.itemName, partyName: transaction.partyName, orderQty: 20000, pendingQty: 20000 }], jobCards: [], jobEntries: [] }),
+    checkDispatchDuplicate: async () => ({ challanExists: true }),
+    appendDispatchAudit: async () => {}, dispatchWritesEnabled: () => false,
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  const result = await evaluateDispatchLine(db, line._id, { autoPost: false, strictDocument: true });
+  assert.equal(result.processingState, 'REVIEW_REQUIRED');
+  assert.equal(result.erpTransactionId, undefined);
+});

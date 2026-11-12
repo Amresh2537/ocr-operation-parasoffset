@@ -1,0 +1,226 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ObjectId } from 'mongodb';
+import { buildDispatchAmendment, amendmentSourceSnapshot } from '../src/lib/dispatch-amendment.mjs';
+import { applicationModule } from './helpers/phase10-module-loader.mjs';
+import { memorySaveDb } from './helpers/memory-save-db.mjs';
+
+let transactions, patches, failPatch, failRead, enabled, audits, pendingQty;
+const services = {
+  dispatchWritesEnabled: () => enabled,
+  listDispatchTransactions: async () => { if (failRead) throw Error('ERP unavailable'); return structuredClone(transactions); },
+  listDispatchOrders: async () => [{ id: 9, jobCardNo: 90, itemName: 'Book', pendingQty }],
+  checkDispatchDuplicate: async () => ({ invoiceExists: false, dnExists: false }),
+  patchDispatchTransaction: async (id, patch) => { patches.push({ id, patch }); if (failPatch) throw Error('Timeout'); Object.assign(transactions.find(row => row.id === id), patch); },
+  appendDispatchAudit: async (_db, _line, audit) => { audits.push(audit); },
+};
+const app = await applicationModule('src/lib/dispatch-amendment-service.js', services, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+const actor = { type: 'user', userId: 'reviewer-1' };
+function setup() {
+  transactions = [{ id: 44, challanNo: 'CH1', invoiceNo: 'INV1', itemName: 'Book', jobCardNo: 90, dispatchDate: '2026-11-01', dispatchQty: '100', effectiveQty: '100', rate: '2', jobValue: '200', dispatchType: 'Invoice' }];
+  patches = []; audits = []; failPatch = false; failRead = false; enabled = true; pendingQty = '100';
+  const original = { voucherNumber: 'INV1', voucherTypeName: 'Sales', partyName: 'Client', itemName: 'Book', quantity: 100, rate: 2, voucherDate: '2026-11-01', challanNo: 'CH1', jobReference: '90' };
+  const line = { ...original, _id: new ObjectId(), quantity: 120, sourcePresent: true, companyKey: 'paras', voucherGuid: 'guid1', version: 3, sourceFingerprint: 'fresh',
+    processingState: 'SOURCE_CHANGED_AFTER_POST', reportOnly: false, syncMode: 'LIVE', erpTransactionId: 44, sourceBeforeChange: amendmentSourceSnapshot(original), erpTransactions: transactions };
+  return memorySaveDb({ dispatch_lines: [line], dispatch_documents: [{ companyKey: 'paras', voucherGuid: 'guid1' }] });
+}
+async function approval(db) {
+  const line = db.state.dispatch_lines[0];
+  const preview = await app.previewDispatchAmendment(db, String(line._id));
+  return { version: line.version, token: preview.token, approved: true, note: 'Quantity corrected against revised voucher.' };
+}
+test('approval patches the existing primary key and saves reviewer, before/after and verified result', async () => {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  const result = await app.approveDispatchAmendment(db, String(line._id), await approval(db), actor);
+  assert.equal(patches.length, 1);
+  assert.deepEqual(patches[0], { id: 44, patch: { dispatchQty: '120', effectiveQty: '120', jobValue: '240' } });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(result.amendment.approvedBy.userId, actor.userId);
+  assert.equal(result.amendment.baseline.dispatchQty, '100');
+  assert.equal(result.sourceBeforeChange, null);
+  assert.equal(audits[0].outcome, 'AMENDMENT_APPROVED');
+  assert.equal(db.state.dispatch_documents[0].writeLock, undefined);
+});
+test('changed ERP data invalidates an approval preview without writing', async () => {
+  const db = setup(), input = await approval(db);
+  transactions[0].rate = '3';
+  await assert.rejects(app.approveDispatchAmendment(db, String(db.state.dispatch_lines[0]._id), input, actor), /changed since/);
+  assert.equal(patches.length, 0);
+});
+test('reject preserves the existing ERP record and records the decision', async () => {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  const result = await app.rejectDispatchAmendment(db, String(line._id), { version: 3, note: 'Keep original' }, actor);
+  assert.equal(result.processingState, 'REJECTED');
+  assert.equal(transactions[0].dispatchQty, '100');
+  assert.equal(patches.length, 0);
+});
+test('uncertain PATCH blocks a second approval and verification never resends', async () => {
+  const db = setup(), id = String(db.state.dispatch_lines[0]._id);
+  failPatch = true;
+  let result = await app.approveDispatchAmendment(db, id, await approval(db), actor);
+  assert.equal(result.amendment.status, 'VERIFICATION_REQUIRED');
+  const retry = await approval(db);
+  await assert.rejects(app.approveDispatchAmendment(db, id, retry, actor), /Verify the earlier/);
+  await assert.rejects(app.rejectDispatchAmendment(db, id, { version: result.version, note: 'Reject' }, actor), /Verify the earlier/);
+  result = await app.verifyDispatchAmendment(db, id, { version: result.version }, actor);
+  assert.equal(result.amendment.status, 'VERIFICATION_REQUIRED');
+  assert.equal(patches.length, 1);
+  Object.assign(transactions[0], result.amendment.patch);
+  result = await app.verifyDispatchAmendment(db, id, { version: result.version }, actor);
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(patches.length, 1);
+});
+test('stale source versions and concurrent voucher writes prevent an update', async () => {
+  const db = setup(), input = await approval(db), line = db.state.dispatch_lines[0];
+  await assert.rejects(app.approveDispatchAmendment(db, String(line._id), { ...input, version: 2 }, actor), /changed/);
+  db.state.dispatch_documents[0].writeLock = { attemptId: 'other', expiresAt: new Date(Date.now() + 60000) };
+  await assert.rejects(app.approveDispatchAmendment(db, String(line._id), input, actor), /synced or updated/);
+  assert.equal(patches.length, 0);
+});
+test('unsupported identity changes and ambiguous allocations cannot be approved', () => {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  line.itemName = 'Another book';
+  assert.equal(buildDispatchAmendment(line, transactions).canApprove, false);
+  line.itemName = 'Book'; line.erpTransactions.push({ id: 45 });
+  assert.equal(buildDispatchAmendment(line, transactions).canApprove, false);
+});
+test('invoice-only quantity updates keep effective quantity zero', () => {
+  const db = setup(); transactions[0].dispatchType = 'Only for Invoice';
+  assert.equal(buildDispatchAmendment(db.state.dispatch_lines[0], transactions).patch.effectiveQty, '0');
+});
+test('report-only and disabled server switches cannot be bypassed by approval', async () => {
+  const db = setup(), input = await approval(db), line = db.state.dispatch_lines[0];
+  line.reportOnly = true;
+  await assert.rejects(app.approveDispatchAmendment(db, String(line._id), input, actor), /Report-only/);
+  enabled = false;
+  await assert.rejects(app.approveDispatchAmendment(db, String(line._id), input, actor), /disabled/);
+  assert.equal(patches.length, 0);
+});
+
+test('an unsigned decision cannot send a PATCH', async () => {
+  const db = setup(), input = await approval(db), id = String(db.state.dispatch_lines[0]._id);
+  await assert.rejects(app.approveDispatchAmendment(db, id, { ...input, approved: false }, actor), /Explicit approval/);
+  await assert.rejects(app.approveDispatchAmendment(db, id, input, {}), /Sign in/);
+  assert.equal(patches.length, 0);
+});
+
+test('verification of a prior update cannot approve a newer source revision', async () => {
+  const db = setup(), id = String(db.state.dispatch_lines[0]._id);
+  failPatch = true;
+  const prior = await app.approveDispatchAmendment(db, id, await approval(db), actor);
+  Object.assign(transactions[0], prior.amendment.patch);
+  Object.assign(db.state.dispatch_lines[0], { sourceFingerprint: 'newer', quantity: 140, version: prior.version + 1 });
+  const result = await app.verifyDispatchAmendment(db, id, { version: prior.version + 1 }, actor);
+  assert.equal(result.processingState, 'SOURCE_CHANGED_AFTER_POST');
+  assert.equal(result.sourceBeforeChange.quantity, 120);
+  assert.equal(result.amendment.status, 'VERIFIED');
+  const next = await app.previewDispatchAmendment(db, id);
+  assert.equal(next.canApprove, true);
+  assert.equal(next.patch.dispatchQty, '140');
+  assert.equal(patches.length, 1);
+});
+
+test('legacy rows with no old source cannot approve inferred changes', () => {
+  const db = setup(); db.state.dispatch_lines[0].sourceBeforeChange = null;
+  assert.equal(buildDispatchAmendment(db.state.dispatch_lines[0], transactions).canApprove, false);
+});
+
+test('quantity increases cannot exceed fresh ERP pending quantity', async () => {
+  const db = setup(), id = String(db.state.dispatch_lines[0]._id);
+  pendingQty = '10';
+  const preview = await app.previewDispatchAmendment(db, id);
+  assert.equal(preview.canApprove, false);
+  assert.match(preview.reasons.join(' '), /exceeds.*remaining quantity/);
+  await assert.rejects(app.approveDispatchAmendment(db, id, await approval(db), actor), /exceeds.*remaining quantity/);
+  assert.equal(patches.length, 0);
+});
+
+test('another dispatch consuming capacity invalidates a previously reviewed approval', async () => {
+  const db = setup(), input = await approval(db);
+  pendingQty = '5';
+  await assert.rejects(app.approveDispatchAmendment(db, String(db.state.dispatch_lines[0]._id), input, actor), /changed since/);
+  assert.equal(patches.length, 0);
+});
+
+test('quantity corrections preserve an existing effective-quantity override by blocking automatic replacement', () => {
+  const db = setup(); transactions[0].effectiveQty = '80';
+  const preview = buildDispatchAmendment(db.state.dispatch_lines[0], transactions);
+  assert.equal(preview.canApprove, false);
+  assert.match(preview.reasons.join(' '), /existing override/);
+});
+
+test('job values use decimal multiplication without floating-point residue', () => {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  Object.assign(line.sourceBeforeChange, { quantity: '0.1', rate: '0.1' });
+  Object.assign(line, { quantity: '0.2', rate: '0.1' });
+  Object.assign(transactions[0], { dispatchQty: '0.1', effectiveQty: '0.1', rate: '0.1' });
+  assert.equal(buildDispatchAmendment(line, transactions).patch.jobValue, '0.02');
+});
+
+test('nonbillable records cannot be given a nonzero rate through amendment approval', () => {
+  const db = setup(); transactions[0].isBillable = false;
+  db.state.dispatch_lines[0].rate = '3';
+  const preview = buildDispatchAmendment(db.state.dispatch_lines[0], transactions);
+  assert.equal(preview.canApprove, false);
+  assert.match(preview.reasons.join(' '), /nonbillable/);
+});
+
+test('cancelled source documents cannot update ERP even with a previously obtained approval token', async () => {
+  const db = setup(), input = await approval(db);
+  db.state.dispatch_documents[0].documentState = 'SOURCE_CANCELLED';
+  await assert.rejects(app.approveDispatchAmendment(db, String(db.state.dispatch_lines[0]._id), input, actor), /cancelled/);
+  assert.equal(patches.length, 0);
+  assert.equal(db.state.dispatch_documents[0].writeLock, undefined);
+});
+
+test('an uncertain update remains verifiable after its source is removed without reviving that source', async () => {
+  const db = setup(), id = String(db.state.dispatch_lines[0]._id);
+  failPatch = true;
+  const prior = await app.approveDispatchAmendment(db, id, await approval(db), actor);
+  Object.assign(transactions[0], prior.amendment.patch);
+  Object.assign(db.state.dispatch_lines[0], { sourcePresent: false, processingState: 'SOURCE_REMOVED', version: prior.version + 1 });
+  const result = await app.verifyDispatchAmendment(db, id, { version: prior.version + 1 }, actor);
+  assert.equal(result.amendment.status, 'VERIFIED');
+  assert.equal(result.processingState, 'SOURCE_REMOVED');
+  assert.equal(result.sourcePresent, false);
+  assert.equal(patches.length, 1);
+});
+
+function linkedInvoiceSetup(dnQuantity) {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  Object.assign(transactions[0], { dispatchType: 'Only for Invoice', effectiveQty: '0', linkedDnNos: 'DN-CH', partyName: 'Client' });
+  line.erpTransactions = [{ ...transactions[0] }];
+  line.linkedDnNos = 'DN-CH'; line.sourceBeforeChange.linkedDnNos = 'DN-CH';
+  const dn = { id: 55, challanNo: 'DN-CH', dnNo: 'DN1', invoiceNo: '', dispatchType: 'Delivery Note', dispatchDate: '2026-11-01', dispatchQty: String(dnQuantity), effectiveQty: String(dnQuantity), jobCardNo: 90, itemName: 'Book', partyName: 'Client' };
+  transactions.push(dn);
+  db.state.dispatch_documents.push({ companyKey: 'paras', voucherGuid: 'dn-guid', voucherNumber: 'DN1', challanNo: 'DN-CH', voucherTypeName: 'Delivery Challan', documentState: 'RECEIVED' });
+  db.state.dispatch_lines.push({ _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'dn-guid', sourcePresent: true, processingState: 'POSTED', proposedPayloads: [dn] });
+  return db;
+}
+
+test('invoice-only quantity amendment is blocked when the verified delivery allocation does not cover it', async () => {
+  const db = linkedInvoiceSetup(100), id = String(db.state.dispatch_lines[0]._id);
+  const preview = await app.previewDispatchAmendment(db, id);
+  assert.equal(preview.canApprove, false);
+  assert.match(preview.reasons.join(' '), /linked DN item quantity/);
+  await assert.rejects(app.approveDispatchAmendment(db, id, await approval(db), actor), /linked DN item quantity/);
+  assert.equal(patches.length, 0);
+});
+
+test('invoice-only amendment accepts an exact fresh DN allocation referenced by ERP challan number', async () => {
+  const db = linkedInvoiceSetup(120), id = String(db.state.dispatch_lines[0]._id);
+  const preview = await app.previewDispatchAmendment(db, id);
+  assert.equal(preview.canApprove, true, preview.reasons.join(' '));
+  const result = await app.approveDispatchAmendment(db, id, await approval(db), actor);
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].patch.effectiveQty, '0');
+  assert.equal(transactions[1].dispatchQty, '120', 'the physical delivery itself must not be changed');
+});
+
+test('adding delivery references cannot silently change a physical invoice into an invoice-only transaction', () => {
+  const db = setup(); db.state.dispatch_lines[0].linkedDnNos = 'DN1';
+  const preview = buildDispatchAmendment(db.state.dispatch_lines[0], transactions);
+  assert.equal(preview.canApprove, false);
+  assert.match(preview.reasons.join(' '), /dispatch type/);
+});

@@ -1,4 +1,5 @@
 import { dispatchProgressFrom } from '../src/lib/dispatch-progress.mjs';
+import { amendmentSourceSnapshot } from '../src/lib/dispatch-amendment.mjs';
 import { storeDispatchSources, expandDispatchSources } from '../src/lib/dispatch-source-compression.mjs';
 import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource } from '../src/lib/dispatch-source-refresh.mjs';
 import test from "node:test";
@@ -20,6 +21,7 @@ function harness(existing = null, prior = null, receipt = null, { receiptReadFai
     async updateMany(filter, update) { updates.push({ name, filter, update }); return {}; },
   }; } };
   const deps = {
+    amendmentSourceSnapshot,
     storeDispatchSources,
     dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource, dispatchProgressFrom,
     database: async () => db, authenticateBridgeRequest: () => true,
@@ -114,10 +116,22 @@ test('refresh preserves posting history and blocks reposting of posted or attemp
     assert.equal(update.update.$set.quantity, 20);
     assert.equal(update.update.$set.processingState, 'SOURCE_CHANGED_AFTER_POST');
     assert.equal(update.update.$set.flags[0].severity, 'block');
+    if (['POSTED', 'ALREADY_RECORDED'].includes(processingState)) {
+      assert.equal(update.update.$set.sourceBeforeChange.quantity, 10);
+    } else assert.equal(update.update.$set.sourceBeforeChange, undefined, 'never treat an unapproved or uncertain source as the accepted baseline');
     assert.ok(!Object.hasOwn(update.update.$unset,'attemptId'));
     assert.ok(!Object.hasOwn(update.update.$set,'erpTransactionId'));
     assert.equal(app.evaluations(),0);
   }
+});
+
+test('further source changes retain the last accepted snapshot until approval', async () => {
+  const input = await request({ syncMode: 'RECONCILIATION' }).json();
+  const original = { quantity: 5, voucherNumber: '1' };
+  const app = harness(structuredClone(input.documents[0]), { _id: 'line-1', sourceAlterId: 99, sourcePresent: true, processingState: 'SOURCE_CHANGED_AFTER_POST', version: 3, sourceBeforeChange: original, attemptId: 'prior' });
+  assert.equal((await app.POST({ json: async () => input })).status, 200);
+  const update = app.updates.find(row => row.name === 'dispatch_lines' && row.update.$set?.sourceOriginal);
+  assert.equal(update.update.$set.sourceBeforeChange, undefined, 'do not replace the retained baseline with an unapproved revision');
 });
 
 test('an unchanged repeated snapshot preserves reviewed state and version', async () => {

@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url);
 const root=new URL('../../',import.meta.url);
+let moduleLoadSequence = 0;
 // Execute unchanged application functions with substituted I/O boundaries. All
 // network/auth/database services are mock objects; .env.local is never loaded.
 export function applicationModule(path, services, overrides) {
+  const loadId = ++moduleLoadSequence;
   globalThis.__phase10Services=services;
   const cache=new Map();
   function urlFor(path) {
@@ -18,7 +20,7 @@ export function applicationModule(path, services, overrides) {
       if(resolved?.endsWith('.json'))return `const ${names} = ${readFileSync(new URL(resolved,root),'utf8')};`;
       return `import ${names} from "${resolved?urlFor(resolved):spec.startsWith('node:')?spec:new URL(`file://${require.resolve(spec)}`)}";`;
     });
-    const url=`data:text/javascript;base64,${Buffer.from(`${source}\n//# sourceURL=phase10/${path}`).toString('base64')}`;
+    const url=`data:text/javascript;base64,${Buffer.from(`${source}\n//# sourceURL=phase10/${loadId}/${path}`).toString('base64')}`;
     cache.set(path,url);return url;
   }
   return import(urlFor(path));

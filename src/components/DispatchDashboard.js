@@ -12,6 +12,7 @@ import DispatchFetchHistory from "@/components/DispatchFetchHistory";
 import { needsDispatchReview } from "@/lib/dispatch-pipeline.mjs";
 import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispatchJobs, dispatchPendingReason, dispatchStateMatches, dispatchTextMatches } from "@/lib/dispatch-entry-list.mjs";
 import { dispatchReviewFields } from "@/lib/dispatch-review.mjs";
+import DispatchAmendment from "@/components/DispatchAmendment";
 import SidebarIcon from "@/components/SidebarIcon";
 
 import { requestJson } from "@/lib/client-request.mjs";
@@ -528,6 +529,12 @@ export default function DispatchDashboard({ user, admin = false }) {
             </header>
             <DispatchSource key={`${selectedRow.id}:${selectedRow.sourceAlterId}:${displayedChallan(selectedRow)}`} lineId={selectedRow.id} />
             <DispatchErpPreview row={selectedRow} lookup={jobLookup} />
+            {(selectedRow.processingState === 'SOURCE_CHANGED_AFTER_POST' || selectedRow.amendment?.status === 'VERIFICATION_REQUIRED') && <DispatchAmendment key={`${selectedRow.id}:${selectedRow.version}`} row={selectedRow} writesEnabled={!selectedRow.reportOnly && selectedRow.syncMode === 'LIVE' && data.configured.writesEnabled} onComplete={async () => {
+              await loadStatus({ quiet: true });
+              const latest = await requestJson(`/api/dispatch/lines/${selectedRow.id}`);
+              setFocusedRow(latest); chooseRow(latest);
+              setActionMessage(latest.processingState === 'POSTED' ? 'Approved changes verified on the existing ERP entry. No duplicate was created.' : latest.processingState === 'REJECTED' ? 'Change rejected. The existing ERP entry was retained.' : 'The update remains held. Review its verification status before continuing.');
+            }} />}
             <div className="dispatch-line-detail dispatch-resolution-panel">
               <p className="dispatch-eyebrow">3 · MISSING / CONFLICTING DETAILS</p>
               <h3>{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'Complete — no manual entry needed' : selectedRow.processingState === 'READY_TO_POST' ? 'Matched — ready for posting' : 'Only resolve what is still needed'}</h3>

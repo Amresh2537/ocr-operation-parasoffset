@@ -436,7 +436,18 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   if (localConflicts.some((conflict) => conflict.kind === "MULTI_CHALLAN_PARTIAL")) flags.push(makeFlag("multi_chalan_dedup_gap"));
 
   const payloads = matchedOrders.filter((match) => match.order && match.quantity).map((match) => buildPayload(effective, match.order, match.quantity));
-  const duplicate = payloads.length && payloads.every((payload) => transactions.some((transaction) => transactionMatchesPayload(transaction, payload, { strictDocument })));
+  const usedTransactions = new Set();
+  const duplicate = payloads.length && payloads.every(payload => {
+    const index = transactions.findIndex((transaction, index) => {
+      const identity = transaction.id == null ? `row:${index}` : `id:${transaction.id}`;
+      if (usedTransactions.has(identity) || !transactionMatchesPayload(transaction, payload, { strictDocument })) return false;
+      if (/delivery|^dn$/i.test(effective.voucherTypeName || '') && (siblingSources || []).some(other => deliveryTransactionMatchesSource(other, transaction))) return false;
+      return true;
+    });
+    if (index < 0) return false;
+    usedTransactions.add(transactions[index].id == null ? `row:${index}` : `id:${transactions[index].id}`);
+    return true;
+  });
   if (duplicate) return { outcome: "ALREADY_RECORDED", ruleResult, flags, payloads, matchedOrders: matchedOrders.map((match) => match.order), duplicate: true };
 
   const blocking = flags.some((flag) => flag.severity === "block");
@@ -459,6 +470,24 @@ export function transactionMatchesPayload(transaction, payload, { strictDocument
     if (payload[field] && normalizeDispatchText(transaction[field]) !== normalizeDispatchText(payload[field])) return false;
   }
   return !payload.dispatchDate || String(transaction.dispatchDate || '').slice(0, 10) === String(payload.dispatchDate).slice(0, 10);
+}
+
+// Reserve each ERP transaction once across all lines of one write attempt.
+export function allocateDispatchTransactions(groups, transactions, options = {}) {
+  const used = new Set();
+  return groups.map(payloads => {
+    const matched = [], missing = [];
+    for (const payload of payloads) {
+      const index = transactions.findIndex((transaction, index) => !used.has(transaction.id == null ? `row:${index}` : `id:${transaction.id}`)
+        && transactionMatchesPayload(transaction, payload, options));
+      if (index < 0) missing.push(payload);
+      else {
+        used.add(transactions[index].id == null ? `row:${index}` : `id:${transactions[index].id}`);
+        matched.push(transactions[index]);
+      }
+    }
+    return { matched, missing, complete: missing.length === 0 };
+  });
 }
 
 export function transactionsCoveredByPayloads(transactions, payloads) {

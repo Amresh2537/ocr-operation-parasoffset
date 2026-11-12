@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
 import { evaluateDispatchLine, postDispatchVoucher, runDispatchMaintenance } from './dispatch-processing';
-import { dispatchWritesEnabled, listDispatchTransactions } from './dispatch-erp-client';
-import { transactionMatchesPayload } from './dispatch-rules.mjs';
+import { dispatchWritesEnabled } from './dispatch-erp-client';
+import { verifyLinkedNotes } from './dispatch-linked-notes';
 import { appendDispatchAudit } from './dispatch-audit';
 import { receivedAutomationAllowed, receivedAutomationPolicy } from './dispatch-automation-policy.mjs';
 
@@ -73,43 +73,6 @@ export async function startReceivedPush(db, actor, { key = 'received-push', scop
   return receivedPushSnapshot(run);
 }
 
-// Require exact DN identity and verified quantity evidence before an invoice
-// can use a previously received note. Invoice and DN dates can differ.
-async function verifyLinkedNotes(db, lines) {
-  const verified = new Map();
-  for (const line of lines) {
-    const source = dispatchSourceReferences(line);
-    const refs = [...new Set(String(source.linkedDnNos || '').split(/[\s,]+/).filter(Boolean))];
-    if (!refs.length) continue;
-    const available = [];
-    for (const reference of refs) {
-      const document = await db.collection('dispatch_documents').findOne({ companyKey: line.companyKey, voucherNumber: reference });
-      if (!document || !delivery(document.voucherTypeName) || document.documentState !== 'RECEIVED') throw failure(`Delivery note ${reference} is missing, cancelled or not identifiable.`);
-      const dnLines = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: document.voucherGuid, sourcePresent: true }).toArray();
-      if (!dnLines.length || dnLines.some(row => !DONE.includes(row.processingState) || !row.proposedPayloads?.length)) throw failure(`Delivery note ${reference} needs ERP verification before this invoice.`);
-      for (const payload of dnLines.flatMap(row => row.proposedPayloads)) {
-        const transactions = await listDispatchTransactions({ challanNo: payload.challanNo });
-        const matches = transactions.filter(tx => transactionMatchesPayload(tx, payload, { strictDocument: true }));
-        if (matches.length !== 1) throw failure(`Delivery note ${reference} has missing or ambiguous ERP identity.`);
-        available.push(payload);
-        verified.set(JSON.stringify(payload), payload);
-      }
-    }
-    for (const payload of line.proposedPayloads || []) {
-      const quantity = available.filter(dn => String(dn.jobCardNo) === String(payload.jobCardNo) && String(dn.itemName).trim().toLowerCase() === String(payload.itemName).trim().toLowerCase()).reduce((sum, dn) => sum + Number(dn.dispatchQty), 0);
-      const referenceKey = [...refs].sort().join(',');
-      const matchingLines = lines.filter(other => {
-        const otherRefs = [...new Set(String(dispatchSourceReferences(other).linkedDnNos || '').split(/[\s,]+/).filter(Boolean))];
-        const sameGroup = otherRefs.sort().join(',') === referenceKey;
-        if (!sameGroup && otherRefs.some(ref => refs.includes(ref))) throw failure('Overlapping DN reference groups require allocation review before pushing.');
-        return sameGroup;
-      });
-      const invoiced = matchingLines.flatMap(other => other.proposedPayloads || []).filter(other => String(other.jobCardNo) === String(payload.jobCardNo) && String(other.itemName).trim().toLowerCase() === String(payload.itemName).trim().toLowerCase()).reduce((sum, other) => sum + Number(other.dispatchQty), 0);
-      if (quantity !== invoiced) throw failure('The linked DN item quantity does not match the invoice allocation. Review the allocation before pushing.');
-    }
-  }
-  return [...verified.values()];
-}
 
 async function processVoucher(db, run, item) {
   const rows = await db.collection('dispatch_lines').find({ companyKey: item.companyKey, voucherGuid: item.voucherGuid, sourcePresent: true }).sort({ sourceLineIndex: 1 }).toArray();
@@ -156,16 +119,23 @@ async function processVoucher(db, run, item) {
     }
   }
   const alreadyRecorded = evaluated.filter(row => row.processingState === 'ALREADY_RECORDED').length;
-  if (evaluated.some(row => !['READY_TO_POST', 'ALREADY_RECORDED'].includes(row.processingState) || row.flags?.some(flag => ['block', 'technical'].includes(flag.severity)))) {
+  if (alreadyRecorded === evaluated.length) return { posted: 0, alreadyRecorded, held: 0, errors: 0, message: 'Existing ERP records found; no duplicate write.' };
+  const ready = evaluated.filter(row => row.processingState === 'READY_TO_POST' && !row.flags?.some(flag => ['block', 'technical'].includes(flag.severity)));
+  const held = evaluated.filter(row => !DONE.includes(row.processingState) && !ready.includes(row));
+  const unsafeReady = evaluated.some(row => row.processingState === 'READY_TO_POST' && !ready.includes(row));
+  // The writer already supports verified ready items alongside held siblings.
+  // Linked invoices remain indivisible: their DN allocation must cover every
+  // invoiced item, including the unresolved siblings.
+  const incompleteLinkedInvoice = held.length > 0 && !delivery(item.voucherTypeName)
+    && evaluated.some(row => dispatchSourceReferences(row).linkedDnNos);
+  if (!ready.length || unsafeReady || incompleteLinkedInvoice) {
     return { posted: 0, alreadyRecorded, held: evaluated.length - alreadyRecorded, errors: evaluated.filter(row => row.processingState === 'ERROR').length, message: 'Voucher held: resolve its review flags. No new ERP write was sent.' };
   }
-  const ready = evaluated.filter(row => row.processingState === 'READY_TO_POST');
-  if (!ready.length) return { posted: 0, alreadyRecorded, held: 0, errors: 0, message: 'Existing ERP records found; no duplicate write.' };
   const results = await postDispatchVoucher(db, item.companyKey, item.voucherGuid, { actor: { ...run.actor, type: 'received-push', runId: run.runId }, receivedPushRunId: run.runId, receivedPushKey: run._id, verifiedLinkedDnPayloads });
   return { posted: results.filter(row => row.processingState === 'POSTED').length,
     alreadyRecorded: alreadyRecorded + results.filter(row => row.processingState === 'ALREADY_RECORDED').length,
-    held: results.filter(row => !DONE.includes(row.processingState)).length,
-    errors: results.filter(row => ['ERROR', 'VERIFICATION_REQUIRED'].includes(row.processingState)).length,
+    held: held.length + results.filter(row => !DONE.includes(row.processingState)).length,
+    errors: held.filter(row => row.processingState === 'ERROR').length + results.filter(row => ['ERROR', 'VERIFICATION_REQUIRED'].includes(row.processingState)).length,
     message: 'Voucher processed; only verified ERP results are counted as recorded.' };
 }
 
@@ -191,7 +161,7 @@ export async function stepReceivedPush(db, runId, key = 'received-push') {
       const changed = await db.collection('dispatch_lines').updateOne({ _id: row._id, version: row.version === undefined ? { $exists: false } : row.version }, { $set: set });
       if (changed.modifiedCount) await appendDispatchAudit(db, { ...row, ...set }, { actor: { ...run.actor, type: 'received-push', runId }, outcome: 'REVIEW_REQUIRED', flags, message, resolved: false });
     }
-    result = { posted: 0, alreadyRecorded: 0, held: item.lines.length, errors: 1, message };
+    result = { posted: 0, alreadyRecorded: 0, held: item.lines.length, errors: error.code === 'DISPATCH_REVIEW_HOLD' ? 0 : 1, message };
   }
   const cursor = run.cursor + 1;
   const lastResult = { voucherNumber: item.voucherNumber, voucherTypeName: item.voucherTypeName, ...result };

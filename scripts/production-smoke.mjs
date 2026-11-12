@@ -39,7 +39,7 @@ try {
     await page.arrayBuffer();
   }
   for (const cookie of ['', 'paras_erp_session=forged.token.value']) {
-    for (const path of ['/api/imports', '/api/plates/imports', '/api/plates/automation', '/api/dispatch/bridge/status', '/api/dispatch/entries', '/api/operations/11111111-1111-1111-1111-111111111111']) {
+    for (const path of ['/api/imports', '/api/plates/imports', '/api/plates/automation', '/api/dispatch/bridge/status', '/api/dispatch/entries', '/api/dispatch/lines/111111111111111111111111/amendment', '/api/operations/11111111-1111-1111-1111-111111111111']) {
       const response = await fetch(`${origin}${path}`, { method: path.endsWith('/automation') ? 'POST' : 'GET', headers: cookie ? { cookie } : {}, signal: AbortSignal.timeout(3000) });
       assert.equal(response.status, 401);
       assert.match((await response.json()).error, /OTP login required/);

@@ -228,6 +228,15 @@ export async function recordDispatchPayloads(payloads, { idempotencyKey = random
   return { mode, status: result.status, body: result.body };
 }
 
+// Developer reference: dispatch-api.md §6.4, primary-key PATCH (never POST).
+export async function patchDispatchTransaction(id, patch, { idempotencyKey } = {}) {
+  if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503 });
+  if (!/^\d+$/.test(String(id))) throw new DispatchApiError('Invalid ERP transaction ID.', { status: 400 });
+  const allowed = new Set(['invoiceNo', 'dnNo', 'linkedDnNos', 'challanStatus', 'receivedAt', 'dispatchDate', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue', 'dispatchType', 'poNo']);
+  if (!Object.keys(patch).length || Object.keys(patch).some(key => !allowed.has(key))) throw new DispatchApiError('Unsupported dispatch update fields.', { status: 400 });
+  return apiRequest(`/api/dispatch-service/transactions/${id}`, { method: 'PATCH', body: patch, idempotencyKey });
+}
+
 export async function verifyDispatchPayloads(payloads, options = {}) {
   const verified = [], missing = [];
   const transactionsByChallan = new Map();

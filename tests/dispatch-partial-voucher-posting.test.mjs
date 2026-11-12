@@ -24,6 +24,33 @@ const order = { id: 1666, jobCardNo: 1068, itemName: 'GREEN LAM MINI SHADE CARD'
 const existing = { id: 1241, challanNo: '11676', dnNo: 'POPL/353/26-27', invoiceNo: '', dispatchDate: '2026-05-29',
   jobCardNo: 112, dispatchOrderId: 235, itemName: 'MIKASA 1MM SHADE CARD', dispatchQty: '7500', partyName: order.partyName };
 
+test('the real evaluator and writer post only the clean delivery item while keeping an unmatched sibling held', async t => {
+  const before = process.env.TALLY_COMPANY_NAME;
+  process.env.TALLY_COMPANY_NAME = 'PARAS';
+  t.after(() => { if (before === undefined) delete process.env.TALLY_COMPANY_NAME; else process.env.TALLY_COMPANY_NAME = before; });
+  const db = setup(), transactions = [], sent = [];
+  const services = {
+    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch', appendDispatchAudit: async () => {},
+    listDispatchTransactions: async () => transactions, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async source => ({ orders: source.quantity === 6000 ? [order] : [], jobCards: [], jobEntries: [] }),
+    findFmsEntries: async () => [], checkDispatchDuplicate: async () => null,
+    verifyDispatchPayloads: async (payloads, options) => {
+      const verified = payloads.flatMap(payload => transactions.filter(tx => transactionMatchesPayload(tx, payload, options)));
+      return { complete: verified.length === payloads.length, verified, missing: payloads.filter(payload => !transactions.some(tx => transactionMatchesPayload(tx, payload, options))) };
+    },
+    recordDispatchPayloads: async payloads => { sent.push(...payloads); transactions.push(...payloads.map(payload => ({ ...payload, id: 999 }))); return { status: 200 }; },
+  };
+  const worker = await applicationModule('src/lib/dispatch-received-push.js', services, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  const run = await worker.startReceivedPush(db, { type: 'automatic-received', userId: 'admin', companyKey: 'paras', generation: 'g1' }, { scope: { companyKey: 'paras' }, automatic: true });
+  const result = await worker.stepReceivedPush(db, run.runId);
+  assert.equal(result.totals.posted, 1, result.lastResult.message);
+  assert.equal(result.totals.held, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].dispatchQty, '6000');
+  assert.equal(db.state.dispatch_lines[0].processingState, 'POSTED');
+  assert.equal(db.state.dispatch_lines[1].processingState, 'REVIEW_REQUIRED');
+});
+
 test('authorized automatic queue adds the missing line of a partly recorded voucher and never resends its verified sibling', async t => {
   const before = process.env.TALLY_COMPANY_NAME;
   process.env.TALLY_COMPANY_NAME = 'PARAS';

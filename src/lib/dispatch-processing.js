@@ -1,4 +1,5 @@
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
+import { conflictingVoucherNumber } from './dispatch-voucher-identity.mjs';
 import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
 import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
 import { expandDispatchSources, storeDispatchSources } from './dispatch-source-compression.mjs';
@@ -9,7 +10,7 @@ import { ObjectId } from "mongodb";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { appendDispatchAudit } from "./dispatch-audit";
 import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, } from "./dispatch-erp-client";
-import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads } from "./dispatch-rules.mjs";
+import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
 
 const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
 const OPEN_STATES = new Set(["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"]);
@@ -122,6 +123,8 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
   if (TERMINAL_STATES.has(line.processingState)) return line;
   if (!OPEN_STATES.has(line.processingState) && line.processingState !== "VERIFICATION_REQUIRED") return line;
   if (line.processingState === "VERIFICATION_REQUIRED") return line;
+  if (await conflictingVoucherNumber(db, line)) return transition(db, line, { processingState: 'REVIEW_REQUIRED', flags: [{ code: 'voucher_number_reused', severity: 'block', reason: 'This voucher number already exists under another Tally identity in the same company, voucher type and financial year. Reconcile the original entry before posting.' }] },
+    { actor: actorValue(actor), outcome: 'REVIEW_REQUIRED', message: 'Repeated voucher number held; no ERP write was sent.', resolved: false });
   const source = effectiveSource(line);
   const recoveredSource = effectiveSource({ ...line, overrides: undefined });
   const recoveredFields = Object.fromEntries(['jobReference', 'serialReference', 'challanNo', 'linkedDnNos']
@@ -159,7 +162,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
         if (individual.some(rows => rows.length)) localConflicts.push({ kind: 'MULTI_CHALLAN_PARTIAL' });
       }
       const sourceForRules = dnResult.linkedChallans.length ? { ...source, linkedDnNos: dnResult.linkedChallans.join(', ') } : source;
-      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic', linkedDnQuantityVerified, strictDocument });
+      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic', linkedDnQuantityVerified, strictDocument, siblingSources });
       // Only the uniquely matched job needs an FMS read. Do not download a
       // fiscal year or query every client job to suggest a missing S.No.
       if (!source.jobReference && !source.jobCardNo && !source.serialReference && !jobEntries.length && evaluation.matchedOrders.length === 1) {
@@ -309,6 +312,7 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   const verificationOptions = { strictDocument: receivedPushAuthorized };
   const lines = await db.collection("dispatch_lines").find({ companyKey, voucherGuid, sourcePresent: true, processingState: { $nin: ["SOURCE_REMOVED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL"] } }).sort({ sourceLineIndex: 1 }).toArray();
   if (!lines.length) throw Object.assign(new Error("No dispatch lines exist for this voucher."), { status: 404 });
+  if (await conflictingVoucherNumber(db, lines[0])) throw Object.assign(new Error('This voucher number already exists under another source identity. Reconcile the original voucher; a second ERP entry is blocked.'), { status: 409 });
   if (lines.some(line => line.voucherDate && line.voucherDate < dispatchProgressFrom)) {
     throw Object.assign(new Error('Dispatch posting is limited to document dates from 1 April 2026 onwards.'), { status: 409 });
   }
@@ -357,9 +361,10 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
     }
   async function settle(verification, response, error) {
     const results = [];
-    for (const line of claimed) {
-      const matches = (line.proposedPayloads || []).map((payload) => verification?.verified?.find((transaction) => transactionMatchesPayload(transaction, payload, verificationOptions))).filter(Boolean);
-      const complete = matches.length === (line.proposedPayloads || []).length;
+    const allocations = allocateDispatchTransactions(claimed.map(line => line.proposedPayloads || []), verification?.verified || [], verificationOptions);
+    for (const [index, line] of claimed.entries()) {
+      const matches = allocations[index].matched;
+      const complete = allocations[index].complete;
       const state = complete ? error ? "ALREADY_RECORDED" : "POSTED" : error?.status === 409 ? "REVIEW_REQUIRED" : "VERIFICATION_REQUIRED";
       const flags = state === "REVIEW_REQUIRED" ? [...(line.flags || []), { code: "write_409_unclassified", severity: "block", reason: DISPATCH_FLAG_REASONS.write_409_unclassified }] : line.flags || [];
       results.push(await transition(db, line, { processingState: state, flags, erpResponse: response || null, erpTransactions: matches, erpTransactionId: matches[0]?.id || null, verifiedAt: complete ? new Date() : null, lastTechnicalError: complete ? "" : String(error?.message || "ERP batch write could not be fully verified.").slice(0, 1000) }, { actor: actorValue(actor), outcome: state, attemptId, flags, apiResponse: response || { error: String(error?.message || "Unverified") }, transactionId: matches[0]?.id, message: complete ? "ERP batch line verified by natural key." : "ERP batch line is unverified; resend is blocked.", resolved: complete }));
@@ -403,21 +408,26 @@ export async function verifyDispatchLine(db, id, { actor } = {}) {
   }
   const verificationOptions = { strictDocument: line.writeVerificationOptions?.strictDocument === true
     || Boolean(line.reportOnly) || line.syncMode === 'BACKFILL' };
-  const verification = await verifyDispatchPayloads(line.writePayloads, verificationOptions);
-  if (!verification.complete) {
+  const attemptLines = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, attemptId: line.attemptId }).sort({ sourceLineIndex: 1, _id: 1 }).toArray();
+  const index = attemptLines.findIndex(row => String(row._id) === String(line._id));
+  if (index < 0) throw Object.assign(new Error('The original write attempt changed; reconcile its voucher before verification.'), { status: 409 });
+  const groups = attemptLines.map(row => row.writePayloads || []);
+  const verification = await verifyDispatchPayloads(groups.flat(), verificationOptions);
+  const allocation = allocateDispatchTransactions(groups, verification.verified || [], verificationOptions)[index];
+  if (!allocation.complete) {
     return transition(db, line, {
       processingState: "VERIFICATION_REQUIRED",
-      verificationMissing: verification.missing,
+      verificationMissing: allocation.missing,
       lastVerificationAt: new Date(),
     }, { actor: actorValue(actor), outcome: "VERIFICATION_REQUIRED", attemptId: line.attemptId, apiResponse: verification, message: "ERP verification did not find the transaction. The row remains locked; no resend occurred.", resolved: false });
   }
   line = await transition(db, line, {
     processingState: "POSTED",
-    erpTransactions: verification.verified,
-    erpTransactionId: verification.verified[0]?.id || null,
+    erpTransactions: allocation.matched,
+    erpTransactionId: allocation.matched[0]?.id || null,
     verifiedAt: new Date(),
     lastTechnicalError: "",
-  }, { actor: actorValue(actor), outcome: "POSTED", attemptId: line.attemptId, apiResponse: verification, transactionId: verification.verified[0]?.id, message: "ERP transaction verified. No duplicate resend was made.", resolved: true });
+  }, { actor: actorValue(actor), outcome: "POSTED", attemptId: line.attemptId, apiResponse: verification, transactionId: allocation.matched[0]?.id, message: "ERP transaction verified. No duplicate resend was made.", resolved: true });
   return line;
 }
 

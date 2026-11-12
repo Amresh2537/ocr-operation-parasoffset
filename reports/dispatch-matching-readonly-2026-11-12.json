@@ -1,0 +1,3030 @@
+{
+  "checkedAt": "2026-11-12T09:17:08.570Z",
+  "databaseMutations": 0,
+  "erpWrites": 0,
+  "sourceRows": 2428,
+  "erpOrders": 1880,
+  "erpTransactions": 3253,
+  "noErpOrderForJob": 164,
+  "missingOrZeroQuantity": 49,
+  "counts": {
+    "REVIEW_REQUIRED": 1768,
+    "ALREADY_RECORDED": 213,
+    "READY_TO_POST": 46
+  },
+  "potentialReady": [
+    {
+      "id": "6aec26439a87793599173c31",
+      "voucher": "POPL/7/26-27",
+      "type": "Delivery Challan",
+      "job": "",
+      "quantity": 3510,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10425, 10428",
+          "dispatchDate": "2026-04-02",
+          "dispatchQty": "3510",
+          "itemName": "MINI KG COLOURING BOOK (1-2-3-4)",
+          "partyName": "PINWHEEL PUBLICATIONS",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1386,
+          "dispatchOrderId": 14,
+          "invoiceNo": "",
+          "dnNo": "POPL/7/26-27",
+          "linkedDnNos": "",
+          "poNo": "03/12/2025",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "16000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/7/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec26449a87793599173c32",
+      "voucher": "POPL/7/26-27",
+      "type": "Delivery Challan",
+      "job": "",
+      "quantity": 3510,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10425, 10428",
+          "dispatchDate": "2026-04-02",
+          "dispatchQty": "3510",
+          "itemName": "MINI KG COLOURING BOOK (1-2-3-4)",
+          "partyName": "PINWHEEL PUBLICATIONS",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1386,
+          "dispatchOrderId": 14,
+          "invoiceNo": "",
+          "dnNo": "POPL/7/26-27",
+          "linkedDnNos": "",
+          "poNo": "03/12/2025",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "16000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/7/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec264c9a87793599173c39",
+      "voucher": "POPL/7/26-27",
+      "type": "Delivery Challan",
+      "job": "",
+      "quantity": 940,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10425, 10428",
+          "dispatchDate": "2026-04-02",
+          "dispatchQty": "940",
+          "itemName": "MINI 0 LEVEL COLOURING BOOK (1-2-3-4)",
+          "partyName": "PINWHEEL PUBLICATIONS",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1386,
+          "dispatchOrderId": 18,
+          "invoiceNo": "",
+          "dnNo": "POPL/7/26-27",
+          "linkedDnNos": "",
+          "poNo": "03/12/2025",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "16000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/7/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec26779a87793599173c54",
+      "voucher": "POPL/11/26-27",
+      "type": "Delivery Challan",
+      "job": "2048",
+      "quantity": 564,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10959",
+          "dispatchDate": "2026-04-03",
+          "dispatchQty": "564",
+          "itemName": "PRI AMAZING COCO-03 SEM-2 (RSBPF5078)",
+          "partyName": "Rachna Sagar (P) Ltd.",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2048,
+          "dispatchOrderId": 4,
+          "invoiceNo": "",
+          "dnNo": "POPL/11/26-27",
+          "linkedDnNos": "",
+          "poNo": "11/03/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3200",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/11/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27269a87793599173cab",
+      "voucher": "POPL/28/26-27",
+      "type": "Delivery Challan",
+      "job": "2005",
+      "quantity": 728,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "728",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27289a87793599173cac",
+      "voucher": "POPL/28/26-27",
+      "type": "Delivery Challan",
+      "job": "2005",
+      "quantity": 535,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "535",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27299a87793599173cad",
+      "voucher": "POPL/28/26-27",
+      "type": "Delivery Challan",
+      "job": "2005",
+      "quantity": 560,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "560",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec272a9a87793599173cae",
+      "voucher": "POPL/28/26-27",
+      "type": "Delivery Challan",
+      "job": "2005",
+      "quantity": 535,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "535",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec272b9a87793599173caf",
+      "voucher": "POPL/28/26-27",
+      "type": "Delivery Challan",
+      "job": "2005",
+      "quantity": 535,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "535",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec272d9a87793599173cb0",
+      "voucher": "POPL/28/26-27",
+      "type": "Delivery Challan",
+      "job": "2005",
+      "quantity": 535,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978,10980",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "535",
+          "itemName": "OSWAAL LIL LEGENDS LINES & PATTERNS TRACING BOOK, LEVEL-0 (NEW) (PO25-2425)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2005,
+          "dispatchOrderId": 313,
+          "invoiceNo": "",
+          "dnNo": "POPL/28/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-2425 & PO25-2424",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/28/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27309a87793599173cb2",
+      "voucher": "POPL/29/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 2032,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10978",
+          "dispatchDate": "2026-04-04",
+          "dispatchQty": "2032",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/29/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/29/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec27e09a87793599173d1d",
+      "voucher": "55/2026-27",
+      "type": "GST SALE",
+      "job": "1872",
+      "quantity": 400,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11006",
+          "dispatchDate": "2026-04-07",
+          "dispatchQty": "400",
+          "itemName": "E FLY WITH JOY STUDENT KIT W/O HINDI BOX C (LARGE BOX)",
+          "partyName": "Rachna Sagar (P) Ltd.",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1872,
+          "dispatchOrderId": 6,
+          "invoiceNo": "55/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "14/02/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "17500",
+          "rate": "",
+          "remarks": "Tally GST SALE 55/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec290a9a87793599173dba",
+      "voucher": "POPL/69/26-27",
+      "type": "Delivery Challan",
+      "job": "",
+      "quantity": 1377,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        },
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "block",
+          "reason": "The same challan appears with a materially different dispatch date."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "10573",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "1377",
+          "itemName": "CYBER STEPS- 2",
+          "partyName": "FRIENDS PUBLICATIONS (INDIA)",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 2101,
+          "dispatchOrderId": 118,
+          "invoiceNo": "",
+          "dnNo": "POPL/69/26-27",
+          "linkedDnNos": "",
+          "poNo": "",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/69/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29239a87793599173dce",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 1600,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "1600",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29249a87793599173dcf",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 588,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "588",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29269a87793599173dd0",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 596,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "596",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29279a87793599173dd1",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 584,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "584",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29289a87793599173dd2",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 594,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "594",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29299a87793599173dd3",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 589,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "589",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec292b9a87793599173dd4",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 597,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "597",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec292c9a87793599173dd5",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 575,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "575",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec292d9a87793599173dd6",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 559,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "559",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec292e9a87793599173dd7",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 623,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "623",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec29309a87793599173dd8",
+      "voucher": "POPL/72/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 589,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11167, 11168, 11169",
+          "dispatchDate": "2026-04-10",
+          "dispatchQty": "589",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/72/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/72/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec2d1b9a87793599173fe6",
+      "voucher": "POPL/138/26-27",
+      "type": "Delivery Challan",
+      "job": "1599",
+      "quantity": 2855,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "visibility",
+          "reason": "The same challan appears one day apart; verify when convenient."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11228",
+          "dispatchDate": "2026-04-20",
+          "dispatchQty": "2855",
+          "itemName": "LIL LEGENDS LITTLE LIBRARY BOX SET VOLUME 1 (12 BOARD BOOK BOX SET)",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1599,
+          "dispatchOrderId": 55,
+          "invoiceNo": "",
+          "dnNo": "POPL/138/26-27",
+          "linkedDnNos": "",
+          "poNo": "24/01/2026",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "5000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/138/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aec2e479a87793599174089",
+      "voucher": "225/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 26000,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11240",
+          "dispatchDate": "2026-04-22",
+          "dispatchQty": "26000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "225/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 225/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b329a877935991744a5",
+      "voucher": "248/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 15000,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "15000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b339a877935991744a6",
+      "voucher": "248/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 15200,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "15200",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b349a877935991744a7",
+      "voucher": "248/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 7700,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "7700",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b369a877935991744a8",
+      "voucher": "248/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 3200,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "3200",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6b379a877935991744a9",
+      "voucher": "248/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 7900,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11250",
+          "dispatchDate": "2026-04-23",
+          "dispatchQty": "7900",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "248/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 248/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6bca9a87793599174500",
+      "voucher": "266/2026-27",
+      "type": "GST SALE",
+      "job": "90",
+      "quantity": 2280,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11243",
+          "dispatchDate": "2026-04-27",
+          "dispatchQty": "2280",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "266/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 , 83",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 266/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aec6bcb9a87793599174501",
+      "voucher": "266/2026-27",
+      "type": "GST SALE",
+      "job": "90",
+      "quantity": 4500,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11243",
+          "dispatchDate": "2026-04-27",
+          "dispatchQty": "4500",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "266/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 , 83",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 266/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed73229a87793599175265",
+      "voucher": "282/2026-27",
+      "type": "GST SALE",
+      "job": "90",
+      "quantity": 30000,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11327",
+          "dispatchDate": "2026-04-29",
+          "dispatchQty": "30000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "282/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 , 83",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 282/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed73239a87793599175266",
+      "voucher": "282/2026-27",
+      "type": "GST SALE",
+      "job": "90",
+      "quantity": 5780,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11327",
+          "dispatchDate": "2026-04-29",
+          "dispatchQty": "5780",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "282/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 , 83",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 282/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed74db9a87793599175359",
+      "voucher": "POPL/196/26-27",
+      "type": "Delivery Challan",
+      "job": "1066",
+      "quantity": 1488,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11113, 11114",
+          "dispatchDate": "2026-05-02",
+          "dispatchQty": "1488",
+          "itemName": "HOW THINGS WORK (OM-25-POR-2313)",
+          "partyName": "OM BOOKS INTERNATIONAL",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1066,
+          "dispatchOrderId": 317,
+          "invoiceNo": "",
+          "dnNo": "POPL/196/26-27",
+          "linkedDnNos": "",
+          "poNo": "OM-25-POR-2311, OM-25-POR-2312, OM-25-POR-2313 & OM-25-POR-2314",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/196/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aed77159a87793599175488",
+      "voucher": "385/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 48000,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Delivery note POPL/191/26-27 needs ERP verification before this invoice."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11341",
+          "dispatchDate": "2026-05-09",
+          "dispatchQty": "48000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Only for Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "385/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "POPL/191/26-27",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 385/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed77169a87793599175489",
+      "voucher": "385/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 2350,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Delivery note POPL/191/26-27 needs ERP verification before this invoice."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11341",
+          "dispatchDate": "2026-05-09",
+          "dispatchQty": "2350",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Only for Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "385/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "POPL/191/26-27",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 385/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed78a59a87793599175561",
+      "voucher": "425/2026-27",
+      "type": "GST SALE",
+      "job": "",
+      "quantity": 16,
+      "flags": [
+        {
+          "code": "missing_job_reference_on_invoice",
+          "severity": "visibility",
+          "reason": "The source line has no JOB reference and was matched through a fallback rule."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11123",
+          "dispatchDate": "2026-05-15",
+          "dispatchQty": "16",
+          "itemName": "POPUP GANESHA",
+          "partyName": "OM BOOKS INTERNATIONAL",
+          "dispatchType": "Invoice",
+          "jobCardNo": 751,
+          "dispatchOrderId": 440,
+          "invoiceNo": "425/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "OM-25-POR-1491",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally GST SALE 425/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed78a99a87793599175563",
+      "voucher": "426/2026-27",
+      "type": "GST SALE",
+      "job": "1335",
+      "quantity": 280,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11011",
+          "dispatchDate": "2026-05-15",
+          "dispatchQty": "280",
+          "itemName": "PRI E DIVYAM SANSKRIT TB-06 (PRICE:RS.469)",
+          "partyName": "Rachna Sagar (P) Ltd.",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1335,
+          "dispatchOrderId": 503,
+          "invoiceNo": "426/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "RSBP2527",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "40500",
+          "rate": "",
+          "remarks": "Tally GST SALE 426/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed791b9a877935991755a3",
+      "voucher": "432/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 5600,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11496",
+          "dispatchDate": "2026-05-16",
+          "dispatchQty": "5600",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "432/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 432/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed79419a877935991755ad",
+      "voucher": "434/2026-27",
+      "type": "GST SALE",
+      "job": "1892",
+      "quantity": 15000,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11496",
+          "dispatchDate": "2026-05-16",
+          "dispatchQty": "15000",
+          "itemName": "SPYKAR TAG",
+          "partyName": "Knit India Aparel Pvt Ltd.(Sheikh Brothers)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1892,
+          "dispatchOrderId": 268,
+          "invoiceNo": "434/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "KIAPL/PO/70/25-26",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "150018",
+          "rate": "",
+          "remarks": "Tally GST SALE 434/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed7a2c9a8779359917563a",
+      "voucher": "460/2026-27",
+      "type": "GST SALE",
+      "job": "90",
+      "quantity": 1450,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11563",
+          "dispatchDate": "2026-05-19",
+          "dispatchQty": "1450",
+          "itemName": "SPYKAR TAG",
+          "partyName": "KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)",
+          "dispatchType": "Invoice",
+          "jobCardNo": 90,
+          "jobCardId": 116,
+          "dispatchOrderId": 225,
+          "invoiceNo": "460/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "JOB- 90 ,",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "285010",
+          "rate": "",
+          "remarks": "Tally GST SALE 460/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed7bcd9a8779359917570e",
+      "voucher": "500/2026-27",
+      "type": "GST SALE",
+      "job": "1971",
+      "quantity": 1000,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11141, 11143",
+          "dispatchDate": "2026-05-23",
+          "dispatchQty": "1000",
+          "itemName": "ENCYCLOPEDIA HISTORY: ANCIENT HISTORY",
+          "partyName": "OM BOOKS INTERNATIONAL",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1971,
+          "dispatchOrderId": 591,
+          "invoiceNo": "500/2026-27",
+          "dnNo": "",
+          "linkedDnNos": "",
+          "poNo": "OM-25-POR-4307",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "3000",
+          "rate": "",
+          "remarks": "Tally GST SALE 500/2026-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": true
+        }
+      ]
+    },
+    {
+      "id": "6aed7dfa9a87793599175841",
+      "voucher": "POPL/345/26-27",
+      "type": "Delivery Challan",
+      "job": "1766",
+      "quantity": 4,
+      "flags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        }
+      ],
+      "storedFlags": [
+        {
+          "code": "multi_chalan",
+          "severity": "visibility",
+          "reason": "More than one challan number appears on the source line."
+        },
+        {
+          "code": "chalan_date_mismatch",
+          "severity": "block",
+          "reason": "The same challan appears with a materially different dispatch date."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11667,11668",
+          "dispatchDate": "2026-05-27",
+          "dispatchQty": "4",
+          "itemName": "LIL LEGENDS, TICK TOCK TABLES",
+          "partyName": "Oswaal Books and Learning Private Limited",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 1766,
+          "dispatchOrderId": 443,
+          "invoiceNo": "",
+          "dnNo": "POPL/345/26-27",
+          "linkedDnNos": "",
+          "poNo": "PO25-1650",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "2000",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/345/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    },
+    {
+      "id": "6aed7e079a87793599175849",
+      "voucher": "POPL/347/26-27",
+      "type": "Delivery Challan",
+      "job": "214",
+      "quantity": 30,
+      "flags": [],
+      "storedFlags": [
+        {
+          "code": "multi_chalan_dedup_gap",
+          "severity": "block",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "payloads": [
+        {
+          "challanNo": "11671",
+          "dispatchDate": "2026-05-27",
+          "dispatchQty": "30",
+          "itemName": "JAIN PRAKASH WEEKLY NEWS PAPER MAY 3RD ISSUE",
+          "partyName": "ALL INDIA S S JAIN CONFERENCE",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 214,
+          "jobCardId": 230,
+          "dispatchOrderId": 543,
+          "invoiceNo": "",
+          "dnNo": "POPL/347/26-27",
+          "linkedDnNos": "",
+          "poNo": "",
+          "itemCode": "",
+          "unit": "",
+          "orderQty": "26250",
+          "rate": "",
+          "remarks": "Tally Delivery Challan POPL/347/26-27; source line 1",
+          "isAdhoc": false,
+          "isBillable": false
+        }
+      ]
+    }
+  ],
+  "existingCandidates": [
+    {
+      "id": "6aec25b69a87793599173be8",
+      "voucher": "3/2026-27"
+    },
+    {
+      "id": "6aec26cd9a87793599173c7e",
+      "voucher": "32/2026-27",
+      "transactionId": 49
+    },
+    {
+      "id": "6aec26d29a87793599173c81",
+      "voucher": "33/2026-27",
+      "transactionId": 48
+    },
+    {
+      "id": "6aec26da9a87793599173c85",
+      "voucher": "POPL/20/26-27"
+    },
+    {
+      "id": "6aec26dc9a87793599173c86",
+      "voucher": "POPL/20/26-27"
+    },
+    {
+      "id": "6aec26dd9a87793599173c87",
+      "voucher": "POPL/20/26-27"
+    },
+    {
+      "id": "6aec26de9a87793599173c88",
+      "voucher": "POPL/20/26-27"
+    },
+    {
+      "id": "6aec26df9a87793599173c89",
+      "voucher": "POPL/20/26-27"
+    },
+    {
+      "id": "6aec27369a87793599173cb5",
+      "voucher": "POPL/30/26-27",
+      "transactionId": 82
+    },
+    {
+      "id": "6aec27379a87793599173cb6",
+      "voucher": "POPL/30/26-27",
+      "transactionId": 83
+    },
+    {
+      "id": "6aec274e9a87793599173cc6",
+      "voucher": "43/2026-27",
+      "transactionId": 1367
+    },
+    {
+      "id": "6aec27519a87793599173cc8",
+      "voucher": "44/2026-27"
+    },
+    {
+      "id": "6aec27569a87793599173ccb",
+      "voucher": "46/2026-27",
+      "transactionId": 88
+    },
+    {
+      "id": "6aec275c9a87793599173cce",
+      "voucher": "POPL/31/26-27"
+    },
+    {
+      "id": "6aec275e9a87793599173ccf",
+      "voucher": "POPL/31/26-27"
+    },
+    {
+      "id": "6aec275f9a87793599173cd0",
+      "voucher": "POPL/31/26-27"
+    },
+    {
+      "id": "6aec27609a87793599173cd1",
+      "voucher": "POPL/31/26-27"
+    },
+    {
+      "id": "6aec27929a87793599173ce6",
+      "voucher": "POPL/35/26-27"
+    },
+    {
+      "id": "6aec290b9a87793599173dbb",
+      "voucher": "POPL/69/26-27",
+      "transactionId": 163
+    },
+    {
+      "id": "6aec29109a87793599173dc0",
+      "voucher": "POPL/69/26-27",
+      "transactionId": 164
+    },
+    {
+      "id": "6aec2cb79a87793599173fae",
+      "voucher": "173/2026-27"
+    },
+    {
+      "id": "6aec2ced9a87793599173fd1",
+      "voucher": "183/2026-27"
+    },
+    {
+      "id": "6aec2cee9a87793599173fd2",
+      "voucher": "183/2026-27"
+    },
+    {
+      "id": "6aec2cf09a87793599173fd3",
+      "voucher": "183/2026-27"
+    },
+    {
+      "id": "6aec2cf59a87793599173fd8",
+      "voucher": "183/2026-27"
+    },
+    {
+      "id": "6aec2cf89a87793599173fdc",
+      "voucher": "183/2026-27"
+    },
+    {
+      "id": "6aec2cf99a87793599173fdd",
+      "voucher": "183/2026-27"
+    },
+    {
+      "id": "6aec6b459a877935991744b2",
+      "voucher": "POPL/157/26-27",
+      "transactionId": 1759
+    },
+    {
+      "id": "6aec6b619a877935991744c4",
+      "voucher": "POPL/162/26-27",
+      "transactionId": 1758
+    },
+    {
+      "id": "6aec6c459a87793599174542",
+      "voucher": "POPL/179/26-27",
+      "transactionId": 425
+    },
+    {
+      "id": "6aed75b89a877935991753ce",
+      "voucher": "POPL/212/26-27",
+      "transactionId": 452
+    },
+    {
+      "id": "6aed76099a877935991753f5",
+      "voucher": "POPL/220/26-27",
+      "transactionId": 551
+    },
+    {
+      "id": "6aed76469a8779359917541e",
+      "voucher": "365/2026-27"
+    },
+    {
+      "id": "6aed76479a8779359917541f",
+      "voucher": "365/2026-27"
+    },
+    {
+      "id": "6aed76489a87793599175420",
+      "voucher": "365/2026-27"
+    },
+    {
+      "id": "6aed764d9a87793599175423",
+      "voucher": "366/2026-27"
+    },
+    {
+      "id": "6aed76d89a87793599175471",
+      "voucher": "POPL/238/26-27"
+    },
+    {
+      "id": "6aed76d99a87793599175472",
+      "voucher": "POPL/238/26-27"
+    },
+    {
+      "id": "6aed76da9a87793599175473",
+      "voucher": "POPL/238/26-27"
+    },
+    {
+      "id": "6aed78839a8779359917554a",
+      "voucher": "421/2026-27"
+    },
+    {
+      "id": "6aed788b9a8779359917554f",
+      "voucher": "423/2026-27",
+      "transactionId": 677
+    },
+    {
+      "id": "6aed788c9a87793599175550",
+      "voucher": "423/2026-27",
+      "transactionId": 678
+    },
+    {
+      "id": "6aed788d9a87793599175551",
+      "voucher": "423/2026-27",
+      "transactionId": 679
+    },
+    {
+      "id": "6aed78919a87793599175553",
+      "voucher": "424/2026-27"
+    },
+    {
+      "id": "6aed78a29a8779359917555f",
+      "voucher": "POPL/274/26-27",
+      "transactionId": 681
+    },
+    {
+      "id": "6aed78e29a8779359917557a",
+      "voucher": "428/2026-27"
+    },
+    {
+      "id": "6aed78e79a8779359917557e",
+      "voucher": "428/2026-27"
+    },
+    {
+      "id": "6aed78f09a87793599175584",
+      "voucher": "429/2026-27"
+    },
+    {
+      "id": "6aed79459a877935991755af",
+      "voucher": "435/2026-27"
+    },
+    {
+      "id": "6aed79599a877935991755bb",
+      "voucher": "POPL/290/26-27",
+      "transactionId": 847
+    },
+    {
+      "id": "6aed796c9a877935991755ca",
+      "voucher": "438/2026-27"
+    },
+    {
+      "id": "6aed7a039a8779359917561f",
+      "voucher": "457/2026-27"
+    },
+    {
+      "id": "6aed7b2c9a877935991756c4",
+      "voucher": "POPL/318/26-27",
+      "transactionId": 922
+    },
+    {
+      "id": "6aed7b309a877935991756c8",
+      "voucher": "POPL/318/26-27",
+      "transactionId": 926
+    },
+    {
+      "id": "6aed7b769a877935991756e4",
+      "voucher": "492/2026-27",
+      "transactionId": 901
+    },
+    {
+      "id": "6aed7b789a877935991756e6",
+      "voucher": "492/2026-27",
+      "transactionId": 903
+    },
+    {
+      "id": "6aed7bcb9a8779359917570c",
+      "voucher": "500/2026-27",
+      "transactionId": 967
+    },
+    {
+      "id": "6aed7bcc9a8779359917570d",
+      "voucher": "500/2026-27",
+      "transactionId": 967
+    },
+    {
+      "id": "6aed7bce9a8779359917570f",
+      "voucher": "500/2026-27",
+      "transactionId": 967
+    },
+    {
+      "id": "6aed7c499a87793599175763",
+      "voucher": "POPL/326/26-27",
+      "transactionId": 958
+    },
+    {
+      "id": "6aed7c819a8779359917577a",
+      "voucher": "POPL/330/26-27",
+      "transactionId": 1248
+    },
+    {
+      "id": "6aed7d1e9a877935991757d1",
+      "voucher": "POPL/340/26-27",
+      "transactionId": 1026
+    },
+    {
+      "id": "6aed7d739a877935991757f8",
+      "voucher": "548/2026-27"
+    },
+    {
+      "id": "6aed7dc39a8779359917581a",
+      "voucher": "560/2026-27"
+    },
+    {
+      "id": "6aed7dc49a8779359917581b",
+      "voucher": "560/2026-27"
+    },
+    {
+      "id": "6aed7dc59a8779359917581c",
+      "voucher": "560/2026-27"
+    },
+    {
+      "id": "6aed7dc69a8779359917581d",
+      "voucher": "560/2026-27"
+    },
+    {
+      "id": "6aed7dc79a8779359917581e",
+      "voucher": "560/2026-27"
+    },
+    {
+      "id": "6aed7dc99a8779359917581f",
+      "voucher": "560/2026-27"
+    },
+    {
+      "id": "6aed7dca9a87793599175820",
+      "voucher": "560/2026-27"
+    },
+    {
+      "id": "6aed7dcf9a87793599175822",
+      "voucher": "561/2026-27"
+    },
+    {
+      "id": "6aed7dd09a87793599175823",
+      "voucher": "561/2026-27"
+    },
+    {
+      "id": "6aed7dd39a87793599175825",
+      "voucher": "561/2026-27"
+    },
+    {
+      "id": "6aed7dd49a87793599175826",
+      "voucher": "561/2026-27"
+    },
+    {
+      "id": "6aed7dd59a87793599175827",
+      "voucher": "561/2026-27"
+    },
+    {
+      "id": "6aed7dd69a87793599175828",
+      "voucher": "561/2026-27"
+    },
+    {
+      "id": "6aed7dde9a8779359917582d",
+      "voucher": "562/2026-27"
+    },
+    {
+      "id": "6aed7ddf9a8779359917582e",
+      "voucher": "562/2026-27"
+    },
+    {
+      "id": "6aed7de09a8779359917582f",
+      "voucher": "562/2026-27"
+    },
+    {
+      "id": "6aed7de19a87793599175830",
+      "voucher": "562/2026-27"
+    },
+    {
+      "id": "6aed7de39a87793599175831",
+      "voucher": "562/2026-27"
+    },
+    {
+      "id": "6aed7de49a87793599175832",
+      "voucher": "562/2026-27"
+    },
+    {
+      "id": "6aed7de59a87793599175833",
+      "voucher": "562/2026-27"
+    },
+    {
+      "id": "6aed7dea9a87793599175835",
+      "voucher": "563/2026-27"
+    },
+    {
+      "id": "6aed7deb9a87793599175836",
+      "voucher": "563/2026-27"
+    },
+    {
+      "id": "6aed7dee9a87793599175838",
+      "voucher": "563/2026-27"
+    },
+    {
+      "id": "6aed7def9a87793599175839",
+      "voucher": "563/2026-27"
+    },
+    {
+      "id": "6aed7df09a8779359917583a",
+      "voucher": "563/2026-27"
+    },
+    {
+      "id": "6aed7df19a8779359917583b",
+      "voucher": "563/2026-27"
+    },
+    {
+      "id": "6aed7e0d9a8779359917584c",
+      "voucher": "566/2026-27"
+    },
+    {
+      "id": "6aed7e0e9a8779359917584d",
+      "voucher": "566/2026-27"
+    },
+    {
+      "id": "6aed7e109a87793599175850",
+      "voucher": "566/2026-27"
+    },
+    {
+      "id": "6aed7e129a87793599175851",
+      "voucher": "566/2026-27"
+    },
+    {
+      "id": "6aed7e139a87793599175852",
+      "voucher": "566/2026-27"
+    },
+    {
+      "id": "6aed7e159a87793599175854",
+      "voucher": "566/2026-27"
+    },
+    {
+      "id": "6aed7e679a87793599175879",
+      "voucher": "POPL/351/26-27",
+      "transactionId": 1032
+    },
+    {
+      "id": "6aed7e689a8779359917587a",
+      "voucher": "POPL/351/26-27",
+      "transactionId": 1033
+    },
+    {
+      "id": "6aed7ebc9a877935991758b0",
+      "voucher": "586/2026-27"
+    },
+    {
+      "id": "6aed7ebd9a877935991758b1",
+      "voucher": "586/2026-27"
+    },
+    {
+      "id": "6aed7ebe9a877935991758b2",
+      "voucher": "586/2026-27"
+    },
+    {
+      "id": "6aed7ec09a877935991758b3",
+      "voucher": "586/2026-27"
+    },
+    {
+      "id": "6aed7ec19a877935991758b4",
+      "voucher": "586/2026-27"
+    },
+    {
+      "id": "6aed7ec29a877935991758b5",
+      "voucher": "586/2026-27"
+    },
+    {
+      "id": "6aed7ec39a877935991758b6",
+      "voucher": "586/2026-27"
+    },
+    {
+      "id": "6aed7ec99a877935991758b8",
+      "voucher": "587/2026-27"
+    },
+    {
+      "id": "6aed7eca9a877935991758b9",
+      "voucher": "587/2026-27"
+    },
+    {
+      "id": "6aed7ecc9a877935991758bb",
+      "voucher": "587/2026-27"
+    },
+    {
+      "id": "6aed7ece9a877935991758bc",
+      "voucher": "587/2026-27"
+    },
+    {
+      "id": "6aed7ecf9a877935991758bd",
+      "voucher": "587/2026-27"
+    },
+    {
+      "id": "6aed7ed09a877935991758be",
+      "voucher": "587/2026-27"
+    },
+    {
+      "id": "6aed7edb9a877935991758c2",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7edc9a877935991758c3",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ede9a877935991758c5",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ee09a877935991758c7",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ee19a877935991758c8",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ee29a877935991758c9",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ee59a877935991758cb",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ee69a877935991758cc",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ee79a877935991758cd",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ee89a877935991758ce",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7ee99a877935991758cf",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7eeb9a877935991758d0",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7eec9a877935991758d1",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7eed9a877935991758d2",
+      "voucher": "POPL/354/26-27"
+    },
+    {
+      "id": "6aed7f7e9a8779359917591e",
+      "voucher": "600/2026-27"
+    },
+    {
+      "id": "6aed7f7f9a8779359917591f",
+      "voucher": "600/2026-27"
+    },
+    {
+      "id": "6aed7f819a87793599175920",
+      "voucher": "600/2026-27"
+    },
+    {
+      "id": "6aed7f829a87793599175921",
+      "voucher": "600/2026-27"
+    },
+    {
+      "id": "6aed7f8d9a87793599175927",
+      "voucher": "POPL/359/26-27"
+    },
+    {
+      "id": "6aed7f8e9a87793599175928",
+      "voucher": "POPL/359/26-27"
+    },
+    {
+      "id": "6aed7f8f9a87793599175929",
+      "voucher": "POPL/359/26-27"
+    },
+    {
+      "id": "6aed7f909a8779359917592a",
+      "voucher": "POPL/359/26-27"
+    },
+    {
+      "id": "6aed7fd59a87793599175942",
+      "voucher": "604/2026-27"
+    },
+    {
+      "id": "6aed7fd69a87793599175943",
+      "voucher": "604/2026-27"
+    },
+    {
+      "id": "6aed7fd79a87793599175944",
+      "voucher": "604/2026-27"
+    },
+    {
+      "id": "6aed7fd99a87793599175945",
+      "voucher": "604/2026-27"
+    },
+    {
+      "id": "6aed7fe39a8779359917594a",
+      "voucher": "606/2026-27"
+    },
+    {
+      "id": "6aed7fe59a8779359917594b",
+      "voucher": "606/2026-27"
+    },
+    {
+      "id": "6aed7fe69a8779359917594e",
+      "voucher": "606/2026-27"
+    },
+    {
+      "id": "6aed7fe79a8779359917594f",
+      "voucher": "606/2026-27"
+    },
+    {
+      "id": "6aed7fe99a87793599175950",
+      "voucher": "606/2026-27"
+    },
+    {
+      "id": "6aed7fea9a87793599175951",
+      "voucher": "606/2026-27"
+    },
+    {
+      "id": "6aed7feb9a87793599175952",
+      "voucher": "606/2026-27"
+    },
+    {
+      "id": "6aed80309a8779359917597c",
+      "voucher": "616/2026-27"
+    },
+    {
+      "id": "6aed80319a8779359917597d",
+      "voucher": "616/2026-27"
+    },
+    {
+      "id": "6aed80329a8779359917597e",
+      "voucher": "616/2026-27"
+    },
+    {
+      "id": "6aed80349a8779359917597f",
+      "voucher": "616/2026-27"
+    },
+    {
+      "id": "6aed80359a87793599175988",
+      "voucher": "616/2026-27"
+    },
+    {
+      "id": "6aed80369a87793599175989",
+      "voucher": "616/2026-27"
+    },
+    {
+      "id": "6aed80379a8779359917598a",
+      "voucher": "616/2026-27"
+    },
+    {
+      "id": "6aed803f9a8779359917598d",
+      "voucher": "617/2026-27"
+    },
+    {
+      "id": "6aed80409a8779359917598f",
+      "voucher": "617/2026-27"
+    },
+    {
+      "id": "6aed80439a87793599175992",
+      "voucher": "617/2026-27"
+    },
+    {
+      "id": "6aed80449a87793599175994",
+      "voucher": "617/2026-27"
+    },
+    {
+      "id": "6aed80469a87793599175995",
+      "voucher": "617/2026-27"
+    },
+    {
+      "id": "6aed80479a87793599175996",
+      "voucher": "617/2026-27"
+    },
+    {
+      "id": "6aed80739a8779359917599f",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80759a877935991759a0",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80769a877935991759a1",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80779a877935991759a2",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80789a877935991759a3",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed807a9a877935991759a4",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed807b9a877935991759a5",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed807c9a877935991759a6",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed807e9a877935991759a7",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80809a877935991759a9",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80819a877935991759ab",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80839a877935991759ac",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80849a877935991759ae",
+      "voucher": "POPL/364/26-27"
+    },
+    {
+      "id": "6aed80939a877935991759b8",
+      "voucher": "620/2026-27"
+    },
+    {
+      "id": "6aed80949a877935991759b9",
+      "voucher": "620/2026-27"
+    },
+    {
+      "id": "6aed80959a877935991759ba",
+      "voucher": "620/2026-27"
+    },
+    {
+      "id": "6aed80969a877935991759bb",
+      "voucher": "620/2026-27"
+    },
+    {
+      "id": "6aed80989a877935991759bc",
+      "voucher": "620/2026-27"
+    },
+    {
+      "id": "6aed80999a877935991759bd",
+      "voucher": "620/2026-27"
+    },
+    {
+      "id": "6aed809a9a877935991759bf",
+      "voucher": "620/2026-27"
+    },
+    {
+      "id": "6aed80a09a877935991759c1",
+      "voucher": "621/2026-27"
+    },
+    {
+      "id": "6aed80a19a877935991759c2",
+      "voucher": "621/2026-27"
+    },
+    {
+      "id": "6aed80a49a877935991759c4",
+      "voucher": "621/2026-27"
+    },
+    {
+      "id": "6aed80a59a877935991759c5",
+      "voucher": "621/2026-27"
+    },
+    {
+      "id": "6aed80a69a877935991759c7",
+      "voucher": "621/2026-27"
+    },
+    {
+      "id": "6aed80a89a877935991759c8",
+      "voucher": "621/2026-27"
+    },
+    {
+      "id": "6aed80b49a877935991759d0",
+      "voucher": "622/2026-27"
+    },
+    {
+      "id": "6aed80b59a877935991759d1",
+      "voucher": "622/2026-27"
+    },
+    {
+      "id": "6aed80b69a877935991759d2",
+      "voucher": "622/2026-27"
+    },
+    {
+      "id": "6aed80b79a877935991759d3",
+      "voucher": "622/2026-27"
+    },
+    {
+      "id": "6aeda98a9a87793599175e0a",
+      "voucher": "POPL/376/26-27",
+      "transactionId": 1331
+    },
+    {
+      "id": "6aeda99a9a87793599175e16",
+      "voucher": "644/2026-27"
+    },
+    {
+      "id": "6aedaa1d9a87793599175e69",
+      "voucher": "POPL/383/26-27",
+      "transactionId": 1289
+    },
+    {
+      "id": "6aedaa759a87793599175e9d",
+      "voucher": "POPL/388/26-27",
+      "transactionId": 1284
+    },
+    {
+      "id": "6af4522dea05174a633e9800",
+      "voucher": "671/2026-27"
+    },
+    {
+      "id": "6af58334ea05174a633eafd5",
+      "voucher": "696/2026-27"
+    },
+    {
+      "id": "6af58335ea05174a633eafd6",
+      "voucher": "696/2026-27"
+    },
+    {
+      "id": "6af5833cea05174a633eafdb",
+      "voucher": "698/2026-27"
+    },
+    {
+      "id": "6af58340ea05174a633eafdd",
+      "voucher": "699/2026-27",
+      "transactionId": 1467
+    },
+    {
+      "id": "6af58345ea05174a633eafe0",
+      "voucher": "700/2026-27"
+    },
+    {
+      "id": "6af58346ea05174a633eafe2",
+      "voucher": "700/2026-27"
+    },
+    {
+      "id": "6af58348ea05174a633eafe3",
+      "voucher": "700/2026-27"
+    },
+    {
+      "id": "6af58349ea05174a633eafe4",
+      "voucher": "700/2026-27"
+    },
+    {
+      "id": "6af5834aea05174a633eafe5",
+      "voucher": "700/2026-27",
+      "transactionId": 1472
+    },
+    {
+      "id": "6af5834bea05174a633eafe6",
+      "voucher": "700/2026-27",
+      "transactionId": 1473
+    },
+    {
+      "id": "6af5834cea05174a633eafe7",
+      "voucher": "700/2026-27",
+      "transactionId": 1474
+    },
+    {
+      "id": "6af5834eea05174a633eafe8",
+      "voucher": "700/2026-27",
+      "transactionId": 1475
+    },
+    {
+      "id": "6af58373ea05174a633eb003",
+      "voucher": "702/2026-27"
+    },
+    {
+      "id": "6af58374ea05174a633eb004",
+      "voucher": "702/2026-27"
+    },
+    {
+      "id": "6af5838dea05174a633eb00f",
+      "voucher": "704/2026-27"
+    },
+    {
+      "id": "6af58391ea05174a633eb011",
+      "voucher": "705/2026-27"
+    },
+    {
+      "id": "6af58392ea05174a633eb012",
+      "voucher": "705/2026-27"
+    },
+    {
+      "id": "6af58399ea05174a633eb016",
+      "voucher": "707/2026-27"
+    },
+    {
+      "id": "6af5839dea05174a633eb019",
+      "voucher": "708/2026-27"
+    },
+    {
+      "id": "6af583a1ea05174a633eb01b",
+      "voucher": "709/2026-27",
+      "transactionId": 1709
+    },
+    {
+      "id": "6af583aaea05174a633eb021",
+      "voucher": "710/2026-27",
+      "transactionId": 1516
+    },
+    {
+      "id": "6af583b3ea05174a633eb024",
+      "voucher": "711/2026-27",
+      "transactionId": 1525
+    }
+  ],
+  "missingJobSamples": [
+    {
+      "voucher": "3/2026-27",
+      "job": 1936,
+      "quantity": 1100
+    },
+    {
+      "voucher": "3/2026-27",
+      "job": 1936,
+      "quantity": 1940
+    },
+    {
+      "voucher": "7/2026-27",
+      "job": 1552,
+      "quantity": 1512
+    },
+    {
+      "voucher": "7/2026-27",
+      "job": 1552,
+      "quantity": 1008
+    },
+    {
+      "voucher": "7/2026-27",
+      "job": 1552,
+      "quantity": 600
+    },
+    {
+      "voucher": "7/2026-27",
+      "job": 1552,
+      "quantity": 984
+    }
+  ],
+  "posted": [
+    {
+      "voucher": "POPL/353/26-27",
+      "id": 3316,
+      "existsInFreshErpLedger": true
+    }
+  ],
+  "limitation": "Potential matches still require live FMS/serial, local-conflict, linked-DN and duplicate checks. This dry run never authorizes posting."
+}

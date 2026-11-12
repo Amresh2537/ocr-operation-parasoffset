@@ -5,17 +5,19 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 import { transactionMatchesPayload, evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
 
-let enabled = true, writes = [], evaluations = [], hold = false, pauseEvaluation, wrongDn = false, maintenanceCalls = 0;
+let enabled = true, writes = [], evaluations = [], hold = false, pauseEvaluation, wrongDn = false, maintenanceCalls = 0, evaluationError;
 const services = {
   runDispatchMaintenance: async () => { maintenanceCalls++; return { verified: [] }; },
   appendDispatchAudit: async () => {},
   dispatchWritesEnabled: () => enabled,
   evaluateDispatchLine: async (db, id, options) => {
+    if (evaluationError) throw evaluationError;
     evaluations.push({ id: String(id), ...options });
     if (pauseEvaluation) await pauseEvaluation(id);
     const row = db.state.dispatch_lines.find(row => String(row._id) === String(id));
-    row.processingState = hold ? 'REVIEW_REQUIRED' : 'READY_TO_POST';
-    row.flags = hold ? [{ code: 'missing_dispatch_order', severity: 'block' }] : [];
+    const held = typeof hold === 'function' ? hold(row) : hold;
+    row.processingState = held ? 'REVIEW_REQUIRED' : 'READY_TO_POST';
+    row.flags = held ? [{ code: 'missing_dispatch_order', severity: 'block' }] : [];
     return { ...row };
   },
   postDispatchVoucher: async (db, company, guid, options) => {
@@ -40,7 +42,7 @@ function line(guid, extra = {}) {
     quantity: 100, itemName: 'Science 8', partyName: 'School', challanNo: '200', proposedPayloads: [dnPayload()], ...extra };
 }
 function setup(rows) {
-  enabled = true; writes = []; evaluations = []; hold = false; pauseEvaluation = null; wrongDn = false; maintenanceCalls = 0;
+  enabled = true; writes = []; evaluations = []; hold = false; pauseEvaluation = null; wrongDn = false; maintenanceCalls = 0; evaluationError = null;
   return memorySaveDb({ dispatch_lines: rows, dispatch_documents: rows.map(row => ({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherNumber: row.voucherNumber, voucherTypeName: row.voucherTypeName, documentState: 'RECEIVED' })) });
 }
 
@@ -254,9 +256,44 @@ test('wrong DN identity and double allocated invoice quantities cannot post', as
     const next = await stepReceivedPush(db, run.runId);
     assert.equal(writes.length, 0);
     assert.ok(next.totals.held > 0);
+    assert.equal(next.totals.errors, 0, 'expected DN identity/allocation holds are not technical processing failures');
     assert.match(next.lastResult.message, /identity|quantity/);
     assert.ok(db.state.dispatch_lines.filter(row => row.voucherGuid === 'INV/7').every(row => row.processingState === 'REVIEW_REQUIRED' && row.flags.some(flag => flag.code === 'received_push_review')));
   }
+});
+
+test('a technical processing failure still counts as an error and cannot post', async () => {
+  const db = setup([line('DN/1')]);
+  evaluationError = new Error('ERP lookup timed out');
+  const run = await startReceivedPush(db, { userId: 'admin' });
+  const next = await stepReceivedPush(db, run.runId);
+  assert.equal(next.totals.errors, 1);
+  assert.equal(next.totals.held, 1);
+  assert.equal(writes.length, 0);
+});
+
+test('a held delivery item does not suppress its independently verified clean sibling', async () => {
+  const clean = line('DN/1'), blocked = line('DN/1', { sourceLineIndex: 1 });
+  const db = setup([clean, blocked]);
+  hold = row => String(row._id) === String(blocked._id);
+  const run = await startReceivedPush(db, { userId: 'admin' });
+  const next = await stepReceivedPush(db, run.runId);
+  assert.equal(next.totals.posted, 1);
+  assert.equal(next.totals.held, 1);
+  assert.equal(next.totals.errors, 0);
+  assert.deepEqual(writes, ['DN/1']);
+  assert.equal(db.state.dispatch_lines[1].processingState, 'REVIEW_REQUIRED');
+});
+
+test('a linked invoice cannot post a partial allocation while a sibling remains unresolved', async () => {
+  const db = invoiceSetup([50, 50]);
+  const blockedId = String(db.state.dispatch_lines[2]._id);
+  hold = row => String(row._id) === blockedId;
+  const run = await startReceivedPush(db, { userId: 'admin' });
+  const next = await stepReceivedPush(db, run.runId);
+  assert.equal(next.totals.posted, 0);
+  assert.equal(next.totals.held, 2);
+  assert.equal(writes.length, 0);
 });
 
 test('strict received-data verification requires exact document identity, party and date', () => {

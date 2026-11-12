@@ -28,3 +28,18 @@ test('dispatch order pagination continues when ERP omits total', async t => {
   assert.equal((await client.listDispatchOrders({ jobCardNo: 1411, pageSize: 2 })).length, 3);
   assert.equal(calls, 2);
 });
+
+let queries = [];
+
+const { GET } = await applicationModule('src/app/api/dispatch/job-lookup/route.js', {
+  canAccessDispatch: async () => true,
+  findErpJobCards: async job => { queries.push(job); return [{ id: 1, jobCardNumber: '900', clientName: 'Client' }]; },
+  listDispatchOrders: async ({ jobCardNo }) => { queries.push(jobCardNo); return [{ id: 7, jobCardNo: 900, itemName: 'Book', pendingQty: 100 }]; },
+}, new Set(['src/lib/mode.js', 'src/lib/dispatch-erp-client.js']));
+test('leading zeros in a typed job number do not hide an existing job or dispatch order', async () => {
+  queries = [];
+  const result = await (await GET(new Request('http://local/api/dispatch/job-lookup?jobNo=000900'))).json();
+  assert.equal(result.confirmed, true);
+  assert.equal(result.orders[0].id, 7);
+  assert.deepEqual(queries, ['900', '900']);
+});

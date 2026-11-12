@@ -1,4 +1,5 @@
 import { dispatchProgressFrom } from '@/lib/dispatch-progress.mjs';
+import { amendmentSourceSnapshot } from '@/lib/dispatch-amendment.mjs';
 import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource } from '@/lib/dispatch-source-refresh.mjs';
 import { database } from "@/lib/mongodb";
 import { authenticateBridgeRequest, companyKey, tallyBatchSchema } from "@/lib/dispatch-bridge";
@@ -112,9 +113,11 @@ export async function POST(request) {
         const processingState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "UNPROCESSED";
         const prior = await db.collection("dispatch_lines").findOne(
           { companyKey: key, voucherGuid: document.voucherGuid, lineIdentity: line.lineIdentity },
-          { projection: { _id: 1, sourceAlterId: 1, sourcePresent: 1, sourceOriginal: 1, sourceFingerprint: 1, processingState: 1, version: 1, attemptId: 1, erpTransactionId: 1, reportOnly: 1, syncMode: 1, sourceLineIndex: 1 } },
+          { projection: { _id: 1, sourceAlterId: 1, sourcePresent: 1, sourceOriginal: 1, sourceBeforeChange: 1, sourceFingerprint: 1, processingState: 1, version: 1, attemptId: 1, erpTransactionId: 1, reportOnly: 1, syncMode: 1, sourceLineIndex: 1 } },
         );
         const sourceChanged = dispatchLineSourceChanged(existing, document, line, prior);
+        const previousItem = existing?.lines?.find(item => item.lineIdentity === line.lineIdentity);
+        const previousSource = prior?.sourceOriginal || (previousItem ? { ...previousItem, voucherNumber: existing.voucherNumber, voucherTypeName: existing.voucherTypeName, voucherDate: existing.date || existing.voucherDate, partyName: existing.partyName, challanNo: previousItem.challanNo || existing.challanNo || '' } : null);
         const wasWritten = prior && (["POSTED", "ALREADY_RECORDED", "VERIFICATION_REQUIRED", "POSTING", "SOURCE_CHANGED_AFTER_POST"].includes(prior.processingState) || prior.attemptId || prior.erpTransactionId);
         const nextState = sourceChanged && wasWritten ? "SOURCE_CHANGED_AFTER_POST" :
           !sourceChanged && prior ? prior.processingState : processingState;
@@ -140,6 +143,7 @@ export async function POST(request) {
           linkedDnNos: line.linkedDnNos || document.linkedDnNos || "",
           sourceAlterId: document.alterId, sourceLineIndex: lineIndex, sourcePresent: true,
           sourceFingerprint: dispatchSourceFingerprint(document, line),
+          ...(sourceChanged && ['POSTED', 'ALREADY_RECORDED'].includes(prior?.processingState) && !prior.sourceBeforeChange && previousSource ? { sourceBeforeChange: amendmentSourceSnapshot(previousSource) } : {}),
           processingState: nextState, bridgeId: batch.bridgeId, syncId: batch.syncId,
           reportOnly: keepWritable ? false : batch.reportOnly, syncMode: keepWritable ? prior.syncMode : batch.syncMode, updatedAt: now,
           ...(sourceChanged ? { version: Number(prior.version || 0) + 1 } : {}),

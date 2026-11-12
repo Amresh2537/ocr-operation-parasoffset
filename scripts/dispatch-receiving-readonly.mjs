@@ -2,8 +2,10 @@
 import { MongoClient } from 'mongodb';
 import { setTimeout as pause } from 'node:timers/promises';
 
-process.loadEnvFile('.env.local');
-process.loadEnvFile('.env');
+for (const file of ['.env.local', '.env']) {
+  try { process.loadEnvFile(file); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
 const client = new MongoClient(process.env.MONGODB_URI, {
   maxPoolSize: 2, serverSelectionTimeoutMS: 10000, connectTimeoutMS: 10000, socketTimeoutMS: 20000,
 });

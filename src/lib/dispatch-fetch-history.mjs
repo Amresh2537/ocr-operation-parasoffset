@@ -1,4 +1,5 @@
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
+import { dispatchLastContact } from './dispatch-connection-health.mjs';
 export function fetchRunLabel(run) {
   if (run.status === 'FAILED') return Number(run.documentsRecorded) > 0 ? 'Failed after partial receipt' : 'Fetch failed';
   if (run.status === 'RECEIVING') return 'Receiving data';
@@ -9,7 +10,7 @@ export function fetchRunLabel(run) {
 }
 
 export function fetchConnectionStatus(connection, now = Date.now()) {
-  const seen = new Date(connection.updatedAt || connection.lastAttemptAt || 0).getTime();
+  const seen = dispatchLastContact(connection);
   if (!seen || now - seen > 45 * 60_000) return 'Offline / no recent contact';
   return connection.bridgeHealth === 'FAILED' ? 'Connected — sync needs attention' : 'Recently connected';
 }
