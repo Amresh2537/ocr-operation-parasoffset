@@ -53,6 +53,23 @@ function authorizeHosted(t, db) {
   db.state.dispatch_settings = [{ _id: 'received-automation', enabled: true, companyKey: 'paras', generation: 'g1', enabledBy: 'admin' }];
 }
 
+test('bridge and one-time Excel rows use the same automatic checks, posting and review states', async t => {
+  const db = setup([
+    line('BRIDGE-DN', { sourceKind: 'bridge', reportOnly: false, syncMode: 'LIVE' }),
+    line('EXCEL-DN', { sourceKind: 'excel', excelImportId: 'excel:test', reportOnly: false, syncMode: 'BACKFILL' }),
+    line('EXCEL-HELD', { sourceKind: 'excel', excelImportId: 'excel:test', reportOnly: false, syncMode: 'BACKFILL' }),
+  ]);
+  authorizeHosted(t, db);
+  hold = row => row.voucherGuid === 'EXCEL-HELD';
+  const result = await runHostedReceivedPush(db, { maxSteps: 10 });
+  assert.equal(result.run.status, 'COMPLETED');
+  assert.deepEqual(writes, ['BRIDGE-DN', 'EXCEL-DN']);
+  assert.equal(db.state.dispatch_lines.find(row => row.voucherGuid === 'EXCEL-HELD').processingState, 'REVIEW_REQUIRED');
+  assert.equal(db.state.dispatch_lines.find(row => row.voucherGuid === 'EXCEL-DN').processingState, 'POSTED');
+  assert.equal(evaluations.length, 3);
+  assert.ok(evaluations.every(options => options.strictDocument === true && options.autoPost === false));
+});
+
 test('compact polling status preserves progress and next type without transferring the queue', () => {
   const run = { runId: 'r1', status: 'RUNNING', cursor: 1, totals: { posted: 1 },
     updatedAt: new Date(), actor: { userId: 'admin' },
@@ -93,6 +110,31 @@ test('stopping hosted automation fences a saved queue before its next voucher', 
   const stopped = await stepReceivedPush(db, first.run.runId, 'automatic-received:paras');
   assert.equal(stopped.status, 'STOPPED');
   assert.deepEqual(writes, ['DN/2']);
+});
+
+test('an active automatic queue admits newly received Excel/bridge vouchers before pending invoices without replaying completed work', async t => {
+  const db = setup([line('DN/1'), line('INVOICE/9', { voucherTypeName: 'GST SALE', voucherDate: '2026-04-09' })]);
+  authorizeHosted(t, db);
+  const first = await runHostedReceivedPush(db, { maxSteps: 1 });
+  assert.deepEqual(writes, ['DN/1']);
+  const incoming = line('DN/2', { sourceKind: 'excel', excelImportId: 'excel:test', reportOnly: false, syncMode: 'BACKFILL', voucherDate: '2026-04-02' });
+  db.state.dispatch_lines.push(incoming);
+  db.state.dispatch_documents.push({ companyKey: 'paras', voucherGuid: incoming.voucherGuid, documentState: 'RECEIVED' });
+  const completed = await runHostedReceivedPush(db, { maxSteps: 10 });
+  assert.equal(completed.run.runId, first.run.runId);
+  assert.equal(completed.run.status, 'COMPLETED');
+  assert.equal(completed.run.totalVouchers, 3);
+  assert.deepEqual(writes, ['DN/1', 'DN/2', 'INVOICE/9']);
+});
+
+test('an explicit manual push keeps its original snapshot when more source vouchers arrive', async () => {
+  const db = setup([line('DN/1'), line('DN/2')]);
+  const run = await startReceivedPush(db, { type: 'received-push', userId: 'admin' });
+  await stepReceivedPush(db, run.runId);
+  db.state.dispatch_lines.push(line('DN/3', { sourceKind: 'excel' }));
+  const resumed = await startReceivedPush(db, { type: 'received-push', userId: 'admin' });
+  assert.equal(resumed.totalVouchers, 2);
+  assert.equal(resumed.runId, run.runId);
 });
 
 test('hosted automation holds review cases and attempted rows, and cannot run against a changed configured company', async t => {

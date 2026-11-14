@@ -7,6 +7,7 @@ import { dispatchWritesEnabled } from './dispatch-erp-client';
 import { verifyLinkedNotes } from './dispatch-linked-notes';
 import { appendDispatchAudit } from './dispatch-audit';
 import { receivedAutomationAllowed, receivedAutomationPolicy } from './dispatch-automation-policy.mjs';
+import { admitReceivedVouchers, compareReceivedVouchers, queueAdmissionUpdate } from './dispatch-queue-admission.mjs';
 
 const OPEN = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR'];
 const DONE = ['POSTED', 'ALREADY_RECORDED'];
@@ -45,8 +46,7 @@ export async function receivedPushPreview(db, { scope = {}, automatic = false } 
     if (!groups.has(key)) groups.set(key, { companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherTypeName: row.voucherTypeName, voucherNumber: row.voucherNumber, voucherDate: row.voucherDate, lines: [] });
     groups.get(key).lines.push({ id: String(row._id), sourceAlterId: row.sourceAlterId, sourceFingerprint: row.sourceFingerprint || null });
   }
-  const queue = [...groups.values()].sort((a, b) => Number(!delivery(a.voucherTypeName)) - Number(!delivery(b.voucherTypeName))
-    || a.voucherDate.localeCompare(b.voucherDate) || a.voucherNumber.localeCompare(b.voucherNumber, 'en', { numeric: true }) || a.companyKey.localeCompare(b.companyKey));
+  const queue = [...groups.values()].sort(compareReceivedVouchers);
   return { from: dispatchProgressFrom, to, candidates: rows.length, vouchers: queue.length,
     deliveryNotes: queue.filter(row => delivery(row.voucherTypeName)).length, invoices: queue.filter(row => !delivery(row.voucherTypeName)).length,
     writesEnabled: dispatchWritesEnabled(), queue };
@@ -55,8 +55,18 @@ export async function receivedPushPreview(db, { scope = {}, automatic = false } 
 export async function startReceivedPush(db, actor, { key = 'received-push', scope = {}, automatic = false } = {}) {
   if (!dispatchWritesEnabled()) throw failure('ERP posting is disabled on this server. Enable DISPATCH_WRITE_ENABLED before starting a push.', 503);
   const previous = await runCollection(db).findOne({ _id: key });
-  if (previous && ['RUNNING', 'BUSY'].includes(previous.status)) return receivedPushSnapshot(previous);
+  if (previous?.status === 'BUSY' || (previous?.status === 'RUNNING' && !automatic)) return receivedPushSnapshot(previous);
   const preview = await receivedPushPreview(db, { scope, automatic });
+  if (previous?.status === 'RUNNING') {
+    // Receive new vouchers from any source without waiting for an older
+    // history snapshot to finish. Never change a claimed/in-flight voucher,
+    // or requeue the completed prefix. DNs still precede pending invoices.
+    const admission = admitReceivedVouchers(previous, preview.queue);
+    if (!admission) return receivedPushSnapshot(previous);
+    const change = queueAdmissionUpdate(previous, admission.queue);
+    const changed = await runCollection(db).updateOne(change.filter, change.update);
+    return receivedPushSnapshot(changed.modifiedCount ? { ...previous, ...change.update.$set } : await runCollection(db).findOne({ _id: key }));
+  }
   if (automatic && !preview.queue.length) return previous ? receivedPushSnapshot(previous) : null;
   const now = new Date();
   const run = { _id: key, runId: randomUUID(), status: preview.queue.length ? 'RUNNING' : 'COMPLETED',

@@ -546,6 +546,7 @@ export default function DispatchDashboard({ user, admin = false }) {
               <p>{selectedRow?.partyName || "Party not supplied"} · {selectedRow?.voucherTypeName || "Voucher"} {selectedRow?.voucherNumber || ""}</p>
               {selectedRow.erpTransactionId && <p>ERP transaction: {selectedRow.erpTransactionId}</p>}
               <dl>
+                <div><dt>Received from</dt><dd>{selectedRow?.sourceKind === "excel" || selectedRow?.bridgeId === "excel-import" ? "Tally Excel" : "Tally bridge"}</dd></div>
                 <div><dt>Voucher date</dt><dd>{selectedRow?.voucherDate || "—"}</dd></div>
                 <div><dt>Quantity</dt><dd>{selectedRow?.quantityText || [selectedRow?.quantity, selectedRow?.unit].filter(Boolean).join(" ") || "—"}</dd></div>
                 <div><dt>Job reference</dt><dd>{selectedRow?.jobReference || "Missing"}</dd></div>
