@@ -1,4 +1,5 @@
 import { dispatchProgressFrom } from '../src/lib/dispatch-progress.mjs';
+import { dispatchPostingStatus } from '../src/lib/dispatch-posting-status.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -52,7 +53,7 @@ function reportHarness(allowed = true) {
     },
     aggregate(pipeline) { queries.push({ name, pipeline }); return { async toArray() { return [{ _id: "READY_TO_POST", count: 501 }]; } }; },
   }; } };
-  const deps = { dispatchProgressFrom, database: async () => db, canAccessDispatch: async () => allowed, dispatchSequenceGaps, errorResponse: error => Response.json({ error: error.message }, { status: 500 }) };
+  const deps = { dispatchPostingStatus, dispatchProgressFrom, database: async () => db, canAccessDispatch: async () => allowed, dispatchSequenceGaps, errorResponse: error => Response.json({ error: error.message }, { status: 500 }) };
   return { GET: new Function(...Object.keys(deps), `${routeSource}\nreturn GET;`)(...Object.values(deps)), queries };
 }
 

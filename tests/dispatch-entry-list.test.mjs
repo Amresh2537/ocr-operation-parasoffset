@@ -24,7 +24,7 @@ test('job grouping uses confirmed jobs and ERP splits without presenting suggest
 
 test('pending reason distinguishes ready, report-only, uncertain writes and review flags', () => {
   assert.match(dispatchPendingReason({ processingState: 'READY_TO_POST', syncMode: 'LIVE' }), /Ready for ERP/);
-  assert.match(dispatchPendingReason({ processingState: 'READY_TO_POST', reportOnly: true }), /Report only/);
+  assert.match(dispatchPendingReason({ processingState: 'READY_TO_POST', reportOnly: true }), /automatic queue/);
   assert.match(dispatchPendingReason({ processingState: 'VERIFICATION_REQUIRED' }), /Verify previous/);
   assert.equal(dispatchPendingReason({ processingState: 'REVIEW_REQUIRED', flags: [{ severity: 'block', reason: 'Missing challan' }] }), 'Missing challan');
   assert.equal(dispatchPendingReason({ processingState: 'ERROR', lastTechnicalError: 'ERP unavailable' }), 'ERP unavailable');

@@ -1,0 +1,252 @@
+{
+  "checkedAt": "2026-11-14T17:24:28.519Z",
+  "localWritesEnabled": true,
+  "policy": {
+    "_id": "received-automation",
+    "enabled": true,
+    "updatedAt": "2026-11-14T14:44:40.215Z"
+  },
+  "worker": {
+    "_id": "automatic-worker",
+    "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+    "heartbeatAt": "2026-11-14T17:24:04.140Z",
+    "intervalMs": 30000,
+    "lastError": null,
+    "pid": 36686,
+    "status": "PROCESSING",
+    "lastCompletedAt": "2026-11-14T17:21:03.963Z",
+    "active": true,
+    "message": "Background matching and posting is running independently of this page."
+  },
+  "runs": [
+    {
+      "_id": "automatic-received:paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22):HISTORY",
+      "status": "BUSY",
+      "cursor": 139,
+      "startedAt": "2026-11-14T14:45:00.552Z",
+      "updatedAt": "2026-11-14T17:24:27.905Z",
+      "totals": {
+        "posted": 2,
+        "alreadyRecorded": 0,
+        "held": 291,
+        "errors": 0
+      },
+      "lastResult": {
+        "voucherNumber": "POPL/167/26-27",
+        "voucherTypeName": "Delivery Challan",
+        "posted": 0,
+        "alreadyRecorded": 0,
+        "held": 5,
+        "errors": 0,
+        "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+      },
+      "queueLength": 2493
+    },
+    {
+      "_id": "user-approved-independent-sep-oct-2026-11-14",
+      "status": "COMPLETED",
+      "cursor": 2,
+      "startedAt": "2026-11-14T14:28:25.217Z",
+      "updatedAt": "2026-11-14T14:28:44.406Z",
+      "totals": {
+        "posted": 4,
+        "alreadyRecorded": 0,
+        "held": 2,
+        "errors": 0
+      },
+      "lastResult": {
+        "voucherNumber": "2239/2026-27",
+        "voucherTypeName": "GST SALE",
+        "posted": 1,
+        "alreadyRecorded": 0,
+        "held": 1,
+        "errors": 0,
+        "message": "Voucher processed; only verified ERP results are counted as recorded."
+      },
+      "queueLength": 2
+    },
+    {
+      "_id": "user-approved-sep-oct-2026-11-14:INVOICE:2",
+      "status": "COMPLETED",
+      "cursor": 24,
+      "startedAt": "2026-11-14T14:24:29.077Z",
+      "updatedAt": "2026-11-14T14:28:14.405Z",
+      "totals": {
+        "posted": 0,
+        "alreadyRecorded": 0,
+        "held": 26,
+        "errors": 0
+      },
+      "lastResult": {
+        "voucherNumber": "2408/2026-27",
+        "voucherTypeName": "GST SALE",
+        "posted": 0,
+        "alreadyRecorded": 0,
+        "held": 1,
+        "errors": 0,
+        "message": "Delivery note POPL/1319/26-27 needs ERP verification before this invoice."
+      },
+      "queueLength": 24
+    },
+    {
+      "_id": "user-approved-sep-oct-2026-11-14:INVOICE:1",
+      "status": "COMPLETED",
+      "cursor": 28,
+      "startedAt": "2026-11-14T14:24:17.784Z",
+      "updatedAt": "2026-11-14T14:27:50.781Z",
+      "totals": {
+        "posted": 0,
+        "alreadyRecorded": 2,
+        "held": 35,
+        "errors": 0
+      },
+      "lastResult": {
+        "voucherNumber": "2383/2026-27",
+        "voucherTypeName": "GST SALE",
+        "posted": 0,
+        "alreadyRecorded": 0,
+        "held": 1,
+        "errors": 0,
+        "message": "Delivery note POPL/1307/26-27 needs ERP verification before this invoice."
+      },
+      "queueLength": 28
+    },
+    {
+      "_id": "user-approved-sep-oct-2026-11-14:INVOICE:0",
+      "status": "COMPLETED",
+      "cursor": 25,
+      "startedAt": "2026-11-14T14:24:29.268Z",
+      "updatedAt": "2026-11-14T14:27:14.928Z",
+      "totals": {
+        "posted": 0,
+        "alreadyRecorded": 3,
+        "held": 30,
+        "errors": 0
+      },
+      "lastResult": {
+        "voucherNumber": "2407/2026-27",
+        "voucherTypeName": "GST SALE",
+        "posted": 0,
+        "alreadyRecorded": 0,
+        "held": 1,
+        "errors": 0,
+        "message": "Delivery note POPL/1318/26-27 needs ERP verification before this invoice."
+      },
+      "queueLength": 25
+    }
+  ],
+  "states": [
+    {
+      "_id": "POSTED",
+      "count": 7
+    },
+    {
+      "_id": "REVIEW_REQUIRED",
+      "count": 5095
+    },
+    {
+      "_id": "SOURCE_OPTIONAL",
+      "count": 24
+    },
+    {
+      "_id": "ALREADY_RECORDED",
+      "count": 642
+    },
+    {
+      "_id": "READY_TO_POST",
+      "count": 3
+    },
+    {
+      "_id": "SOURCE_CHANGED_AFTER_POST",
+      "count": 51
+    }
+  ],
+  "flags": [
+    {
+      "_id": "missing_dispatch_order",
+      "count": 4115,
+      "reason": "No unique ERP dispatch order could be resolved for this source line."
+    },
+    {
+      "_id": "received_push_review",
+      "count": 767,
+      "reason": "Delivery note POPL/1319/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "_id": "multi_chalan_dedup_gap",
+      "count": 652,
+      "reason": "The ERP duplicate response could not be tied safely to this individual line."
+    },
+    {
+      "_id": "missing_chalan",
+      "count": 648,
+      "reason": "The Tally voucher does not contain a dispatch/challan number."
+    },
+    {
+      "_id": "qty_exceeds_pending",
+      "count": 432,
+      "reason": "Dispatch quantity 4100 exceeds pending quantity 0 on ERP order 335."
+    },
+    {
+      "_id": "chalan_date_mismatch",
+      "count": 333,
+      "reason": "The same challan appears with a materially different dispatch date."
+    },
+    {
+      "_id": "dn_referenced_never_written",
+      "count": 327,
+      "reason": "The referenced DN is present in Tally but has not yet been verified in the ERP."
+    },
+    {
+      "_id": "detailed_source_0",
+      "count": 307,
+      "reason": "Multiple JOB/S.No references need an item allocation; no first number was selected."
+    },
+    {
+      "_id": "detailed_source_1",
+      "count": 271,
+      "reason": "Confirm printed JOB reference: 1307."
+    },
+    {
+      "_id": "qty_exceeds_order",
+      "count": 124,
+      "reason": "The dispatch quantity exceeds the selected order's total quantity."
+    },
+    {
+      "_id": "dn_invoice_qty_mismatch",
+      "count": 116,
+      "reason": "The invoice quantity differs from its linked delivery-note quantity."
+    },
+    {
+      "_id": "missing_job_reference_on_invoice",
+      "count": 41,
+      "reason": "The source line has no JOB reference and was matched through a fallback rule."
+    },
+    {
+      "_id": "sno_discrepancy_doc_vs_erp",
+      "count": 8,
+      "reason": "The resolved ERP order belongs to a different job than the explicit Tally JOB reference."
+    },
+    {
+      "_id": "integration_not_configured",
+      "count": 7,
+      "reason": "Dispatch ERP could not be reached."
+    },
+    {
+      "_id": "ambiguous_split",
+      "count": 1,
+      "reason": "The source quantity could map to more than one ERP order and must be split explicitly."
+    },
+    {
+      "_id": "detailed_source_2",
+      "count": 1,
+      "reason": "Physical quantity/unit has not reconciled with a unique linked DN in the source."
+    },
+    {
+      "_id": "sno_reuse_different_dn",
+      "count": 1,
+      "reason": "The same S.No, job and quantity appear on another delivery document."
+    }
+  ],
+  "errors": []
+}

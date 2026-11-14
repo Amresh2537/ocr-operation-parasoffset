@@ -1,0 +1,49 @@
+const present = value => value !== undefined && value !== null && String(value).trim() !== '';
+const unique = values => [...new Set((values || []).map(String).filter(present))];
+export function dispatchReviewSummary(row) {
+  const context = row.invoiceContext || {};
+  const evidence = row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
+  const charge = row.quantityRole === 'charge_only';
+  const jobs = unique([row.jobReference, ...(evidence.jobNumbers || []), ...(context.jobNumbers || [])]);
+  const serials = unique([row.serialReference, ...(evidence.serialNumbers || [])]);
+  const source = [
+    ['Invoice / DN number', row.voucherNumber, true], ['Document date', row.voucherDate, true],
+    ['Buyer / party', row.partyName, true], ['Consignee', context.consignee, false],
+    ['Product description', row.itemName && row.quantityRole !== 'accounting_only' ? [row.itemName,row.description].filter(Boolean).join(' · ') : '', true],
+    ['JOB', jobs.join(', '), false], ['S.No', serials.join(', '), false],
+    ['LOT', row.lotReference || context.lotNumbers?.join(', '), false], ['PO', row.poNumber || context.poNumber, false],
+    ['Challan', row.challanNo, true], ['Linked DN', row.linkedDnNos, false],
+    ['Physical quantity', charge ? 'Charge only — excluded' : row.physicalQuantity ?? row.physicalQuantityCandidate ?? row.quantity, !charge],
+    ['Unit', row.unit || context.physicalUnit, !charge], ['Rate', row.rate, false], ['Amount', row.amount, false],
+    ['Buyer GSTIN', context.buyerGstin, false],
+  ].map(([label,value,required]) => ({label,value,required,available:present(value)}));
+  const reasons = [];
+  const missing = source.filter(field => field.required && !field.available);
+  if (missing.length) reasons.push({ category:'Missing source detail', reason:`Not supplied: ${missing.map(f=>f.label).join(', ')}.` });
+  if (evidence.allocationRequired || (jobs.length > 1 && !row.jobReference) || (serials.length > 1 && !row.serialReference))
+    reasons.push({category:'Ambiguous allocation',reason:'Multiple JOB/S.No references need an item allocation; no first number was selected.'});
+  if (context.jobNumbersNeedingConfirmation?.length) reasons.push({category:'Source confirmation',reason:`Confirm printed JOB reference: ${context.jobNumbersNeedingConfirmation.join(', ')}.`});
+  if (!charge && context.quantityVerification === 'source_verification_required')
+    reasons.push({category:'Quantity verification',reason:'Physical quantity/unit has not reconciled with a unique linked DN in the source.'});
+  for (const flag of (row.flags || []).filter(f=>['block','technical'].includes(f.severity))) {
+    if (flag.code?.startsWith('detailed_source_')) continue;
+    const category = /qty|quantity/.test(flag.code) ? 'Quantity conflict' : /duplicate|dedup/.test(flag.code) ? 'Duplicate verification' : /dn_|chalan/.test(flag.code) ? 'Challan verification' : /dispatch_order|sno|job|split/.test(flag.code) ? 'ERP order matching' : 'Review required';
+    reasons.push({category,reason:flag.reason});
+  }
+  const completed = ['POSTED','ALREADY_RECORDED'].includes(row.processingState);
+  if (!completed && !row.automaticMatch && !row.proposedPayloads?.length)
+    reasons.push({category:'ERP match pending',reason:charge ? 'Charge context is preserved; do not add this quantity to physical dispatch.' : 'Fresh ERP Job Card, product/order, duplicate and remaining-quantity checks are pending.'});
+  if (row.reviewHold) reasons.push({category:'Awaiting your approval',reason:'Source mapping is in review. ERP posting starts only after your explicit approval.'});
+  return { source, reasons: [...new Map(reasons.map(r=>[r.reason,r])).values()], charge, completed,
+    sourceQuantityVerified: context.quantityVerification === 'source_dn_quantity_match',
+    optionalMissing:source.filter(f=>!f.required&&!f.available).map(f=>f.label),
+    erpMatched:Boolean(row.automaticMatch || row.proposedPayloads?.length),
+  };
+}
+
+export function dispatchSourcePostingBlock(row) {
+  if (row.reviewHold) return 'Detailed source is awaiting review and explicit posting approval.';
+  if (row.quantityRole === 'charge_only') return 'This is a charge line; its quantity cannot be posted as physical dispatch.';
+  if (row.quantityRole === 'accounting_only') return 'Original product details and physical quantity/unit are missing from this accounting record.';
+  return null;
+}

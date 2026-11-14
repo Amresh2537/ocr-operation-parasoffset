@@ -437,3 +437,13 @@ test('automatic backfill never selects explicit report-only reconciliations', as
   assert.deepEqual(writes, []);
   assert.equal(evaluations.length, 0);
 });
+
+test('a source-held linked invoice sibling cannot be silently excluded from its allocation', async () => {
+  const db = invoiceSetup([50, 50]);
+  db.state.dispatch_lines[2].reviewHold = { importId: 'source-review' };
+  const run = await startReceivedPush(db, { userId: 'admin' });
+  const next = await stepReceivedPush(db, run.runId);
+  assert.equal(next.totals.posted, 0);
+  assert.equal(writes.length, 0);
+  assert.ok(db.state.dispatch_lines[2].reviewHold);
+});

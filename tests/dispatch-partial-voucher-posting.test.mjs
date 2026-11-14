@@ -112,3 +112,36 @@ test('a concurrent sibling reconciliation retries only a temporary shared-challa
   assert.equal(posts, 1);
   assert.equal(result.totals.posted, 1);
 });
+
+test('an approved standalone invoice item posts while its unapproved source sibling stays held', async () => {
+  const db = setup(), transactions = [], sent = [];
+  for (const row of db.state.dispatch_lines) {
+    row.voucherTypeName = 'GST SALE'; row.voucherNumber = 'INV/1';
+    row.jobReference = '1068'; row.linkedDnNos = '';
+  }
+  db.state.dispatch_lines[1].reviewHold = { importId: 'source-review', reason: 'Component allocation missing' };
+  const worker = await applicationModule('src/lib/dispatch-received-push.js', {
+    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch', appendDispatchAudit: async () => {},
+    listDispatchTransactions: async () => transactions, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async () => ({ orders: [order], jobCards: [], jobEntries: [] }),
+    checkDispatchDuplicate: async () => null,
+    verifyDispatchPayloads: async (payloads, options) => {
+      const verified = payloads.flatMap(payload => transactions.filter(tx => transactionMatchesPayload(tx, payload, options)));
+      return { complete: verified.length === payloads.length, verified, missing: [] };
+    },
+    recordDispatchPayloads: async payloads => {
+      sent.push(...payloads); transactions.push(...payloads.map(payload => ({ ...payload, id: 999 })));
+      return { status: 200 };
+    },
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  const run = await worker.startReceivedPush(db, { type: 'user', userId: 'admin' });
+  const result = await worker.stepReceivedPush(db, run.runId);
+  assert.equal(result.totals.posted, 1, result.lastResult.message);
+  assert.equal(result.totals.held, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].invoiceNo, 'INV/1');
+  assert.equal(sent[0].dispatchType, 'Invoice');
+  assert.equal(sent[0].dispatchQty, '6000');
+  assert.equal(db.state.dispatch_lines[1].reviewHold.importId, 'source-review');
+  assert.equal(db.state.dispatch_lines[1].processingState, 'REVIEW_REQUIRED');
+});

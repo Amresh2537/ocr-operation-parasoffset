@@ -1,3 +1,6 @@
+import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { detailedDocumentLookup, reconcileDetailedDispatch } from './dispatch-detailed-reconciliation.mjs';
+import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { conflictingVoucherNumber } from './dispatch-voucher-identity.mjs';
 import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
@@ -104,6 +107,8 @@ async function lineRecord(db, id) {
 async function transition(db, line, set, audit) {
   const version = Number(line.version || 0);
   const next = { ...line, ...set, version: version + 1, updatedAt: new Date() };
+  set = { ...set, postingStatus: { ...dispatchPostingStatus(next), checkedAt: next.updatedAt, sourceVersion: next.version } };
+  next.postingStatus = set.postingStatus;
   const result = await db.collection("dispatch_lines").updateOne(
     { _id: line._id, version: version === 0 ? { $in: [null, 0] } : version },
     { $set: storeDispatchSources({ ...set, version: version + 1, updatedAt: next.updatedAt }) },
@@ -121,6 +126,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (TERMINAL_STATES.has(line.processingState)) return line;
+  if (dispatchSourcePostingBlock(line)) return line;
   if (!OPEN_STATES.has(line.processingState) && line.processingState !== "VERIFICATION_REQUIRED") return line;
   if (line.processingState === "VERIFICATION_REQUIRED") return line;
   if (await conflictingVoucherNumber(db, line)) return transition(db, line, { processingState: 'REVIEW_REQUIRED', flags: [{ code: 'voucher_number_reused', severity: 'block', reason: 'This voucher number already exists under another Tally identity in the same company, voucher type and financial year. Reconcile the original entry before posting.' }] },
@@ -135,6 +141,40 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
   }
   if (recoveredSource.source !== line.source) recoveredFields.source = recoveredSource.source;
   try {
+    let existingDocumentCandidates = [];
+    const documentLookup = detailedDocumentLookup(source);
+    if (documentLookup) {
+      const [documentTransactions, siblings] = await Promise.all([
+        listDispatchTransactions(documentLookup),
+        db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
+          sourcePresent: true, _id: { $ne: line._id }, quantityRole: 'physical_item' }).toArray(),
+      ]);
+      const recorded = reconcileDetailedDispatch(source, documentTransactions, siblings.map(effectiveSource));
+      existingDocumentCandidates = documentTransactions.filter(tx =>
+        tx.invoiceNo === source.invoiceContext?.invoiceNumber && tx.dnNo === source.invoiceContext?.challanNumbers?.[0])
+        .slice(0, 20).map(tx => Object.fromEntries(['id', 'invoiceNo', 'dnNo', 'jobCardNo', 'itemName', 'dispatchQty', 'challanNo', 'dispatchDate'].map(key => [key, tx[key]])));
+      if (recorded) {
+        const flags = [{ code: 'source_dn_is_not_erp_challan', severity: 'visibility',
+          reason: `Source DN ${recorded.dnNo} is already recorded under ERP challan ${recorded.challanNo}; no resend.` }];
+        if (source.serialReference && !recorded.serialNumber && !recorded.serialReference) flags.push({
+          code: 'existing_erp_serial_unavailable', severity: 'visibility',
+          reason: 'ERP transaction does not store S.No. Existing invoice, DN, JOB, product codes, party and quantity match; printed S.No is retained without alteration.',
+        });
+        const delivery = /delivery|^dn$/i.test(source.voucherTypeName || '');
+        if (!delivery && String(recorded.dispatchDate).slice(0, 10) !== source.voucherDate) flags.push({
+          code: 'invoice_after_recorded_delivery', severity: 'visibility',
+          reason: `ERP delivery date ${String(recorded.dispatchDate).slice(0, 10)} precedes invoice date ${source.voucherDate}; the exact invoice and DN are already recorded.`,
+        });
+        const payloads = delivery ? [{ ...recorded, challanNo: recorded.challanNo, dnNo: recorded.dnNo,
+          invoiceNo: '', dispatchType: 'Delivery Note', dispatchQty: String(recorded.dispatchQty) }] : [];
+        return transition(db, line, { processingState: 'ALREADY_RECORDED',
+          ruleResult: 'existing_detailed_invoice_dn_product_quantity', flags,
+          erpTransactionId: recorded.id, erpTransactions: [recorded], existingDispatch: recorded,
+          proposedPayloads: payloads, evaluatedAt: new Date(), verifiedAt: new Date(), lastTechnicalError: '',
+        }, { actor: actorValue(actor), outcome: 'ALREADY_RECORDED', flags, transactionId: recorded.id,
+          message: 'Fresh ERP document lookup verified existing detailed source; no ERP write sent.', resolved: true });
+      }
+    }
     let transactions = source.challanNo ? await listDispatchTransactions({ challanNo: source.challanNo })
       : source.voucherNumber ? await listDispatchTransactions({ invoiceNo: source.voucherNumber }) : [];
     if (source.challanNo && !transactions.length) {
@@ -199,6 +239,9 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       || JSON.stringify(line.flags || []) !== JSON.stringify(evaluation.flags)
       || JSON.stringify(line.proposedPayloads || []) !== JSON.stringify(evaluation.payloads);
     line = await transition(db, line, {
+      existingDocumentCandidates,
+      erpOrderEvidence: { at: now, jobReference: source.jobReference || '', orders: orders.filter(order => Number(order.jobCardNo) === Number(source.jobReference)).slice(0, 10)
+        .map(order => Object.fromEntries(['id', 'itemName', 'jobCardNo', 'partyName', 'pendingQty', 'orderQty'].map(key => [key, order[key]]))) },
       ...recoveredFields,
       processingState: evaluation.outcome,
       ruleResult: evaluation.ruleResult,
@@ -318,6 +361,13 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   }
   const selected = expectedLineId && lines.find((line) => String(line._id) === String(expectedLineId));
   if (expectedLineId && (!selected || Number(selected.version || 0) !== Number(expectedVersion))) throw Object.assign(new Error("This dispatch row changed. Refresh before posting."), { status: 409 });
+  const reviewBlock = lines.filter(line => line.processingState === 'READY_TO_POST' || String(line._id) === String(expectedLineId)).map(dispatchSourcePostingBlock).find(Boolean);
+  if (reviewBlock) throw Object.assign(new Error(reviewBlock), { status: 409 });
+  if (lines.some(line => line.reviewHold && !TERMINAL_STATES.has(line.processingState) && line.quantityRole !== 'charge_only')
+    && !/delivery|^dn$/i.test(lines[0].voucherTypeName || '')
+    && lines.some(line => dispatchSourceReferences(line).linkedDnNos)) {
+    throw Object.assign(new Error('A linked invoice cannot post while a source item still awaits allocation or approval.'), { status: 409 });
+  }
   const readyLines = lines.filter((line) => line.processingState === "READY_TO_POST");
   if (!readyLines.length || (selected && selected.processingState !== "READY_TO_POST")) throw Object.assign(new Error("No selected voucher line is ready to post."), { status: 409 });
   if (lines.some((line) => line.processingState === "SOURCE_CHANGED_AFTER_POST")) throw Object.assign(new Error("A previously posted source line changed in Tally. Reconcile that ERP entry before posting this voucher."), { status: 409 });

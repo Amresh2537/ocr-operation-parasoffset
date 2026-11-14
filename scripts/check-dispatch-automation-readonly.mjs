@@ -1,5 +1,6 @@
 // Diagnose automation without scheduling workers or writing ERP/database records.
 import { MongoClient } from 'mongodb';
+import { dispatchWorkerHealth } from '../src/lib/dispatch-worker-health.mjs';
 process.loadEnvFile('.env.local');
 const client = new MongoClient(process.env.MONGODB_URI, { maxPoolSize: 2, serverSelectionTimeoutMS: 15000 });
 try {
@@ -14,7 +15,7 @@ try {
     }).limit(20).toArray();
     console.log(JSON.stringify({ checkedAt: new Date().toISOString(), voucher, rows }, null, 2));
   } else {
-  const [policy, runs, states, flags, errors] = await Promise.all([
+  const [policy, runs, states, flags, errors, worker] = await Promise.all([
     db.collection('dispatch_settings').findOne({ _id: 'received-automation' }, { ...options, projection: { enabled: 1, updatedAt: 1 } }),
     db.collection('dispatch_push_runs').aggregate([
       { $sort: { updatedAt: -1 } }, { $limit: 5 },
@@ -28,8 +29,12 @@ try {
       { $sort: { count: -1 } }, { $limit: 20 },
     ], options).toArray(),
     db.collection('dispatch_lines').find({ processingState: 'ERROR' }, { ...options, projection: { lastTechnicalError: 1, flags: 1, voucherNumber: 1 } }).limit(5).toArray(),
+    db.collection('dispatch_settings').findOne({ _id: 'automatic-worker' }, { ...options,
+      projection: { companyKey: 1, status: 1, heartbeatAt: 1, lastCompletedAt: 1, lastError: 1, intervalMs: 1, pid: 1 } }),
   ]);
-  console.log(JSON.stringify({ checkedAt: new Date().toISOString(), localWritesEnabled: process.env.DISPATCH_WRITE_ENABLED === 'true', policy, runs, states, flags, errors }, null, 2));
+  const company = String(process.env.TALLY_COMPANY_NAME || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  console.log(JSON.stringify({ checkedAt: new Date().toISOString(), localWritesEnabled: process.env.DISPATCH_WRITE_ENABLED === 'true', policy,
+    worker: dispatchWorkerHealth(worker, company), runs, states, flags, errors }, null, 2));
   }
 } catch (error) {
   console.error(JSON.stringify({ name: error.name, code: error.code || null }));

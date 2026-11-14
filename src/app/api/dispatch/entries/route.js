@@ -1,3 +1,4 @@
+import { dispatchPostingStatus } from '@/lib/dispatch-posting-status.mjs';
 import { scheduleMongoRead } from '@/lib/mongo-work.mjs';
 import { database } from '@/lib/mongodb';
 import { canAccessDispatch } from '@/lib/mode';
@@ -15,7 +16,7 @@ export async function GET(request) {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
     const readOptions = { maxTimeMS: 8000, signal };
     const db = await database({ ensureIndexes: false, interactive: true });
-    const projection = Object.fromEntries(['sourceKind', 'bridgeId', 'companyKey', 'voucherGuid', 'voucherTypeName', 'voucherNumber', 'voucherDate', 'partyName', 'lineIdentity', 'sourceLineIndex', 'itemName', 'description', 'quantity', 'quantityText', 'unit', 'rate', 'amount', 'poNumber', 'jobReference', 'lotReference', 'serialReference', 'challanNo', 'linkedDnNos', 'processingState', 'sourcePresent', 'sourceAlterId', 'updatedAt', 'version', 'flags', 'ruleResult', 'candidateOrders', 'suggestedMatch', 'automaticMatch', 'evaluatedAt', 'overrides', 'reportOnly', 'syncMode', 'lastTechnicalError', 'proposedPayloads', 'existingDispatch', 'erpTransactions', 'verifiedAt', 'erpTransactionId', 'amendment.status'].map(field => [field, 1]));
+    const projection = Object.fromEntries(['erpOrderEvidence', 'postingStatus', 'postingApproval', 'existingDocumentCandidates', 'invoiceContext', 'detailedJsonMapping', 'quantityRole', 'physicalQuantity', 'physicalQuantityCandidate', 'reviewHold', 'detailedSalesImportId', 'sourceKind', 'bridgeId', 'companyKey', 'voucherGuid', 'voucherTypeName', 'voucherNumber', 'voucherDate', 'partyName', 'lineIdentity', 'sourceLineIndex', 'itemName', 'description', 'quantity', 'quantityText', 'unit', 'rate', 'amount', 'poNumber', 'jobReference', 'lotReference', 'serialReference', 'challanNo', 'linkedDnNos', 'processingState', 'sourcePresent', 'sourceAlterId', 'updatedAt', 'version', 'flags', 'ruleResult', 'candidateOrders', 'suggestedMatch', 'automaticMatch', 'evaluatedAt', 'overrides', 'reportOnly', 'syncMode', 'lastTechnicalError', 'proposedPayloads', 'existingDispatch', 'erpTransactions', 'verifiedAt', 'erpTransactionId', 'amendment.status'].map(field => [field, 1]));
     const readPage = page => db.collection('dispatch_lines').aggregate(dispatchEntryPagePipeline({ filter, sort, page, pageSize, projection }), { ...readOptions, collation: { locale: 'en', numericOrdering: true } }).toArray();
     let [rows, counts] = await Promise.all([
       () => readPage(page),
@@ -27,6 +28,6 @@ export async function GET(request) {
     if (currentPage !== page) {
       rows = total ? await scheduleMongoRead(() => readPage(currentPage), { priority: 'interactive', signal }) : [];
     }
-    return Response.json({ rows: rows.map(({ _id, ...row }) => ({ id: String(_id), ...row })), total, page: currentPage, pageSize, pages, states: Object.fromEntries(counts.map(item => [item._id, item.count])) }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ rows: rows.map(({ _id, ...row }) => ({ id: String(_id), ...row, postingStatus: dispatchPostingStatus(row) })), total, page: currentPage, pageSize, pages, states: Object.fromEntries(counts.map(item => [item._id, item.count])) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error); }
 }

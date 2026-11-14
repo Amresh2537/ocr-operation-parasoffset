@@ -104,10 +104,11 @@ export default function DispatchReceivedPush({ onProgress }) {
     <p className="dispatch-progress-scope">Use stored data from 1 April 2026 onwards. Each voucher is rechecked before posting. Delivery notes run first, then invoices. Review cases and previous write attempts stay held.</p>
     <div className="dispatch-contract-note" aria-label="Automatic clean writes">
       <b>Automatic clean writes: {automationError ? 'status unavailable' : automation ? automation.enabled ? 'enabled' : 'off' : 'checking…'}</b>
-      <p>When enabled, the server processes received records in the background after source uploads and maintenance requests. This includes stored report-only imports authorized here. The Tally bridge settings stay unchanged. Review cases stay held.</p>
+      <p>When enabled, the background worker keeps matching and posting received records even after this page is closed. Complete imported items are authorized automatically. Missing details, conflicting allocations and uncertain previous writes stay held with their reasons.</p>
       {!automation && !automationError && <p role="status">Loading automatic posting settings…</p>}
       {automationError && <p role="alert">Could not load automatic posting settings: {automationError} <button type="button" onClick={() => setAutomationRefresh(value => value + 1)}>Retry automatic posting settings</button></p>}
       {automation && <>
+      {automation.enabled && <p role="status" className={automation.worker?.active ? '' : 'dispatch-inline-error'}><strong>Background worker: {automation.worker?.active ? 'running' : 'not reporting'}</strong> · {automation.worker?.message || 'Waiting for the first worker heartbeat.'}{automation.worker?.heartbeatAt && <span> · Last heartbeat {new Date(automation.worker.heartbeatAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>}</p>}
       {!automation.writesEnabled && <p>Set DISPATCH_WRITE_ENABLED=true on the server to enable posting.</p>}
       {!automation.companyConfigured && <p>Configure the Tally company on the server before enabling automatic processing.</p>}
       <div className="dispatch-actions"><button type="button" onClick={toggleAutomation} disabled={Boolean(automationError) || automationBusy || (!automation.enabled && (!automation.writesEnabled || !automation.companyConfigured))}>{automationBusy ? 'Saving…' : automation.enabled ? 'Stop automatic clean writes' : 'Enable automatic clean writes'}</button></div>

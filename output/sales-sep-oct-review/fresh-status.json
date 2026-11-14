@@ -1,0 +1,46 @@
+{
+  "checkedAt": "2026-11-14T13:30:17.091Z",
+  "database": "parasoffset",
+  "policy": {
+    "_id": "received-automation",
+    "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+    "enabled": true,
+    "enabledBy": "7d041b8d-797a-4c09-af54-16bcba8eaf53",
+    "generation": "e3f9aec3-953c-45c9-83be-d04f979e9d6c",
+    "updatedAt": "2026-11-11T14:03:30.617Z"
+  },
+  "states": [
+    {
+      "_id": {
+        "month": "2026-10",
+        "type": "GST SALE",
+        "state": "REVIEW_REQUIRED"
+      },
+      "count": 325
+    },
+    {
+      "_id": {
+        "month": "2026-09",
+        "type": "Delivery Challan",
+        "state": "REVIEW_REQUIRED"
+      },
+      "count": 420
+    },
+    {
+      "_id": {
+        "month": "2026-10",
+        "type": "Delivery Challan",
+        "state": "REVIEW_REQUIRED"
+      },
+      "count": 290
+    }
+  ],
+  "runs": [
+    {
+      "_id": "automatic-received:paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22):HISTORY",
+      "status": "BUSY",
+      "cursor": 1242,
+      "updatedAt": "2026-11-14T13:30:11.048Z"
+    }
+  ]
+}

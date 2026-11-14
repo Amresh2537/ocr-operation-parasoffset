@@ -11,6 +11,8 @@
     "test": "node --test tests/*.test.mjs",
     "bridge:start": "node bridge/server.mjs",
     "bridge:package": "node bridge/build-package.mjs",
+    "dispatch:worker": "node scripts/dispatch-auto-worker.mjs",
+    "dispatch:worker:once": "node scripts/dispatch-auto-worker.mjs --once",
     "test:mongo": "PRODUCTION_MONGO_TEST=1 node --test tests/extraction-mongo.test.mjs",
     "check:production": "node scripts/check-production.mjs",
     "smoke:production": "node scripts/production-smoke.mjs"

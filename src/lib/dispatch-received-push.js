@@ -7,7 +7,8 @@ import { dispatchWritesEnabled } from './dispatch-erp-client';
 import { verifyLinkedNotes } from './dispatch-linked-notes';
 import { appendDispatchAudit } from './dispatch-audit';
 import { receivedAutomationAllowed, receivedAutomationPolicy } from './dispatch-automation-policy.mjs';
-import { admitReceivedVouchers, compareReceivedVouchers, queueAdmissionUpdate } from './dispatch-queue-admission.mjs';
+import { admitReceivedVouchers, compareReceivedVouchers, queueAdmissionUpdate, prioritizeReceivedVouchers } from './dispatch-queue-admission.mjs';
+import { releaseAuthorizedDispatchSources } from './dispatch-source-authorization';
 
 const OPEN = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR'];
 const DONE = ['POSTED', 'ALREADY_RECORDED'];
@@ -34,7 +35,8 @@ export async function endReceivedPush(db, runId, actor) {
 
 export async function receivedPushPreview(db, { scope = {}, automatic = false } = {}) {
   const to = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
-  const rows = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true,
+  const rows = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true, reviewHold: { $exists: false },
+    quantityRole: { $nin: ['charge_only', 'accounting_only'] },
     voucherDate: { $gte: dispatchProgressFrom, $lte: to }, processingState: { $in: OPEN },
     $or: [{ attemptId: { $exists: false } }, { attemptId: null }],
     ...(automatic ? { $and: [...(scope.$and || []), { $or: [{ processingState: 'UNPROCESSED' }, { evaluatedAt: { $exists: false } }, { evaluatedAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] }] } : {}),
@@ -86,10 +88,14 @@ export async function startReceivedPush(db, actor, { key = 'received-push', scop
 
 async function processVoucher(db, run, item) {
   const rows = await db.collection('dispatch_lines').find({ companyKey: item.companyKey, voucherGuid: item.voucherGuid, sourcePresent: true }).sort({ sourceLineIndex: 1 }).toArray();
-  const candidates = rows.filter(row => !DONE.includes(row.processingState));
-  if (run.actor?.type === 'automatic-backfill' && candidates.some(row => row.reportOnly || row.syncMode !== 'BACKFILL')) {
-    return { posted: 0, alreadyRecorded: 0, held: candidates.length, errors: 0, message: 'Automatic posting paused: the voucher is now report-only or belongs to the current-data worker.' };
+  const physical = rows.filter(row => !DONE.includes(row.processingState) && row.quantityRole !== 'charge_only');
+  const sourceHeld = physical.filter(row => row.reviewHold);
+  const candidates = physical.filter(row => !row.reviewHold);
+  if (run.actor?.type === 'automatic-backfill' && physical.some(row => row.reportOnly || row.syncMode !== 'BACKFILL')) {
+    return { posted: 0, alreadyRecorded: 0, held: physical.length, errors: 0, message: 'Automatic posting paused: the voucher is now report-only or belongs to the current-data worker.' };
   }
+  if (!candidates.length && sourceHeld.length) return { posted: 0, alreadyRecorded: 0, held: sourceHeld.length, errors: 0, message: 'Detailed source review awaits explicit posting approval. No ERP request sent.' };
+  if (!candidates.length && rows.some(row => row.quantityRole === 'charge_only' && !DONE.includes(row.processingState))) return { posted: 0, alreadyRecorded: rows.filter(row => DONE.includes(row.processingState)).length, held: 0, errors: 0, message: 'Charge context retained; no physical dispatch quantity to post.' };
   if (!candidates.length) return { posted: 0, alreadyRecorded: rows.length, held: 0, errors: 0, message: 'Already completed; no resend.' };
   const snapshot = new Map(item.lines.map(line => [line.id, line]));
   if (candidates.some(row => {
@@ -129,22 +135,22 @@ async function processVoucher(db, run, item) {
     }
   }
   const alreadyRecorded = evaluated.filter(row => row.processingState === 'ALREADY_RECORDED').length;
-  if (alreadyRecorded === evaluated.length) return { posted: 0, alreadyRecorded, held: 0, errors: 0, message: 'Existing ERP records found; no duplicate write.' };
+  if (alreadyRecorded === evaluated.length) return { posted: 0, alreadyRecorded, held: sourceHeld.length, errors: 0, message: 'Existing ERP records found; no duplicate write.' };
   const ready = evaluated.filter(row => row.processingState === 'READY_TO_POST' && !row.flags?.some(flag => ['block', 'technical'].includes(flag.severity)));
   const held = evaluated.filter(row => !DONE.includes(row.processingState) && !ready.includes(row));
   const unsafeReady = evaluated.some(row => row.processingState === 'READY_TO_POST' && !ready.includes(row));
   // The writer already supports verified ready items alongside held siblings.
   // Linked invoices remain indivisible: their DN allocation must cover every
   // invoiced item, including the unresolved siblings.
-  const incompleteLinkedInvoice = held.length > 0 && !delivery(item.voucherTypeName)
-    && evaluated.some(row => dispatchSourceReferences(row).linkedDnNos);
+  const incompleteLinkedInvoice = held.length + sourceHeld.length > 0 && !delivery(item.voucherTypeName)
+    && [...evaluated, ...sourceHeld].some(row => dispatchSourceReferences(row).linkedDnNos);
   if (!ready.length || unsafeReady || incompleteLinkedInvoice) {
-    return { posted: 0, alreadyRecorded, held: evaluated.length - alreadyRecorded, errors: evaluated.filter(row => row.processingState === 'ERROR').length, message: 'Voucher held: resolve its review flags. No new ERP write was sent.' };
+    return { posted: 0, alreadyRecorded, held: evaluated.length - alreadyRecorded + sourceHeld.length, errors: evaluated.filter(row => row.processingState === 'ERROR').length, message: 'Voucher held: resolve its review flags. No new ERP write was sent.' };
   }
   const results = await postDispatchVoucher(db, item.companyKey, item.voucherGuid, { actor: { ...run.actor, type: 'received-push', runId: run.runId }, receivedPushRunId: run.runId, receivedPushKey: run._id, verifiedLinkedDnPayloads });
   return { posted: results.filter(row => row.processingState === 'POSTED').length,
     alreadyRecorded: alreadyRecorded + results.filter(row => row.processingState === 'ALREADY_RECORDED').length,
-    held: held.length + results.filter(row => !DONE.includes(row.processingState)).length,
+    held: held.length + sourceHeld.length + results.filter(row => !DONE.includes(row.processingState)).length,
     errors: held.filter(row => row.processingState === 'ERROR').length + results.filter(row => ['ERROR', 'VERIFICATION_REQUIRED'].includes(row.processingState)).length,
     message: 'Voucher processed; only verified ERP results are counted as recorded.' };
 }
@@ -216,6 +222,16 @@ export async function runHostedReceivedPush(db, { maxSteps = 100, budgetMs = 180
   await collection.updateOne({ _id: key, status: 'BUSY', updatedAt: { $lt: new Date(Date.now() - 10 * 60_000) } },
     { $set: { status: 'RUNNING', updatedAt: new Date() } });
   const previous = await collection.findOne({ _id: key });
+  if (previous && ['RUNNING', 'BUSY'].includes(previous.status) && await receivedAutomationAllowed(db, previous)) {
+    const ready = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true, reviewHold: { $exists: false },
+      processingState: 'READY_TO_POST', $or: [{ attemptId: { $exists: false } }, { attemptId: null }],
+    }, { projection: { voucherGuid: 1 }, maxTimeMS: 8000 }).limit(500).toArray();
+    const queue = prioritizeReceivedVouchers(previous, new Set(ready.map(row => row.voucherGuid)));
+    if (queue && JSON.stringify(queue) !== JSON.stringify(previous.queue)) {
+      const change = queueAdmissionUpdate(previous, queue);
+      await collection.updateOne(change.filter, change.update);
+    }
+  }
   if (previous && ['RUNNING', 'BUSY'].includes(previous.status) && !(await receivedAutomationAllowed(db, previous))) {
     if (previous.status === 'BUSY') return { busy: true };
     await collection.updateOne({ _id: key, runId: previous.runId, status: 'RUNNING' }, { $set: { status: 'STOPPED', updatedAt: new Date() } });
@@ -224,6 +240,7 @@ export async function runHostedReceivedPush(db, { maxSteps = 100, budgetMs = 180
   const startedAt = Date.now();
   let run;
   try {
+    await releaseAuthorizedDispatchSources(db, policy, scope);
     await runDispatchMaintenance(db, { scope, limit: 6, evaluate: false, allowPost: false });
     run = await startReceivedPush(db, actor, { key, scope, automatic: true });
     for (let step = 0; step < maxSteps && run?.status === 'RUNNING' && Date.now() - startedAt < budgetMs; step++) {

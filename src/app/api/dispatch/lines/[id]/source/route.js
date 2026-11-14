@@ -55,6 +55,8 @@ export async function GET(request, { params }) {
       linkedDnNos: document.linkedDnNos,
       invoiceDetails: document.alterId === line.sourceAlterId ? document.source?.invoice || null : null,
       invoiceContext: current ? document.invoiceContext || null : null,
+      accountingLines: current ? document.source?.detailedJson?.accountingLines || [] : [],
+      unassignedLines: current ? document.source?.detailedJson?.unassignedLines || [] : [],
       invoiceCharges: current ? document.source?.detailedJson?.chargesAndTotals || [] : [],
       relatedInvoices,
       alterId: line.sourceAlterId, currentAlterId: document.alterId,

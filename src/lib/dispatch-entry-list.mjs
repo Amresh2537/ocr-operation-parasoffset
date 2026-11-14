@@ -1,5 +1,6 @@
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { needsDispatchReview } from './dispatch-pipeline.mjs';
+import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 
 export const dispatchPendingStates = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_REMOVED'];
 export const dispatchCompletedStates = ['POSTED', 'ALREADY_RECORDED'];
@@ -68,9 +69,12 @@ export function dispatchEntryGroups(rows, group = 'voucher') {
 }
 
 export function dispatchPendingReason(row) {
+  const status = dispatchPostingStatus(row);
+  if (row.quantityRole || row.reviewHold || status.blockers.length) return status.blockers.length ? status.reason : status.title;
   if (dispatchCompletedStates.includes(row.processingState)) return row.processingState === 'POSTED' ? 'Verified in ERP' : 'Already recorded in ERP';
   if (!needsDispatchReview(row)) return row.processingState === 'REJECTED' ? 'Rejected by reviewer' : 'Optional / draft source';
-  const reasons = { UNPROCESSED: 'Awaiting evaluation', READY_TO_POST: row.reportOnly || row.syncMode !== 'LIVE' ? 'Report only — ERP posting disabled' : 'Ready for ERP posting', POSTING: 'ERP write in progress', VERIFICATION_REQUIRED: 'Verify previous ERP write before continuing', SOURCE_CHANGED_AFTER_POST: 'Source changed — reconcile existing ERP entry', SOURCE_CANCELLED: 'Cancelled in Tally — review ERP entry', SOURCE_REMOVED: 'Removed from Tally — review ERP entry' };
+  const reasons = { UNPROCESSED: 'Waiting for automatic ERP matching', READY_TO_POST: 'Ready for ERP posting — automatic queue rechecks before writing', POSTING: 'ERP write in progress', VERIFICATION_REQUIRED: 'Verify previous ERP write before continuing', SOURCE_CHANGED_AFTER_POST: 'Source changed — reconcile existing ERP entry', SOURCE_CANCELLED: 'Cancelled in Tally — review ERP entry', SOURCE_REMOVED: 'Removed from Tally — review ERP entry' };
+  if (row.reviewHold) return row.flags?.find(flag => flag.severity === 'block')?.reason || 'Source details mapped — awaiting review and posting approval';
   return row.flags?.find(flag => flag.severity !== 'visibility')?.reason || row.lastTechnicalError || reasons[row.processingState] || 'Needs review';
 }
 

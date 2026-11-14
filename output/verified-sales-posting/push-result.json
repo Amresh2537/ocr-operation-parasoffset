@@ -1,0 +1,5045 @@
+{
+  "startedAt": "2026-11-14T14:13:49.605Z",
+  "mode": "push",
+  "results": [
+    {
+      "voucherNumber": "POPL/1131/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1132/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1133/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1134/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1137/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1144/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1145/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1148/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1149/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1150/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1151/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1157/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1166/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1185/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1186/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1187/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1189/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1190/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1202/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1203/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1204/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1205/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1206/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1207/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1212/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1213/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1214/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1215/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1217/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1218/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1221/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1223/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1224/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1230/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1231/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1239/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1258/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1259/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1278/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1279/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1280/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1281/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1282/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1289/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1296/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1297/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1298/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1303/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1307/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1308/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1310/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1312/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1313/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1318/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "POPL/1319/26-27",
+      "voucherTypeName": "Delivery Challan",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "2050/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 1,
+      "held": 0,
+      "errors": 0,
+      "message": "Charge context retained; no physical dispatch quantity to post."
+    },
+    {
+      "voucherNumber": "2051/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 1,
+      "held": 0,
+      "errors": 0,
+      "message": "Charge context retained; no physical dispatch quantity to post."
+    },
+    {
+      "voucherNumber": "2052/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 1,
+      "held": 0,
+      "errors": 0,
+      "message": "Charge context retained; no physical dispatch quantity to post."
+    },
+    {
+      "voucherNumber": "2053/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1134/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2054/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 1,
+      "held": 0,
+      "errors": 0,
+      "message": "Charge context retained; no physical dispatch quantity to post."
+    },
+    {
+      "voucherNumber": "2058/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1144/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2059/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 1,
+      "held": 0,
+      "errors": 0,
+      "message": "Charge context retained; no physical dispatch quantity to post."
+    },
+    {
+      "voucherNumber": "2064/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 2,
+      "errors": 0,
+      "message": "Delivery note POPL/1148/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2065/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 1,
+      "held": 0,
+      "errors": 0,
+      "message": "Charge context retained; no physical dispatch quantity to post."
+    },
+    {
+      "voucherNumber": "2066/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 1,
+      "held": 0,
+      "errors": 0,
+      "message": "Charge context retained; no physical dispatch quantity to post."
+    },
+    {
+      "voucherNumber": "2067/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 1,
+      "held": 0,
+      "errors": 0,
+      "message": "Charge context retained; no physical dispatch quantity to post."
+    },
+    {
+      "voucherNumber": "2086/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1154/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2087/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1155/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2088/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1156/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2089/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "The linked DN item quantity does not match the invoice allocation. Review the allocation before pushing."
+    },
+    {
+      "voucherNumber": "2091/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 7,
+      "errors": 0,
+      "message": "Delivery note POPL/1164/26-27 needs ERP verification before this invoice."
+    }
+  ],
+  "importId": "detailed-sales:d76a478e159eefb9c2c287aac9013e6ba5ab03d15b0093b7a92081e97b2aa2e1",
+  "rows": 645,
+  "eligibleVouchers": 142,
+  "eligibleRows": 363,
+  "writesEnabled": true,
+  "policy": {
+    "_id": "received-automation",
+    "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+    "enabled": false
+  },
+  "sourceBlocked": [
+    {
+      "id": "6af865173482432ca485090b",
+      "voucher": "1858/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485077f",
+      "voucher": "1660/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508b3",
+      "voucher": "1814/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Little Future Founders Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485087b",
+      "voucher": "1786/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "S.L. INDUSTRIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850767",
+      "voucher": "",
+      "date": "2026-09-03",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507d7",
+      "voucher": "1704/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850883",
+      "voucher": "1790/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485089b",
+      "voucher": "1802/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508ab",
+      "voucher": "1810/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "BABAJI SNACKS PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507ed",
+      "voucher": "1715/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850939",
+      "voucher": "1882/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485092d",
+      "voucher": "1875/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485094b",
+      "voucher": "1891/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485075d",
+      "voucher": "",
+      "date": "2026-09-02",
+      "type": "Sales source review",
+      "party": "VANDANA TRADE LINKS PVT. LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485094d",
+      "voucher": "1892/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485075b",
+      "voucher": "1639/2026-27",
+      "date": "2026-09-01",
+      "type": "GST SALE",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485085b",
+      "voucher": "1770/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "YellowBridge Retail LLP",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850949",
+      "voucher": "1890/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485076f",
+      "voucher": "1654/2026-27",
+      "date": "2026-09-03",
+      "type": "GST SALE",
+      "party": "Idam Natural Wellness Pvt Ltd",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850865",
+      "voucher": "1775/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485081f",
+      "voucher": "1740/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485081b",
+      "voucher": "1738/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507cf",
+      "voucher": "1700/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850827",
+      "voucher": "1744/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Rachna Sagar (P) Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485080d",
+      "voucher": "1731/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850873",
+      "voucher": "1782/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850945",
+      "voucher": "1888/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850765",
+      "voucher": "",
+      "date": "2026-09-03",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850913",
+      "voucher": "1862/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507ef",
+      "voucher": "1716/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485093f",
+      "voucher": "1885/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508d7",
+      "voucher": "1832/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507fb",
+      "voucher": "1722/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507cd",
+      "voucher": "1699/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850829",
+      "voucher": "1745/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "PACXGEN INTERNATIONAL",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507af",
+      "voucher": "1684/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850859",
+      "voucher": "1769/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "Idam Natural Wellness Pvt Ltd",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850941",
+      "voucher": "1886/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850955",
+      "voucher": "1896/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "PACXGEN INTERNATIONAL",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850953",
+      "voucher": "1895/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "SURBHI AGENCIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850931",
+      "voucher": "1878/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850811",
+      "voucher": "1733/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Physicswallah Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507f3",
+      "voucher": "1718/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850753",
+      "voucher": "",
+      "date": "2026-09-01",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850797",
+      "voucher": "1672/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485091d",
+      "voucher": "1867/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507f5",
+      "voucher": "1719/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507b5",
+      "voucher": "1687/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507a1",
+      "voucher": "1677/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "Ganpati Herbal Care Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485078d",
+      "voucher": "1667/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507a7",
+      "voucher": "1680/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "S.L. INDUSTRIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507fd",
+      "voucher": "1723/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850937",
+      "voucher": "1881/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850801",
+      "voucher": "1725/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485083f",
+      "voucher": "1756/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508ff",
+      "voucher": "1852/2026-27",
+      "date": "2026-09-17",
+      "type": "GST SALE",
+      "party": "BABAJI SNACKS PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507eb",
+      "voucher": "1714/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485088b",
+      "voucher": "1794/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850819",
+      "voucher": "1737/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Brijbasi Art Press LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850919",
+      "voucher": "1865/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485084f",
+      "voucher": "1764/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850875",
+      "voucher": "1783/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485077d",
+      "voucher": "1659/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507ab",
+      "voucher": "1682/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508f9",
+      "voucher": "1849/2026-27",
+      "date": "2026-09-17",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508af",
+      "voucher": "1812/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850833",
+      "voucher": "1750/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850933",
+      "voucher": "1879/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850771",
+      "voucher": "1650/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507d3",
+      "voucher": "1702/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507f7",
+      "voucher": "1720/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850929",
+      "voucher": "1873/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850901",
+      "voucher": "1853/2026-27",
+      "date": "2026-09-17",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485090f",
+      "voucher": "1860/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507b3",
+      "voucher": "1686/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508cd",
+      "voucher": "1827/2026-27",
+      "date": "2026-09-15",
+      "type": "GST SALE",
+      "party": "PACXGEN INTERNATIONAL",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850759",
+      "voucher": "",
+      "date": "2026-09-01",
+      "type": "Sales source review",
+      "party": "Sai Corporation",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508b9",
+      "voucher": "1817/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850903",
+      "voucher": "1854/2026-27",
+      "date": "2026-09-17",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850887",
+      "voucher": "1792/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "Little Future Founders Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850839",
+      "voucher": "1753/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850911",
+      "voucher": "1861/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507a9",
+      "voucher": "1681/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850775",
+      "voucher": "1655/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "S.K. EDUCATIONS PVT.LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508a5",
+      "voucher": "1807/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508a3",
+      "voucher": "1806/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Physicswallah Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508bd",
+      "voucher": "1819/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "ATUL PAPER PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508b7",
+      "voucher": "1816/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850831",
+      "voucher": "1749/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850787",
+      "voucher": "1664/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485079b",
+      "voucher": "1674/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508e5",
+      "voucher": "1839/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485087f",
+      "voucher": "1788/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485088d",
+      "voucher": "1795/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485092f",
+      "voucher": "1877/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Idam Natural Wellness Pvt Ltd",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507bd",
+      "voucher": "1691/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850805",
+      "voucher": "1727/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "ALL INDIA S S JAIN CONFERENCE",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508c3",
+      "voucher": "1822/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "KRIGLER FRAGRANCE PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507e7",
+      "voucher": "1712/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "Physicswallah Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507ad",
+      "voucher": "1683/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508f1",
+      "voucher": "1845/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485095b",
+      "voucher": "1899/2026-27",
+      "date": "2026-09-21",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850895",
+      "voucher": "1799/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850957",
+      "voucher": "1897/2026-27",
+      "date": "2026-09-21",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485085f",
+      "voucher": "1772/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850763",
+      "voucher": "",
+      "date": "2026-09-03",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850843",
+      "voucher": "1758/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "VANDANA TRADE LINKS PVT. LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485085d",
+      "voucher": "1771/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "SURBHI AGENCIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850871",
+      "voucher": "1781/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "SANSON PROMO INNOVATIONS LLP(PL-23)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507c7",
+      "voucher": "1696/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850823",
+      "voucher": "1742/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "S.L. INDUSTRIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485076b",
+      "voucher": "1652/2026-27",
+      "date": "2026-09-03",
+      "type": "GST SALE",
+      "party": "ALL INDIA S S JAIN CONFERENCE",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850837",
+      "voucher": "1752/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508e3",
+      "voucher": "1838/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850885",
+      "voucher": "1791/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850915",
+      "voucher": "1863/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485083b",
+      "voucher": "1754/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "NATRAJ STATIONERY PRODUCTS PVT. LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508d1",
+      "voucher": "1829/2026-27",
+      "date": "2026-09-15",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485084d",
+      "voucher": "1763/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507b7",
+      "voucher": "1688/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508c5",
+      "voucher": "1823/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "KRIGLER FRAGRANCE PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507b1",
+      "voucher": "1685/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850857",
+      "voucher": "1768/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "Idam Natural Wellness Pvt Ltd",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508eb",
+      "voucher": "1842/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507a3",
+      "voucher": "1678/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508bf",
+      "voucher": "1820/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850921",
+      "voucher": "1869/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "ALL INDIA S S JAIN CONFERENCE",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485076d",
+      "voucher": "1653/2026-27",
+      "date": "2026-09-03",
+      "type": "GST SALE",
+      "party": "ALL INDIA S S JAIN CONFERENCE",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850935",
+      "voucher": "1880/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850897",
+      "voucher": "1800/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485094f",
+      "voucher": "1893/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Brijbasi Art Press LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507a5",
+      "voucher": "1679/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "S.K. EDUCATIONS PVT.LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850817",
+      "voucher": "1736/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850863",
+      "voucher": "1774/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "(cancelled)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850855",
+      "voucher": "1767/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850825",
+      "voucher": "1743/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Rachna Sagar (P) Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850893",
+      "voucher": "1798/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "Placero International Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485090d",
+      "voucher": "1859/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850917",
+      "voucher": "1864/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508e7",
+      "voucher": "1840/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507c9",
+      "voucher": "1697/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507db",
+      "voucher": "1706/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850803",
+      "voucher": "1726/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850853",
+      "voucher": "1766/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507e3",
+      "voucher": "1710/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "(cancelled)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507b9",
+      "voucher": "1689/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850761",
+      "voucher": "",
+      "date": "2026-09-02",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485074f",
+      "voucher": "",
+      "date": "2026-09-01",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850847",
+      "voucher": "1760/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "ALL INDIA S S JAIN CONFERENCE",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850891",
+      "voucher": "1797/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485078b",
+      "voucher": "1666/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850785",
+      "voucher": "1663/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850755",
+      "voucher": "",
+      "date": "2026-09-01",
+      "type": "Sales source review",
+      "party": "Placero International Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508ef",
+      "voucher": "1844/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508ad",
+      "voucher": "1811/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "(cancelled)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485083d",
+      "voucher": "1755/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508c9",
+      "voucher": "1825/2026-27",
+      "date": "2026-09-15",
+      "type": "GST SALE",
+      "party": "BENNETT COLEMAN & CO. LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485086b",
+      "voucher": "1778/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "PACXGEN INTERNATIONAL",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507cb",
+      "voucher": "1698/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850947",
+      "voucher": "1889/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485089f",
+      "voucher": "1804/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "COMNET PUBLISHERS PVT. LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850773",
+      "voucher": "1651/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485078f",
+      "voucher": "1668/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850899",
+      "voucher": "1801/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "Alyna International Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850877",
+      "voucher": "1784/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "IQRA ENTERPRISES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485092b",
+      "voucher": "1874/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508cf",
+      "voucher": "1828/2026-27",
+      "date": "2026-09-15",
+      "type": "GST SALE",
+      "party": "LAST 3 FEET MARKETING SOLUTIONS PVT. LTD. (Haryana)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850867",
+      "voucher": "1776/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "VARDHMAN PACKAGING INDUSTRIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485079f",
+      "voucher": "1676/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "ALL INDIA S S JAIN CONFERENCE",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508fd",
+      "voucher": "1851/2026-27",
+      "date": "2026-09-17",
+      "type": "GST SALE",
+      "party": "BABAJI SNACKS PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485080b",
+      "voucher": "1730/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507d1",
+      "voucher": "1701/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VANDANA TRADE LINKS PVT. LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485091f",
+      "voucher": "1868/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "SURBHI AGENCIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485080f",
+      "voucher": "1732/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "SG RELIANCE FZ-LLC",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485091b",
+      "voucher": "1866/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Penguin Random House India Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850881",
+      "voucher": "1789/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850925",
+      "voucher": "1871/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "SURBHI AGENCIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507dd",
+      "voucher": "1707/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508f3",
+      "voucher": "1846/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850807",
+      "voucher": "1728/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507e5",
+      "voucher": "1711/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "Physicswallah Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508c7",
+      "voucher": "1824/2026-27",
+      "date": "2026-09-15",
+      "type": "GST SALE",
+      "party": "IQRA ENTERPRISES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508dd",
+      "voucher": "1835/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "S.L. INDUSTRIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508bb",
+      "voucher": "1818/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Brijbasi Art Press LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507f9",
+      "voucher": "1721/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508e1",
+      "voucher": "1837/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "MARGDARSHAN PRODUCTIONS",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507d9",
+      "voucher": "1705/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850879",
+      "voucher": "1785/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "LAST 3 FEET MARKETING SOLUTIONS PVT. LTD. (Haryana)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850869",
+      "voucher": "1777/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "Brijbasi Art Press LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850809",
+      "voucher": "1729/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508c1",
+      "voucher": "1821/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850861",
+      "voucher": "1773/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "S.L. INDUSTRIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507d5",
+      "voucher": "1703/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850781",
+      "voucher": "1661/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508df",
+      "voucher": "1836/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850841",
+      "voucher": "1757/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "Kkg Toyz Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485075f",
+      "voucher": "",
+      "date": "2026-09-02",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850927",
+      "voucher": "1872/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "Sai Corporation",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850795",
+      "voucher": "1671/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850849",
+      "voucher": "1761/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "SURBHI AGENCIES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485095f",
+      "voucher": "",
+      "date": "2026-10-12",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485087d",
+      "voucher": "1787/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485079d",
+      "voucher": "1675/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507c1",
+      "voucher": "1693/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508fb",
+      "voucher": "1850/2026-27",
+      "date": "2026-09-17",
+      "type": "GST SALE",
+      "party": "Idam Natural Wellness Pvt Ltd",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508a9",
+      "voucher": "1809/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "BABAJI SNACKS PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507c5",
+      "voucher": "1695/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850777",
+      "voucher": "1656/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508d5",
+      "voucher": "1831/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485086f",
+      "voucher": "1780/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "KRIGLER FRAGRANCE PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850905",
+      "voucher": "1855/2026-27",
+      "date": "2026-09-17",
+      "type": "GST SALE",
+      "party": "Brijbasi Art Press LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850889",
+      "voucher": "1793/2026-27",
+      "date": "2026-09-11",
+      "type": "GST SALE",
+      "party": "Brijbasi Art Press LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508f5",
+      "voucher": "1847/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485082b",
+      "voucher": "1746/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Idam Natural Wellness Pvt Ltd",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850943",
+      "voucher": "1887/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507bf",
+      "voucher": "1692/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850789",
+      "voucher": "1665/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508cb",
+      "voucher": "1826/2026-27",
+      "date": "2026-09-15",
+      "type": "GST SALE",
+      "party": "Kkg Toyz Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485082d",
+      "voucher": "1747/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "KRIGLER FRAGRANCE PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850951",
+      "voucher": "1894/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507e9",
+      "voucher": "1713/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "Alyna International Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508b5",
+      "voucher": "1815/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Little Future Founders Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850923",
+      "voucher": "1870/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "ALL INDIA S S JAIN CONFERENCE",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485089d",
+      "voucher": "1803/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "Brijbasi Art Press LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850959",
+      "voucher": "1898/2026-27",
+      "date": "2026-09-21",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850851",
+      "voucher": "1765/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "ATUL PAPER PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485086d",
+      "voucher": "1779/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "KRIGLER FRAGRANCE PRIVATE LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508d9",
+      "voucher": "1833/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485077b",
+      "voucher": "1658/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507f1",
+      "voucher": "1717/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850815",
+      "voucher": "1735/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Physicswallah Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508f7",
+      "voucher": "1848/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "MAXNOVA HEALTHCARE",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850783",
+      "voucher": "1662/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485081d",
+      "voucher": "1739/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Iris Global Services Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850835",
+      "voucher": "1751/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "(cancelled)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485093b",
+      "voucher": "1883/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507e1",
+      "voucher": "1709/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "(cancelled)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850791",
+      "voucher": "1669/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508a7",
+      "voucher": "1808/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485093d",
+      "voucher": "1884/2026-27",
+      "date": "2026-09-19",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508b1",
+      "voucher": "1813/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "Om Book International",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485082f",
+      "voucher": "1748/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850907",
+      "voucher": "1856/2026-27",
+      "date": "2026-09-17",
+      "type": "GST SALE",
+      "party": "I-NEXT C/O JAGRAN PRAKASHAN LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850757",
+      "voucher": "",
+      "date": "2026-09-01",
+      "type": "Sales source review",
+      "party": "IQRA ENTERPRISES",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507c3",
+      "voucher": "1694/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508ed",
+      "voucher": "1843/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850769",
+      "voucher": "1649/2026-27",
+      "date": "2026-09-03",
+      "type": "GST SALE",
+      "party": "ARYAA PRINTPACK LLP (HARYANA)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850799",
+      "voucher": "1673/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485084b",
+      "voucher": "1762/2026-27",
+      "date": "2026-09-10",
+      "type": "GST SALE",
+      "party": "Physicswallah Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850779",
+      "voucher": "1657/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507bb",
+      "voucher": "1690/2026-27",
+      "date": "2026-09-05",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508d3",
+      "voucher": "1830/2026-27",
+      "date": "2026-09-15",
+      "type": "GST SALE",
+      "party": "PACXGEN INTERNATIONAL",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508db",
+      "voucher": "1834/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "Brijbasi Art Press LTD.",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485088f",
+      "voucher": "1796/2026-27",
+      "date": "2026-09-12",
+      "type": "GST SALE",
+      "party": "Oswaal Books and Learning Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507df",
+      "voucher": "1708/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "Physicswallah Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48507ff",
+      "voucher": "1724/2026-27",
+      "date": "2026-09-07",
+      "type": "GST SALE",
+      "party": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850909",
+      "voucher": "1857/2026-27",
+      "date": "2026-09-18",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850813",
+      "voucher": "1734/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Physicswallah Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850821",
+      "voucher": "1741/2026-27",
+      "date": "2026-09-08",
+      "type": "GST SALE",
+      "party": "Kkg Toyz Private Limited",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850793",
+      "voucher": "1670/2026-27",
+      "date": "2026-09-04",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850845",
+      "voucher": "1759/2026-27",
+      "date": "2026-09-09",
+      "type": "GST SALE",
+      "party": "Sai Corporation",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508e9",
+      "voucher": "1841/2026-27",
+      "date": "2026-09-16",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca48508a1",
+      "voucher": "1805/2026-27",
+      "date": "2026-09-14",
+      "type": "GST SALE",
+      "party": "(cancelled)",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca485095d",
+      "voucher": "",
+      "date": "2026-10-10",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        },
+        {
+          "category": "Ambiguous allocation",
+          "reason": "Multiple JOB/S.No references need an item allocation; no first number was selected."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850751",
+      "voucher": "",
+      "date": "2026-09-01",
+      "type": "Sales source review",
+      "party": "",
+      "item": "",
+      "quantity": null,
+      "unit": "",
+      "reasons": [
+        {
+          "category": "Missing source detail",
+          "reason": "Not supplied: Invoice / DN number, Buyer / party, Product description, Challan, Physical quantity, Unit."
+        }
+      ]
+    },
+    {
+      "id": "6af7099aa7c8cc6c8aee7d91",
+      "voucher": "2060/2026-27",
+      "date": "2026-10-03",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "job": "",
+      "serial": "",
+      "quantity": 3100,
+      "unit": "Nos",
+      "challan": "POPL/1146/26-27",
+      "reasons": [
+        {
+          "category": "Ambiguous allocation",
+          "reason": "Multiple JOB/S.No references need an item allocation; no first number was selected."
+        }
+      ]
+    },
+    {
+      "id": "6af70998a7c8cc6c8aee7c02",
+      "voucher": "2239/2026-27",
+      "date": "2026-10-17",
+      "type": "GST SALE",
+      "party": "BABAJI SNACKS PRIVATE LTD",
+      "item": "PRINTED BOX",
+      "job": "859",
+      "serial": "",
+      "quantity": 3657,
+      "unit": "pcs",
+      "challan": "1497",
+      "reasons": [
+        {
+          "category": "Ambiguous allocation",
+          "reason": "Multiple JOB/S.No references need an item allocation; no first number was selected."
+        }
+      ]
+    },
+    {
+      "id": "6af70998a7c8cc6c8aee7bfd",
+      "voucher": "2178/2026-27",
+      "date": "2026-10-13",
+      "type": "GST SALE",
+      "party": "BABAJI SNACKS PRIVATE LTD",
+      "item": "PRINTED BOX",
+      "job": "859",
+      "serial": "",
+      "quantity": 2700,
+      "unit": "pcs",
+      "challan": "1512",
+      "reasons": [
+        {
+          "category": "Ambiguous allocation",
+          "reason": "Multiple JOB/S.No references need an item allocation; no first number was selected."
+        }
+      ]
+    },
+    {
+      "id": "6af70999a7c8cc6c8aee7c45",
+      "voucher": "2168/2026-27",
+      "date": "2026-10-13",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "job": "",
+      "serial": "2576",
+      "quantity": 4050,
+      "unit": "Nos",
+      "challan": "POPL/1191/26-27",
+      "reasons": [
+        {
+          "category": "Ambiguous allocation",
+          "reason": "Multiple JOB/S.No references need an item allocation; no first number was selected."
+        },
+        {
+          "category": "Source confirmation",
+          "reason": "Confirm printed JOB reference: 1307."
+        }
+      ]
+    },
+    {
+      "id": "6af70999a7c8cc6c8aee7c47",
+      "voucher": "2168/2026-27",
+      "date": "2026-10-13",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "job": "1306",
+      "serial": "2575",
+      "quantity": 4050,
+      "unit": "Nos",
+      "challan": "POPL/1191/26-27",
+      "reasons": [
+        {
+          "category": "Source confirmation",
+          "reason": "Confirm printed JOB reference: 1307."
+        }
+      ]
+    },
+    {
+      "id": "6af7099aa7c8cc6c8aee7d68",
+      "voucher": "2406/2026-27",
+      "date": "2026-10-31",
+      "type": "GST SALE",
+      "party": "VEE PEE CREATIONS PVT LTD",
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "job": "",
+      "serial": "2758",
+      "quantity": 4050,
+      "unit": "Nos",
+      "challan": "POPL/1317/26-27",
+      "reasons": [
+        {
+          "category": "Source confirmation",
+          "reason": "Confirm printed JOB reference: 1430."
+        }
+      ]
+    }
+  ],
+  "run": {
+    "runId": "eb313116-ef5b-455d-b583-6cf7abcb8ac9",
+    "status": "RUNNING",
+    "processedVouchers": 71,
+    "totalVouchers": 142,
+    "totals": {
+      "posted": 0,
+      "alreadyRecorded": 8,
+      "held": 87,
+      "errors": 0
+    },
+    "startedAt": "2026-11-14T14:14:10.058Z",
+    "updatedAt": "2026-11-14T14:19:25.972Z",
+    "startedBy": "explicit-user-sep-oct-posting-2026-11-14",
+    "nextType": "GST SALE",
+    "lastResult": {
+      "voucherNumber": "2091/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 7,
+      "errors": 0,
+      "message": "Delivery note POPL/1164/26-27 needs ERP verification before this invoice."
+    },
+    "canEnd": true
+  }
+}

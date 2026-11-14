@@ -9,6 +9,7 @@ import { receivedAutomationId, receivedAutomationPolicy } from '@/lib/dispatch-a
 import { receivedPushSnapshot } from '@/lib/dispatch-received-push';
 import { scheduleReceivedProcessing } from '@/lib/dispatch-hosted-worker';
 import { errorResponse } from '@/lib/http';
+import { dispatchWorkerHealth } from '@/lib/dispatch-worker-health.mjs';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -24,6 +25,7 @@ export async function GET() {
   try {
     const db = await database({ ensureIndexes: false, interactive: true });
     const policy = await receivedAutomationPolicy(db);
+    const worker = await db.collection('dispatch_settings').findOne({ _id: 'automatic-worker' }, { projection: { heartbeatAt: 1, lastCompletedAt: 1, status: 1, companyKey: 1, lastError: 1, startedAt: 1, intervalMs: 1 } });
     const company = companyKey(process.env.TALLY_COMPANY_NAME);
     const lanes = ['CURRENT', 'HISTORY'];
     // The dashboard polls this endpoint frequently. Compute the two queue
@@ -36,6 +38,7 @@ export async function GET() {
     ))) : [];
     return Response.json({ enabled: Boolean(policy?.enabled && policy.companyKey === company),
       writesEnabled: dispatchWritesEnabled(), companyConfigured: Boolean(company),
+      sourceReviewAuthorized: Boolean(policy?.sourceReviewAuthorized), worker: dispatchWorkerHealth(worker, company),
       runs: Object.fromEntries(lanes.map((lane, index) => [lane, receivedPushSnapshot(runs[index])])) },
     { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error); }
@@ -53,7 +56,7 @@ export async function POST(request) {
     }
     const db = await database();
     await db.collection('dispatch_settings').updateOne({ _id: receivedAutomationId }, {
-      $set: { enabled, companyKey: company, generation: randomUUID(), enabledBy: String(session.user.userId), updatedAt: new Date() },
+      $set: { enabled, sourceReviewAuthorized: enabled, companyKey: company, generation: randomUUID(), enabledBy: String(session.user.userId), updatedAt: new Date() },
     }, { upsert: true });
     if (enabled) scheduleReceivedProcessing(db);
     return Response.json({ enabled }, { headers: { 'Cache-Control': 'no-store' } });

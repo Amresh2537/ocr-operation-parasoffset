@@ -25,6 +25,7 @@ export async function POST(request) {
     const cutoff = new Date(Date.now() - 10 * 60_000);
     const rows = await db.collection('dispatch_lines').find({
       sourcePresent: true,
+      reviewHold: { $exists: false },
       voucherDate: { $gte: dispatchProgressFrom },
       ...(exclude ? { _id: { $ne: new ObjectId(exclude) } } : {}),
       $or: [
