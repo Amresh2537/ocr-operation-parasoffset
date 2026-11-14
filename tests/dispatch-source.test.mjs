@@ -5,16 +5,18 @@ import { ObjectId } from "mongodb";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { expandDispatchSources, compressDispatchSources } from '../src/lib/dispatch-source-compression.mjs';
+import { relatedReviewInvoices } from '../src/lib/dispatch-review-context.mjs';
 
 const source = (await readFile(new URL("../src/app/api/dispatch/lines/[id]/source/route.js", import.meta.url), "utf8"))
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 const lineId = new ObjectId();
 const documentId = new ObjectId();
-function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false, recovered = false, invoiceSource = {} } = {}) {
+function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false, recovered = false, invoiceSource = {}, invoiceContext = null } = {}) {
   const uploads = [], lookups = [];
   const line = { _id: lineId, companyKey: "paras", voucherGuid: "voucher-a", sourceAlterId: 7, lineIdentity: "item-2", ...(recovered ? { processingState: "ALREADY_RECORDED", existingDispatch: { challanNo: "110" } } : {}) };
   const document = { _id: documentId, alterId: currentAlterId, voucherNumber: "INV/7", voucherTypeName: "Sales", reference: "PO/7", challanNo: recovered ? "" : "77", linkedDnNos: "DN/7", partyName: "Buyer", voucherDate: "2026-10-26", lines: [{ lineIdentity: "item-1" }, { lineIdentity: "item-2" }] };
   document.source = invoiceSource;
+  document.invoiceContext = invoiceContext;
   const db = { collection(name) { return { async findOne(filter) {
     lookups.push({ name, filter });
     if (name === "dispatch_lines") return line;
@@ -30,7 +32,7 @@ function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = 
     }
     openDownloadStream() { return Readable.from([Buffer.from("%PDF-test")]); }
   }
-  const deps = { expandDispatchSources, GridFSBucket, ObjectId, Readable, pipeline, database: async () => db, canAccessDispatch: async () => allowed, erpSession: async () => ({ user: { userId: "reviewer" } }), errorResponse: error => Response.json({ error: error.message }, { status: error.status || 500 }) };
+  const deps = { expandDispatchSources, relatedReviewInvoices, GridFSBucket, ObjectId, Readable, pipeline, database: async () => db, canAccessDispatch: async () => allowed, erpSession: async () => ({ user: { userId: "reviewer" } }), errorResponse: error => Response.json({ error: error.message }, { status: error.status || 500 }) };
   return { ...new Function(...Object.keys(deps), `${source}\nreturn { GET, POST };`)(...Object.values(deps)), uploads, lookups };
 }
 const params = { params: Promise.resolve({ id: String(lineId) }) };
@@ -126,4 +128,21 @@ test('complete Tally data download retains header fields and rejects access or m
   const stale = harness({ invoiceSource, currentAlterId: 8 });
   assert.equal((await stale.GET(new Request('http://localhost/source?format=tally'), params)).status, 409);
   assert.equal((await (await stale.GET(new Request('http://localhost/source'), params)).json()).invoiceDetails, null);
+});
+
+test('review response and download expose stored invoice context and taxes without crossing voucher versions', async () => {
+  const invoiceContext = { jobNumbers: ['1422'], physicalQuantity: 5050, invoiceSummedQuantity: 10110 };
+  const invoiceSource = { detailedJson: { chargesAndTotals: [{ label: 'IGST', amount: 828.9 }] } };
+  const app = harness({ invoiceContext, invoiceSource });
+  const response = await app.GET(new Request('http://localhost/source?format=review'), params);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-disposition'), /dispatch-review-details.json/);
+  const body = await response.json();
+  assert.deepEqual(body.invoiceContext, invoiceContext);
+  assert.equal(body.invoiceCharges[0].amount, 828.9);
+  assert.equal(body.relatedInvoices.applicable, false);
+  const stale = harness({ invoiceContext, invoiceSource, currentAlterId: 8 });
+  const old = await (await stale.GET(new Request('http://localhost/source'), params)).json();
+  assert.equal(old.invoiceContext, null); assert.deepEqual(old.invoiceCharges, []);
+  assert.equal((await stale.GET(new Request('http://localhost/source?format=review'), params)).status, 409);
 });

@@ -6,6 +6,7 @@ import { canAccessDispatch } from "@/lib/mode";
 import { erpSession } from "@/lib/erp";
 import { errorResponse } from "@/lib/http";
 import { expandDispatchSources } from '@/lib/dispatch-source-compression.mjs';
+import { relatedReviewInvoices } from '@/lib/dispatch-review-context.mjs';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,8 +37,15 @@ export async function GET(request, { params }) {
       return Response.json({ voucherNumber: document.voucherNumber, voucherTypeName: document.voucherTypeName,
         voucherDate: document.voucherDate, partyName: document.partyName, reference: document.reference,
         challanNo: document.challanNo, linkedDnNos: document.linkedDnNos, alterId: document.alterId,
-        source: document.source || {}, lines: document.lines || [],
+        source: document.source || {}, lines: document.lines || [], invoiceContext: document.invoiceContext || null,
       }, { headers: { 'Content-Disposition': 'attachment; filename="tally-invoice.json"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+    }
+    const current = document.alterId === line.sourceAlterId;
+    if (!current && new URL(request.url).searchParams.get('format') === 'review') throw fail('This entry refers to an older Tally version. Reconcile before downloading review details.', 409);
+    let relatedInvoices = { applicable: false, invoices: [], hasMore: false };
+    if (current) {
+      try { relatedInvoices = await relatedReviewInvoices(db, document, { signal: request.signal }); }
+      catch { relatedInvoices = { applicable: true, invoices: [], hasMore: false, error: 'Linked invoice details could not be loaded. Retry loading the source.' }; }
     }
     return Response.json({
       voucherNumber: document.voucherNumber, voucherTypeName: document.voucherTypeName,
@@ -46,11 +54,15 @@ export async function GET(request, { params }) {
       erpChallanNo: document.alterId === line.sourceAlterId && line.processingState === 'ALREADY_RECORDED' ? line.existingDispatch?.challanNo || '' : '',
       linkedDnNos: document.linkedDnNos,
       invoiceDetails: document.alterId === line.sourceAlterId ? document.source?.invoice || null : null,
+      invoiceContext: current ? document.invoiceContext || null : null,
+      invoiceCharges: current ? document.source?.detailedJson?.chargesAndTotals || [] : [],
+      relatedInvoices,
       alterId: line.sourceAlterId, currentAlterId: document.alterId,
       lines: document.alterId === line.sourceAlterId ? document.lines : [],
       selectedLineIdentity: line.lineIdentity, selectedLineIndex: Number.isInteger(line.sourceLineIndex) ? line.sourceLineIndex : null,
       pdf: pdf ? { id: String(pdf._id), name: pdf.filename, uploadedAt: pdf.uploadDate } : null,
-    }, { headers: { "Cache-Control": "no-store" } });
+    }, { headers: { "Cache-Control": "no-store", ...(new URL(request.url).searchParams.get('format') === 'review'
+      ? { 'Content-Disposition': 'attachment; filename="dispatch-review-details.json"', 'X-Content-Type-Options': 'nosniff' } : {}) } });
   } catch (error) { return errorResponse(error); }
 }
 

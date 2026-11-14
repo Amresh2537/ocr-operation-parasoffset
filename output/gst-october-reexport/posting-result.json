@@ -1,0 +1,764 @@
+{
+  "checkedAt": "2026-11-14T11:20:21.366Z",
+  "period": "2026-10",
+  "sourceSha256": "5f2c1a6cfb0b833558cf895b52d1c9620485584ca1dd5c2c170ea99d299f9dfd",
+  "liveAuthorized": true,
+  "excluded": [
+    {
+      "voucherNumber": "2178/2026-27",
+      "reason": "Multiple source Job/S.No references require explicit allocation."
+    },
+    {
+      "voucherNumber": "2239/2026-27",
+      "reason": "Multiple source Job/S.No references require explicit allocation."
+    },
+    {
+      "voucherNumber": "2060/2026-27",
+      "reason": "Multiple source Job/S.No references require explicit allocation."
+    }
+  ],
+  "results": [
+    {
+      "voucherNumber": "2050/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1131/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2051/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1132/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2052/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 2,
+      "errors": 0,
+      "message": "Delivery note POPL/1133/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2053/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1134/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2054/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 2,
+      "errors": 0,
+      "message": "Delivery note POPL/1137/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2058/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1144/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2059/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1145/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2064/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 2,
+      "errors": 0,
+      "message": "Delivery note POPL/1148/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2065/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1149/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2066/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1150/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2067/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 2,
+      "errors": 0,
+      "message": "Delivery note POPL/1151/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2086/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1154/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2087/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1155/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2088/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1156/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2089/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1157/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2091/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 7,
+      "errors": 0,
+      "message": "Delivery note POPL/1164/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2092/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1165/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2093/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1166/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2148/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Delivery note POPL/1185/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2155/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1186/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2156/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1187/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2166/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1189/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2167/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Delivery note POPL/1190/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2168/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1191/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2170/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1196/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2171/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 2,
+      "errors": 0,
+      "message": "Delivery note POPL/1197/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2172/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1199/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2173/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1200/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2174/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1202/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2175/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1203/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2176/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1204/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2177/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1205/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2193/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1206/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2194/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1207/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2199/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 6,
+      "errors": 0,
+      "message": "Delivery note POPL/1181/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2200/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1182/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2217/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1212/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2218/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1213/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2219/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1214/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2220/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1215/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2221/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1216/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2222/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1217/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2223/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1218/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2224/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1221/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2225/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1222/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2226/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1223/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2227/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 2,
+      "errors": 0,
+      "message": "Delivery note POPL/1224/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2248/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 7,
+      "errors": 0,
+      "message": "Delivery note POPL/1229/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2249/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1230/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2250/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1231/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2251/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1237/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2252/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1238/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2253/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1239/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2254/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 6,
+      "errors": 0,
+      "message": "Delivery note POPL/1241/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2255/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1242/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2262/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1248/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2263/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1249/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2264/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1250/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2265/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1258/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2266/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1259/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2283/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 1,
+      "errors": 0,
+      "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+    },
+    {
+      "voucherNumber": "2308/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1267/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2309/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1268/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2319/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1274/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2320/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1275/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2321/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1278/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2322/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1279/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2323/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1280/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2324/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1281/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2325/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 4,
+      "errors": 0,
+      "message": "Delivery note POPL/1282/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2326/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1289/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2327/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1290/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2328/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 5,
+      "errors": 0,
+      "message": "Delivery note POPL/1291/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2332/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1296/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2333/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1297/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2334/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1298/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2378/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 3,
+      "errors": 0,
+      "message": "Delivery note POPL/1303/26-27 needs ERP verification before this invoice."
+    },
+    {
+      "voucherNumber": "2379/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 9,
+      "errors": 0,
+      "message": "Delivery note POPL/1304/26-27 needs ERP verification before this invoice."
+    }
+  ],
+  "verifiedInvoices": 92,
+  "verifiedLines": 325,
+  "eligibleInvoices": 89,
+  "before": [
+    {
+      "_id": "READY_TO_POST",
+      "count": 4
+    },
+    {
+      "_id": "REVIEW_REQUIRED",
+      "count": 321
+    }
+  ],
+  "runId": "d49277b2-f3e7-4175-a575-507d97599bd5",
+  "run": {
+    "runId": "d49277b2-f3e7-4175-a575-507d97599bd5",
+    "status": "RUNNING",
+    "processedVouchers": 78,
+    "totalVouchers": 89,
+    "totals": {
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 279,
+      "errors": 0
+    },
+    "startedAt": "2026-11-14T11:20:22.545Z",
+    "updatedAt": "2026-11-14T11:27:47.652Z",
+    "startedBy": "7d041b8d-797a-4c09-af54-16bcba8eaf53",
+    "nextType": "GST SALE",
+    "lastResult": {
+      "voucherNumber": "2379/2026-27",
+      "voucherTypeName": "GST SALE",
+      "posted": 0,
+      "alreadyRecorded": 0,
+      "held": 9,
+      "errors": 0,
+      "message": "Delivery note POPL/1304/26-27 needs ERP verification before this invoice."
+    },
+    "canEnd": true
+  }
+}

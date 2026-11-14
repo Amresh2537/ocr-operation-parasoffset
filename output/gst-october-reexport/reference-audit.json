@@ -1,0 +1,6841 @@
+{
+  "invoices": 92,
+  "itemLines": 325,
+  "linesContainingJob": 98,
+  "linesWithOneJob": 97,
+  "linesWithMultipleJobs": 1,
+  "linesContainingSerial": 89,
+  "linesWithMultipleSerials": 3,
+  "linesWithoutExplicitJob": 227,
+  "pairs": 90,
+  "screenshot": [
+    {
+      "voucher": "2060/2026-27",
+      "sheet": "GST SALE - 8",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3100,
+      "jobReference": "",
+      "serialReference": "2424",
+      "jobs": [
+        "1216",
+        "1053"
+      ],
+      "serials": [
+        "2424",
+        "2191"
+      ],
+      "pairs": [
+        {
+          "serial": "2424",
+          "job": "1216"
+        },
+        {
+          "serial": "2191",
+          "job": "1053"
+        }
+      ],
+      "description": "VPKO6151 + VPKO6151\n(4+0) 1SET CTP OLD\nSIZE;- 22X40/155 UC + GRANING\n5BX515 + 1BX525\nLOT - 146\nS.No 2424, JOB:- 1216\nS.No 2191, JOB:- 1053"
+    },
+    {
+      "voucher": "2060/2026-27",
+      "sheet": "GST SALE - 8",
+      "rows": [
+        38
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 3100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2060/2026-27",
+      "sheet": "GST SALE - 8",
+      "rows": [
+        39
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 6,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    }
+  ],
+  "markedExample": [
+    {
+      "voucher": "2407/2026-27",
+      "sheet": "GST SALE - 88",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1371",
+      "serialReference": "2670",
+      "jobs": [
+        "1371"
+      ],
+      "serials": [
+        "2670"
+      ],
+      "pairs": [
+        {
+          "serial": "2670",
+          "job": "1371"
+        }
+      ],
+      "description": "VPKO4292 , VPKO4292\n(4+0) 1SET CTP NEW\nSIZE:- 22X40/185 SBS + GRANING\n12BX400 + 1BX20\nLOT:- 164\nS.No 2670, JOB:- 1371"
+    }
+  ],
+  "multiJobExamples": [
+    {
+      "voucher": "2060/2026-27",
+      "sheet": "GST SALE - 8",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3100,
+      "jobReference": "",
+      "serialReference": "2424",
+      "jobs": [
+        "1216",
+        "1053"
+      ],
+      "serials": [
+        "2424",
+        "2191"
+      ],
+      "pairs": [
+        {
+          "serial": "2424",
+          "job": "1216"
+        },
+        {
+          "serial": "2191",
+          "job": "1053"
+        }
+      ],
+      "description": "VPKO6151 + VPKO6151\n(4+0) 1SET CTP OLD\nSIZE;- 22X40/155 UC + GRANING\n5BX515 + 1BX525\nLOT - 146\nS.No 2424, JOB:- 1216\nS.No 2191, JOB:- 1053"
+    }
+  ],
+  "lines": [
+    {
+      "voucher": "2178/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72
+      ],
+      "line": 1,
+      "item": "PRINTED BOX",
+      "quantity": 2700,
+      "jobReference": "859",
+      "serialReference": "1845",
+      "jobs": [
+        "859"
+      ],
+      "serials": [
+        "1845",
+        "1846"
+      ],
+      "pairs": [
+        {
+          "serial": "1845",
+          "job": "859"
+        },
+        {
+          "serial": "1846",
+          "job": "859"
+        }
+      ],
+      "description": "ROYAL GIFT PACK CORRUGATED BOX\n54B X50\nS.No 1845, JOB:- 859\nROYAL GIFT PACK CORRUGATED TRAY\n27BX100\nS.No 1846, JOB:- 859"
+    },
+    {
+      "voucher": "2178/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        73,
+        74,
+        75,
+        76
+      ],
+      "line": 2,
+      "item": "PRINTED BOX",
+      "quantity": 450,
+      "jobReference": "858",
+      "serialReference": "1844",
+      "jobs": [
+        "858"
+      ],
+      "serials": [
+        "1844"
+      ],
+      "pairs": [
+        {
+          "serial": "1844",
+          "job": "858"
+        }
+      ],
+      "description": "WAH CHATAK GIFT PACK BOX\n9BX50\nS.No 1844, JOB:- 858"
+    },
+    {
+      "voucher": "2178/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        77,
+        78,
+        79,
+        80
+      ],
+      "line": 3,
+      "item": "PRINTED BOX",
+      "quantity": 4400,
+      "jobReference": "560",
+      "serialReference": "1341",
+      "jobs": [
+        "560"
+      ],
+      "serials": [
+        "1341"
+      ],
+      "pairs": [
+        {
+          "serial": "1341",
+          "job": "560"
+        }
+      ],
+      "description": "INNER BOX GULAB JAMUN 1KG BOX\n44BX100\nS.No 1341, JOB:- 560"
+    },
+    {
+      "voucher": "2178/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        81,
+        82,
+        83,
+        84
+      ],
+      "line": 4,
+      "item": "PRINTED BOX",
+      "quantity": 2930,
+      "jobReference": "560",
+      "serialReference": "1342",
+      "jobs": [
+        "560"
+      ],
+      "serials": [
+        "1342"
+      ],
+      "pairs": [
+        {
+          "serial": "1342",
+          "job": "560"
+        }
+      ],
+      "description": "INNER BOX RASGULLA 1KG BOX\n29BX100 + 1BX30\nS.No 1342, JOB:- 560"
+    },
+    {
+      "voucher": "2239/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92
+      ],
+      "line": 1,
+      "item": "PRINTED BOX",
+      "quantity": 3657,
+      "jobReference": "859",
+      "serialReference": "1845",
+      "jobs": [
+        "859"
+      ],
+      "serials": [
+        "1845",
+        "1846"
+      ],
+      "pairs": [
+        {
+          "serial": "1845",
+          "job": "859"
+        },
+        {
+          "serial": "1846",
+          "job": "859"
+        }
+      ],
+      "description": "ROYAL GIFT PACK CORRUGATED BOX\n73BX50 + 1BX25\nS.No 1845, JOB:- 859\nROYAL GIFT PACK CORRUGATED TRAY\n36BX100 + 1BX75\nS.No 1846, JOB:- 859"
+    },
+    {
+      "voucher": "2239/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        93,
+        94,
+        95,
+        96
+      ],
+      "line": 2,
+      "item": "PRINTED BOX",
+      "quantity": 2250,
+      "jobReference": "858",
+      "serialReference": "1844",
+      "jobs": [
+        "858"
+      ],
+      "serials": [
+        "1844"
+      ],
+      "pairs": [
+        {
+          "serial": "1844",
+          "job": "858"
+        }
+      ],
+      "description": "WAH CHATAK GIFT PACK BOX\n44BX50 + 1BX30\nS.No 1844, JOB:- 858"
+    },
+    {
+      "voucher": "2283/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        98,
+        99,
+        100,
+        101
+      ],
+      "line": 1,
+      "item": "PRINTED BOX",
+      "quantity": 1960,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "DISPENSER GIFT PACK BOX\n(PREMIUM NAMKEEN)\n38BX50 + 1 B X 35 + 1 B X 25"
+    },
+    {
+      "voucher": "2066/2026-27",
+      "sheet": "GST SALE - 11",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 10100,
+      "jobReference": "1112",
+      "serialReference": "2281",
+      "jobs": [
+        "1112"
+      ],
+      "serials": [
+        "2281"
+      ],
+      "pairs": [
+        {
+          "serial": "2281",
+          "job": "1112"
+        }
+      ],
+      "description": "VPKO4551 , VPKO4551 , VPKO4551 , VPKO4552 , VPKO4552, VPKO4553 (CARD)\n(4+4) 2SET CTP NEW\nSIZE:- 27X39/185 SBS\n25BX404\nLOT -144\nS.No 2281, JOB:-1112"
+    },
+    {
+      "voucher": "2066/2026-27",
+      "sheet": "GST SALE - 11",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2066/2026-27",
+      "sheet": "GST SALE - 11",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 25,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2067/2026-27",
+      "sheet": "GST SALE - 12",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "952",
+      "serialReference": "2012",
+      "jobs": [
+        "952"
+      ],
+      "serials": [
+        "2012"
+      ],
+      "pairs": [
+        {
+          "serial": "2012",
+          "job": "952"
+        }
+      ],
+      "description": "VPKO4032 6 UPS\n4+4 CTP OLD\nSIZE:- 28X38/185 SBS\n6BX427 + 1BX438\nLOT -123\nS.No 2012, JOB:- 952"
+    },
+    {
+      "voucher": "2067/2026-27",
+      "sheet": "GST SALE - 12",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Bundle",
+      "quantity": 7,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2086/2026-27",
+      "sheet": "GST SALE - 13",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 20100,
+      "jobReference": "1240",
+      "serialReference": "2457",
+      "jobs": [
+        "1240"
+      ],
+      "serials": [
+        "2457"
+      ],
+      "pairs": [
+        {
+          "serial": "2457",
+          "job": "1240"
+        }
+      ],
+      "description": "NIKUNJ06 , NIKUNJ05 , NIKUNJ07 , VPKO5541 , VPKO5541 , VPKO5541 , VPKO5544 , VPKO5546\n(4+0)\nSIZE:- 25X40/185\n50BX402\nLOT -144\nS.No 2457, JOB:- 1240"
+    },
+    {
+      "voucher": "2086/2026-27",
+      "sheet": "GST SALE - 13",
+      "rows": [
+        37,
+        38,
+        39,
+        40,
+        41
+      ],
+      "line": 2,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 20100,
+      "jobReference": "1240",
+      "serialReference": "2458",
+      "jobs": [
+        "1240"
+      ],
+      "serials": [
+        "2458"
+      ],
+      "pairs": [
+        {
+          "serial": "2458",
+          "job": "1240"
+        }
+      ],
+      "description": "NIKUNJ06 , NIKUNJ05 , NIKUNJ07 , VPKO5541 , VPKO5541 , VPKO5541 , VPKO5544 , VPKO5546\nSIZE:- 28X40 CTP NEW (4+0)\nLOT:- 144\nS.No 2458, JOB:- 1240"
+    },
+    {
+      "voucher": "2086/2026-27",
+      "sheet": "GST SALE - 13",
+      "rows": [
+        42
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 74,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2087/2026-27",
+      "sheet": "GST SALE - 14",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6100,
+      "jobReference": "1253",
+      "serialReference": "2477",
+      "jobs": [
+        "1253"
+      ],
+      "serials": [
+        "2477"
+      ],
+      "pairs": [
+        {
+          "serial": "2477",
+          "job": "1253"
+        }
+      ],
+      "description": ". VPKO5853 , VPKO5854\n4+0 CTP OLD + GRAINING\nSIZE:- 25X40/155 UC\n13BX435 + 1BX445\nLOT NO: 144\nS.No 2477, JOB:- 1253"
+    },
+    {
+      "voucher": "2087/2026-27",
+      "sheet": "GST SALE - 14",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2087/2026-27",
+      "sheet": "GST SALE - 14",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "1236",
+      "serialReference": "2453",
+      "jobs": [
+        "1236"
+      ],
+      "serials": [
+        "2453"
+      ],
+      "pairs": [
+        {
+          "serial": "2453",
+          "job": "1236"
+        }
+      ],
+      "description": "VPKO6001 , VPKO6001 , VPKO6002 , VPKO6002\n4+0 CTP NEW\nSIZE;- 28X40/180 SBS\n12BX425\nLOT:- 144\nS.No 2453, JOB:- 1236"
+    },
+    {
+      "voucher": "2087/2026-27",
+      "sheet": "GST SALE - 14",
+      "rows": [
+        45
+      ],
+      "line": 4,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2087/2026-27",
+      "sheet": "GST SALE - 14",
+      "rows": [
+        46
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 26,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2088/2026-27",
+      "sheet": "GST SALE - 15",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "1219",
+      "serialReference": "2427",
+      "jobs": [
+        "1219"
+      ],
+      "serials": [
+        "2427"
+      ],
+      "pairs": [
+        {
+          "serial": "2427",
+          "job": "1219"
+        }
+      ],
+      "description": "VPKO6154 , VPKO6154\n(4+0) CTP OLD + GRANING\nSIZE:- 22X40/155 UC\n6BX500\nLOT - 146\nS.No 2427, JOB:- 1219"
+    },
+    {
+      "voucher": "2088/2026-27",
+      "sheet": "GST SALE - 15",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2088/2026-27",
+      "sheet": "GST SALE - 15",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "1218",
+      "serialReference": "2426",
+      "jobs": [
+        "1218"
+      ],
+      "serials": [
+        "2426"
+      ],
+      "pairs": [
+        {
+          "serial": "2426",
+          "job": "1218"
+        }
+      ],
+      "description": "VPKO6153 , VPKO6153\n4+0 CTP OLD  + GRAING\nSIZE:- 22X40/155 UC\n6BX500\nS.No 2426, JOB:- 1218"
+    },
+    {
+      "voucher": "2088/2026-27",
+      "sheet": "GST SALE - 15",
+      "rows": [
+        44
+      ],
+      "line": 4,
+      "item": "GRANING CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2089/2026-27",
+      "sheet": "GST SALE - 16",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "1210",
+      "serialReference": "2417",
+      "jobs": [
+        "1210"
+      ],
+      "serials": [
+        "2417"
+      ],
+      "pairs": [
+        {
+          "serial": "2417",
+          "job": "1210"
+        }
+      ],
+      "description": "VPKO5842 , VPKO5842\n4+0 CTP OLD + GRANING\nSIZE:- 25X40/155 UC\n12BX425\nLOT -144\nS.No 2417, JOB:- 1210"
+    },
+    {
+      "voucher": "2089/2026-27",
+      "sheet": "GST SALE - 16",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2089/2026-27",
+      "sheet": "GST SALE - 16",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2091/2026-27",
+      "sheet": "GST SALE - 17",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 9000,
+      "jobReference": "826",
+      "serialReference": "1794",
+      "jobs": [
+        "826"
+      ],
+      "serials": [
+        "1794"
+      ],
+      "pairs": [
+        {
+          "serial": "1794",
+          "job": "826"
+        }
+      ],
+      "description": "VPKO7375 4 UPS ENEVLOPE\n(4+0) 1SET CTP OLD\nSIZE:- 20.5 X 38/80CHAMPA\n9BX1000\nLOT -111\nS.No 1794, JOB:- 826"
+    },
+    {
+      "voucher": "2091/2026-27",
+      "sheet": "GST SALE - 17",
+      "rows": [
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "line": 2,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 18000,
+      "jobReference": "826",
+      "serialReference": "1794",
+      "jobs": [
+        "826"
+      ],
+      "serials": [
+        "1794"
+      ],
+      "pairs": [
+        {
+          "serial": "1794",
+          "job": "826"
+        }
+      ],
+      "description": "VPKO7371 , VPKO7371 , VPKO7372 , VPKO7372 , _x000D_\nVPKO7373 , VPKO7373, VPKO7374 , VPKO7374\nENVELOPE\n(4+0) 1SET CPT OLD\nSIZE:- 20.5X35/80 CHAMPA\n18X1000\nLOT:- 111\nS.No 1794, JOB:- 826"
+    },
+    {
+      "voucher": "2091/2026-27",
+      "sheet": "GST SALE - 17",
+      "rows": [
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 15000,
+      "jobReference": "1125",
+      "serialReference": "2302",
+      "jobs": [
+        "1125"
+      ],
+      "serials": [
+        "2302"
+      ],
+      "pairs": [
+        {
+          "serial": "2302",
+          "job": "1125"
+        }
+      ],
+      "description": "VPKO7423 , VPKO7424 , VPKO7425 , VPKO7426 ,\nVPKO7427 , VPKO7428 (ENEVLOPE)\n(4+0) 2SET CTP NEW\nSIZE;- 22X35/80CHMPA\n15BX1000\nLOT:- 135\nS.No 2302, JOB;- 1125"
+    },
+    {
+      "voucher": "2091/2026-27",
+      "sheet": "GST SALE - 17",
+      "rows": [
+        53
+      ],
+      "line": 4,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2091/2026-27",
+      "sheet": "GST SALE - 17",
+      "rows": [
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60
+      ],
+      "line": 5,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5000,
+      "jobReference": "1125",
+      "serialReference": "2302",
+      "jobs": [
+        "1125"
+      ],
+      "serials": [
+        "2302"
+      ],
+      "pairs": [
+        {
+          "serial": "2302",
+          "job": "1125"
+        }
+      ],
+      "description": "VPKO7421 , VPKO7422 (3UPS EACH)\n(4+4) 2SET CTP NEW\nSIZE:- 23X35/80 CHAMPA\n5BX1000\nLOT:- 135\nS.No 2302, JOB:- 1125"
+    },
+    {
+      "voucher": "2091/2026-27",
+      "sheet": "GST SALE - 17",
+      "rows": [
+        61
+      ],
+      "line": 6,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2091/2026-27",
+      "sheet": "GST SALE - 17",
+      "rows": [
+        62
+      ],
+      "line": 7,
+      "item": "Bundle",
+      "quantity": 47,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2092/2026-27",
+      "sheet": "GST SALE - 18",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "1127",
+      "serialReference": "2305",
+      "jobs": [
+        "1127"
+      ],
+      "serials": [
+        "2305"
+      ],
+      "pairs": [
+        {
+          "serial": "2305",
+          "job": "1127"
+        }
+      ],
+      "description": "VPKO4031, 6 UPS\n(4+4) 2SET CTP OLD + SPOT UV\nSIZE;- 28X38/185 SBS\n6BX427 + 1BX438\nLOT -133\nS.No 2305, JOB:- 1127"
+    },
+    {
+      "voucher": "2092/2026-27",
+      "sheet": "GST SALE - 18",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "SPOT UV CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2092/2026-27",
+      "sheet": "GST SALE - 18",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "1129",
+      "serialReference": "2307",
+      "jobs": [
+        "1129"
+      ],
+      "serials": [
+        "2307"
+      ],
+      "pairs": [
+        {
+          "serial": "2307",
+          "job": "1129"
+        }
+      ],
+      "description": "VPKO4033, 6 UPS\n(4+4) 2SET CTP OLD  + SPOT UV\nSIZE:- 28X38/185 SBS\n6BX427 + 1BX438\nLOT:- 133\nS.No 2307, JOB:- 1129"
+    },
+    {
+      "voucher": "2092/2026-27",
+      "sheet": "GST SALE - 18",
+      "rows": [
+        45
+      ],
+      "line": 4,
+      "item": "SPOT UV CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2092/2026-27",
+      "sheet": "GST SALE - 18",
+      "rows": [
+        46
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 14,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2093/2026-27",
+      "sheet": "GST SALE - 19",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 20100,
+      "jobReference": "1240",
+      "serialReference": "2458",
+      "jobs": [
+        "1240"
+      ],
+      "serials": [
+        "2458"
+      ],
+      "pairs": [
+        {
+          "serial": "2458",
+          "job": "1240"
+        }
+      ],
+      "description": "NIKUNJ06 , NIKUNJ05 , NIKUNJ07 , VPKO5541 , VPKO5541 , VPKO5541 , VPKO5544 , VPKO5546 ( INEVLOPE) )\n(4+0) 2SET CTP NEW\nSIZE:- 28X40/80 CHAMPA\n23BX840 + 1BX780\nLOT -144\nS.No 2458, JOB:- 1240"
+    },
+    {
+      "voucher": "2093/2026-27",
+      "sheet": "GST SALE - 19",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2093/2026-27",
+      "sheet": "GST SALE - 19",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 21,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2148/2026-27",
+      "sheet": "GST SALE - 20",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "1193",
+      "serialReference": "2387",
+      "jobs": [
+        "1193"
+      ],
+      "serials": [
+        "2387"
+      ],
+      "pairs": [
+        {
+          "serial": "2387",
+          "job": "1193"
+        }
+      ],
+      "description": "VPKO4613\n(4+4) CTP OLD\nSIZE:- 28X40/300 SBS\nSCODEX + SPOT UV+DIE CUT\n20BX255\nS.No 2387, JOB:- 1193"
+    },
+    {
+      "voucher": "2155/2026-27",
+      "sheet": "GST SALE - 21",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 7050,
+      "jobReference": "1309",
+      "serialReference": "2578",
+      "jobs": [
+        "1309"
+      ],
+      "serials": [
+        "2578"
+      ],
+      "pairs": [
+        {
+          "serial": "2578",
+          "job": "1309"
+        }
+      ],
+      "description": "VPKO8521 , VPKO8522\n(4+0) 1SET CTP OLD\nSIZE:- 25X40/230 SBS + GRANING\n20 BX335 + 1BX35\nLOT -151\nS.No 2578, JOB:- 1309"
+    },
+    {
+      "voucher": "2155/2026-27",
+      "sheet": "GST SALE - 21",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 7050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2155/2026-27",
+      "sheet": "GST SALE - 21",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 21,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2156/2026-27",
+      "sheet": "GST SALE - 22",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6250,
+      "jobReference": "1161",
+      "serialReference": "2346",
+      "jobs": [
+        "1161"
+      ],
+      "serials": [
+        "2346"
+      ],
+      "pairs": [
+        {
+          "serial": "2346",
+          "job": "1161"
+        }
+      ],
+      "description": "VPKO7164 , VPKO7164 , VPKO7164 , VPKO7164 , VPKO7164 (ENEVLOPE)\n(4+0) 1SET CTP NEW\nSIZE;- 22X38/185 SBS\n12BX480 + 1BX490\nLOT:- 139\nS.No 2346, JOB:- 1161"
+    },
+    {
+      "voucher": "2156/2026-27",
+      "sheet": "GST SALE - 22",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6250,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2156/2026-27",
+      "sheet": "GST SALE - 22",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2156/2026-27",
+      "sheet": "GST SALE - 22",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2166/2026-27",
+      "sheet": "GST SALE - 23",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "1230",
+      "serialReference": "2445",
+      "jobs": [
+        "1230"
+      ],
+      "serials": [
+        "2445"
+      ],
+      "pairs": [
+        {
+          "serial": "2445",
+          "job": "1230"
+        }
+      ],
+      "description": "VPKO7312 , VPKO7312\n(4+0) 1SET CTP NEW\n25X32/185 SBS + GRANING\n7BX500 + 1BX550\nLOT -146\nS.No 2445, JOB:- 1230"
+    },
+    {
+      "voucher": "2166/2026-27",
+      "sheet": "GST SALE - 23",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2166/2026-27",
+      "sheet": "GST SALE - 23",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2166/2026-27",
+      "sheet": "GST SALE - 23",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2167/2026-27",
+      "sheet": "GST SALE - 24",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6100,
+      "jobReference": "1195",
+      "serialReference": "2390",
+      "jobs": [
+        "1195"
+      ],
+      "serials": [
+        "2390"
+      ],
+      "pairs": [
+        {
+          "serial": "2390",
+          "job": "1195"
+        }
+      ],
+      "description": "VPKO4614\n(4+4) 2SET CTP OLD\nSIZE:- 28X40/300 SBS\nSCODEX + SPOT UV+ DIE CUT\nLOT - 142\nS.No 2390, JOB:- 1195"
+    },
+    {
+      "voucher": "2168/2026-27",
+      "sheet": "GST SALE - 25",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "2576",
+      "jobs": [],
+      "serials": [
+        "2576"
+      ],
+      "pairs": [],
+      "description": "VPKO6163 , VPKO6163\n(4+4) 2SET CTP OLD\nSIZE:- 25X40/185 SBS + GRANING\n10BX405\nLOT -151\nS.No 2576, JOB: - 1307"
+    },
+    {
+      "voucher": "2168/2026-27",
+      "sheet": "GST SALE - 25",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2168/2026-27",
+      "sheet": "GST SALE - 25",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "1306",
+      "serialReference": "2575",
+      "jobs": [
+        "1306"
+      ],
+      "serials": [
+        "2575"
+      ],
+      "pairs": [
+        {
+          "serial": "2575",
+          "job": "1306"
+        }
+      ],
+      "description": "VPKO6162 , VPKO6162\n4+4 2SET CTP OLD\nSIZE:- 25X40/185 SBS + GRANING\n10BX405\nLOT:-  151\nS.No 2575, JOB;- 1306"
+    },
+    {
+      "voucher": "2168/2026-27",
+      "sheet": "GST SALE - 25",
+      "rows": [
+        45
+      ],
+      "line": 4,
+      "item": "GRANING CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2168/2026-27",
+      "sheet": "GST SALE - 25",
+      "rows": [
+        46
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 20,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2170/2026-27",
+      "sheet": "GST SALE - 26",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 7152 +7152\n(4+0) 1SET CTP OLD + GRANING\n22 X 40/185\n14 B X 400 + 1 B X 450\nLOT NO: 151"
+    },
+    {
+      "voucher": "2170/2026-27",
+      "sheet": "GST SALE - 26",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2170/2026-27",
+      "sheet": "GST SALE - 26",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 15,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2171/2026-27",
+      "sheet": "GST SALE - 27",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 15100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 5668+63+61+68\n(4+4) 2SET CTP NEW + GRANING\n28 X 40/185\n37 B X 400 + 1 B X 300"
+    },
+    {
+      "voucher": "2171/2026-27",
+      "sheet": "GST SALE - 27",
+      "rows": [
+        35
+      ],
+      "line": 2,
+      "item": "Bundle",
+      "quantity": 38,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2172/2026-27",
+      "sheet": "GST SALE - 28",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 6084 X 4 UPS\n4+4 CTP OLD + SPOT UV\n28 X 40/185\n12BX480 + 1BX490\nLOT -146"
+    },
+    {
+      "voucher": "2172/2026-27",
+      "sheet": "GST SALE - 28",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "SPOT U.V",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2172/2026-27",
+      "sheet": "GST SALE - 28",
+      "rows": [
+        37,
+        38,
+        39,
+        40,
+        41
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 6081 X 4 UPS\n4+4 CTP OLD + SPOT UV\n28 X 40/185\n12 B X 425"
+    },
+    {
+      "voucher": "2172/2026-27",
+      "sheet": "GST SALE - 28",
+      "rows": [
+        42
+      ],
+      "line": 4,
+      "item": "SPOT U.V",
+      "quantity": 5100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2172/2026-27",
+      "sheet": "GST SALE - 28",
+      "rows": [
+        43
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 25,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2173/2026-27",
+      "sheet": "GST SALE - 29",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 6152+6152\n4+0 CTP OLD + GRANING\n22 X 40 /155\n6 B X 500\nLOT -146"
+    },
+    {
+      "voucher": "2173/2026-27",
+      "sheet": "GST SALE - 29",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2173/2026-27",
+      "sheet": "GST SALE - 29",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 6,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2174/2026-27",
+      "sheet": "GST SALE - 30",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1295",
+      "serialReference": "2555",
+      "jobs": [
+        "1295"
+      ],
+      "serials": [
+        "2555"
+      ],
+      "pairs": [
+        {
+          "serial": "2555",
+          "job": "1295"
+        }
+      ],
+      "description": "VPKO4031, 6 UPS\n(4+4) 2SET CTP OLD + SPOT UV\nSIZE:- 28X38/185 SBS\n14BX400 + 1BX450\nS.No 2555, JOB:- 1295"
+    },
+    {
+      "voucher": "2174/2026-27",
+      "sheet": "GST SALE - 30",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "SPOT UV CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2174/2026-27",
+      "sheet": "GST SALE - 30",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 15,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2175/2026-27",
+      "sheet": "GST SALE - 31",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "1214",
+      "serialReference": "2425",
+      "jobs": [
+        "1214"
+      ],
+      "serials": [
+        "2425"
+      ],
+      "pairs": [
+        {
+          "serial": "2425",
+          "job": "1214"
+        }
+      ],
+      "description": "VPKO6033 , VPKO6033 , VPKO6033 , VPKO6033\n(4+0) 1SET CTP OLD\nSIZE:- 22X40/185 SBS + GRANING\n12BX425\nLOT:- 144\nS.No 2425, JOB:- 1214"
+    },
+    {
+      "voucher": "2175/2026-27",
+      "sheet": "GST SALE - 31",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2175/2026-27",
+      "sheet": "GST SALE - 31",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 12,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2176/2026-27",
+      "sheet": "GST SALE - 32",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3300,
+      "jobReference": "739",
+      "serialReference": "1667",
+      "jobs": [
+        "739"
+      ],
+      "serials": [
+        "1667"
+      ],
+      "pairs": [
+        {
+          "serial": "1667",
+          "job": "739"
+        }
+      ],
+      "description": "VPKO5601 , VPKO5601\n(4+0) 1SET CTP OLD\nSIZE:- 25X32/155 UC + GRANING\n6BX550\nLOT NO: 123\nS.No 1667, JOB:- 739"
+    },
+    {
+      "voucher": "2176/2026-27",
+      "sheet": "GST SALE - 32",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 3300,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2176/2026-27",
+      "sheet": "GST SALE - 32",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 6,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2177/2026-27",
+      "sheet": "GST SALE - 33",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1135",
+      "serialReference": "2317",
+      "jobs": [
+        "1135"
+      ],
+      "serials": [
+        "2317"
+      ],
+      "pairs": [
+        {
+          "serial": "2317",
+          "job": "1135"
+        }
+      ],
+      "description": "VPKO8701 , VPKO8702 , VPKO8703\n(4+0) 1SET CTP NEW\nSIZE:- 28X40/185 SBS +GRANING\n14BX400 + 1BX450\nLOT -140\nS.No 2317, JOB:- 1135"
+    },
+    {
+      "voucher": "2177/2026-27",
+      "sheet": "GST SALE - 33",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2177/2026-27",
+      "sheet": "GST SALE - 33",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2177/2026-27",
+      "sheet": "GST SALE - 33",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 15,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2193/2026-27",
+      "sheet": "GST SALE - 34",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4100,
+      "jobReference": "1314",
+      "serialReference": "2587",
+      "jobs": [
+        "1314"
+      ],
+      "serials": [
+        "2587"
+      ],
+      "pairs": [
+        {
+          "serial": "2587",
+          "job": "1314"
+        }
+      ],
+      "description": "VPKO7141 , VPKO7141\n(4+0) 1SET CTP NEW\nSIZE:- 25X40/185 SBS\n9BX400 + 1BX500\nLOT NO: 153\nS.No 2587, JOB:- 1314"
+    },
+    {
+      "voucher": "2193/2026-27",
+      "sheet": "GST SALE - 34",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2193/2026-27",
+      "sheet": "GST SALE - 34",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 10,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2194/2026-27",
+      "sheet": "GST SALE - 35",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 8900,
+      "jobReference": "1317",
+      "serialReference": "2591",
+      "jobs": [
+        "1317"
+      ],
+      "serials": [
+        "2591"
+      ],
+      "pairs": [
+        {
+          "serial": "2591",
+          "job": "1317"
+        }
+      ],
+      "description": "VPKO5542X 8UPS\n(4+0) 1SET CTP NEW\nSIZE:- 25X40/185 SBS\n22BX390 + 1BX320\nLOT:- 153\nS.No 2591, JOB:- 1317"
+    },
+    {
+      "voucher": "2194/2026-27",
+      "sheet": "GST SALE - 35",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2194/2026-27",
+      "sheet": "GST SALE - 35",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 23,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2199/2026-27",
+      "sheet": "GST SALE - 36",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 6019+19+19+19\n4+0 CTP NEW + GRANING\nSIZE;- 22X40/185 SBS\n11 B X 416 + 1 B X 424"
+    },
+    {
+      "voucher": "2199/2026-27",
+      "sheet": "GST SALE - 36",
+      "rows": [
+        35
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2199/2026-27",
+      "sheet": "GST SALE - 36",
+      "rows": [
+        36
+      ],
+      "line": 3,
+      "item": "GRANING CHARGES",
+      "quantity": 5000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2199/2026-27",
+      "sheet": "GST SALE - 36",
+      "rows": [
+        37,
+        38,
+        39,
+        40,
+        41
+      ],
+      "line": 4,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 6020 X 4 UPS\n4+0 CTP OLD + GRANING\n22 X 40/185\n12 B X 400 + 1 B X 300"
+    },
+    {
+      "voucher": "2199/2026-27",
+      "sheet": "GST SALE - 36",
+      "rows": [
+        42
+      ],
+      "line": 5,
+      "item": "GRANING CHARGES",
+      "quantity": 5100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2199/2026-27",
+      "sheet": "GST SALE - 36",
+      "rows": [
+        43
+      ],
+      "line": 6,
+      "item": "Bundle",
+      "quantity": 25,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2200/2026-27",
+      "sheet": "GST SALE - 37",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 7062+62\n4+0 CTP NEW\n22 X 40/150\n9 B X 500 + 1 B X 600"
+    },
+    {
+      "voucher": "2200/2026-27",
+      "sheet": "GST SALE - 37",
+      "rows": [
+        35
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2200/2026-27",
+      "sheet": "GST SALE - 37",
+      "rows": [
+        36
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 10,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2217/2026-27",
+      "sheet": "GST SALE - 38",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 7100,
+      "jobReference": "1323",
+      "serialReference": "2598",
+      "jobs": [
+        "1323"
+      ],
+      "serials": [
+        "2598"
+      ],
+      "pairs": [
+        {
+          "serial": "2598",
+          "job": "1323"
+        }
+      ],
+      "description": "VPKO5682 , VPKO5682 , VPKO5682 , VPKO5684\n(4+0) 1SET CTP NEW\nSIZE:- 25X40/230 SBS + GRANING\n21BX322 + 1BX338\nLOT -153\nS.No 2598, JOB:- 1323"
+    },
+    {
+      "voucher": "2217/2026-27",
+      "sheet": "GST SALE - 38",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 7100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2217/2026-27",
+      "sheet": "GST SALE - 38",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2217/2026-27",
+      "sheet": "GST SALE - 38",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 22,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2218/2026-27",
+      "sheet": "GST SALE - 39",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6100,
+      "jobReference": "1312",
+      "serialReference": "2584",
+      "jobs": [
+        "1312"
+      ],
+      "serials": [
+        "2584"
+      ],
+      "pairs": [
+        {
+          "serial": "2584",
+          "job": "1312"
+        }
+      ],
+      "description": "VPKO7215 , VPKO7215 , VPKO7215 , VPKO7216 , VPKO7217 , VPKO7217 , VPKO7217 , VPKO7218\n(4+0) 1SET CTP OLD + GRANING\nSIZE:- 28X40/185 SBS\n14BX400 + 1BX500\nS.No 2584, JOB:- 1312"
+    },
+    {
+      "voucher": "2218/2026-27",
+      "sheet": "GST SALE - 39",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2218/2026-27",
+      "sheet": "GST SALE - 39",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 15,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2219/2026-27",
+      "sheet": "GST SALE - 40",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 8100,
+      "jobReference": "1322",
+      "serialReference": "2597",
+      "jobs": [
+        "1322"
+      ],
+      "serials": [
+        "2597"
+      ],
+      "pairs": [
+        {
+          "serial": "2597",
+          "job": "1322"
+        }
+      ],
+      "description": "VPKO5821\n(4+0) 1SET CTP OLD\nSIZE:- 24X28/200 UC + GRANING\n13BX600 + 1BX300\nLOT - 153\nS.No 2597, JOB:- 1322"
+    },
+    {
+      "voucher": "2219/2026-27",
+      "sheet": "GST SALE - 40",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 8100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2219/2026-27",
+      "sheet": "GST SALE - 40",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 14,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2220/2026-27",
+      "sheet": "GST SALE - 41",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 8050,
+      "jobReference": "1267",
+      "serialReference": "2500",
+      "jobs": [
+        "1267"
+      ],
+      "serials": [
+        "2500"
+      ],
+      "pairs": [
+        {
+          "serial": "2500",
+          "job": "1267"
+        }
+      ],
+      "description": "VPKO7082 + VPKO7082\n(4+0) 1SET CTP NEW\nSIZE:- 22X40/150\n14BX575\nLOT:- 151\nS.No 2500, JOB:- 1267"
+    },
+    {
+      "voucher": "2220/2026-27",
+      "sheet": "GST SALE - 41",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2220/2026-27",
+      "sheet": "GST SALE - 41",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 14,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2221/2026-27",
+      "sheet": "GST SALE - 42",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 8000,
+      "jobReference": "1364",
+      "serialReference": "2659",
+      "jobs": [
+        "1364"
+      ],
+      "serials": [
+        "2659"
+      ],
+      "pairs": [
+        {
+          "serial": "2659",
+          "job": "1364"
+        }
+      ],
+      "description": "VPKO7091\n4+0 CTP OLD\nSIZE:- 22X25/155 UC\n8BX890 + 1BX880\nLOT -159\nS.No 2659, JOB:- 1364"
+    },
+    {
+      "voucher": "2221/2026-27",
+      "sheet": "GST SALE - 42",
+      "rows": [
+        37,
+        38,
+        39,
+        40,
+        41,
+        42
+      ],
+      "line": 2,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 10050,
+      "jobReference": "1352",
+      "serialReference": "2638",
+      "jobs": [
+        "1352"
+      ],
+      "serials": [
+        "2638"
+      ],
+      "pairs": [
+        {
+          "serial": "2638",
+          "job": "1352"
+        }
+      ],
+      "description": "VPKO7092\n(4+0) 1SET CTP NEW\nSIZE;- 22X25/155 UC\n10BX910 + 1BX950\nS.No 2638, JOB:- 1352"
+    },
+    {
+      "voucher": "2221/2026-27",
+      "sheet": "GST SALE - 42",
+      "rows": [
+        43
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2221/2026-27",
+      "sheet": "GST SALE - 42",
+      "rows": [
+        44
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 20,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2222/2026-27",
+      "sheet": "GST SALE - 43",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 10100,
+      "jobReference": "1112",
+      "serialReference": "2284",
+      "jobs": [
+        "1112"
+      ],
+      "serials": [
+        "2284"
+      ],
+      "pairs": [
+        {
+          "serial": "2284",
+          "job": "1112"
+        }
+      ],
+      "description": "VPKO4551 , VPKO4551 , VPKO4551 , VPKO4552 , VPKO4552, VPKO4553 (CARD)\n(4+4) 2SET CTP NEW + SPOT UV\nSIZE:- 28X40/185 SBS\n25X404\nLOT -144\nS.No 2284, JOB:- 1112"
+    },
+    {
+      "voucher": "2222/2026-27",
+      "sheet": "GST SALE - 43",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2222/2026-27",
+      "sheet": "GST SALE - 43",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "SPOT UV CHARGES",
+      "quantity": 10100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2222/2026-27",
+      "sheet": "GST SALE - 43",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "SPOT UV Frame Charges",
+      "quantity": null,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2222/2026-27",
+      "sheet": "GST SALE - 43",
+      "rows": [
+        40
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 25,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2223/2026-27",
+      "sheet": "GST SALE - 44",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1348",
+      "serialReference": "2634",
+      "jobs": [
+        "1348"
+      ],
+      "serials": [
+        "2634"
+      ],
+      "pairs": [
+        {
+          "serial": "2634",
+          "job": "1348"
+        }
+      ],
+      "description": "VPKO4566-8ups ( ENEVLOPE)\n(4+0) 1SET CTP NEW\nSIZE:- 28X40/80CHAMPA\n5BX840 + 1BX850\nLOT:- 162\nS.No 2634, JOB:- 1348"
+    },
+    {
+      "voucher": "2223/2026-27",
+      "sheet": "GST SALE - 44",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2223/2026-27",
+      "sheet": "GST SALE - 44",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 6,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2224/2026-27",
+      "sheet": "GST SALE - 45",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "1266",
+      "serialReference": "2499",
+      "jobs": [
+        "1266"
+      ],
+      "serials": [
+        "2499"
+      ],
+      "pairs": [
+        {
+          "serial": "2499",
+          "job": "1266"
+        }
+      ],
+      "description": "VPKO7081+ VPKO7081\n22X40/150 GSM RUCHIRA PAPER\n4+0 CTP NEW\n8BX565 + 1BX580\nLOT -151\nS.No 2499, JOB:- 1266"
+    },
+    {
+      "voucher": "2224/2026-27",
+      "sheet": "GST SALE - 45",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2224/2026-27",
+      "sheet": "GST SALE - 45",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 9,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2225/2026-27",
+      "sheet": "GST SALE - 46",
+      "rows": [
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "1303",
+      "serialReference": "2575",
+      "jobs": [
+        "1303"
+      ],
+      "serials": [
+        "2575"
+      ],
+      "pairs": [
+        {
+          "serial": "2575",
+          "job": "1303"
+        }
+      ],
+      "description": "VPKO4571\n(4+4) CTP OLD +GRAING\nSIZE:- 22X25/230 SBS\n7BX637 + 1BX641\nLOT :- 151\nS.No 2575, JOB:- 1303"
+    },
+    {
+      "voucher": "2225/2026-27",
+      "sheet": "GST SALE - 46",
+      "rows": [
+        40
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2225/2026-27",
+      "sheet": "GST SALE - 46",
+      "rows": [
+        41
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2226/2026-27",
+      "sheet": "GST SALE - 47",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6100,
+      "jobReference": "1321",
+      "serialReference": "2596",
+      "jobs": [
+        "1321"
+      ],
+      "serials": [
+        "2596"
+      ],
+      "pairs": [
+        {
+          "serial": "2596",
+          "job": "1321"
+        }
+      ],
+      "description": "VPKO8682 , VPKO8682 , VPKO8682\n(4+4) 1SET CTP NEW\nSIZE;- 28X40/185 SBS + GRANING\n14BX400 + 1BX500\nLOT -151\nS.No 2596, JOB:-1321"
+    },
+    {
+      "voucher": "2226/2026-27",
+      "sheet": "GST SALE - 47",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2226/2026-27",
+      "sheet": "GST SALE - 47",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2226/2026-27",
+      "sheet": "GST SALE - 47",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 15,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2227/2026-27",
+      "sheet": "GST SALE - 48",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 7000,
+      "jobReference": "308",
+      "serialReference": "2580",
+      "jobs": [
+        "308"
+      ],
+      "serials": [
+        "2580"
+      ],
+      "pairs": [
+        {
+          "serial": "2580",
+          "job": "308"
+        }
+      ],
+      "description": "VPKO7171 + VPKO7172 + VPKO7173\n(4+0) 1SET CTP OLD\nSIZE:- 28X40/230 SBS\n22BX300 + 1BX400\nLOT NO: 151\nS.No 2580, JOB;- 308"
+    },
+    {
+      "voucher": "2227/2026-27",
+      "sheet": "GST SALE - 48",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Bundle",
+      "quantity": 23,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2248/2026-27",
+      "sheet": "GST SALE - 49",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "1351",
+      "serialReference": "2637",
+      "jobs": [
+        "1351"
+      ],
+      "serials": [
+        "2637"
+      ],
+      "pairs": [
+        {
+          "serial": "2637",
+          "job": "1351"
+        }
+      ],
+      "description": "VPKO6072 , VPKO6072 , VPKO6072 , VPKO6072\nSIZE;- 22X40/185 SBS + GRANING\n(4+0) CTP NEW\n6BX500\nLOT -157\nS.No 2637, JOB:- 1351"
+    },
+    {
+      "voucher": "2248/2026-27",
+      "sheet": "GST SALE - 49",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2248/2026-27",
+      "sheet": "GST SALE - 49",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "GRANING CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2248/2026-27",
+      "sheet": "GST SALE - 49",
+      "rows": [
+        39,
+        40,
+        41,
+        42,
+        43
+      ],
+      "line": 4,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO6071X 4UPS\n4+0 1SET CTP NEW\n22X40/185 SBS + GARAING\n6BX500"
+    },
+    {
+      "voucher": "2248/2026-27",
+      "sheet": "GST SALE - 49",
+      "rows": [
+        44
+      ],
+      "line": 5,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2248/2026-27",
+      "sheet": "GST SALE - 49",
+      "rows": [
+        45
+      ],
+      "line": 6,
+      "item": "GRANING CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2248/2026-27",
+      "sheet": "GST SALE - 49",
+      "rows": [
+        46
+      ],
+      "line": 7,
+      "item": "Bundle",
+      "quantity": 12,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2249/2026-27",
+      "sheet": "GST SALE - 50",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1305",
+      "serialReference": "2577",
+      "jobs": [
+        "1305"
+      ],
+      "serials": [
+        "2577"
+      ],
+      "pairs": [
+        {
+          "serial": "2577",
+          "job": "1305"
+        }
+      ],
+      "description": "VPKO5622\n(4+4) 2SET CTP OLD\nSIZE:- 23X26/155 SBS + GRANING\n11BX550\nLOT NO: 151\nS.No 2577, JOB:- 1305"
+    },
+    {
+      "voucher": "2249/2026-27",
+      "sheet": "GST SALE - 50",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2249/2026-27",
+      "sheet": "GST SALE - 50",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 11,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2250/2026-27",
+      "sheet": "GST SALE - 51",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6100,
+      "jobReference": "1313",
+      "serialReference": "2586",
+      "jobs": [
+        "1313"
+      ],
+      "serials": [
+        "2586"
+      ],
+      "pairs": [
+        {
+          "serial": "2586",
+          "job": "1313"
+        }
+      ],
+      "description": "VPKO8681 , VPKO8681 , VPKO8681\n(4+4) 1SET CTP NEW + GRANING\nSIZE:- 28X40/185\n14BX450 + 1BX500\nLOT -151\nS.No 2586, JOB:- 1313"
+    },
+    {
+      "voucher": "2250/2026-27",
+      "sheet": "GST SALE - 51",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2250/2026-27",
+      "sheet": "GST SALE - 51",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2250/2026-27",
+      "sheet": "GST SALE - 51",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 15,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2251/2026-27",
+      "sheet": "GST SALE - 52",
+      "rows": [
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1304",
+      "serialReference": "2576",
+      "jobs": [
+        "1304"
+      ],
+      "serials": [
+        "2576"
+      ],
+      "pairs": [
+        {
+          "serial": "2576",
+          "job": "1304"
+        }
+      ],
+      "description": "VPKO4542\n(4+4) 2SET CTP OLD\nSIZE:- 25X34/250SBS + GRARING\n14BX400 + 1BX450\nLOT - 151\nS.No 2576, JOB:- 1304"
+    },
+    {
+      "voucher": "2251/2026-27",
+      "sheet": "GST SALE - 52",
+      "rows": [
+        40
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2251/2026-27",
+      "sheet": "GST SALE - 52",
+      "rows": [
+        41
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 15,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2252/2026-27",
+      "sheet": "GST SALE - 53",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6100,
+      "jobReference": "1318",
+      "serialReference": "2593",
+      "jobs": [
+        "1318"
+      ],
+      "serials": [
+        "2593"
+      ],
+      "pairs": [
+        {
+          "serial": "2593",
+          "job": "1318"
+        }
+      ],
+      "description": "VPKO6122\n(4+0) 1SET CTP OLD\nSIZE:- 24X28/155 UC + GRANING\n7BX760 + 1BX780\nLOT - 153\nS.No 2593, JOB:- 1318\nCHALLAN NO:- 1574"
+    },
+    {
+      "voucher": "2252/2026-27",
+      "sheet": "GST SALE - 53",
+      "rows": [
+        38
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2252/2026-27",
+      "sheet": "GST SALE - 53",
+      "rows": [
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1336",
+      "serialReference": "2618",
+      "jobs": [
+        "1336"
+      ],
+      "serials": [
+        "2618"
+      ],
+      "pairs": [
+        {
+          "serial": "2618",
+          "job": "1336"
+        }
+      ],
+      "description": "VPKO6151 + VPKO6151\n(4+0) 1SET CTP OLD\nSIZE:- 22X40/155 UC+ GRANING\n9BX500 + 1BX550\nLOT:- 154\nS.No 2618, JOB:- 1336"
+    },
+    {
+      "voucher": "2252/2026-27",
+      "sheet": "GST SALE - 53",
+      "rows": [
+        46
+      ],
+      "line": 4,
+      "item": "GRANING CHARGES",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2252/2026-27",
+      "sheet": "GST SALE - 53",
+      "rows": [
+        47
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 18,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2253/2026-27",
+      "sheet": "GST SALE - 54",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 12100,
+      "jobReference": "1262",
+      "serialReference": "2494",
+      "jobs": [
+        "1262"
+      ],
+      "serials": [
+        "2494"
+      ],
+      "pairs": [
+        {
+          "serial": "2494",
+          "job": "1262"
+        }
+      ],
+      "description": "VPKO8562 , VPKO8562 , VPKO8564 , VPKO8564 , VPKO8565 ( CARD )\n(4+4) 1SET CTP NEW\nSIZE:- 27X32/185 SBS + SPOT UV\n22BX526 + 1BX528\nLOT -146\nS.No 2494, JOB:- 1262"
+    },
+    {
+      "voucher": "2253/2026-27",
+      "sheet": "GST SALE - 54",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2253/2026-27",
+      "sheet": "GST SALE - 54",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "SPOT UV CHARGES",
+      "quantity": 12100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2253/2026-27",
+      "sheet": "GST SALE - 54",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "SPOT UV Frame Charges",
+      "quantity": null,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2253/2026-27",
+      "sheet": "GST SALE - 54",
+      "rows": [
+        40
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 23,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2254/2026-27",
+      "sheet": "GST SALE - 55",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6100,
+      "jobReference": "1326",
+      "serialReference": "2603",
+      "jobs": [
+        "1326"
+      ],
+      "serials": [
+        "2603"
+      ],
+      "pairs": [
+        {
+          "serial": "2603",
+          "job": "1326"
+        }
+      ],
+      "description": "VPKO4273 , VPKO4273 , VPKO4273\n(4+4) 2SET CTP NEW\nSIZE:- 28X40/185 SBS + GRANING\n14BX400 + 1BX500\nLOT -151\nS.No 2603, JOB:- 1326"
+    },
+    {
+      "voucher": "2254/2026-27",
+      "sheet": "GST SALE - 55",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2254/2026-27",
+      "sheet": "GST SALE - 55",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2254/2026-27",
+      "sheet": "GST SALE - 55",
+      "rows": [
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "line": 4,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1107",
+      "serialReference": "2279",
+      "jobs": [
+        "1107"
+      ],
+      "serials": [
+        "2279"
+      ],
+      "pairs": [
+        {
+          "serial": "2279",
+          "job": "1107"
+        }
+      ],
+      "description": "VPKO7081+ VPKO7082\n(4+0) 1SET CTP NEW\nSIZE:- 22X40/150 UC\n10BX605\nLOT:- 133\nS.No 2279, JOB:- 1107"
+    },
+    {
+      "voucher": "2254/2026-27",
+      "sheet": "GST SALE - 55",
+      "rows": [
+        46
+      ],
+      "line": 5,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2254/2026-27",
+      "sheet": "GST SALE - 55",
+      "rows": [
+        47
+      ],
+      "line": 6,
+      "item": "Bundle",
+      "quantity": 25,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2255/2026-27",
+      "sheet": "GST SALE - 56",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1320",
+      "serialReference": "2597",
+      "jobs": [
+        "1320"
+      ],
+      "serials": [
+        "2597"
+      ],
+      "pairs": [
+        {
+          "serial": "2597",
+          "job": "1320"
+        }
+      ],
+      "description": "VPKO6123\n(4+0) CTP OLD + GRANING\nSIZE:- 24X28/155 UC\n7BX756 + 1BX58\nLOT - 153\nS.No 2597, JOB:- 1320"
+    },
+    {
+      "voucher": "2255/2026-27",
+      "sheet": "GST SALE - 56",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2255/2026-27",
+      "sheet": "GST SALE - 56",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1259",
+      "serialReference": "2491",
+      "jobs": [
+        "1259"
+      ],
+      "serials": [
+        "2491"
+      ],
+      "pairs": [
+        {
+          "serial": "2491",
+          "job": "1259"
+        }
+      ],
+      "description": "VPKO7362 , VPKO7362\n(4+0) 1SET CTP NEW\nSIZE:- 22X40/155 UC\n9BX500 + 1BX550\nLOT:- 146\nS.No 2491, JOB:- 1259"
+    },
+    {
+      "voucher": "2255/2026-27",
+      "sheet": "GST SALE - 56",
+      "rows": [
+        45
+      ],
+      "line": 4,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2255/2026-27",
+      "sheet": "GST SALE - 56",
+      "rows": [
+        46
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 18,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2262/2026-27",
+      "sheet": "GST SALE - 57",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 4092\n4+4 CTP OLD + GRANING\n22 X 25/250\n11 B X 550\nLOT -151"
+    },
+    {
+      "voucher": "2262/2026-27",
+      "sheet": "GST SALE - 57",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2262/2026-27",
+      "sheet": "GST SALE - 57",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 11,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2263/2026-27",
+      "sheet": "GST SALE - 58",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 14100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 5791+92+93+94\n4+4 CTP OLD + GRANING\n22\" X 40\"/155\n27 B X 503\nLOT -154"
+    },
+    {
+      "voucher": "2263/2026-27",
+      "sheet": "GST SALE - 58",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 14100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2263/2026-27",
+      "sheet": "GST SALE - 58",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 27,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2264/2026-27",
+      "sheet": "GST SALE - 59",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :-4011+4011\n4+4 CTP NEW + SPOT UV\n28\" X 40\"/185\n12 B X 400 + 1 B X 250\nLOT :- 148"
+    },
+    {
+      "voucher": "2264/2026-27",
+      "sheet": "GST SALE - 59",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2264/2026-27",
+      "sheet": "GST SALE - 59",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "SPOT UV CHARGES",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2264/2026-27",
+      "sheet": "GST SALE - 59",
+      "rows": [
+        38
+      ],
+      "line": 4,
+      "item": "SPOT UV Frame Charges",
+      "quantity": null,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2264/2026-27",
+      "sheet": "GST SALE - 59",
+      "rows": [
+        39
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2265/2026-27",
+      "sheet": "GST SALE - 60",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 17100,
+      "jobReference": "1317",
+      "serialReference": "2594",
+      "jobs": [
+        "1317"
+      ],
+      "serials": [
+        "2594"
+      ],
+      "pairs": [
+        {
+          "serial": "2594",
+          "job": "1317"
+        }
+      ],
+      "description": "VPKO5542X4UPS\n(4+0) 1SET CTP NEW\nSIZE:- 28X40/80 CHAPMA\n19BX850 + 1BX950\nLOT:- 153\nS.No 2594, JOB:- 1317"
+    },
+    {
+      "voucher": "2265/2026-27",
+      "sheet": "GST SALE - 60",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2265/2026-27",
+      "sheet": "GST SALE - 60",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 20,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2266/2026-27",
+      "sheet": "GST SALE - 61",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 12100,
+      "jobReference": "1334",
+      "serialReference": "2618",
+      "jobs": [
+        "1334"
+      ],
+      "serials": [
+        "2618"
+      ],
+      "pairs": [
+        {
+          "serial": "2618",
+          "job": "1334"
+        }
+      ],
+      "description": "VPKO5691 , VPKO5692 , VPKO5693 , VPKO5694\n(4+4) 2SET CTP OLD\nSIZE:- 22X40/185 SBS + GRANING\n26BX448 + 1BX452\nLOT:- 154\nS.No 2618, JOB:- 1334"
+    },
+    {
+      "voucher": "2266/2026-27",
+      "sheet": "GST SALE - 61",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 12100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2266/2026-27",
+      "sheet": "GST SALE - 61",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 27,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2308/2026-27",
+      "sheet": "GST SALE - 62",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO:- 8691+91+92+92+93+93\n4+4 CTP OLD + SPOT UV\n28 X 38/185\n12 B X 400 + 1 B X 250"
+    },
+    {
+      "voucher": "2308/2026-27",
+      "sheet": "GST SALE - 62",
+      "rows": [
+        35
+      ],
+      "line": 2,
+      "item": "SPOT UV CHARGES",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2308/2026-27",
+      "sheet": "GST SALE - 62",
+      "rows": [
+        36
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2309/2026-27",
+      "sheet": "GST SALE - 63",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 8050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 5703 X 3UPS\n4+4 CTP OLD + GRANING\n28 X 40/185\n19 B X 402 + 1 B X 412"
+    },
+    {
+      "voucher": "2309/2026-27",
+      "sheet": "GST SALE - 63",
+      "rows": [
+        35
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 8050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2309/2026-27",
+      "sheet": "GST SALE - 63",
+      "rows": [
+        36
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 20,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2319/2026-27",
+      "sheet": "GST SALE - 64",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 8691 X 6 UPS\n4+4 CTP NEW + GRANING\n28 X 38/185\n9 B X 400 + 1 B X 450\nLOT -168"
+    },
+    {
+      "voucher": "2319/2026-27",
+      "sheet": "GST SALE - 64",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "Bundle",
+      "quantity": 10,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2319/2026-27",
+      "sheet": "GST SALE - 64",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2319/2026-27",
+      "sheet": "GST SALE - 64",
+      "rows": [
+        38
+      ],
+      "line": 4,
+      "item": "GRANING CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2320/2026-27",
+      "sheet": "GST SALE - 65",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 8050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 5572\n4+0 CTP OLD + GRANING\n22 X 25/155\nLOT - 154\n10 B X 731 + 1 B X 740"
+    },
+    {
+      "voucher": "2320/2026-27",
+      "sheet": "GST SALE - 65",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 8050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2320/2026-27",
+      "sheet": "GST SALE - 65",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 11,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2321/2026-27",
+      "sheet": "GST SALE - 66",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1409",
+      "serialReference": "",
+      "jobs": [
+        "1409"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 5922+22\n4+4 CTP OLD + GRANING\n28 X 40/200\n14 B X 400 + 1 B X 450\nLOT -170\nJOB -1409"
+    },
+    {
+      "voucher": "2321/2026-27",
+      "sheet": "GST SALE - 66",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2321/2026-27",
+      "sheet": "GST SALE - 66",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 15,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2322/2026-27",
+      "sheet": "GST SALE - 67",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 10000,
+      "jobReference": "1402",
+      "serialReference": "",
+      "jobs": [
+        "1402"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 5571\n4+0 CTP OLD + GRANING\n22 X 25/155\n11 B X 830 + 1 B X 870\nLOT NO: 164\nJOB -1402"
+    },
+    {
+      "voucher": "2322/2026-27",
+      "sheet": "GST SALE - 67",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 10000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2322/2026-27",
+      "sheet": "GST SALE - 67",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 12,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2323/2026-27",
+      "sheet": "GST SALE - 68",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1233",
+      "serialReference": "",
+      "jobs": [
+        "1233"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 5941\n4+0 CTP NEW + GRANING\n24 X 28/200\n8 B X 672 + 1 B X 674\nLOT -144\nJOB -1233"
+    },
+    {
+      "voucher": "2323/2026-27",
+      "sheet": "GST SALE - 68",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2323/2026-27",
+      "sheet": "GST SALE - 68",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 9,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2323/2026-27",
+      "sheet": "GST SALE - 68",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2324/2026-27",
+      "sheet": "GST SALE - 69",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1422",
+      "serialReference": "",
+      "jobs": [
+        "1422"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 8631+31\n4+4 CTP OLD + GRANING\n25 X 32/185\n9 B X 500 + 1 B X 550\nLOT -170\nJOB -1422"
+    },
+    {
+      "voucher": "2324/2026-27",
+      "sheet": "GST SALE - 69",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2324/2026-27",
+      "sheet": "GST SALE - 69",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 10,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2325/2026-27",
+      "sheet": "GST SALE - 70",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "1399",
+      "serialReference": "",
+      "jobs": [
+        "1399"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 8691 X 6-UPS\n4+4 CTP NEW + GRANING\n28 X 38/185\n9 B X 400 + 1 B X 450\nLOT -162\nJOB -1399"
+    },
+    {
+      "voucher": "2325/2026-27",
+      "sheet": "GST SALE - 70",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2325/2026-27",
+      "sheet": "GST SALE - 70",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 10,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2325/2026-27",
+      "sheet": "GST SALE - 70",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "GRANING CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2326/2026-27",
+      "sheet": "GST SALE - 71",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 8000,
+      "jobReference": "1410",
+      "serialReference": "",
+      "jobs": [
+        "1410"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 5982+82+82\n4+4 CTP OLD + GRANING\n25 X 36/185\n16 B X 500\nLOT -170\nJOB -1410"
+    },
+    {
+      "voucher": "2326/2026-27",
+      "sheet": "GST SALE - 71",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 8000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2326/2026-27",
+      "sheet": "GST SALE - 71",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 16,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2327/2026-27",
+      "sheet": "GST SALE - 72",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5000,
+      "jobReference": "1283",
+      "serialReference": "",
+      "jobs": [
+        "1283"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 4251+52+53\n4+4 CTP OLD + SPOT UV\n25 X 36/185\n10 B X 500\nLOT -163\nJOB -1283"
+    },
+    {
+      "voucher": "2327/2026-27",
+      "sheet": "GST SALE - 72",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "SPOT UV CHARGES",
+      "quantity": 5000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2327/2026-27",
+      "sheet": "GST SALE - 72",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "1296",
+      "serialReference": "",
+      "jobs": [
+        "1296"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 4033 X 6-UPS\n4+4 CTP OLD + SPOT UV\n28 X 38/185\n9 B X 400 + 1 B X 450\nLOT -151\nJOB 1296"
+    },
+    {
+      "voucher": "2327/2026-27",
+      "sheet": "GST SALE - 72",
+      "rows": [
+        45
+      ],
+      "line": 4,
+      "item": "SPOT UV CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2327/2026-27",
+      "sheet": "GST SALE - 72",
+      "rows": [
+        46
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 20,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2328/2026-27",
+      "sheet": "GST SALE - 73",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5000,
+      "jobReference": "1381",
+      "serialReference": "",
+      "jobs": [
+        "1381"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 8671+72\n4+4 CTP OLD + GRANING\n25 X 32/185\n10 B X 500\nLOT -163\nJOB 1381"
+    },
+    {
+      "voucher": "2328/2026-27",
+      "sheet": "GST SALE - 73",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2328/2026-27",
+      "sheet": "GST SALE - 73",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5000,
+      "jobReference": "1382",
+      "serialReference": "",
+      "jobs": [
+        "1382"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "VPKO :- 8673 + 74\n4+4 CTP OLD + GRANING\n25 X 32/185\n10 B X 500\nLOT -163\nJOB 1382"
+    },
+    {
+      "voucher": "2328/2026-27",
+      "sheet": "GST SALE - 73",
+      "rows": [
+        45
+      ],
+      "line": 4,
+      "item": "GRANING CHARGES",
+      "quantity": 5000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2328/2026-27",
+      "sheet": "GST SALE - 73",
+      "rows": [
+        46
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 20,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2332/2026-27",
+      "sheet": "GST SALE - 74",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 8000,
+      "jobReference": "1431",
+      "serialReference": "2603",
+      "jobs": [
+        "1431"
+      ],
+      "serials": [
+        "2603"
+      ],
+      "pairs": [
+        {
+          "serial": "2603",
+          "job": "1431"
+        }
+      ],
+      "description": "VPKO#4273X3UPS\n(4+4) 2SET CTP OLD\nSIZE:- 28X40 + GRANING\n20BX400\nLOT -173\nS.No 2603, JOB:- 1431"
+    },
+    {
+      "voucher": "2332/2026-27",
+      "sheet": "GST SALE - 74",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 8000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2332/2026-27",
+      "sheet": "GST SALE - 74",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 20,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2333/2026-27",
+      "sheet": "GST SALE - 75",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1288",
+      "serialReference": "2546",
+      "jobs": [
+        "1288"
+      ],
+      "serials": [
+        "2546"
+      ],
+      "pairs": [
+        {
+          "serial": "2546",
+          "job": "1288"
+        }
+      ],
+      "description": "VPKO4032, 6 UPS\n4+4 CTP OLD 2SET\nSIZE:- 28X38/185 SBS + SPOT UV\n12BX400 + 1BX250\nLOT -147\nS.No 2546, JOB:- 1288"
+    },
+    {
+      "voucher": "2333/2026-27",
+      "sheet": "GST SALE - 75",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "SPOT UV CHARGES",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2333/2026-27",
+      "sheet": "GST SALE - 75",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2334/2026-27",
+      "sheet": "GST SALE - 76",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5000,
+      "jobReference": "1417",
+      "serialReference": "2736",
+      "jobs": [
+        "1417"
+      ],
+      "serials": [
+        "2736"
+      ],
+      "pairs": [
+        {
+          "serial": "2736",
+          "job": "1417"
+        }
+      ],
+      "description": "VPKO6163 , VPKO6163\n4+4 CTP OLD + GRANING\nSIZE:- 25X40/185 SBS\n11BX415 + 1BX435\nLOT -170\nS.No 2736, JOB:- 1417"
+    },
+    {
+      "voucher": "2334/2026-27",
+      "sheet": "GST SALE - 76",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2334/2026-27",
+      "sheet": "GST SALE - 76",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 12,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2378/2026-27",
+      "sheet": "GST SALE - 77",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1294",
+      "serialReference": "2554",
+      "jobs": [
+        "1294"
+      ],
+      "serials": [
+        "2554"
+      ],
+      "pairs": [
+        {
+          "serial": "2554",
+          "job": "1294"
+        }
+      ],
+      "description": "VPKO4013 , VPKO4013\n(4+4) 2SET CTP OLD\nSIZE:- 28X40/185 SBS + SPOT UV\n12BX400 + 1BX250\nS.No 2554, JOB:- 1294"
+    },
+    {
+      "voucher": "2378/2026-27",
+      "sheet": "GST SALE - 77",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "SPOT U.V",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2378/2026-27",
+      "sheet": "GST SALE - 77",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 9000,
+      "jobReference": "1312",
+      "serialReference": "2585",
+      "jobs": [
+        "1312"
+      ],
+      "serials": [
+        "2585"
+      ],
+      "pairs": [
+        {
+          "serial": "2585",
+          "job": "1312"
+        }
+      ],
+      "description": "VPKO7215 , VPKO7215\n(4+0) 1SET CTP OLD + GRANING\nSIZE:- 20X30/185 SBS\n12BX750\nS.No 2585, JOB:- 1312\nLOT:- 153"
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 9000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 9000,
+      "jobReference": "1312",
+      "serialReference": "2585",
+      "jobs": [
+        "1312"
+      ],
+      "serials": [
+        "2585"
+      ],
+      "pairs": [
+        {
+          "serial": "2585",
+          "job": "1312"
+        }
+      ],
+      "description": "VPKO7217 , VPKO7217\n(4+0) 1SET CTP OLD +GRANING\nSIZE;- 20X30/185 SBS\n12BX750\nS.No 2585, JOB:- 1312\nLOT:- 153"
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        45
+      ],
+      "line": 4,
+      "item": "GRANING CHARGES",
+      "quantity": 9000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52
+      ],
+      "line": 5,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "1312",
+      "serialReference": "2585",
+      "jobs": [
+        "1312"
+      ],
+      "serials": [
+        "2585"
+      ],
+      "pairs": [
+        {
+          "serial": "2585",
+          "job": "1312"
+        }
+      ],
+      "description": "VPKO7216, VPKO7216\n(4+0) 1SET CTP OLD\nSIZE:- 20X30/185 SBS + GRANING\n4BX750\nS.No 2585, JOB:- 1312\nCHALLAN NO:- 1701"
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        53
+      ],
+      "line": 6,
+      "item": "GRANING CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60
+      ],
+      "line": 7,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "1312",
+      "serialReference": "2585",
+      "jobs": [
+        "1312"
+      ],
+      "serials": [
+        "2585"
+      ],
+      "pairs": [
+        {
+          "serial": "2585",
+          "job": "1312"
+        }
+      ],
+      "description": "VPKO7218, VPKO7218\n(4+0) 1SET CTP OLD\nSIZE:- 20X30/185 SBS +GRANING\n4BX750\nS.No 2585, JOB:- 1312\nLOT:- 153"
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        61
+      ],
+      "line": 8,
+      "item": "GRANING CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2379/2026-27",
+      "sheet": "GST SALE - 78",
+      "rows": [
+        62
+      ],
+      "line": 9,
+      "item": "Bundle",
+      "quantity": 32,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2382/2026-27",
+      "sheet": "GST SALE - 79",
+      "rows": [
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 10000,
+      "jobReference": "1404",
+      "serialReference": "2721",
+      "jobs": [
+        "1404"
+      ],
+      "serials": [
+        "2721"
+      ],
+      "pairs": [
+        {
+          "serial": "2721",
+          "job": "1404"
+        }
+      ],
+      "description": "VPKO4541\n(4+4) 2SET CTP OLD\nSIZE:- 25X34/250 + GRANING\n25BX400\nLOT :- 170\nS.No 2721, JOB:- 1404"
+    },
+    {
+      "voucher": "2382/2026-27",
+      "sheet": "GST SALE - 79",
+      "rows": [
+        40
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 10000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2382/2026-27",
+      "sheet": "GST SALE - 79",
+      "rows": [
+        41
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 25,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2383/2026-27",
+      "sheet": "GST SALE - 80",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5000,
+      "jobReference": "1337",
+      "serialReference": "2621",
+      "jobs": [
+        "1337"
+      ],
+      "serials": [
+        "2621"
+      ],
+      "pairs": [
+        {
+          "serial": "2621",
+          "job": "1337"
+        }
+      ],
+      "description": "VPKO6161, VPKO6161\n(4+4) 2SET CTP OLD\nSIZE:- 25X40/185 SBS + GRANING\n12BX415 + 1BX435\nLOT -154\nS.No 2621, JOB:- 1337"
+    },
+    {
+      "voucher": "2383/2026-27",
+      "sheet": "GST SALE - 80",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2383/2026-27",
+      "sheet": "GST SALE - 80",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2384/2026-27",
+      "sheet": "GST SALE - 81",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5000,
+      "jobReference": "1419",
+      "serialReference": "2738",
+      "jobs": [
+        "1419"
+      ],
+      "serials": [
+        "2738"
+      ],
+      "pairs": [
+        {
+          "serial": "2738",
+          "job": "1419"
+        }
+      ],
+      "description": "VPKO7311 , VPKO7311\n(4+0) 1SET CTP OLD\nSIZE:- 25X32/185 SBS + GRANING\n10BX500\nLOT -170\nS.No 2738, JOB:- 1419"
+    },
+    {
+      "voucher": "2384/2026-27",
+      "sheet": "GST SALE - 81",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2384/2026-27",
+      "sheet": "GST SALE - 81",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 10,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2399/2026-27",
+      "sheet": "GST SALE - 82",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3000,
+      "jobReference": "1403",
+      "serialReference": "2720",
+      "jobs": [
+        "1403"
+      ],
+      "serials": [
+        "2720"
+      ],
+      "pairs": [
+        {
+          "serial": "2720",
+          "job": "1403"
+        }
+      ],
+      "description": "VPKO4033, 6 UPS\n(4+4) CTP OLD\nSIZE:- 28X38/185 SBS + SPOT UV\n6BX421 + 1BX438\nLOT -170\nS.No 2720, JOB:- 1403"
+    },
+    {
+      "voucher": "2399/2026-27",
+      "sheet": "GST SALE - 82",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "SPOT UV CHARGES",
+      "quantity": 3000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2399/2026-27",
+      "sheet": "GST SALE - 82",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2400/2026-27",
+      "sheet": "GST SALE - 83",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 15100,
+      "jobReference": "1157",
+      "serialReference": "2343",
+      "jobs": [
+        "1157"
+      ],
+      "serials": [
+        "2343"
+      ],
+      "pairs": [
+        {
+          "serial": "2343",
+          "job": "1157"
+        }
+      ],
+      "description": "VPKO7341 , VPKO7342 , VPKO7342 , VPKO7343 , VPKO7345 , VPKO7345, VPKO7347 , VPKO7347 ( ENVELOPE)\n(4+0) 1SET CTP NEW\nSIZE:- 25.5X40/90\n13BX1078 + 1BX1086\nLOT NO: 139\nS.No 2343, JOB:- 1157"
+    },
+    {
+      "voucher": "2400/2026-27",
+      "sheet": "GST SALE - 83",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2400/2026-27",
+      "sheet": "GST SALE - 83",
+      "rows": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43
+      ],
+      "line": 3,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5100,
+      "jobReference": "1157",
+      "serialReference": "",
+      "jobs": [
+        "1157"
+      ],
+      "serials": [],
+      "pairs": [],
+      "description": "7345X6UPS\n(4+0) CTP NEW\nSIZE:- 25X40/90 CHROMA\n5BX102\nJOB:- 1157, LOT:- 139"
+    },
+    {
+      "voucher": "2400/2026-27",
+      "sheet": "GST SALE - 83",
+      "rows": [
+        44
+      ],
+      "line": 4,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2400/2026-27",
+      "sheet": "GST SALE - 83",
+      "rows": [
+        45
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 19,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2403/2026-27",
+      "sheet": "GST SALE - 84",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1420",
+      "serialReference": "2739",
+      "jobs": [
+        "1420"
+      ],
+      "serials": [
+        "2739"
+      ],
+      "pairs": [
+        {
+          "serial": "2739",
+          "job": "1420"
+        }
+      ],
+      "description": "VPKO8604 ( 4 UPS )\n(4+4) CTP OLD\nSIZE:- 28X35/185 SBS + GRANING\n12BX400 + 1BX250\nLOT -170\nS.No 2739, JOB: 1420"
+    },
+    {
+      "voucher": "2403/2026-27",
+      "sheet": "GST SALE - 84",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2403/2026-27",
+      "sheet": "GST SALE - 84",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2404/2026-27",
+      "sheet": "GST SALE - 85",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 10000,
+      "jobReference": "1353",
+      "serialReference": "2641",
+      "jobs": [
+        "1353"
+      ],
+      "serials": [
+        "2641"
+      ],
+      "pairs": [
+        {
+          "serial": "2641",
+          "job": "1353"
+        }
+      ],
+      "description": "VPKO7132\n(4+0) 1SET CTP NEW\nSIZE:- 22X27/185 SBS + GRANIN G\n12BX769 + 1BX772\nLOT - 159\nS.No 2641, JOB:- 1353"
+    },
+    {
+      "voucher": "2404/2026-27",
+      "sheet": "GST SALE - 85",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 10000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2404/2026-27",
+      "sheet": "GST SALE - 85",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2404/2026-27",
+      "sheet": "GST SALE - 85",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2405/2026-27",
+      "sheet": "GST SALE - 86",
+      "rows": [
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "1467",
+      "serialReference": "2804",
+      "jobs": [
+        "1467"
+      ],
+      "serials": [
+        "2804"
+      ],
+      "pairs": [
+        {
+          "serial": "2804",
+          "job": "1467"
+        }
+      ],
+      "description": "VPKO4312 , VPKO4312\n(4+0) 1SET CTP OLD\nSIZE:- 26X36/230 SBS + GRANING\n4BX337 + 1BX343\nLOT :- 178\nS.No 2804, JOB:- 1467"
+    },
+    {
+      "voucher": "2405/2026-27",
+      "sheet": "GST SALE - 86",
+      "rows": [
+        40
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2405/2026-27",
+      "sheet": "GST SALE - 86",
+      "rows": [
+        41
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 5,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2406/2026-27",
+      "sheet": "GST SALE - 87",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "2758",
+      "jobs": [],
+      "serials": [
+        "2758"
+      ],
+      "pairs": [],
+      "description": "VPKO6192 + VPKO6192\n(4+0) 1SET CTP OLD\nSIZE:- 5X40/185 SBS + GRANING\n9BX450\nLOT -173\nS.No 2758, JON:- 1430"
+    },
+    {
+      "voucher": "2406/2026-27",
+      "sheet": "GST SALE - 87",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2406/2026-27",
+      "sheet": "GST SALE - 87",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 9,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2407/2026-27",
+      "sheet": "GST SALE - 88",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 5050,
+      "jobReference": "1371",
+      "serialReference": "2670",
+      "jobs": [
+        "1371"
+      ],
+      "serials": [
+        "2670"
+      ],
+      "pairs": [
+        {
+          "serial": "2670",
+          "job": "1371"
+        }
+      ],
+      "description": "VPKO4292 , VPKO4292\n(4+0) 1SET CTP NEW\nSIZE:- 22X40/185 SBS + GRANING\n12BX400 + 1BX20\nLOT:- 164\nS.No 2670, JOB:- 1371"
+    },
+    {
+      "voucher": "2407/2026-27",
+      "sheet": "GST SALE - 88",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2407/2026-27",
+      "sheet": "GST SALE - 88",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "GRANING CHARGES",
+      "quantity": 5050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2407/2026-27",
+      "sheet": "GST SALE - 88",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2408/2026-27",
+      "sheet": "GST SALE - 89",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6000,
+      "jobReference": "1405",
+      "serialReference": "2722",
+      "jobs": [
+        "1405"
+      ],
+      "serials": [
+        "2722"
+      ],
+      "pairs": [
+        {
+          "serial": "2722",
+          "job": "1405"
+        }
+      ],
+      "description": "VPKO5822\n(4+0) 1SET CTP OLD\nSIZE:- 24X28/200 UC + GRANING\n10BX600\nS.No 2722, JOB:- 1405"
+    },
+    {
+      "voucher": "2408/2026-27",
+      "sheet": "GST SALE - 89",
+      "rows": [
+        36
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2408/2026-27",
+      "sheet": "GST SALE - 89",
+      "rows": [
+        37
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 10,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2050/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6100,
+      "jobReference": "1208",
+      "serialReference": "2414",
+      "jobs": [
+        "1208"
+      ],
+      "serials": [
+        "2414"
+      ],
+      "pairs": [
+        {
+          "serial": "2414",
+          "job": "1208"
+        }
+      ],
+      "description": "VPKO5675 4 UPS\n(4+0) 1SET CP OLD\nSIZ:- 22X40/185SBS + GRANING\n12BX468 + 1BX484\nLOT -144\nS.No 2414, JOB;- 1208"
+    },
+    {
+      "voucher": "2050/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2050/2026-27",
+      "sheet": "Sales Register",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 13,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2051/2026-27",
+      "sheet": "GST SALE - 2",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 6050,
+      "jobReference": "1211",
+      "serialReference": "2417",
+      "jobs": [
+        "1211"
+      ],
+      "serials": [
+        "2417"
+      ],
+      "pairs": [
+        {
+          "serial": "2417",
+          "job": "1211"
+        }
+      ],
+      "description": "VPKO5851 , VPKO5852\n(4+0) 1SET CTP OLD\nSIZE:- 25X40/200 UC + GRANING\n15BX377 + 1BX395\nLOT NO: 144\nS.No 2417, JOB:-1211"
+    },
+    {
+      "voucher": "2051/2026-27",
+      "sheet": "GST SALE - 2",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 6050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2051/2026-27",
+      "sheet": "GST SALE - 2",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 16,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2052/2026-27",
+      "sheet": "GST SALE - 3",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 12100,
+      "jobReference": "1220",
+      "serialReference": "2428",
+      "jobs": [
+        "1220"
+      ],
+      "serials": [
+        "2428"
+      ],
+      "pairs": [
+        {
+          "serial": "2428",
+          "job": "1220"
+        }
+      ],
+      "description": "VPKO6111 , VPKO6111 , VPKO6112 , VPKO6112 , VPKO6113 , VPKO6113 , VPKO6114 , VPKO6114\n(4+4) 2SET CTP OLD\nSIZE:- 28X40/180 CHAMPA\n13BX865 + 1BX855\nLOT:- 146\nS.No 2428, JOB:- 1220"
+    },
+    {
+      "voucher": "2052/2026-27",
+      "sheet": "GST SALE - 3",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Bundle",
+      "quantity": 14,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2053/2026-27",
+      "sheet": "GST SALE - 4",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "1121",
+      "serialReference": "2429",
+      "jobs": [
+        "1121"
+      ],
+      "serials": [
+        "2429"
+      ],
+      "pairs": [
+        {
+          "serial": "2429",
+          "job": "1121"
+        }
+      ],
+      "description": "VPKO6161, VPKO6161\n(4+4) 2SET CTP OLD\nSIZE:- 25X40/185 SBS + GRANING\n9BX400 + 1BX450\nLOT -146\nS.No 2429, JOB:- 1121"
+    },
+    {
+      "voucher": "2053/2026-27",
+      "sheet": "GST SALE - 4",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 4050,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2053/2026-27",
+      "sheet": "GST SALE - 4",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 10,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2054/2026-27",
+      "sheet": "GST SALE - 5",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 25100,
+      "jobReference": "1094",
+      "serialReference": "2259",
+      "jobs": [
+        "1094"
+      ],
+      "serials": [
+        "2259"
+      ],
+      "pairs": [
+        {
+          "serial": "2259",
+          "job": "1094"
+        }
+      ],
+      "description": "VPKO5541 , VPKO5542 , VPKO5543 , VPKO5544 , VPKO5545 , VPKO5546, VPKO5547 , VPKO5548\n4+0 1SET CTP OLD\nSIZE:- 28X40/180 CHAMPA\n29BX835 + 1BX885\nLOT -131\nS.No 2259, JOB:- 1094"
+    },
+    {
+      "voucher": "2054/2026-27",
+      "sheet": "GST SALE - 5",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Bundle",
+      "quantity": 30,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2058/2026-27",
+      "sheet": "GST SALE - 6",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 15100,
+      "jobReference": "1157",
+      "serialReference": "2339",
+      "jobs": [
+        "1157"
+      ],
+      "serials": [
+        "2339"
+      ],
+      "pairs": [
+        {
+          "serial": "2339",
+          "job": "1157"
+        }
+      ],
+      "description": "VPKO7341 , VPKO7342 , VPKO7342 , VPKO7343 , VPKO7345 , VPKO7345, VPKO7347 , VPKO734\n(4+4) 2SET CTP NEW + SPOT UV\nSIZE:- 28X40/185 SBS\n37BX397 + 1BX411\nLOT NO: 139\nS.No 2339, JOB:- 1157"
+    },
+    {
+      "voucher": "2058/2026-27",
+      "sheet": "GST SALE - 6",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "SPOT UV CHARGES",
+      "quantity": 15100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2058/2026-27",
+      "sheet": "GST SALE - 6",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "FRAME CHAGRES",
+      "quantity": null,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2058/2026-27",
+      "sheet": "GST SALE - 6",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2058/2026-27",
+      "sheet": "GST SALE - 6",
+      "rows": [
+        40
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 38,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2059/2026-27",
+      "sheet": "GST SALE - 7",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 4050,
+      "jobReference": "1206",
+      "serialReference": "2413",
+      "jobs": [
+        "1206"
+      ],
+      "serials": [
+        "2413"
+      ],
+      "pairs": [
+        {
+          "serial": "2413",
+          "job": "1206"
+        }
+      ],
+      "description": "VPKO5502 , VPKO5502\n(4+0) 1SET CTP NEW\nSIZE:- 22X40/155 UC\n7BX500 + 1BX550\nLOT:- 144\nS.No 2413, JOB:- 1206"
+    },
+    {
+      "voucher": "2059/2026-27",
+      "sheet": "GST SALE - 7",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 4,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2059/2026-27",
+      "sheet": "GST SALE - 7",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2060/2026-27",
+      "sheet": "GST SALE - 8",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 3100,
+      "jobReference": "",
+      "serialReference": "2424",
+      "jobs": [
+        "1216",
+        "1053"
+      ],
+      "serials": [
+        "2424",
+        "2191"
+      ],
+      "pairs": [
+        {
+          "serial": "2424",
+          "job": "1216"
+        },
+        {
+          "serial": "2191",
+          "job": "1053"
+        }
+      ],
+      "description": "VPKO6151 + VPKO6151\n(4+0) 1SET CTP OLD\nSIZE;- 22X40/155 UC + GRANING\n5BX515 + 1BX525\nLOT - 146\nS.No 2424, JOB:- 1216\nS.No 2191, JOB:- 1053"
+    },
+    {
+      "voucher": "2060/2026-27",
+      "sheet": "GST SALE - 8",
+      "rows": [
+        38
+      ],
+      "line": 2,
+      "item": "GRANING CHARGES",
+      "quantity": 3100,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2060/2026-27",
+      "sheet": "GST SALE - 8",
+      "rows": [
+        39
+      ],
+      "line": 3,
+      "item": "Bundle",
+      "quantity": 6,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2064/2026-27",
+      "sheet": "GST SALE - 9",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 25100,
+      "jobReference": "1094",
+      "serialReference": "2260",
+      "jobs": [
+        "1094"
+      ],
+      "serials": [
+        "2260"
+      ],
+      "pairs": [
+        {
+          "serial": "2260",
+          "job": "1094"
+        }
+      ],
+      "description": "VPKO5541 , VPKO5542 , VPKO5543 , VPKO5544 , VPKO5545 , VPKO5546, VPKO5547 , VPKO554\n(4+0) 1SET CTP OLD\nSIZE:- 28X40/180 CHAMPA\n28BX865 + 1BX88\nLOT -131\nS.No 2260, JOB;- 1094"
+    },
+    {
+      "voucher": "2064/2026-27",
+      "sheet": "GST SALE - 9",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Bundle",
+      "quantity": 29,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2065/2026-27",
+      "sheet": "GST SALE - 10",
+      "rows": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ],
+      "line": 1,
+      "item": "PRINTING CHARGES FOR :- JOB WORK",
+      "quantity": 10000,
+      "jobReference": "944",
+      "serialReference": "1996",
+      "jobs": [
+        "944"
+      ],
+      "serials": [
+        "1996"
+      ],
+      "pairs": [
+        {
+          "serial": "1996",
+          "job": "944"
+        }
+      ],
+      "description": "VPKO9001 , VPKO9001 , VPKO9002 , VPKO9005\n(4+4) 2SET CTP NEW\nSIZE;- 28X40/185 SBS + SPOT UV\n26BX370 + 1BX380\nLOT -117\nS.No 1996, JOB:- 944"
+    },
+    {
+      "voucher": "2065/2026-27",
+      "sheet": "GST SALE - 10",
+      "rows": [
+        37
+      ],
+      "line": 2,
+      "item": "Exposing (New CTP 18%)",
+      "quantity": 8,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2065/2026-27",
+      "sheet": "GST SALE - 10",
+      "rows": [
+        38
+      ],
+      "line": 3,
+      "item": "SPOT UV CHARGES",
+      "quantity": 10000,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2065/2026-27",
+      "sheet": "GST SALE - 10",
+      "rows": [
+        39
+      ],
+      "line": 4,
+      "item": "SPOT UV Frame Charges",
+      "quantity": null,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    },
+    {
+      "voucher": "2065/2026-27",
+      "sheet": "GST SALE - 10",
+      "rows": [
+        40
+      ],
+      "line": 5,
+      "item": "Bundle",
+      "quantity": 27,
+      "jobReference": "",
+      "serialReference": "",
+      "jobs": [],
+      "serials": [],
+      "pairs": [],
+      "description": ""
+    }
+  ]
+}
