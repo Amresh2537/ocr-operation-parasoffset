@@ -78,9 +78,9 @@ test('queue detects page results completed between ticks even without observing 
 });
 
 test('row-heavy views keep full rows; settings and group views request summaries', () => {
-  for (const view of ['save-report']) assert.equal(workspaceUrlForView(view), '/api/imports');
+  for (const view of ['queue', 'save-report']) assert.equal(workspaceUrlForView(view), '/api/imports');
   assert.equal(workspaceUrlForView('mapping'), '/api/imports');
-  for (const view of ['overview', 'queue', 'connections', 'skills', 'learned-rules']) assert.equal(workspaceUrlForView(view), '/api/imports?entries=none');
+  for (const view of ['overview', 'connections', 'skills', 'learned-rules']) assert.equal(workspaceUrlForView(view), '/api/imports?entries=none');
 });
 
 test('warm row-heavy tabs share their resource but By group always escapes full history', () => {
@@ -90,6 +90,24 @@ test('warm row-heavy tabs share their resource but By group always escapes full 
   assert.deepEqual([...new Set(urls.filter(url => !url.includes('entries=metadata')))], ['/api/imports']);
   // A direct visit to settings can still load just the small initial summary.
   assert.equal(workspaceUrlForView('connections', false), '/api/imports?entries=none');
+});
+
+test('a direct Documents visit loads saved rows after showing the PDF summary', async () => {
+  const file = { id: 'latest-pdf', status: 'EXTRACTED', entryCount: 1 };
+  const row = { id: 'saved-row', fileId: file.id, jobName: 'Latest job' };
+  let current = { entries: [], files: [] };
+  let finishRows;
+  const url = workspaceUrlForView('queue');
+  const loaded = loadWorkspaceWithSummary(path => {
+    if (path === '/api/imports?entries=queue') return Promise.resolve({ files: [file], stats: {} });
+    if (path === '/api/imports') return new Promise(resolve => { finishRows = resolve; });
+    throw Error(`Documents requested a response without rows: ${path}`);
+  }, summary => { current = mergeQueueSnapshot(current, summary); }, url);
+  await Promise.resolve();
+  assert.equal(current.files[0].entryCount, 1);
+  finishRows({ files: [file], entries: [row] });
+  current = mergeWorkspaceSnapshot(current, await loaded, url);
+  assert.deepEqual(current.entries.filter(entry => entry.fileId === file.id), [row]);
 });
 
 test('summary navigation retains loaded rows, while a fresh full response replaces them', () => {

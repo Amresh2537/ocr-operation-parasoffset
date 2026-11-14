@@ -38,7 +38,9 @@ export function workspaceUrlForView(view, fullWorkspaceRequested = false) {
   // Once a full workspace read starts, every tab shares that resource, including
   // while it is still in flight. Navigation must not abort/restart that read.
   if (fullWorkspaceRequested) return '/api/imports';
-  if (['overview', 'queue', 'by-group', 'connections', 'skills', 'learned-rules'].includes(view)) return '/api/imports?entries=none';
+  // Documents renders extracted rows beneath the selected PDF, so it needs
+  // the same full workspace response as ERP mapping and Save Report.
+  if (['overview', 'connections', 'skills', 'learned-rules'].includes(view)) return '/api/imports?entries=none';
   return '/api/imports';
 }
 
