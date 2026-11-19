@@ -89,6 +89,26 @@ test('disabled/revoked policy and attempted rows cannot release source review', 
   assert.ok(db.state.dispatch_lines[1].reviewHold);
 });
 
+test('manual reconciliation review cannot be released by company-wide automatic authorization', async () => {
+  const manual = { ...source(), reviewHold: { importId: 'reco', manualApprovalRequired: true, reason: 'Review October changes.' } };
+  const { db, releaseAuthorizedDispatchSources } = await setup([manual]);
+  const result = await releaseAuthorizedDispatchSources(db, policy);
+  assert.equal(result.released, 0);
+  assert.equal(result.blocked, 1);
+  assert.ok(db.state.dispatch_lines[0].reviewHold.manualApprovalRequired);
+  assert.ok(db.state.dispatch_lines[0].postingStatus.blockers.some(issue => issue.code === 'source_manual_review'));
+});
+
+test('explicit period approval releases complete manual imports but retains conflicting source values', async () => {
+  const manual = { ...source(), reviewHold: { importId: 'reco', manualApprovalRequired: true } };
+  const conflict = { ...source(), reviewHold: manual.reviewHold, tallyRecoEvidence: { conflicts: [{ field: 'poNumber', existing: 'PO/1', incoming: 'PO/2' }] } };
+  const { db, releaseAuthorizedDispatchSources } = await setup([manual, conflict]);
+  const result = await releaseAuthorizedDispatchSources(db, { ...policy, manualReviewApprovedPeriod: { from: '2026-10-01', to: '2026-11-18' } });
+  assert.equal(result.released, 1);
+  assert.equal(result.blocked, 1);
+  assert.ok(db.state.dispatch_lines[1].reviewHold);
+});
+
 test('worker health distinguishes an enabled setting from a running background process', () => {
   const now = Date.now();
   assert.equal(dispatchWorkerHealth(null, 'paras', now).active, false);

@@ -254,12 +254,41 @@ export async function runHostedReceivedPush(db, { maxSteps = 100, budgetMs = 180
 }
 
 export async function runHostedDispatchWorkers(db) {
+  const approved = await runApprovedPeriodPush(db).catch(error => ({ deferred: true, errorType: error.name, code: error.code || null }));
   const lanes = ['CURRENT', 'HISTORY'];
   const outcomes = await Promise.allSettled(lanes.map(lane => runHostedReceivedPush(db, { lane })));
-  return Object.fromEntries(outcomes.map((outcome, index) => {
+  return { APPROVED: approved, ...Object.fromEntries(outcomes.map((outcome, index) => {
     if (outcome.status === 'fulfilled') return [lanes[index], outcome.value];
     const error = { deferred: true, errorType: outcome.reason.name, code: outcome.reason.code || null };
     console.error(JSON.stringify({ event: 'dispatch_received_lane_deferred', lane: lanes[index], ...error }));
     return [lanes[index], error];
-  }));
+  })) };
+}
+
+// Durable, explicitly authorized period work continues without a chat session.
+// Uses the same claims/readback and never generates or changes source facts.
+export async function runApprovedPeriodPush(db, { maxSteps = 20, budgetMs = 120_000 } = {}) {
+  if (!dispatchWritesEnabled()) return { disabled: true };
+  const request = await db.collection('dispatch_settings').findOne({ _id: 'approved-period-posting', enabled: true });
+  if (!request) return { disabled: true };
+  const policy = await receivedAutomationPolicy(db);
+  if (!policy?.enabled || policy.companyKey !== request.companyKey || !request.actor?.authorization
+    || !/^\d{4}-\d{2}-\d{2}$/.test(request.from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(request.to || '') || request.from > request.to) return { disabled: true };
+  const scope = { companyKey: request.companyKey, $and: [{ voucherDate: { $gte: request.from, $lte: request.to } }] };
+  const released = await releaseAuthorizedDispatchSources(db, { ...policy, sourceReviewAuthorized: true,
+    manualReviewApprovedPeriod: { from: request.from, to: request.to } }, scope, { limit: 500 });
+  const key = request.queueKey;
+  if (!key || !key.startsWith('user-approved-')) return { disabled: true };
+  const collection = runCollection(db);
+  await collection.updateOne({ _id: key, status: 'BUSY', updatedAt: { $lt: new Date(Date.now() - 10 * 60_000) } }, { $set: { status: 'RUNNING', updatedAt: new Date() } });
+  const previous = await collection.findOne({ _id: key });
+  if (previous?.status === 'BUSY') return { busy: true, released, run: receivedPushSnapshot(previous) };
+  const startedAt = Date.now();
+  let run = await startReceivedPush(db, request.actor, { key, scope, automatic: true });
+  for (let step = 0; step < maxSteps && run?.status === 'RUNNING' && Date.now() - startedAt < budgetMs; step++) {
+    try { run = await stepReceivedPush(db, run.runId, key); }
+    catch (error) { if (error.status === 409) return { busy: true, released, run }; throw error; }
+  }
+  await db.collection('dispatch_settings').updateOne({ _id: request._id, enabled: true }, { $set: { lastCheckedAt: new Date(), lastResult: { released, run } } });
+  return { released, run };
 }

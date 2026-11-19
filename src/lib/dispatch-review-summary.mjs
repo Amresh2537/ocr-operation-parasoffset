@@ -1,8 +1,8 @@
 const present = value => value !== undefined && value !== null && String(value).trim() !== '';
-const unique = values => [...new Set((values || []).map(String).filter(present))];
+const unique = values => [...new Set((values || []).filter(present).map(String))];
 export function dispatchReviewSummary(row) {
   const context = row.invoiceContext || {};
-  const evidence = row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
+  const evidence = row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
   const charge = row.quantityRole === 'charge_only';
   const jobs = unique([row.jobReference, ...(evidence.jobNumbers || []), ...(context.jobNumbers || [])]);
   const serials = unique([row.serialReference, ...(evidence.serialNumbers || [])]);
@@ -16,6 +16,7 @@ export function dispatchReviewSummary(row) {
     ['Physical quantity', charge ? 'Charge only — excluded' : row.physicalQuantity ?? row.physicalQuantityCandidate ?? row.quantity, !charge],
     ['Unit', row.unit || context.physicalUnit, !charge], ['Rate', row.rate, false], ['Amount', row.amount, false],
     ['Buyer GSTIN', context.buyerGstin, false],
+    ['Dispatch document number', context.dispatchDocumentNumber, false],
   ].map(([label,value,required]) => ({label,value,required,available:present(value)}));
   const reasons = [];
   const missing = source.filter(field => field.required && !field.available);

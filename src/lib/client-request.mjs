@@ -22,12 +22,22 @@ async function requestOnce(url, options = {}) {
   const cancel = () => controller.abort(callerSignal.reason);
   if (callerSignal?.aborted) cancel();
   else callerSignal?.addEventListener('abort', cancel, { once: true });
-  const timeout = globalThis.setTimeout(() => controller.abort(new DOMException('Request deadline exceeded.', 'TimeoutError')), timeoutMs);
+  // A browser fetch can expose its abort reason through a separate body/read
+  // promise, even when our awaited fetch is caught. Keep the UI deadline
+  // separate from transport cancellation; accepted server writes may continue.
+  let timedOut = false;
+  const timeoutError = () => Object.assign(new Error('Request timed out. Refresh to check the latest status.'), { code: 'REQUEST_TIMEOUT' });
+  let timeout;
+  const deadline = new Promise((_resolve, reject) => {
+    timeout = globalThis.setTimeout(() => { timedOut = true; reject(timeoutError()); }, timeoutMs);
+  });
   const signal = controller.signal;
-  try {
+  async function readResponse() {
     for (let attempt = 0; ; attempt++) {
+      if (timedOut) throw timeoutError();
       signal.throwIfAborted();
       const response = await fetch(url, { cache: 'no-store', ...fetchOptions, signal });
+      if (timedOut) throw timeoutError();
       let body;
       try { body = await response.json(); }
       catch (error) {
@@ -59,10 +69,11 @@ async function requestOnce(url, options = {}) {
       }
       return body;
     }
+  }
+  try {
+    return await Promise.race([readResponse(), deadline]);
   } catch (error) {
-    if (controller.signal.aborted && !fetchOptions.signal?.aborted) {
-      throw Object.assign(new Error('Request timed out. Refresh to check the latest status.'), { code: 'REQUEST_TIMEOUT' });
-    }
+    if (timedOut && !callerSignal?.aborted) throw timeoutError();
     throw error;
   } finally {
     globalThis.clearTimeout(timeout);

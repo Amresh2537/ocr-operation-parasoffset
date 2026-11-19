@@ -5,6 +5,7 @@ import { canAccessDispatch } from '@/lib/mode';
 import { errorResponse } from '@/lib/http';
 import { dispatchListQuery } from '@/lib/dispatch-entry-list.mjs';
 import { dispatchEntryPagePipeline } from '@/lib/dispatch-entry-page.mjs';
+import { dispatchRegisterCountsPipeline, dispatchRegisterAnalytics, dispatchRecordedFilter, dispatchRecordedAnalytics } from '@/lib/dispatch-register-analytics.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,15 +13,18 @@ export const dynamic = 'force-dynamic';
 export async function GET(request) {
   if (!(await canAccessDispatch())) return Response.json({ error: 'Dispatch access required.' }, { status: 403 });
   try {
-    const { filter, sort, page, pageSize } = dispatchListQuery(new URL(request.url).searchParams);
+    const params = new URL(request.url).searchParams;
+    const { filter, sort, page, pageSize } = dispatchListQuery(params);
+    const recordedFilter = dispatchRecordedFilter(params);
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
     const readOptions = { maxTimeMS: 8000, signal };
     const db = await database({ ensureIndexes: false, interactive: true });
-    const projection = Object.fromEntries(['erpOrderEvidence', 'postingStatus', 'postingApproval', 'existingDocumentCandidates', 'invoiceContext', 'detailedJsonMapping', 'quantityRole', 'physicalQuantity', 'physicalQuantityCandidate', 'reviewHold', 'detailedSalesImportId', 'sourceKind', 'bridgeId', 'companyKey', 'voucherGuid', 'voucherTypeName', 'voucherNumber', 'voucherDate', 'partyName', 'lineIdentity', 'sourceLineIndex', 'itemName', 'description', 'quantity', 'quantityText', 'unit', 'rate', 'amount', 'poNumber', 'jobReference', 'lotReference', 'serialReference', 'challanNo', 'linkedDnNos', 'processingState', 'sourcePresent', 'sourceAlterId', 'updatedAt', 'version', 'flags', 'ruleResult', 'candidateOrders', 'suggestedMatch', 'automaticMatch', 'evaluatedAt', 'overrides', 'reportOnly', 'syncMode', 'lastTechnicalError', 'proposedPayloads', 'existingDispatch', 'erpTransactions', 'verifiedAt', 'erpTransactionId', 'amendment.status'].map(field => [field, 1]));
+    const projection = Object.fromEntries(['tallyRecoEvidence', 'tallyRecoImportId', 'physicalUnit', 'detailedJsonEvidence', 'erpOrderEvidence', 'postingStatus', 'postingApproval', 'existingDocumentCandidates', 'invoiceContext', 'detailedJsonMapping', 'quantityRole', 'physicalQuantity', 'physicalQuantityCandidate', 'reviewHold', 'detailedSalesImportId', 'sourceKind', 'bridgeId', 'companyKey', 'voucherGuid', 'voucherTypeName', 'voucherNumber', 'voucherDate', 'partyName', 'lineIdentity', 'sourceLineIndex', 'itemName', 'description', 'quantity', 'quantityText', 'unit', 'rate', 'amount', 'poNumber', 'jobReference', 'lotReference', 'serialReference', 'challanNo', 'linkedDnNos', 'processingState', 'sourcePresent', 'sourceAlterId', 'updatedAt', 'version', 'flags', 'ruleResult', 'candidateOrders', 'suggestedMatch', 'automaticMatch', 'evaluatedAt', 'overrides', 'reportOnly', 'syncMode', 'lastTechnicalError', 'proposedPayloads', 'existingDispatch', 'erpTransactions', 'verifiedAt', 'erpTransactionId', 'amendment.status'].map(field => [field, 1]));
     const readPage = page => db.collection('dispatch_lines').aggregate(dispatchEntryPagePipeline({ filter, sort, page, pageSize, projection }), { ...readOptions, collation: { locale: 'en', numericOrdering: true } }).toArray();
-    let [rows, counts] = await Promise.all([
+    let [rows, counts, recordedCounts] = await Promise.all([
       () => readPage(page),
-      () => db.collection('dispatch_lines').aggregate([{ $match: filter }, { $group: { _id: '$processingState', count: { $sum: 1 } } }], readOptions).toArray(),
+      () => db.collection('dispatch_lines').aggregate(dispatchRegisterCountsPipeline(filter), readOptions).toArray(),
+      () => db.collection('dispatch_lines').aggregate([{ $match: recordedFilter }, { $group: { _id: '$processingState', count: { $sum: 1 } } }], readOptions).toArray(),
     ].map(work => scheduleMongoRead(work, { priority: 'interactive', signal })));
     const total = counts.reduce((sum, item) => sum + item.count, 0);
     const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -28,6 +32,6 @@ export async function GET(request) {
     if (currentPage !== page) {
       rows = total ? await scheduleMongoRead(() => readPage(currentPage), { priority: 'interactive', signal }) : [];
     }
-    return Response.json({ rows: rows.map(({ _id, ...row }) => ({ id: String(_id), ...row, postingStatus: dispatchPostingStatus(row) })), total, page: currentPage, pageSize, pages, states: Object.fromEntries(counts.map(item => [item._id, item.count])) }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ rows: rows.map(({ _id, ...row }) => ({ id: String(_id), ...row, postingStatus: dispatchPostingStatus(row) })), total, analytics: dispatchRegisterAnalytics(counts), recorded: dispatchRecordedAnalytics(recordedCounts), page: currentPage, pageSize, pages, states: Object.fromEntries(counts.map(item => [item._id, item.count])) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error); }
 }

@@ -1,10 +1,14 @@
 import { dispatchReviewSummary } from '@/lib/dispatch-review-summary.mjs';
 import { dispatchPostingStatus } from '@/lib/dispatch-posting-status.mjs';
+import { dispatchHoldReason } from '@/lib/dispatch-hold-reason.mjs';
 
 export default function DispatchReviewSummary({ row, writesEnabled }) {
   const review = dispatchReviewSummary(row);
   const posting = dispatchPostingStatus(row);
+  const hold = dispatchHoldReason(row);
   return <section className="dispatch-review-overview" aria-label="Tally to ERP review">
+    {row.tallyRecoEvidence && <section className="dispatch-attention" aria-label="Excel reconciliation changes"><h4>October Excel reconciliation</h4><p>{row.tallyRecoEvidence.changes.length} fields updated on this item from {row.tallyRecoEvidence.fileName} · Items row {row.tallyRecoEvidence.itemRow}.</p>{row.tallyRecoEvidence.changes.length > 0 && <ul>{row.tallyRecoEvidence.changes.map(change => <li key={change.field}>{change.field}: {String(change.before ?? 'Missing')} → {String(change.after)}</li>)}</ul>}{row.tallyRecoEvidence.conflicts.length > 0 && <><h4>Differences retained for review</h4><ul>{row.tallyRecoEvidence.conflicts.map(conflict => <li key={conflict.field}>{conflict.field}: existing {String(conflict.existing)}; new export {String(conflict.incoming)}.</li>)}</ul></>}</section>}
+    {hold.label && <section className="dispatch-attention" aria-label="Exact hold reason"><h4>{hold.label}</h4>{hold.missingFields.length > 0 ? <p><strong>Missing Tally fields:</strong> {hold.missingFields.join(', ')}. Complete these details from the original document before posting.</p> : hold.category === 'ERP_HELD' ? <p>Required source fields are present. ERP matching, balance or verification checks are holding this entry; this does not always mean an ERP write was attempted.</p> : null}<ul>{hold.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>{hold.missingFields.length > 0 && <p>ERP checks may identify additional issues after these fields are corrected.</p>}</section>}
     <div className="dispatch-review-overview-head"><div><p>SOURCE → AUTOMATIC MATCHING → ERP</p><h3>{posting.title}</h3><span>{posting.reason}</span></div><span className={`dispatch-status ${review.completed ? 'success' : 'warning'}`}>{posting.state.replaceAll('_', ' ')}</span></div>
     <div className="dispatch-review-stages">
       <article><span className="dispatch-stage-label">1 · RECEIVED FROM TALLY</span><h4>{review.charge ? 'Charge line · no physical dispatch' : row.quantityRole === 'accounting_only' ? 'Accounting record · item details absent' : 'Source details mapped'}</h4><dl>{review.source.map(field=><div key={field.label} className={!field.available&&field.required?'missing':''}><dt>{field.label}{!field.required&&<small>Optional</small>}</dt><dd>{field.available?String(field.value):field.required?'Missing from source':'Not supplied'}</dd></div>)}</dl><p>Optional blanks do not block posting by themselves.</p></article>

@@ -31,7 +31,7 @@ const services = {
   },
   listDispatchTransactions: async () => [{ ...dnPayload(), id: 101, ...(wrongDn ? { dnNo: 'OTHER-DN' } : {}) }],
 };
-const { receivedPushSnapshot, receivedPushPreview, startReceivedPush, stepReceivedPush, endReceivedPush, runAutomaticReceivedPush, runHostedReceivedPush } = await applicationModule('src/lib/dispatch-received-push.js', services,
+const { receivedPushSnapshot, receivedPushPreview, startReceivedPush, stepReceivedPush, endReceivedPush, runAutomaticReceivedPush, runHostedReceivedPush, runApprovedPeriodPush } = await applicationModule('src/lib/dispatch-received-push.js', services,
   new Set(['src/lib/dispatch-processing.js', 'src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
 
 const dnPayload = () => ({ dnNo: 'POPL/2/26-27', invoiceNo: '', dispatchType: 'Delivery Note', challanNo: '200', itemName: 'Science 8', jobCardNo: 100, dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'School' });
@@ -52,6 +52,17 @@ function authorizeHosted(t, db) {
   t.after(() => { if (previous === undefined) delete process.env.TALLY_COMPANY_NAME; else process.env.TALLY_COMPANY_NAME = previous; });
   db.state.dispatch_settings = [{ _id: 'received-automation', enabled: true, companyKey: 'paras', generation: 'g1', enabledBy: 'admin' }];
 }
+
+test('durable approved period posts in the application without admitting other months', async t => {
+  const db = setup([line('OCT', { voucherDate: '2026-10-02' }), line('APRIL', { voucherDate: '2026-04-02' })]);
+  authorizeHosted(t, db);
+  db.state.dispatch_settings.push({ _id: 'approved-period-posting', enabled: true, companyKey: 'paras', from: '2026-10-01', to: '2026-11-18',
+    queueKey: 'user-approved-test', actor: { type: 'user-request', authorization: 'User requested this period' } });
+  const result = await runApprovedPeriodPush(db);
+  assert.equal(result.run.status, 'COMPLETED');
+  assert.deepEqual(writes, ['OCT']);
+  assert.equal(db.state.dispatch_lines[1].processingState, 'UNPROCESSED');
+});
 
 test('bridge and one-time Excel rows use the same automatic checks, posting and review states', async t => {
   const db = setup([

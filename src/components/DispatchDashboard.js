@@ -6,7 +6,8 @@ import { useRouter, usePathname } from "next/navigation";
 import { dispatchViewPaths, dispatchViewForPath, dispatchStatusUrl } from "@/lib/dispatch-navigation.mjs";
 import DispatchLoading from "@/components/DispatchLoading";
 import DispatchReviewSummary from "@/components/DispatchReviewSummary";
-import DispatchSalesImport from "@/components/DispatchSalesImport";
+import DispatchRegisterAnalytics from "@/components/DispatchRegisterAnalytics";
+import DispatchReconciliationSummary from "@/components/DispatchReconciliationSummary";
 import DispatchSource from "@/components/DispatchSource";
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
@@ -18,6 +19,12 @@ import DispatchAmendment from "@/components/DispatchAmendment";
 import SidebarIcon from "@/components/SidebarIcon";
 
 import { requestJson } from "@/lib/client-request.mjs";
+import { dispatchHoldReason } from '@/lib/dispatch-hold-reason.mjs';
+
+function HoldReasonLabel({ row }) {
+  const hold = dispatchHoldReason(row);
+  return hold.label ? <small className="dispatch-row-action">{hold.label}{hold.missingFields.length ? `: ${hold.missingFields.join(', ')}` : ''}</small> : null;
+}
 
 function displayedChallan(row) {
   return row?.challanNo || (row?.processingState === 'ALREADY_RECORDED' ? row.existingDispatch?.challanNo : '') || '';
@@ -117,6 +124,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [stateFilter, setStateFilter] = useState("ALL");
+  const [holdFilter, setHoldFilter] = useState('ALL');
   const [selectedLineId, setSelectedLineId] = useState("");
   const [busyAction, setBusyAction] = useState(false);
   const [fix, setFix] = useState({ challanNo: "", jobCardNo: "", orderId: "", confirmQuantityException: false, note: "", reason: "" });
@@ -137,12 +145,12 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [autoReview, setAutoReview] = useState("");
   const [showAllCorrections, setShowAllCorrections] = useState(false);
   const [busyMessage, setBusyMessage] = useState("");
-  const entryQuery = new URLSearchParams({ view: activeView === 'review' ? 'review' : 'entries', search, client: clientSearch, job: jobSearch, from: fromDate, to: toDate, state: stateFilter, direction: dateSort, page: String(entryPage) }).toString();
+  const entryQuery = new URLSearchParams({ view: activeView === 'review' ? 'review' : 'entries', search, client: clientSearch, job: jobSearch, from: fromDate, to: toDate, state: stateFilter, hold: holdFilter, direction: dateSort, page: String(entryPage) }).toString();
   // A status refresh must not replace a loaded register with the short recent
   // snapshot while the same query is being fetched again.
   const currentEntries = entryResult?.query === entryQuery ? entryResult : null;
   const changeEntryFilter = (setter, value) => { setter(value); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
-  const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
+  const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setHoldFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
 
   useEffect(() => {
     if (!jobLookupRequest || !selectedLineId) return;
@@ -273,6 +281,7 @@ export default function DispatchDashboard({ user, admin = false }) {
     const rows = currentEntries?.rows || (activeView === "entries" || reviewHistory ? data.entryRows : data.reviewRows);
     const candidates = focusedRow ? rows.some(row => row.id === focusedRow.id) ? rows.map(row => row.id === focusedRow.id ? focusedRow : row) : [focusedRow, ...rows] : rows;
     return candidates.filter((row) => {
+      if (holdFilter !== 'ALL' && dispatchHoldReason(row).category !== holdFilter) return false;
       if (activeView === "review" && stateFilter === 'ALL' && !dispatchStateMatches(row, 'PENDING')) return false;
       // A freshly evaluated selected row can have changed status since the
       // server page was loaded. Keep the active status filter authoritative.
@@ -285,7 +294,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (clientSearch.trim() && !String(row.partyName || "").toLowerCase().includes(clientSearch.trim().toLowerCase())) return false;
       return dispatchTextMatches(row, search);
     }).sort((left, right) => compareDispatchEntries(left, right, { direction: dateSort, group: groupBy }));
-  }, [data.entryRows, data.reviewRows, search, clientSearch, stateFilter, dateSort, activeView, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy, reviewHistory]);
+  }, [data.entryRows, data.reviewRows, search, clientSearch, stateFilter, holdFilter, dateSort, activeView, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy, reviewHistory]);
   const entryGroups = dispatchEntryGroups(filteredRows, groupBy);
 
   const filteredAudit = data.auditRows;
@@ -466,8 +475,10 @@ export default function DispatchDashboard({ user, admin = false }) {
         {actionMessage ? <div role="status" className="dispatch-result-message">{actionMessage}</div> : null}
         {syncMessage ? <div className="dispatch-contract-note"><span>{syncMessage}</span></div> : null}
 
+        {["daily", "entries", "review"].includes(activeView) && <DispatchReconciliationSummary revision={reportRevision} onReview={period => { clearEntryFilters(); setFromDate(period.from); setToDate(period.to); setActiveView('review'); }} />}
+
         {loading || (!statusReady && !selfLoadingView && !error) ? <DispatchLoading label={selfLoadingView ? 'Checking Tally connection...' : statusReady ? 'Refreshing dispatch data...' : `Loading ${title.toLowerCase()}...`} compact={statusReady || selfLoadingView} /> : null}
-        {["daily", "entries", "review"].includes(activeView) && <DispatchSalesImport revision={reportRevision} onReview={() => openReview()} />}
+        {["entries", "review"].includes(activeView) && <DispatchRegisterAnalytics analytics={currentEntries?.analytics} recorded={currentEntries?.recorded} loading={entryLoading || (!currentEntries && !entryError)} error={entryError} filtered={Boolean(search || clientSearch || jobSearch || fromDate || toDate || stateFilter !== 'ALL' || holdFilter !== 'ALL')} />}
         {["daily", "gaps"].includes(activeView) && <DispatchPipeline admin={admin} view={activeView} revision={reportRevision} onReview={openReview} onSync={() => requestSync("LIVE")} syncDisabled={syncBusy || !connection} />}
         {statusReady || selfLoadingView ? <>
         {statusReady && <section className={`dispatch-health-banner dispatch-health-compact ${healthy ? "healthy" : lastRunFailed ? "failed" : "waiting"}`}>
@@ -513,16 +524,16 @@ export default function DispatchDashboard({ user, admin = false }) {
               <option value="POSTING">ERP write in progress</option>
               <option value="SOURCE_OPTIONAL">Optional / draft</option>
             </select></label>
+            <label className="dispatch-date-filter">Why held?<select value={holdFilter} onChange={event => changeEntryFilter(setHoldFilter, event.target.value)} aria-label="Filter by hold reason"><option value="ALL">All reasons</option><option value="TALLY_MISSING">Tally fields missing</option><option value="ERP_HELD">Held by ERP</option></select></label>
             <button type="button" onClick={clearEntryFilters}>Clear filters</button>
           </div>
           {entryLoading || (!currentEntries && !entryError) ? <DispatchLoading label="Loading dispatch entries..." compact={Boolean(currentEntries)} /> : null}
           {entryError && <p role="alert" className="dispatch-inline-error">{entryError} <button type="button" onClick={() => loadStatus({ quiet: true })}>Retry</button></p>}
-          {currentEntries && <div className="dispatch-register-summary" aria-label="Filtered entry totals">{Object.entries(currentEntries.states).map(([state, count]) => <span key={state}><b>{count}</b> {stateLabel(state)}</span>)}</div>}
           <div className="dispatch-register-pagination"><span>{currentEntries ? `${filteredRows.length} entries on this page. Groups can continue on another page.` : entryError ? 'Full register unavailable; showing recent snapshot only.' : 'Loading matching entries…'}</span><button type="button" disabled={!currentEntries || entryPage <= 1 || busyAction} onClick={() => { setEntryPage(entryPage - 1); setSelectedLineId(''); setFocusedRow(null); }}>Previous page</button><button type="button" disabled={!currentEntries || entryPage >= currentEntries.pages || busyAction} onClick={() => { setEntryPage(entryPage + 1); setSelectedLineId(''); setFocusedRow(null); }}>Next page</button></div>
           {filteredRows.length ? <div className="dispatch-review-layout">
             <div className="dispatch-review-list" aria-label="Dispatch items"><div className="dispatch-item-list-heading"><strong>Choose an item</strong><span>Select a row to open its details.</span></div>{entryGroups.map(group => <section key={group.key} className="dispatch-entry-group"><header><strong>{group.title}</strong><span>{group.rows.length} items · {group.rows.filter(needsDispatchReview).length} pending on this page</span></header>{group.rows.map((row) => <button type="button" key={row.id} aria-pressed={selectedRow?.id === row.id} disabled={busyAction} className={selectedRow?.id === row.id ? "active" : ""} onClick={() => openReview(row.id, { keepView: true })}>
               <i className={stateTone(row.processingState)} aria-hidden="true">{["POSTED", "ALREADY_RECORDED"].includes(row.processingState) ? "✓" : ["ERROR", "VERIFICATION_REQUIRED"].includes(row.processingState) ? "!" : "?"}</i>
-              <span><b>{row.itemName || row.description || (row.quantityRole === "accounting_only" ? "Item details not supplied" : "Unnamed line")}</b><small>{row.partyName || "Unknown party"} · {row.voucherNumber || "No voucher no."}</small><small>{row.voucherDate || 'Date missing'} · {dispatchJobs(row).length ? `Job ${dispatchJobs(row).join(', ')}` : 'Job No. missing'}</small><small className={`dispatch-row-state ${stateTone(row.processingState)}`}>{stateLabel(row.processingState)}</small><small className="dispatch-row-reason" title={dispatchPendingReason(row)}>{dispatchPendingReason(row)}</small>{row.postingStatus?.state === "BLOCKED" && <small className="dispatch-row-action">Fix: {row.postingStatus.action}</small>}</span>
+              <span><b>{row.itemName || row.description || (row.quantityRole === "accounting_only" ? "Item details not supplied" : "Unnamed line")}</b><small>{row.partyName || "Unknown party"} · {row.voucherNumber || "No voucher no."}</small><small>{row.voucherDate || 'Date missing'} · {dispatchJobs(row).length ? `Job ${dispatchJobs(row).join(', ')}` : 'Job No. missing'}</small><small className={`dispatch-row-state ${stateTone(row.processingState)}`}>{stateLabel(row.processingState)}</small><HoldReasonLabel row={row} /><small className="dispatch-row-reason" title={dispatchPendingReason(row)}>{dispatchPendingReason(row)}</small>{row.postingStatus?.state === "BLOCKED" && <small className="dispatch-row-action">Fix: {row.postingStatus.action}</small>}</span>
               <em>{row.quantityText || [row.quantity, row.unit].filter(Boolean).join(" ") || "—"}</em>
             </button>)}</section>)}</div>
             {selectedRow ? <div className="dispatch-bill-review">
@@ -584,7 +595,7 @@ export default function DispatchDashboard({ user, admin = false }) {
               {selectedRow?.reportOnly ? <div className="dispatch-contract-note"><b>{selectedRow.reviewHold ? "Source review pending" : "Report-only source"}</b><span>{selectedRow.reviewHold ? "This item needs the source correction or allocation listed above. Other matched items can continue automatically." : "Historical source is checked by the automatic queue before ERP posting."}</span></div> : null}
             </div>
             </div> : <EmptyState title="Select an entry" copy="Choose an entry to compare Tally data with the proposed ERP entry, resolve the issue and continue." />}
-          </div> : currentEntries ? <EmptyState title={activeView === "review" && !search && !clientSearch && !jobSearch && !fromDate && !toDate && stateFilter === "ALL" ? "Review queue clear" : "Nothing matches this filter"} copy={reviewHistory ? 'No entries match the selected status and other filters. Clear filters to return to pending work.' : activeView === "review" ? "No pending entries match these filters. Clear filters to check all pending work." : "Change the filters or run another bridge sync."} /> : null}
+          </div> : currentEntries ? <EmptyState title={activeView === "review" && !search && !clientSearch && !jobSearch && !fromDate && !toDate && stateFilter === "ALL" && holdFilter === "ALL" ? "Review queue clear" : "Nothing matches this filter"} copy={reviewHistory ? 'No entries match the selected status and other filters. Clear filters to return to pending work.' : activeView === "review" ? "No pending entries match these filters. Clear filters to check all pending work." : "Change the filters or run another bridge sync."} /> : null}
         </section> : null}
 
         {activeView === "activity" ? <section className="dispatch-card dispatch-wide-card">

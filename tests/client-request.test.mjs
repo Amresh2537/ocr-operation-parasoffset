@@ -50,6 +50,19 @@ test('workspace requests time out during both connection and response-body trans
   }
 });
 
+test('request deadlines do not inject a TimeoutError into native fetch or replay a late write', async t => {
+  let signal, finish, calls = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    calls++; signal = options.signal;
+    return new Promise(resolve => { finish = resolve; });
+  });
+  await assert.rejects(requestJson('/save', { method: 'POST', timeoutMs: 10 }), error => error.code === 'REQUEST_TIMEOUT' && error.name === 'Error');
+  assert.equal(signal.aborted, false, 'UI deadline must not propagate a native TimeoutError');
+  finish(Response.json({ saved: true }));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(calls, 1);
+});
+
 test('caller cancellation stays distinguishable and API error details survive', async t => {
   const controller = new AbortController();
   t.mock.method(globalThis, 'fetch', async (_url, { signal }) => {

@@ -63,7 +63,7 @@ const services = {
         calls.push({ filter, options });
         return { collation(value) { calls.push({ collation: value }); return this; }, sort(value) { calls.push({ sort: value }); return this; }, skip(value) { calls.push({ skip: value }); return this; }, limit(value) { calls.push({ limit: value }); return this; }, async toArray() { return [{ _id: 'old-entry-151', ...row('old-entry-151', '2', 0) }]; } };
       },
-      aggregate(pipeline, options) { calls.push({ pipeline, options }); return { async toArray() { return pipeline.some(stage => stage.$lookup) ? [{ _id: 'old-entry-151', ...row('old-entry-151', '2', 0) }] : [{ _id: 'READY_TO_POST', count: 151 }, { _id: 'ERROR', count: 2 }]; } }; },
+      aggregate(pipeline, options) { calls.push({ pipeline, options }); return { async toArray() { return pipeline.length === 2 && pipeline[1].$group ? [{ _id: 'POSTED', count: 8 }, { _id: 'ALREADY_RECORDED', count: 642 }] : pipeline.some(stage => stage.$lookup) ? [{ _id: 'old-entry-151', ...row('old-entry-151', '2', 0) }] : [{ _id: 'READY_TO_POST', count: 151, tallyMissing: 20, erpHeld: 3, held: 25 }, { _id: 'ERROR', count: 2, tallyMissing: 0, erpHeld: 2, held: 2 }]; } }; },
     }) };
   },
 };
@@ -87,6 +87,8 @@ test('register paginates full database history and counts all filtered states in
   assert.equal(body.pages, 4);
   assert.equal(body.rows[0].id, 'old-entry-151');
   assert.equal(body.states.ERROR, 2);
+  assert.deepEqual(body.recorded, { posted: 8, alreadyRecorded: 642 });
+  assert.deepEqual(body.analytics, { total: 153, held: 27, tallyMissing: 20, erpHeld: 5, otherHeld: 2, completed: 0, remaining: 126 });
   const page = calls.find(call => call.pipeline?.some(stage => stage.$lookup));
   const counts = calls.find(call => call.pipeline?.some(stage => stage.$group));
   assert.ok(page.pipeline.some(stage => stage.$skip === 150));

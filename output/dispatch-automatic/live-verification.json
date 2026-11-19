@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-11-14T17:24:28.519Z",
+  "checkedAt": "2026-11-14T17:31:56.452Z",
   "localWritesEnabled": true,
   "policy": {
     "_id": "received-automation",
@@ -9,12 +9,12 @@
   "worker": {
     "_id": "automatic-worker",
     "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
-    "heartbeatAt": "2026-11-14T17:24:04.140Z",
+    "heartbeatAt": "2026-11-14T17:31:52.484Z",
     "intervalMs": 30000,
     "lastError": null,
     "pid": 36686,
     "status": "PROCESSING",
-    "lastCompletedAt": "2026-11-14T17:21:03.963Z",
+    "lastCompletedAt": "2026-11-14T17:31:22.373Z",
     "active": true,
     "message": "Background matching and posting is running independently of this page."
   },
@@ -22,21 +22,21 @@
     {
       "_id": "automatic-received:paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22):HISTORY",
       "status": "BUSY",
-      "cursor": 139,
+      "cursor": 235,
       "startedAt": "2026-11-14T14:45:00.552Z",
-      "updatedAt": "2026-11-14T17:24:27.905Z",
+      "updatedAt": "2026-11-14T17:31:53.340Z",
       "totals": {
         "posted": 2,
         "alreadyRecorded": 0,
-        "held": 291,
+        "held": 486,
         "errors": 0
       },
       "lastResult": {
-        "voucherNumber": "POPL/167/26-27",
+        "voucherNumber": "POPL/279/26-27",
         "voucherTypeName": "Delivery Challan",
         "posted": 0,
         "alreadyRecorded": 0,
-        "held": 5,
+        "held": 1,
         "errors": 0,
         "message": "Voucher held: resolve its review flags. No new ERP write was sent."
       },
@@ -137,18 +137,6 @@
   ],
   "states": [
     {
-      "_id": "POSTED",
-      "count": 7
-    },
-    {
-      "_id": "REVIEW_REQUIRED",
-      "count": 5095
-    },
-    {
-      "_id": "SOURCE_OPTIONAL",
-      "count": 24
-    },
-    {
       "_id": "ALREADY_RECORDED",
       "count": 642
     },
@@ -157,8 +145,20 @@
       "count": 3
     },
     {
+      "_id": "REVIEW_REQUIRED",
+      "count": 5095
+    },
+    {
+      "_id": "POSTED",
+      "count": 7
+    },
+    {
       "_id": "SOURCE_CHANGED_AFTER_POST",
       "count": 51
+    },
+    {
+      "_id": "SOURCE_OPTIONAL",
+      "count": 24
     }
   ],
   "flags": [
@@ -185,7 +185,7 @@
     {
       "_id": "qty_exceeds_pending",
       "count": 432,
-      "reason": "Dispatch quantity 4100 exceeds pending quantity 0 on ERP order 335."
+      "reason": "Dispatch quantity 3500 exceeds pending quantity 0 on ERP order 526."
     },
     {
       "_id": "chalan_date_mismatch",

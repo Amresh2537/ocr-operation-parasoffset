@@ -25,7 +25,7 @@ source = source
   .replace(/import \{ ([^}]+) \} from "next\/navigation";/, 'const { $1 } = globalThis.__dispatchRegisterHooks;')
   .replace(/import (\w+) from "@\/components\/[^"\n]+";/g, 'const $1 = "$1";')
   .replace('import { requestJson } from "@/lib/client-request.mjs";', 'const requestJson = (...args) => globalThis.__dispatchRegisterHooks.request(...args);')
-  .replace(/"@\/lib\/([^"\n]+\.mjs)"/g, (_match, name) => JSON.stringify(new URL(`../src/lib/${name}`, import.meta.url).href));
+  .replace(/["']@\/lib\/([^"'\n]+\.mjs)["']/g, (_match, name) => JSON.stringify(new URL(`../src/lib/${name}`, import.meta.url).href));
 const compiled = await transform(source, { filename: 'DispatchDashboard.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
 const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
 const Dashboard = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;

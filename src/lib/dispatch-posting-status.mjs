@@ -15,9 +15,12 @@ export function dispatchSourceIssues(row) {
     Unit: values.unit || values.physicalUnit, Challan: values.challanNo,
   }).filter(([, value]) => !present(value)).map(([label]) => label);
   const issues = [];
+  if (row.reviewHold?.manualApprovalRequired) issues.push({ code: 'source_manual_review',
+    reason: row.reviewHold.reason || 'Updated source awaits manual review before posting.',
+    action: 'Review the imported values and retained differences before approving this source for ERP posting.' });
   if (missing.length) issues.push({ code: 'source_fields_missing', reason: `Missing from source: ${missing.join(', ')}.`,
     fields: missing, action: 'Add these details from the original invoice or delivery challan. Accounting amounts cannot replace physical quantities.' });
-  const evidence = row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
+  const evidence = row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
   if (evidence.allocationRequired && !row.overrides?.quantitySplits?.length) issues.push({
     code: 'source_allocation_missing', reason: `Item allocation is unresolved for JOB ${evidence.jobNumbers?.join(', ') || row.jobReference || 'not supplied'} / S.No ${evidence.serialNumbers?.join(', ') || row.serialReference || 'not supplied'}.`,
     action: 'Confirm the product and quantity for each JOB / S.No. For sets, confirm the BOX/TRAY or other component quantities.' });

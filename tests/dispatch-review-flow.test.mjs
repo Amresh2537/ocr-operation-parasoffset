@@ -21,7 +21,7 @@ let source = (await readFile(new URL("../src/components/DispatchDashboard.js", i
   .replace(/import (\w+) from ["'](?:@\/components\/[^"']+|next\/image)["'];/g, (_, name) => `const ${name} = '${name}';`)
   .replace('"@/lib/dispatch-pipeline.mjs"', JSON.stringify(new URL("../src/lib/dispatch-pipeline.mjs", import.meta.url).href))
   .replace('"@/lib/dispatch-entry-list.mjs"', JSON.stringify(new URL("../src/lib/dispatch-entry-list.mjs", import.meta.url).href))
-  .replace('"@/lib/dispatch-review.mjs"', JSON.stringify(new URL("../src/lib/dispatch-review.mjs", import.meta.url).href));
+  .replace(/["']@\/lib\/([^"'\n]+\.mjs)["']/g, (_match, name) => JSON.stringify(new URL(`../src/lib/${name}`, import.meta.url).href));
 const transformed = await transform(source, { filename: "DispatchDashboard.jsx", jsc: { target: "es2022", parser: { syntax: "ecmascript", jsx: true }, transform: { react: { runtime: "automatic" } } }, module: { type: "es6" } });
 const compiled = transformed.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve("react/jsx-runtime")).href));
 const Dashboard = (await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`)).default;
@@ -37,7 +37,7 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
   globalThis.window = { ...originalWindow, history: { pushState: (_state, _title, path) => { globalThis.__dispatchHooks.pathname = path; } }, location: { replace() {} } };
   let index = 0;
   const state = [], requests = [], effects = [];
-  globalThis.__dispatchHooks.initialEntryResult = registerRows ? { query: 'view=entries&search=&client=&job=&from=&to=&state=ALL&direction=desc&page=1', revision: {}, rows: registerRows, total: 450, page: 1, pages: 18, states: { REVIEW_REQUIRED: 450 } } : null;
+  globalThis.__dispatchHooks.initialEntryResult = registerRows ? { query: 'view=entries&search=&client=&job=&from=&to=&state=ALL&hold=ALL&direction=desc&page=1', revision: {}, rows: registerRows, total: 450, page: 1, pages: 18, states: { REVIEW_REQUIRED: 450 } } : null;
   let data = { configured: { writesEnabled: true }, stats: { states: {} }, connections: [], runs: [], commands: [], auditRows: [], reviewRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })), entryRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })) };
   const context = { useEffect(effect, deps) { effects.push({ effect, deps }); }, useState(initial) {
     const key = index++;
