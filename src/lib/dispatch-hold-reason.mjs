@@ -2,12 +2,12 @@ import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 
 // Reporting only: these diagnostics never authorize an ERP write.
 const inactive = ['POSTED', 'ALREADY_RECORDED', 'REJECTED', 'SOURCE_OPTIONAL'];
-const sourceFlag = /^(source_|detailed_source_|missing_chalan$|received_push_review$)/;
+const sourceFlag = /^(source_|detailed_source_|json_source_|missing_chalan$|received_push_review$)/;
 const fields = [
   ['Invoice / DN number', ['voucherNumber']], ['Document date', ['voucherDate']],
   ['Buyer / party', ['partyName']], ['Product description', ['itemName', 'description']],
-  ['Physical quantity', ['quantity']], ['Unit', ['unit', 'physicalUnit', 'invoiceContext.physicalUnit']],
-  ['Challan', ['challanNo']],
+  ['Physical quantity', ['quantity']],
+  ['ERP document identifier', ['erpChallanNo', 'challanNo', 'invoiceNo', 'deliveryNoteNo', 'voucherNumber']],
 ];
 const valueAt = (row, path) => path.split('.').reduce((value, key) => value?.[key], row);
 const present = value => value != null && String(value).trim() !== '';

@@ -111,6 +111,9 @@ export function dispatchListQuery(params) {
   and.push({ voucherDate: { $gte: from && from > dispatchProgressFrom ? from : dispatchProgressFrom, ...(to ? { $lte: to } : {}) } });
   for (const key of ['search', 'client', 'job']) if (get(key).length > 150) throw Object.assign(new Error('Search must be 150 characters or fewer.'), { status: 400 });
   if (get('client')) and.push({ partyName: { $regex: escaped(get('client')), $options: 'i' } });
+  const parties = [...new Set(params.getAll('party').map(value => value.trim()).filter(Boolean))];
+  if (parties.length > 5000 || parties.some(value => value.length > 300)) throw Object.assign(new Error('Select up to 5000 buyers, with names of 300 characters or fewer.'), { status: 400 });
+  if (parties.length) and.push({ partyName: { $in: parties } });
   if (get('job')) {
     const pattern = jobSearchPattern(get('job'));
     and.push({ $expr: { $anyElementTrue: [{ $map: {

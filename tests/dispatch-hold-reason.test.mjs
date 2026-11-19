@@ -9,7 +9,7 @@ const erpFlag = { severity: 'block', code: 'qty_exceeds_pending', reason: 'Quant
 test('ordinary Tally rows name all missing required fields before ERP holds', () => {
   const hold = dispatchHoldReason({ ...complete, quantity: 0, unit: ' ', challanNo: '', flags: [erpFlag] });
   assert.equal(hold.category, 'TALLY_MISSING');
-  assert.deepEqual(hold.missingFields, ['Physical quantity', 'Unit', 'Challan']);
+  assert.deepEqual(hold.missingFields, ['Physical quantity']);
   assert.ok(hold.reasons.includes(erpFlag.reason), 'independent ERP conflicts remain visible');
 });
 

@@ -11,14 +11,14 @@ export default function DispatchReconciliationSummary({ revision, onReview }) {
       .catch(reason => { if (active) setError(reason.message); });
     return () => { active = false; };
   }, [revision]);
-  if (error) return <p role="alert" className="dispatch-inline-error">October reconciliation: {error}</p>;
+  if (error) return <p role="alert" className="dispatch-inline-error">Source reconciliation: {error}</p>;
   if (!report?.import) return null;
   const { summary, fileName } = report.import;
-  return <section className="dispatch-card dispatch-sales-import" aria-label="October Excel reconciliation">
-    <div className="dispatch-card-head"><div><p>OCTOBER 2026 RECONCILIATION</p><h2>Excel updates verified in the database</h2><span>{fileName}</span></div><button type="button" onClick={() => onReview(summary.period)}>Review October entries</button></div>
+  return <section className="dispatch-card dispatch-sales-import" aria-label="Latest source reconciliation">
+    <div className="dispatch-card-head"><div><p>SOURCE RECONCILIATION · {summary.period.from} TO {summary.period.to}</p><h2>Source updates verified in the database</h2><span>{fileName}</span></div><button type="button" onClick={() => onReview(summary.period)}>Review updated entries</button></div>
     <div className="dispatch-import-metrics">{[
       ['Existing items updated', summary.updatedRows], ['Missing values filled', summary.filledCells],
-      ['New invoices for review', summary.newVouchers], ['New item rows', summary.newRows],
+      ['New vouchers added', summary.newVouchers], ['New item rows', summary.newRows],
       ['Previously recorded items preserved', summary.protectedRows], ['Cancelled invoices retained', summary.cancelledVouchers],
     ].map(([label, count]) => <div key={label}><strong>{count ?? 0}</strong><span>{label}</span></div>)}</div>
     <p>{summary.matchedVouchers} existing vouchers matched. {summary.correctedCells} buyer labels corrected. Updated and new source details await review before ERP posting.</p>

@@ -1,9 +1,10 @@
 export const dispatchViewPaths = {
-  daily: '/dispatch/daily-dashboard', entries: '/dispatch/entries', review: '/dispatch/review-queue',
+  daily: '/dispatch/daily-dashboard', entries: '/dispatch/entries',
   gaps: '/dispatch/sequential-gaps', runs: '/dispatch/run-history', activity: '/dispatch/entry-log',
   setup: '/dispatch/connections', 'fetch-history': '/dispatch/fetch-history',
 };
 export function dispatchViewForPath(pathname) {
+  if (pathname?.replace(/\/$/, '') === '/dispatch/review-queue') return 'entries';
   return Object.keys(dispatchViewPaths).find(view => dispatchViewPaths[view] === pathname?.replace(/\/$/, '')) || 'daily';
 }
 

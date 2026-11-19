@@ -37,6 +37,22 @@ const control = label => nodes(render()).find(node => node.props?.['aria-label']
 const dateInput = label => nodes(render()).find(node => node.type === 'label' && text(node).startsWith(label)).props.children.find(node => node?.type === 'input');
 const button = label => nodes(render()).find(node => node.type === 'button' && text(node) === label);
 const change = (label, value) => control(label).props.onChange({ target: { value } });
+test('buyer multi-selection reaches the server, resets pagination and clears with other filters', async () => {
+  setup(); await loadEntries();
+  button('Next page').props.onClick();
+  const selector = nodes(render()).find(node => node.type === 'DispatchPartyFilter');
+  selector.props.onChange(['VEE PEE CREATIONS PVT LTD', 'Other buyer']);
+  let url;
+  request = async value => { url = value; return { rows: [], page: 1, pages: 1, total: 0 }; };
+  await loadEntries();
+  let params = new URL(url, 'http://local').searchParams;
+  assert.deepEqual(params.getAll('party'), ['VEE PEE CREATIONS PVT LTD', 'Other buyer']);
+  assert.equal(params.get('page'), '1');
+  button('Clear filters').props.onClick();
+  await loadEntries();
+  params = new URL(url, 'http://local').searchParams;
+  assert.deepEqual(params.getAll('party'), []);
+});
 const entryQuery = () => { render(); const fn = effects.find(fn => fn.toString().includes('/api/dispatch/entries?')); return fn; };
 function setup() { state = []; pathname = '/dispatch/entries'; request = async url => ({ rows: [], page: Number(new URL(url, 'http://local').searchParams.get('page')), pages: 3, total: 120, states: {} }); render(); }
 async function loadEntries() {
@@ -52,13 +68,47 @@ async function loadEntries() {
   return cleanup;
 }
 
+async function loadAnalytics() {
+  render();
+  const effect = effects.find(fn => fn.toString().includes('/api/dispatch/analytics?'));
+  let task;
+  const original = globalThis.setTimeout;
+  try { globalThis.setTimeout = fn => { task = fn; return 0; }; effect(); }
+  finally { globalThis.setTimeout = original; }
+  await task();
+}
+
+test('buyer analytics update independently when the entry-page request fails; selecting all removes the buyer constraint', async () => {
+  setup();
+  nodes(render()).find(node => node.type === 'DispatchPartyFilter').props.onChange(['VEE PEE CREATIONS PVT LTD']);
+  request = async url => {
+    if (url.includes('/entries?')) throw Error('Entry page timed out');
+    assert.deepEqual(new URL(url, 'http://local').searchParams.getAll('party'), ['VEE PEE CREATIONS PVT LTD']);
+    return { analytics: { total: 2809 }, recorded: { posted: 3, alreadyRecorded: 80 } };
+  };
+  await loadEntries(); await loadAnalytics();
+  let card = nodes(render()).find(node => node.type === 'DispatchRegisterAnalytics');
+  assert.equal(card.props.analytics.total, 2809);
+  assert.equal(card.props.recorded.alreadyRecorded, 80);
+  assert.deepEqual(card.props.buyers, ['VEE PEE CREATIONS PVT LTD']);
+  nodes(render()).find(node => node.type === 'DispatchPartyFilter').props.onChange(['VEE PEE CREATIONS PVT LTD', 'Other buyer'], { all: true });
+  request = async url => {
+    assert.deepEqual(new URL(url, 'http://local').searchParams.getAll('party'), []);
+    return { analytics: { total: 5000 }, recorded: { posted: 12, alreadyRecorded: 100 } };
+  };
+  await loadAnalytics();
+  card = nodes(render()).find(node => node.type === 'DispatchRegisterAnalytics');
+  assert.equal(card.props.analytics.total, 5000);
+  assert.deepEqual(card.props.buyers, []);
+});
+
 test('every register filter reaches the request; changing a filter resets pagination', async () => {
   setup();
   await loadEntries();
   button('Next page').props.onClick();
   const fields = [
     ['Search document or item', 'DN/123', 'search'], ['Search client', 'A+B', 'client'],
-    ['Filter by job number', 'JOB CARD 900', 'job'], ['Sort review queue by date', 'asc', 'direction'],
+    ['Filter by job number', 'JOB CARD 900', 'job'], ['Sort entries by date', 'asc', 'direction'],
     ['Filter by state', 'ALREADY_RECORDED', 'state'],
   ];
   for (const [label, value, key] of fields) {
@@ -85,14 +135,14 @@ test('every register filter reaches the request; changing a filter resets pagina
 test('Clear filters resets text, dates, state, date order, grouping and pagination', async () => {
   setup();
   change('Search document or item', 'invoice'); change('Search client', 'client'); change('Filter by job number', '900');
-  change('Sort review queue by date', 'asc'); change('Filter by state', 'ERROR'); change('Group entries', 'job');
+  change('Sort entries by date', 'asc'); change('Filter by state', 'ERROR'); change('Group entries', 'job');
   dateInput('From date').props.onChange({ target: { value: '2026-04-01' } });
   dateInput('To date').props.onChange({ target: { value: '2026-04-30' } });
   await loadEntries(); button('Next page').props.onClick();
   button('Clear filters').props.onClick();
   for (const label of ['Search document or item', 'Search client', 'Filter by job number']) assert.equal(control(label).props.value, '');
   assert.equal(dateInput('From date').props.value, ''); assert.equal(dateInput('To date').props.value, '');
-  assert.equal(control('Sort review queue by date').props.value, 'desc');
+  assert.equal(control('Sort entries by date').props.value, 'desc');
   assert.equal(control('Group entries').props.value, 'voucher'); assert.equal(control('Filter by state').props.value, 'ALL');
   request = async url => { assert.equal(new URL(url, 'http://local').searchParams.get('page'), '1'); return { rows: [], page: 1, pages: 1, total: 0, states: {} }; };
   await loadEntries();
@@ -108,12 +158,33 @@ test('newest/oldest and per-page voucher/job grouping render actual row order', 
   await loadEntries();
   const items = () => nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items');
   assert.ok(text(items()).indexOf('NEWER') < text(items()).indexOf('OLDER'));
-  change('Sort review queue by date', 'asc'); await loadEntries();
+  change('Sort entries by date', 'asc'); await loadEntries();
   assert.ok(text(items()).indexOf('OLDER') < text(items()).indexOf('NEWER'));
   change('Group entries', 'job');
   assert.match(text(items()), /Job 2/); assert.match(text(items()), /Job 10/);
   assert.ok(text(items()).indexOf('Job 2') < text(items()).indexOf('Job 10'));
   assert.equal(button('Next page').props.disabled, true); assert.equal(button('Previous page').props.disabled, true);
+});
+
+test('one Entries screen shows pending and completed rows together and retains review controls', async () => {
+  setup();
+  assert.ok(button('Entries'));
+  assert.equal(button('Review queue'), undefined);
+  request = async url => {
+    const params = new URL(url, 'http://local').searchParams;
+    assert.equal(params.get('view'), 'entries');
+    assert.equal(params.get('state'), 'ALL');
+    return { rows: [
+      { id: 'pending', voucherGuid: 'p', itemName: 'PENDING PRODUCT', processingState: 'REVIEW_REQUIRED' },
+      { id: 'posted', voucherGuid: 'r', itemName: 'POSTED PRODUCT', processingState: 'POSTED' },
+    ], page: 1, pages: 1, total: 2, states: { REVIEW_REQUIRED: 1, POSTED: 1 } };
+  };
+  await loadEntries();
+  const items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
+  assert.match(items, /PENDING PRODUCT/);
+  assert.match(items, /POSTED PRODUCT/);
+  assert.match(text(control('Filter by state')), /All pending work/);
+  assert.match(text(control('Filter by state')), /Review required/);
 });
 
 test('older cancelled results cannot overwrite a newer filter response', async () => {
@@ -203,21 +274,21 @@ test('status effect disposed before starting does not issue a stale request', as
   assert.equal(calls, 0);
 });
 
-test('review queue Already recorded selection actually renders recorded items and Clear filters returns to pending', async () => {
+test('legacy review link uses the unified entries screen and preserves recorded status filters', async () => {
   setup(); pathname = '/dispatch/review-queue';
   change('Filter by state', 'ALREADY_RECORDED');
   request = async url => {
     const query = new URL(url, 'http://local').searchParams;
-    assert.equal(query.get('view'), 'review'); assert.equal(query.get('state'), 'ALREADY_RECORDED');
+    assert.equal(query.get('view'), 'entries'); assert.equal(query.get('state'), 'ALREADY_RECORDED');
     return { rows: [{ id: 'recorded', voucherGuid: 'v1', voucherNumber: 'INV/123', voucherDate: '2026-04-02', itemName: 'RECORDED ITEM', processingState: 'ALREADY_RECORDED' }], page: 1, pages: 1, total: 1, states: { ALREADY_RECORDED: 1 } };
   };
   await loadEntries();
   assert.match(text(render()), /1 matching entries/);
   assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /RECORDED ITEM/);
-  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Dispatch history'));
+  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Dispatch register'));
   button('Clear filters').props.onClick();
   assert.equal(control('Filter by state').props.value, 'ALL');
-  assert.match(text(control('Filter by state')), /All pending work/);
+  assert.match(text(control('Filter by state')), /All statuses/);
   request = async url => {
     assert.equal(new URL(url, 'http://local').searchParams.get('state'), 'ALL');
     return { rows: [{ id: 'pending', voucherGuid: 'v2', itemName: 'PENDING ITEM', processingState: 'REVIEW_REQUIRED' }], page: 1, pages: 1, total: 1, states: { REVIEW_REQUIRED: 1 } };
@@ -225,7 +296,7 @@ test('review queue Already recorded selection actually renders recorded items an
   await loadEntries();
   assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /PENDING ITEM/);
   assert.doesNotMatch(text(render()), /RECORDED ITEM/);
-  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Pending dispatch work'));
+  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Dispatch register'));
 });
 
 test('review queue displays each explicit terminal status instead of hiding returned server rows', async () => {

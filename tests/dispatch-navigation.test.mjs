@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { dispatchViewPaths, dispatchViewForPath } from '../src/lib/dispatch-navigation.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 
-test('all eight dispatch sections have unique bookmarkable paths and refresh resolves the same view', () => {
-  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 8);
+test('seven dispatch sections use one entries screen; legacy review links resolve to entries', () => {
+  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 7);
+  assert.equal(dispatchViewForPath('/dispatch/review-queue'), 'entries');
+  assert.equal(dispatchViewForPath('/dispatch/review-queue/'), 'entries');
   for (const [view, path] of Object.entries(dispatchViewPaths)) {
     assert.match(path, /^\/dispatch\/[a-z-]+$/);
     assert.equal(dispatchViewForPath(path), view);
@@ -27,6 +29,7 @@ test('dispatch deep links validate slugs and keep admin sections restricted', as
     else assert.equal(await render(), null);
   }
   admin = true;
+  await assert.rejects(page({ params: Promise.resolve({ view: 'review-queue' }) }), error => error.location === dispatchViewPaths.entries);
   assert.equal(await page({ params: Promise.resolve({ view: 'connections' }) }), null);
   assert.equal(await page({ params: Promise.resolve({ view: 'fetch-history' }) }), null);
   await assert.rejects(page({ params: Promise.resolve({ view: 'unknown' }) }), error => error.status === 404);

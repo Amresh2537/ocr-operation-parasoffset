@@ -5,6 +5,7 @@ import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { conflictingVoucherNumber } from './dispatch-voucher-identity.mjs';
 import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
 import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
+import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { expandDispatchSources, storeDispatchSources } from './dispatch-source-compression.mjs';
 import "server-only";
 
@@ -175,11 +176,16 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
           message: 'Fresh ERP document lookup verified existing detailed source; no ERP write sent.', resolved: true });
       }
     }
-    let transactions = source.challanNo ? await listDispatchTransactions({ challanNo: source.challanNo })
-      : source.voucherNumber ? await listDispatchTransactions({ invoiceNo: source.voucherNumber }) : [];
-    if (source.challanNo && !transactions.length) {
-      const single = await getDispatchTransaction(source.challanNo);
+    const identity = dispatchDocumentIdentity(source);
+    let transactions = identity.transactionKey ? await listDispatchTransactions({ challanNo: identity.transactionKey }) : [];
+    if (identity.transactionKey && !transactions.length) {
+      const single = await getDispatchTransaction(identity.transactionKey);
       if (single) transactions = [single];
+    }
+    if (!transactions.length && identity.invoiceNo) transactions = await listDispatchTransactions({ invoiceNo: identity.invoiceNo });
+    if (!transactions.length && identity.delivery && identity.dnNo && (source.jobReference || source.partyName)) {
+      transactions = (await listDispatchTransactions(source.jobReference ? { jobCardNo: source.jobReference } : { partyName: source.partyName }))
+        .filter(tx => String(tx.dnNo || '').trim() === identity.dnNo);
     }
     if (linkedDnQuantityVerified && source.linkedDnNos && source.voucherNumber) {
       const invoiceTransactions = await listDispatchTransactions({ invoiceNo: source.voucherNumber });

@@ -1,3 +1,4 @@
+import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 const present = value => value != null && String(value).trim() !== '';
 const blocking = flag => ['block', 'technical'].includes(flag.severity);
 const done = new Set(['POSTED', 'ALREADY_RECORDED']);
@@ -10,9 +11,9 @@ export function dispatchSourceIssues(row) {
   const accounting = row.quantityRole === 'accounting_only';
   const missing = Object.entries({
     'Invoice / DN number': values.voucherNumber, 'Document date': values.voucherDate,
-    'Buyer / party': values.partyName, 'Product description': accounting ? '' : values.itemName,
+    'Buyer / party': values.partyName, 'Product description': accounting ? '' : values.itemName || values.description,
     'Physical quantity': !accounting && Number(values.quantity) > 0 ? values.quantity : '',
-    Unit: values.unit || values.physicalUnit, Challan: values.challanNo,
+    'ERP document identifier': dispatchDocumentIdentity(values).transactionKey,
   }).filter(([, value]) => !present(value)).map(([label]) => label);
   const issues = [];
   if (row.reviewHold?.manualApprovalRequired) issues.push({ code: 'source_manual_review',
@@ -20,7 +21,7 @@ export function dispatchSourceIssues(row) {
     action: 'Review the imported values and retained differences before approving this source for ERP posting.' });
   if (missing.length) issues.push({ code: 'source_fields_missing', reason: `Missing from source: ${missing.join(', ')}.`,
     fields: missing, action: 'Add these details from the original invoice or delivery challan. Accounting amounts cannot replace physical quantities.' });
-  const evidence = row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
+  const evidence = row.tallyJsonEvidence?.references || row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
   if (evidence.allocationRequired && !row.overrides?.quantitySplits?.length) issues.push({
     code: 'source_allocation_missing', reason: `Item allocation is unresolved for JOB ${evidence.jobNumbers?.join(', ') || row.jobReference || 'not supplied'} / S.No ${evidence.serialNumbers?.join(', ') || row.serialReference || 'not supplied'}.`,
     action: 'Confirm the product and quantity for each JOB / S.No. For sets, confirm the BOX/TRAY or other component quantities.' });
@@ -32,7 +33,7 @@ export function dispatchSourceIssues(row) {
 }
 
 const actions = {
-  missing_chalan: 'Supply the dispatch/challan number from the original document.',
+  missing_chalan: 'Supply the invoice or delivery-note identity required by ERP.',
   missing_dispatch_order: 'Check the printed JOB and product. Create the missing ERP dispatch order or select the correct existing order.',
   ambiguous_split: 'Allocate the physical quantity to the correct ERP product orders; the split must match the printed quantity.',
   qty_exceeds_pending: 'Reconcile existing dispatches and the ERP pending balance. Confirm a correction before sending any extra quantity.',

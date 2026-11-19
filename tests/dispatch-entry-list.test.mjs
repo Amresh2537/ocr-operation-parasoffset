@@ -5,6 +5,18 @@ import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispat
 import { dispatchEntryPagePipeline } from '../src/lib/dispatch-entry-page.mjs';
 
 const row = (id, voucherNumber, sourceLineIndex, extra = {}) => ({ id, companyKey: 'paras', voucherTypeName: 'Sales', voucherGuid: voucherNumber, voucherNumber, sourceLineIndex, voucherDate: '2026-10-29', ...extra });
+test('multiple buyers use exact names in one OR selection, retaining date and status filters', () => {
+  const params = new URLSearchParams({ state: 'POSTED', from: '2026-09-01', to: '2026-09-30' });
+  params.append('party', 'VEE PEE CREATIONS PVT LTD');
+  params.append('party', 'Buyer (A+B)');
+  params.append('party', 'VEE PEE CREATIONS PVT LTD');
+  const { filter } = dispatchListQuery(params);
+  assert.deepEqual(filter.$and.find(clause => clause.partyName), { partyName: { $in: ['VEE PEE CREATIONS PVT LTD', 'Buyer (A+B)'] } });
+  assert.ok(filter.$and.some(clause => clause.processingState === 'POSTED'));
+  assert.deepEqual(filter.$and.find(clause => clause.voucherDate).voucherDate, { $gte: '2026-09-01', $lte: '2026-09-30' });
+  params.append('party', 'x'.repeat(301));
+  assert.throws(() => dispatchListQuery(params), /Select up to 5000 buyers/);
+});
 test('register uses voucher date, natural invoice numbers and original bill item order', () => {
   const rows = [row('c', '10/2026-27', 0), row('b', '2/2026-27', 1), row('a', '2/2026-27', 0), row('old', '1/2026-27', 0, { voucherDate: '2026-10-28' })];
   assert.deepEqual([...rows].sort(compareDispatchEntries).map(item => item.id), ['a', 'b', 'c', 'old']);

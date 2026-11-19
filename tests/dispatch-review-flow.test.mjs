@@ -144,10 +144,10 @@ test('a status refresh keeps the loaded paginated register visible instead of fa
 });
 
 test('background review checks other entries without reloading the open editor or resetting typed corrections', async t => {
-  const app = harness({ rowChanges: { challanNo: '', reportOnly: true }, detail: { ...row('a'), challanNo: '', reportOnly: true } });
+  const app = harness({ rowChanges: { jobReference: '', reportOnly: true }, detail: { ...row('a'), jobReference: '', reportOnly: true } });
   await app.open();
-  const input = nodes(app.render()).find(node => node.type === 'input' && node.props.placeholder === 'Enter missing challan');
-  input.props.onChange({ target: { value: 'typed-challan-77' } });
+  const input = nodes(app.render()).find(node => node.type === 'input' && node.props.placeholder === 'JOB number');
+  input.props.onChange({ target: { value: '900' } });
   const before = nodes(app.render()).find(node => node.type === 'DispatchSource');
   app.requests.length = 0;
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -158,7 +158,7 @@ test('background review checks other entries without reloading the open editor o
     assert.ok(app.requests.some(request => request.url.includes('/api/dispatch/review?exclude=a')));
     assert.ok(!app.requests.some(request => request.url === '/api/dispatch/bridge/status'));
     const tree = nodes(app.render());
-    assert.equal(tree.find(node => node.type === 'input' && node.props.placeholder === 'Enter missing challan').props.value, 'typed-challan-77');
+    assert.equal(tree.find(node => node.type === 'input' && node.props.placeholder === 'JOB number').props.value, '900');
     assert.equal(tree.find(node => node.type === 'DispatchSource').key, before.key);
   } finally { cleanup(); }
 });
@@ -186,7 +186,7 @@ test("report-only review never requests an ERP post and skip keeps the row pendi
   app.button("Skip for now").props.onClick();
   assert.equal(app.requests.length, before);
   assert.equal(nodes(app.render()).find(node => node.type === "DispatchSource").props.lineId, "b");
-  assert.ok(text(app.render()).includes("This entry remains in the review queue"));
+  assert.ok(text(app.render()).includes("This entry remains in Entries for review"));
 });
 
 

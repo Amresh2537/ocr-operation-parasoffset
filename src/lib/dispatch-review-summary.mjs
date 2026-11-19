@@ -2,7 +2,7 @@ const present = value => value !== undefined && value !== null && String(value).
 const unique = values => [...new Set((values || []).filter(present).map(String))];
 export function dispatchReviewSummary(row) {
   const context = row.invoiceContext || {};
-  const evidence = row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
+  const evidence = row.tallyJsonEvidence?.references || row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
   const charge = row.quantityRole === 'charge_only';
   const jobs = unique([row.jobReference, ...(evidence.jobNumbers || []), ...(context.jobNumbers || [])]);
   const serials = unique([row.serialReference, ...(evidence.serialNumbers || [])]);
@@ -12,9 +12,9 @@ export function dispatchReviewSummary(row) {
     ['Product description', row.itemName && row.quantityRole !== 'accounting_only' ? [row.itemName,row.description].filter(Boolean).join(' · ') : '', true],
     ['JOB', jobs.join(', '), false], ['S.No', serials.join(', '), false],
     ['LOT', row.lotReference || context.lotNumbers?.join(', '), false], ['PO', row.poNumber || context.poNumber, false],
-    ['Challan', row.challanNo, true], ['Linked DN', row.linkedDnNos, false],
+    ['Challan / dispatch document', row.challanNo || context.dispatchDocumentNumber, false], ['Linked DN', row.linkedDnNos, false],
     ['Physical quantity', charge ? 'Charge only — excluded' : row.physicalQuantity ?? row.physicalQuantityCandidate ?? row.quantity, !charge],
-    ['Unit', row.unit || context.physicalUnit, !charge], ['Rate', row.rate, false], ['Amount', row.amount, false],
+    ['Unit', row.unit || context.physicalUnit, false], ['Rate', row.rate, false], ['Amount', row.amount, false],
     ['Buyer GSTIN', context.buyerGstin, false],
     ['Dispatch document number', context.dispatchDocumentNumber, false],
     ['Billing value excluding GST', row.invoiceBilling?.jobValue, false],

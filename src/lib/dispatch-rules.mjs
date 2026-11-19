@@ -1,7 +1,8 @@
+import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 const STOP_WORDS = new Set(["the", "and", "for", "with", "pvt", "ltd", "private", "limited", "printed", "sheets", "sheet", "nos", "pcs", "piece", "pieces"]);
 
 export const DISPATCH_FLAG_REASONS = Object.freeze({
-  missing_chalan: "The Tally voucher does not contain a dispatch/challan number.",
+  missing_chalan: "ERP transaction identity is missing. Supply the invoice or delivery-note number.",
   missing_job_reference_on_invoice: "The source line has no JOB reference and was matched through a fallback rule.",
   ambiguous_split: "The source quantity could map to more than one ERP order and must be split explicitly.",
   multi_chalan: "More than one challan number appears on the source line.",
@@ -175,6 +176,7 @@ export function recordedDispatchForSource(source, transactions, { recoverMissing
   const evidence = new Set(tokens([source.itemName, source.description, source.rawText].filter(Boolean).join(' ')));
   const matches = transactions.filter(transaction => {
     if (transaction.dispatchType === 'Delivery Note') return false;
+    if (source.invoiceBilling?.jobValue != null && Number(transaction.jobValue) !== Number(source.invoiceBilling.jobValue)) return false;
     if (normalizeDispatchText(transaction.invoiceNo) !== invoice || !normalizeDispatchText(transaction.challanNo)
       || (challan && normalizeDispatchText(transaction.challanNo) !== challan) || !sameNumber(transaction.dispatchQty, source.quantity)) return false;
     const partyMismatch = source.partyName && transaction.partyName && !clientMatches(source.partyName, transaction.partyName);
@@ -215,10 +217,11 @@ function deliveryProductMatches(source, transaction) {
 
 function deliveryTransactionMatchesSource(source, transaction) {
   if (determineDispatchType(source) !== 'Delivery Note' || transaction.id == null) return false;
-  if (!normalizeDispatchText(source.voucherNumber) || !normalizeDispatchText(source.challanNo)
+  const identity = dispatchDocumentIdentity(source);
+  if (!identity.dnNo
     || !source.voucherDate || !source.partyName) return false;
-  if (normalizeDispatchText(transaction.dnNo) !== normalizeDispatchText(source.voucherNumber)
-    || normalizeDispatchText(transaction.challanNo) !== normalizeDispatchText(source.challanNo)
+  if (normalizeDispatchText(transaction.dnNo) !== normalizeDispatchText(identity.dnNo)
+    || (identity.explicitTransactionKey && normalizeDispatchText(transaction.challanNo) !== normalizeDispatchText(identity.transactionKey))
     || String(transaction.dispatchDate || '').slice(0, 10) !== String(source.voucherDate).slice(0, 10)
     || !sameNumber(transaction.dispatchQty, source.quantity)
     || !clientMatches(source.partyName, transaction.partyName)) return false;
@@ -253,8 +256,9 @@ export function dispatchMatchSuggestion(source, matchedOrders, jobEntries = []) 
 function buildPayload(source, order, quantity) {
   const dispatchType = determineDispatchType(source);
   const voucherNumber = String(source.voucherNumber || "").trim();
+  const identity = dispatchDocumentIdentity(source);
   return {
-    challanNo: String(source.challanNo || "").trim(),
+    challanNo: identity.transactionKey,
     dispatchDate: source.voucherDate,
     dispatchQty: String(quantity),
     itemName: String(order.itemName || "").trim(),
@@ -263,8 +267,8 @@ function buildPayload(source, order, quantity) {
     jobCardNo: Number(order.jobCardNo),
     jobCardId: order.jobCardId == null ? undefined : Number(order.jobCardId),
     dispatchOrderId: order.id == null ? undefined : Number(order.id),
-    invoiceNo: dispatchType === "Invoice" || dispatchType === "Only for Invoice" ? voucherNumber : "",
-    dnNo: dispatchType === "Delivery Note" ? voucherNumber : "",
+    invoiceNo: dispatchType === "Invoice" || dispatchType === "Only for Invoice" ? identity.invoiceNo : "",
+    dnNo: dispatchType === "Delivery Note" ? identity.dnNo : "",
     linkedDnNos: dispatchType === "Only for Invoice" ? String(source.linkedDnNos || "").trim() : "",
     poNo: String(order.poNo || source.poNumber || "").trim(),
     itemCode: String(order.itemCode || "").trim(),
@@ -290,7 +294,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     return { outcome: 'ALREADY_RECORDED', ruleResult: delivery ? 'existing_delivery_challan_quantity' : 'existing_invoice_challan_quantity',
       flags: [...(dateMismatch ? [makeFlag('chalan_date_mismatch', 'visibility', 'Existing ERP dispatch has a different date; invoice, challan, item and quantity are already recorded.')] : []),
         ...(partyMismatch ? [makeFlag('party_name_mismatch', 'visibility', `Existing ERP party is ${recorded.partyName}; invoice party is ${effective.partyName}. The uniquely matched invoice/item/quantity is already recorded; no duplicate is needed.`)] : [])],
-      payloads: delivery ? [buildPayload(effective, { ...recorded, id: recorded.dispatchOrderId }, effective.quantity)] : [],
+      payloads: delivery ? [{ ...buildPayload(effective, { ...recorded, id: recorded.dispatchOrderId }, effective.quantity), challanNo: recorded.challanNo }] : [],
       matchedOrders: [], duplicate: true, existingTransaction: recorded };
   }
   const candidates = uniqueOrders(orders);
@@ -303,7 +307,12 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   let matchedOrders = [];
   let automaticMatch = null;
 
-  if (!String(effective.challanNo || "").trim()) flags.push(makeFlag("missing_chalan"));
+  const identity = dispatchDocumentIdentity(effective);
+  if (!identity.transactionKey) flags.push(makeFlag("missing_chalan"));
+  if (!identity.documentNumber) flags.push(makeFlag('missing_document_number', 'block', 'ERP requires the invoice number or delivery-note number for this document type.'));
+  if (determineDispatchType(effective) === 'Invoice' && transactions.some(tx => tx.dispatchType === 'Delivery Note'
+    && normalizeDispatchText(tx.invoiceNo) === normalizeDispatchText(identity.invoiceNo)))
+    flags.push(makeFlag('invoice_delivery_link_required', 'block', 'ERP already has delivery notes linked to this invoice. Verify their allocation before posting billing; physical quantity must not be added again.'));
   if (splitChallanNumbers(effective.challanNo).length > 1) flags.push(makeFlag("multi_chalan", "visibility"));
   if (!sourceQuantity) flags.push(makeFlag("missing_dispatch_order", "block", "The source quantity is missing or not greater than zero."));
   if (serials.length > 1 && !overrideSplits.length) flags.push(makeFlag("ambiguous_split"));

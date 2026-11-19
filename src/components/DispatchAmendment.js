@@ -52,6 +52,6 @@ export default function DispatchAmendment({ row, writesEnabled, onComplete }) {
       </>}
     </>}
     {busy && <p role="status">Saving review and verifying ERP…</p>}
-    {resolved && <p role="status">Review saved. Refresh the review queue to see the latest status.</p>}
+    {resolved && <p role="status">Review saved. Refresh Entries to see the latest status.</p>}
   </section>;
 }

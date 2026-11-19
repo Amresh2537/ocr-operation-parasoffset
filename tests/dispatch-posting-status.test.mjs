@@ -15,7 +15,7 @@ test('accounting records name every missing physical field and explain the corre
   const row = { ...source(), quantityRole: 'accounting_only', quantity: null, unit: '', challanNo: '' };
   const status = dispatchPostingStatus(row);
   assert.equal(status.state, 'BLOCKED');
-  for (const field of ['Product description', 'Physical quantity', 'Unit', 'Challan']) assert.ok(status.missingFields.includes(field));
+  for (const field of ['Product description', 'Physical quantity']) assert.ok(status.missingFields.includes(field));
   assert.match(status.action, /original invoice/);
   assert.doesNotMatch(status.reason, /approval/);
 });
@@ -107,6 +107,16 @@ test('explicit period approval releases complete manual imports but retains conf
   assert.equal(result.released, 1);
   assert.equal(result.blocked, 1);
   assert.ok(db.state.dispatch_lines[1].reviewHold);
+});
+
+test('new JSON conflicts and ambiguous references remain held under automatic source approval', async () => {
+  const conflict = { ...source(), tallyJsonEvidence: { conflicts: [{ field: 'amount', existing: 10, incoming: 20 }] } };
+  const ambiguous = { ...source(), tallyJsonEvidence: { references: { allocationRequired: true, jobNumbers: ['29', '30'] } } };
+  const { db, releaseAuthorizedDispatchSources } = await setup([conflict, ambiguous]);
+  const result = await releaseAuthorizedDispatchSources(db, policy);
+  assert.equal(result.released, 0);
+  assert.equal(result.blocked, 2);
+  assert.ok(db.state.dispatch_lines.every(row => row.reviewHold));
 });
 
 test('worker health distinguishes an enabled setting from a running background process', () => {

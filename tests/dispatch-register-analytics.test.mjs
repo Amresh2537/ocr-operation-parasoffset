@@ -33,3 +33,9 @@ test('recorded context retains business filters while including completed rows i
   assert.deepEqual(dispatchRecordedAnalytics([{ _id: 'POSTED', count: 8 }, { _id: 'ALREADY_RECORDED', count: 642 }]), { posted: 8, alreadyRecorded: 642 });
   assert.deepEqual(dispatchRecordedAnalytics([]), { posted: 0, alreadyRecorded: 0 });
 });
+
+test('recorded overview preserves every selected buyer', () => {
+  const params = new URLSearchParams('view=review&state=ERROR&party=VEE+PEE+CREATIONS+PVT+LTD&party=Other+buyer');
+  const filter = dispatchRecordedFilter(params);
+  assert.deepEqual(filter.$and.find(clause => clause.partyName), { partyName: { $in: ['VEE PEE CREATIONS PVT LTD', 'Other buyer'] } });
+});

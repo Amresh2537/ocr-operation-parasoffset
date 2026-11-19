@@ -42,7 +42,7 @@ test('publisher book/books spelling supports an exact title but preserves brand 
   const changes = { partyName: 'Om Book International', description: 'POPUP GANESHA\nISBN: 9789363958289\n1 CRTN X 16', quantity: 16 };
   assert.equal(evaluate(changes, [popup]).outcome, 'READY_TO_POST');
   assert.equal(evaluate({ ...changes, partyName: 'Other Book International' }, [popup]).outcome, 'REVIEW_REQUIRED');
-  assert.equal(evaluate({ ...changes, challanNo: '' }, [popup]).outcome, 'REVIEW_REQUIRED');
+  assert.equal(evaluate({ ...changes, challanNo: '' }, [popup]).outcome, 'READY_TO_POST');
   assert.equal(evaluate(changes, [{ ...popup, pendingQty: '0' }]).outcome, 'REVIEW_REQUIRED');
 });
 
@@ -61,8 +61,8 @@ test('generic, partial, conflicting-party and ambiguous matches still require re
   assert.equal(evaluate({}, [order], { missingJobInvoiceMode: 'review' }).outcome, 'REVIEW_REQUIRED', 'explicit review policy remains supported');
 });
 
-test('automatic job resolution never removes missing challan, quantity or DN blocks', () => {
-  assert.ok(evaluate({ challanNo: '' }).flags.some(flag => flag.code === 'missing_chalan' && flag.severity === 'block'));
+test('automatic job resolution preserves required document identity, quantity and DN checks', () => {
+  assert.ok(evaluate({ challanNo: '', voucherNumber: '' }).flags.some(flag => flag.code === 'missing_document_number' && flag.severity === 'block'));
   const zero = evaluate({ jobReference: '900' }, [{ ...order, pendingQty: '0' }]);
   assert.equal(zero.outcome, 'REVIEW_REQUIRED');
   assert.ok(zero.flags.some(flag => flag.code === 'qty_exceeds_pending'));
@@ -87,7 +87,7 @@ test('an exact printed product title resolves grade variants within the explicit
 test('third step asks for unresolved fields instead of every absent optional source field', () => {
   assert.deepEqual(dispatchReviewFields({ ...source, automaticMatch: { jobCardNo: 900 } }), { challan: false, job: false, serial: false, dn: false });
   const fields = dispatchReviewFields({ ...source, challanNo: '', flags: [{ code: 'missing_chalan', severity: 'block' }] });
-  assert.equal(fields.challan, true);
+  assert.equal(fields.challan, false);
   assert.equal(fields.serial, false);
   assert.equal(fields.dn, false);
 });

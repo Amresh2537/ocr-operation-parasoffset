@@ -102,7 +102,8 @@ test("matching priority uses S.No, JOB, LOT and client fallbacks without inventi
 
 test("queue flags reflect source gaps, quantity limits and local consistency conflicts", () => {
   const missingChallan = evaluateDispatchRules({ source: { ...source, challanNo: "" }, orders: [order], jobEntries: [fmsEntry] });
-  assert.ok(missingChallan.flags.some((flag) => flag.code === "missing_chalan"));
+  assert.ok(!missingChallan.flags.some((flag) => flag.code === "missing_chalan"));
+  assert.ok(missingChallan.payloads[0].challanNo, 'ERP receives a unique transaction identifier from the document identity');
   const overOrder = evaluateDispatchRules({ source: { ...source, quantity: 10001 }, orders: [order], jobEntries: [fmsEntry] });
   assert.ok(overOrder.flags.some((flag) => flag.code === "qty_exceeds_order"));
   const noOrder = evaluateDispatchRules({ source, orders: [], jobEntries: [] });
