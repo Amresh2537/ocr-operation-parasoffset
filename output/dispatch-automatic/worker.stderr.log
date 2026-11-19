@@ -316,3 +316,4 @@ Node.js v24.7.0
 {"event":"dispatch_automatic_error","at":"2026-11-19T16:58:48.054Z","name":"MongoServerSelectionError","code":null}
 {"event":"dispatch_automatic_error","at":"2026-11-19T16:59:07.911Z","name":"MongoServerSelectionError","code":null}
 {"event":"dispatch_automatic_error","at":"2026-11-19T16:59:17.924Z","name":"MongoServerSelectionError","code":null}
+{"event":"dispatch_automatic_error","at":"2026-11-19T17:00:58.762Z","name":"Error","code":"ETIMEOUT"}
