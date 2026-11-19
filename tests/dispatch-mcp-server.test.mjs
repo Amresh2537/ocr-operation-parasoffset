@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { applicationModule } from './helpers/phase10-module-loader.mjs';
+
+const row = { _id: '123456789012345678901234', voucherNumber: '2409/2026-27', partyName: 'RAMSONS INDUSTRIES', itemName: 'PRINTED BOX', description: 'PREMIUM BOTTLE BOX', quantity: 2640, amount: 44880, version: 3, processingState: 'REVIEW_REQUIRED', source: { rawXmlUrl: 'private-raw-source-url' }, sourceOriginal: { secret: 'must-not-leave-server' }, events: [{ secret: 'internal-audit' }] };
+let writes = 0;
+const { handleDispatchMcp } = await applicationModule('src/lib/dispatch-mcp-server.js', {
+  evaluateDispatchLine: async () => { writes++; return row; },
+  saveDispatchOverride: async () => { writes++; return row; },
+  postDispatchLine: async () => { writes++; return row; },
+  verifyDispatchLine: async () => { writes++; return row; },
+  findErpJobCards: async () => [], findFmsEntries: async () => [], listDispatchOrders: async () => [],
+}, new Set(['src/lib/dispatch-processing.js', 'src/lib/dispatch-erp-client.js']));
+const db = { collection: () => ({ findOne: async () => row, insertOne: async () => ({ insertedId: 'audit' }), updateOne: async () => ({ modifiedCount: 1 }) }) };
+const grant = scopes => ({ _id: 'connection', name: 'Claude', owner: { userId: '7' }, scopes });
+async function rpc(method, params, scopes = ['dispatch:read']) {
+  const response = await handleDispatchMcp(new Request('https://example.com/api/dispatch/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), { db, grant: grant(scopes) });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+test('official MCP transport initializes and advertises only granted tools', async () => {
+  const init = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  assert.equal(init.result.serverInfo.name, 'paras-dispatch');
+  const read = (await rpc('tools/list', {})).result.tools.map(tool => tool.name);
+  assert.ok(read.includes('dispatch_get_entry'));
+  assert.ok(!read.includes('dispatch_save_correction'));
+  const edit = (await rpc('tools/list', {}, ['dispatch:read', 'dispatch:edit'])).result.tools.map(tool => tool.name);
+  assert.ok(edit.includes('dispatch_save_correction'));
+  assert.ok(!edit.includes('dispatch_post_entry'));
+  assert.ok((await rpc('tools/list', {}, ['dispatch:read', 'dispatch:post'])).result.tools.some(tool => tool.name === 'dispatch_post_entry'));
+});
+test('tool results expose business fields but never raw source links or internal documents', async () => {
+  const response = await rpc('tools/call', { name: 'dispatch_get_entry', arguments: { id: row._id } });
+  const text = response.result.content[0].text;
+  assert.match(text, /RAMSONS INDUSTRIES/);
+  assert.doesNotMatch(text, /must-not-leave-server|private-raw-source-url|internal-audit/);
+  const corrected = await rpc('tools/call', { name: 'dispatch_save_correction', arguments: { id: row._id, version: 3, values: { orderId: 1 }, note: 'Confirmed matching order' } }, ['dispatch:read', 'dispatch:edit']);
+  assert.doesNotMatch(corrected.result.content[0].text, /must-not-leave-server|private-raw-source-url|internal-audit/);
+});
+test('read-only tokens cannot invoke edit or ERP-post tools; malformed identifiers never reach handlers', async () => {
+  writes = 0;
+  const denied = await rpc('tools/call', { name: 'dispatch_post_entry', arguments: { id: row._id, version: 3 } });
+  assert.ok(denied.error || denied.result?.isError);
+  const malformed = await rpc('tools/call', { name: 'dispatch_recheck_entry', arguments: { id: '{$ne:null}' } }, ['dispatch:read', 'dispatch:edit']);
+  assert.ok(malformed.error || malformed.result?.isError);
+  assert.equal(writes, 0);
+});

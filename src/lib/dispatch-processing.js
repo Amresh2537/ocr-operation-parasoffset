@@ -6,6 +6,7 @@ import { conflictingVoucherNumber } from './dispatch-voucher-identity.mjs';
 import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
 import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
+import { linkedDispatchConflicts } from './dispatch-linked-conflicts.mjs';
 import { expandDispatchSources, storeDispatchSources } from './dispatch-source-compression.mjs';
 import "server-only";
 
@@ -81,24 +82,7 @@ async function localConflictsForLine(db, line, source) {
 }
 
 async function linkedDnConflicts(db, line, source) {
-  const refs = String(source.linkedDnNos || "").split(/[\s,]+/).map((item) => item.trim()).filter(Boolean);
-  if (!refs.length) return { conflicts: [], linkedChallans: [] };
-  const conflicts = [];
-  const linkedChallans = [];
-  for (const reference of refs.slice(0, 20)) {
-    const localDn = await db.collection("dispatch_documents").findOne({ companyKey: line.companyKey, voucherNumber: reference }, { projection: { challanNo: 1, documentState: 1 } });
-    const challan = localDn?.challanNo || reference;
-    linkedChallans.push(challan);
-    const transactions = await listDispatchTransactions({ challanNo: challan });
-    if (!transactions.length) {
-      const single = await getDispatchTransaction(challan);
-      if (single) transactions.push(single);
-    }
-    if (!transactions.length && !localDn) conflicts.push({ kind: "DN_MISSING", reference });
-    else if (!transactions.length && localDn) conflicts.push({ kind: "DN_PENDING", reference });
-    else if (refs.length === 1 && transactions.length === 1 && Number(transactions[0].dispatchQty) !== Number(source.quantity)) conflicts.push({ kind: "DN_QTY_MISMATCH", reference, dnQty: transactions[0].dispatchQty });
-  }
-  return { conflicts, linkedChallans };
+  return linkedDispatchConflicts(db, line, source, { listTransactions: listDispatchTransactions, getTransaction: getDispatchTransaction });
 }
 
 async function lineRecord(db, id) {

@@ -9,6 +9,6 @@ export default async function DispatchViewPage({ params }) {
   if (view === 'review-queue') redirect(dispatchViewPaths.entries);
   const path = `/dispatch/${view}`;
   if (!Object.values(dispatchViewPaths).includes(path)) notFound();
-  if (['setup', 'fetch-history'].includes(dispatchViewForPath(path)) && !await isErpAdminSession(await erpSession())) redirect(dispatchViewPaths.daily);
+  if (['setup', 'fetch-history', 'mcp-connectors'].includes(dispatchViewForPath(path)) && !await isErpAdminSession(await erpSession())) redirect(dispatchViewPaths.daily);
   return null;
 }

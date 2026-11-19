@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { dispatchViewPaths, dispatchViewForPath } from '../src/lib/dispatch-navigation.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 
-test('seven dispatch sections use one entries screen; legacy review links resolve to entries', () => {
-  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 7);
+test('eight dispatch sections include MCP management and one entries screen; legacy review links resolve to entries', () => {
+  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 8);
   assert.equal(dispatchViewForPath('/dispatch/review-queue'), 'entries');
   assert.equal(dispatchViewForPath('/dispatch/review-queue/'), 'entries');
   for (const [view, path] of Object.entries(dispatchViewPaths)) {
@@ -25,7 +25,7 @@ test('dispatch deep links validate slugs and keep admin sections restricted', as
   const { default: page } = await applicationModule('src/app/dispatch/[view]/page.js', services, new Set(['next/navigation', 'src/lib/erp.js']));
   for (const [view, path] of Object.entries(dispatchViewPaths)) {
     const render = () => page({ params: Promise.resolve({ view: path.split('/').at(-1) }) });
-    if (['setup', 'fetch-history'].includes(view)) await assert.rejects(render(), error => error.location === dispatchViewPaths.daily);
+    if (['setup', 'fetch-history', 'mcp-connectors'].includes(view)) await assert.rejects(render(), error => error.location === dispatchViewPaths.daily);
     else assert.equal(await render(), null);
   }
   admin = true;

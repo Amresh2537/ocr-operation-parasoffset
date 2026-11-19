@@ -4,8 +4,14 @@ export const MCP_SCOPES = ['dispatch:read', 'dispatch:edit', 'dispatch:post'];
 export const mcpHash = value => createHash('sha256').update(String(value)).digest('hex');
 const secret = () => randomBytes(32).toString('base64url');
 export const mcpError = (message, status = 400) => Object.assign(new Error(message), { status });
+export async function ensureMcpIndexes(db) {
+  await Promise.all([
+    ...['dispatch_mcp_tokens', 'dispatch_mcp_codes', 'dispatch_mcp_authorizations', 'dispatch_mcp_limits'].map(name => db.collection(name).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })),
+    db.collection('dispatch_mcp_grants').createIndex({ createdAt: -1 }),
+  ]);
+}
 export function mcpOrigin(request, env = process.env) {
-  const value = env.DISPATCH_MCP_PUBLIC_URL || (env.NODE_ENV !== 'production' ? new URL(request.url).origin : '');
+  const value = env.DISPATCH_MCP_PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') || (env.NODE_ENV !== 'production' ? new URL(request.url).origin : '');
   if (!value) throw mcpError('Set DISPATCH_MCP_PUBLIC_URL to this application’s public HTTPS origin.', 503);
   const url = new URL(value);
   if (url.username || url.password || url.pathname !== '/' || url.search || url.hash
@@ -33,7 +39,11 @@ export async function readMcpBody(request) {
   try { while (true) { const { done, value } = await reader.read(); if (done) break; bytes += value.byteLength; if (bytes > 32768) { await reader.cancel(); throw mcpError('Request body too large.', 413); } parts.push(value); } }
   finally { reader.releaseLock(); }
   const raw = Buffer.concat(parts).toString('utf8');
-  try { return request.headers.get('content-type')?.includes('application/x-www-form-urlencoded') ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw); }
+  try {
+    const value = request.headers.get('content-type')?.includes('application/x-www-form-urlencoded') ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Object required');
+    return value;
+  }
   catch { throw mcpError('Invalid request body.'); }
 }
 export async function registerMcpClient(db, input) {
@@ -86,6 +96,9 @@ export async function issueMcpTokens(db, grant, { personal = false } = {}) {
   return { access_token: access, token_type: 'Bearer', expires_in: Math.max(0, Math.floor((+expiresAt - Date.now()) / 1000)), ...(refresh ? { refresh_token: refresh } : {}), scope: grant.scopes.join(' ') };
 }
 export async function exchangeMcpToken(db, input, resource, checkOwner) {
+  if (typeof input.client_id !== 'string' || !/^[a-f\d-]{36}$/i.test(input.client_id)
+    || input.resource !== undefined && typeof input.resource !== 'string'
+    || input.grant_type === 'authorization_code' && typeof input.redirect_uri !== 'string') throw mcpError('Invalid OAuth client or resource.');
   let grantId;
   if (input.grant_type === 'authorization_code') {
     if (!/^[A-Za-z0-9._~-]{43,128}$/.test(input.code_verifier || '')) throw mcpError('Invalid PKCE verifier.');
@@ -96,11 +109,15 @@ export async function exchangeMcpToken(db, input, resource, checkOwner) {
     if (claimed.modifiedCount !== 1) throw mcpError('Authorization code already used.');
     grantId = code.grantId;
   } else if (input.grant_type === 'refresh_token') {
-    const token = await db.collection('dispatch_mcp_tokens').findOne({ _id: mcpHash(input.refresh_token || ''), kind: 'refresh', consumedAt: null, expiresAt: { $gt: new Date() } });
+    const token = await db.collection('dispatch_mcp_tokens').findOne({ _id: mcpHash(input.refresh_token || ''), kind: 'refresh', expiresAt: { $gt: new Date() } });
     if (!token) throw mcpError('Invalid or expired refresh token.');
     // Verify client ownership before consuming a refresh token.
     const grant = await db.collection('dispatch_mcp_grants').findOne({ _id: token.grantId, clientId: input.client_id, resource, revokedAt: null, expiresAt: { $gt: new Date() } });
     if (!grant) throw mcpError('Invalid client or revoked connection.');
+    if (token.consumedAt) {
+      await db.collection('dispatch_mcp_grants').updateOne({ _id: grant._id, revokedAt: null }, { $set: { revokedAt: new Date(), revocationReason: 'refresh_token_reuse' } });
+      throw mcpError('Refresh token reuse detected. Reconnect this client.');
+    }
     const claimed = await db.collection('dispatch_mcp_tokens').updateOne({ _id: token._id, consumedAt: null }, { $set: { consumedAt: new Date() } });
     if (claimed.modifiedCount !== 1) throw mcpError('Refresh token already used.');
     grantId = token.grantId;

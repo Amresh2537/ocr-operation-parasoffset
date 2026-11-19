@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { transactionMatchesPayload } from "./dispatch-rules.mjs";
 import { uniqueJobCards } from "./job-card-match.mjs";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
+import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
 
 const REQUEST_TIMEOUT_MS = 25_000;
 
@@ -143,6 +144,16 @@ export async function getDispatchOrder(id) {
   catch (error) { if (error.status === 404) return null; throw error; }
 }
 
+// Explicit repair/admin action only. Candidate lookup never creates an order.
+export async function createDispatchOrder(payload, { idempotencyKey = randomUUID() } = {}) {
+  if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503, code: 'DISPATCH_WRITES_DISABLED' });
+  if (!Number.isSafeInteger(payload.jobCardNo) || payload.jobCardNo <= 0 || !payload.partyName || !payload.itemName
+    || !Number.isFinite(Number(payload.orderQty)) || Number(payload.orderQty) <= 0) throw new DispatchApiError('A verified JOB, buyer, product and order quantity are required.', { status: 400 });
+  const result = await apiRequest('/api/dispatch-service/orders', { method: 'POST', body: payload, idempotencyKey });
+  if (!Number.isSafeInteger(Number(result.body?.id)) || Number(result.body.id) <= 0) throw new DispatchApiError('ERP order creation response was not verifiable. Check the order list before retrying.', { code: 'ERP_ORDER_UNKNOWN', unknownOutcome: true });
+  return result.body;
+}
+
 export async function listDispatchTransactions(filters = {}) {
   return pagedDispatchList("/api/dispatch-service/transactions", filters);
 }
@@ -183,7 +194,7 @@ export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) 
   if (jobNo && /^\d+$/.test(String(jobNo))) {
     const result = await apiRequest(`/api/fms-service/entries/${encodeURIComponent(String(jobNo))}`);
     if (!Array.isArray(result.body)) throw new DispatchApiError('FMS returned an invalid job-entry response.', { code: 'FMS_LIST_INVALID' });
-    return result.body;
+    return fmsEntriesForVoucherYear(result.body, voucherDate);
   }
   if (!serialNumber) return [];
   const year = Number(String(voucherDate || "").slice(0, 4));

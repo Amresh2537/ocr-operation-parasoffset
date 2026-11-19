@@ -11,6 +11,9 @@ const deny = (error, status) => Response.json({ error }, { status, headers: { 'C
 export function createWorkspaceProxy(getAccess) {
   return async function authorize(request) {
     const pathname = request.nextUrl.pathname;
+    // These endpoints authenticate with scoped MCP bearer tokens or PKCE OAuth,
+    // rather than the browser OTP cookie. Management remains behind OTP/admin.
+    if (pathname === '/api/dispatch/mcp' || /^\/api\/dispatch\/mcp\/oauth\/(authorize|register|token|revoke)$/.test(pathname)) return NextResponse.next();
     if (['/api/automation/pdf', '/api/automation/plates', '/api/automation/dispatch'].includes(pathname)) {
       return request.method === 'GET' && automationAuthorized(request) ? NextResponse.next() : deny('Unauthorized trigger.', 401);
     }

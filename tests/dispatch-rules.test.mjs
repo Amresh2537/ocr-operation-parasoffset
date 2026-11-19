@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dispatchReferences } from "../bridge/tally.mjs";
-import { evaluateDispatchRules, splitChallanNumbers, transactionsCoveredByPayloads } from "../src/lib/dispatch-rules.mjs";
+import { evaluateDispatchRules, splitChallanNumbers, transactionsCoveredByPayloads, transactionMatchesPayload } from "../src/lib/dispatch-rules.mjs";
 
 const source = {
   voucherTypeName: "Delivery Note", voucherNumber: "POPL/716/26-27", voucherDate: "2026-08-01",
@@ -10,6 +10,13 @@ const source = {
 };
 const order = { id: 47, jobCardNo: 525, jobCardId: 781, partyName: "VEE PEE CREATIONS", itemName: "Printed Sheets 5912", itemCode: "5912", poNo: "", orderQty: "10000", pendingQty: "7000", unit: "Nos" };
 const fmsEntry = { serialNumber: 1255, jobNo: 525, itemName: "Printed Sheets 5912", poNumber: "" };
+test('physical deliveries send counted quantity explicitly and zero-effect readback cannot be marked verified', () => {
+  const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [fmsEntry] });
+  const payload = result.payloads[0];
+  assert.equal(payload.effectiveQty, '6050');
+  assert.equal(transactionMatchesPayload({ ...payload, id: 1, effectiveQty: '0' }, payload, { strictDocument: true }), false);
+  assert.equal(transactionMatchesPayload({ ...payload, id: 1 }, payload, { strictDocument: true }), true);
+});
 
 test("extracts Tally dispatch and delivery-note references", () => {
   assert.deepEqual(dispatchReferences("Dispatch Doc No. 543  D.N. No. POPL/716/26-27"), { challanNo: "543", linkedDnNos: "POPL/716/26-27" });

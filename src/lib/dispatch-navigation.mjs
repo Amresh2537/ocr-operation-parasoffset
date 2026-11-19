@@ -1,7 +1,7 @@
 export const dispatchViewPaths = {
   daily: '/dispatch/daily-dashboard', entries: '/dispatch/entries',
   gaps: '/dispatch/sequential-gaps', runs: '/dispatch/run-history', activity: '/dispatch/entry-log',
-  setup: '/dispatch/connections', 'fetch-history': '/dispatch/fetch-history',
+  setup: '/dispatch/connections', 'fetch-history': '/dispatch/fetch-history', 'mcp-connectors': '/dispatch/mcp-connectors',
 };
 export function dispatchViewForPath(pathname) {
   if (pathname?.replace(/\/$/, '') === '/dispatch/review-queue') return 'entries';

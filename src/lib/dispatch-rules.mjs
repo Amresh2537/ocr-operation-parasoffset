@@ -261,6 +261,7 @@ function buildPayload(source, order, quantity) {
     challanNo: identity.transactionKey,
     dispatchDate: source.voucherDate,
     dispatchQty: String(quantity),
+    effectiveQty: dispatchType === 'Only for Invoice' ? '0' : String(quantity),
     itemName: String(order.itemName || "").trim(),
     partyName: String(order.partyName || source.partyName || "").trim(),
     dispatchType,
@@ -275,7 +276,7 @@ function buildPayload(source, order, quantity) {
     unit: String(order.unit || source.unit || "").trim(),
     orderQty: String(order.orderQty || ""),
     rate: String(source.rate || "").split('/')[0].trim(),
-    ...(dispatchType === 'Only for Invoice' ? { effectiveQty: '0',
+    ...(dispatchType === 'Only for Invoice' ? {
       ...(source.invoiceBilling?.jobValue ? { jobValue: String(source.invoiceBilling.jobValue) } : {}) } : {}),
     remarks: `Tally ${source.voucherTypeName || "voucher"} ${voucherNumber}; source line ${Number(source.sourceLineIndex || 0) + 1}`,
     isAdhoc: false,
@@ -444,7 +445,10 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   if (localConflicts.some((conflict) => conflict.kind === "CHALLAN_DATE_SOFT")) flags.push(makeFlag("chalan_date_mismatch", "visibility", "The same challan appears one day apart; verify when convenient."));
   if (localConflicts.some((conflict) => conflict.kind === "DN_MISSING")) flags.push(makeFlag("dn_referenced_never_written"));
   if (localConflicts.some((conflict) => conflict.kind === "DN_PENDING")) flags.push(makeFlag("dn_referenced_never_written", "block", "The referenced DN is present in Tally but has not yet been verified in the ERP."));
-  if (localConflicts.some((conflict) => conflict.kind === "DN_QTY_MISMATCH")) flags.push(makeFlag("dn_invoice_qty_mismatch"));
+  const dnQuantityConflict = localConflicts.find(conflict => conflict.kind === 'DN_QTY_MISMATCH');
+  if (dnQuantityConflict) flags.push(makeFlag('dn_invoice_qty_mismatch', 'block', dnQuantityConflict.dnQty != null && dnQuantityConflict.invoiceQty != null
+    ? `Delivery note ${dnQuantityConflict.reference} is recorded in ERP with ${dnQuantityConflict.dnQty} units for this item; the invoice has ${dnQuantityConflict.invoiceQty}. Reconcile the linked deliveries and invoice allocation before billing.`
+    : 'The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing.'));
   if (localConflicts.some((conflict) => conflict.kind === "MULTI_CHALLAN_PARTIAL")) flags.push(makeFlag("multi_chalan_dedup_gap"));
 
   const payloads = matchedOrders.filter((match) => match.order && match.quantity).map((match) => buildPayload(effective, match.order, match.quantity));
@@ -477,6 +481,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
 export function transactionMatchesPayload(transaction, payload, { strictDocument = false } = {}) {
   if (!exactTransactionMatch(transaction, payload)) return false;
   if (!strictDocument) return true;
+  if (payload.effectiveQty != null && Number(transaction.effectiveQty) !== Number(payload.effectiveQty)) return false;
   if (payload.dispatchType === 'Only for Invoice' && (transaction.dispatchType !== 'Only for Invoice'
     || Number(transaction.effectiveQty) !== 0
     || (payload.jobValue != null && Number(transaction.jobValue) !== Number(payload.jobValue)))) return false;
