@@ -9,7 +9,7 @@ const { handleDispatchMcp } = await applicationModule('src/lib/dispatch-mcp-serv
   saveDispatchOverride: async () => { writes++; return row; },
   postDispatchLine: async () => { writes++; return row; },
   verifyDispatchLine: async () => { writes++; return row; },
-  findErpJobCards: async () => [], findFmsEntries: async () => [], listDispatchOrders: async () => [],
+  findErpJobCards: async () => [], findFmsEntries: async () => [], listDispatchOrders: async () => [], listDispatchTransactions: async () => [],
 }, new Set(['src/lib/dispatch-processing.js', 'src/lib/dispatch-erp-client.js']));
 const db = { collection: () => ({ findOne: async () => row, insertOne: async () => ({ insertedId: 'audit' }), updateOne: async () => ({ modifiedCount: 1 }) }) };
 const grant = scopes => ({ _id: 'connection', name: 'Claude', owner: { userId: '7' }, scopes });
@@ -23,6 +23,7 @@ test('official MCP transport initializes and advertises only granted tools', asy
   assert.equal(init.result.serverInfo.name, 'paras-dispatch');
   const read = (await rpc('tools/list', {})).result.tools.map(tool => tool.name);
   assert.ok(read.includes('dispatch_get_entry'));
+  assert.ok(read.includes('dispatch_posting_summary'));
   assert.ok(!read.includes('dispatch_save_correction'));
   const edit = (await rpc('tools/list', {}, ['dispatch:read', 'dispatch:edit'])).result.tools.map(tool => tool.name);
   assert.ok(edit.includes('dispatch_save_correction'));
@@ -32,6 +33,7 @@ test('official MCP transport initializes and advertises only granted tools', asy
 test('tool results expose business fields but never raw source links or internal documents', async () => {
   const response = await rpc('tools/call', { name: 'dispatch_get_entry', arguments: { id: row._id } });
   const text = response.result.content[0].text;
+  assert.equal(response.result.structuredContent.partyName, 'RAMSONS INDUSTRIES');
   assert.match(text, /RAMSONS INDUSTRIES/);
   assert.doesNotMatch(text, /must-not-leave-server|private-raw-source-url|internal-audit/);
   const corrected = await rpc('tools/call', { name: 'dispatch_save_correction', arguments: { id: row._id, version: 3, values: { orderId: 1 }, note: 'Confirmed matching order' } }, ['dispatch:read', 'dispatch:edit']);

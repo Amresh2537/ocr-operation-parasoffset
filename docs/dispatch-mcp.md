@@ -18,11 +18,13 @@ A localhost URL works only with a local MCP client. It cannot be reached by a ho
 
 | Permission | Tools |
 | --- | --- |
-| `dispatch:read` | `dispatch_search_entries`, `dispatch_get_entry`, `dispatch_analytics`, `dispatch_lookup_erp_job` |
+| `dispatch:read` | `dispatch_search_entries`, `dispatch_get_entry`, `dispatch_analytics`, `dispatch_posting_summary`, `dispatch_lookup_erp_job` |
 | `dispatch:edit` | `dispatch_save_correction`, `dispatch_recheck_entry`, `dispatch_verify_entry` |
 | `dispatch:post` | `dispatch_post_entry` |
 
 Read and matching edits are the default requested permissions. ERP posting is a separate opt-in. A read-only grant does not advertise or execute write tools.
+
+For “how many entries are posted/pending/failed/blocked?”, call `dispatch_posting_summary` with `{}`. No JOB number is required. It returns application item-row counts and live ERP transaction totals as separate results. ERP reads have a 12-second total deadline; an ERP outage returns the available application counts with `erp.status = "unavailable"` and a null live total, never a guessed zero. Possible duplicate ERP groups are candidates for review, not confirmed duplicate writes. `dispatch_analytics` also returns posted, already-recorded, pending, failed, blocked and duplicate-row-skipped fields for clients that cached the earlier tool list. Version 1.1.0 supplies both structured results and JSON text. Refresh the client's tool discovery after deploying to discover the new summary tool.
 
 Edits support JOB, S.No, selected ERP dispatch order, challan identity and linked DN corrections through the application's version-checked override workflow. They preserve the original source invoice buyer, product, quantity and amount. The connector does not provide arbitrary database writes, SQL, file access, credential access or automatic order creation. Completed entries remain protected. Posting still requires application approval, live-write authorization, quantity/duplicate checks and ERP readback; the connector cannot bypass historical/backfill restrictions.
 
@@ -34,7 +36,7 @@ Edits support JOB, S.No, selected ERP dispatch order, challan identity and linke
 - The browser's OTP cookie cannot authenticate MCP calls. Management still requires OTP, Dispatch administrator access and the application's same-origin request guard.
 - Only the MCP endpoint and explicit OAuth protocol endpoints are exempt from cookie middleware; each uses its own bearer/PKCE authentication. No other dispatch route is exposed.
 - Raw XML URLs, source dumps, ERP credentials and internal event histories are excluded from tool results, including mutation results.
-- Edits are recorded in `dispatch_mcp_audit` and the existing dispatch correction/audit workflow. Token values are not logged. Expired token/code/request/rate-limit records have TTL cleanup indexes.
+- Read/edit tool outcomes, timings and safe error codes are recorded in `dispatch_mcp_audit`; edits also use the existing correction/audit workflow. Token values and tool arguments are not logged. Expired token/code/request/rate-limit records have TTL cleanup indexes.
 - The connector itself invokes no AI model. Claude or ChatGPT usage remains subject to the selected client's plan.
 
 ## JOB 1118 diagnosis and scoped repair

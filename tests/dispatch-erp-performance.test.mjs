@@ -42,6 +42,21 @@ test('failed shared ERP reads are cleared for retry', async t => {
   assert.equal(calls, 2);
 });
 
+test('a report deadline cancels only its own ERP read and is not serialized as a query filter', async t => {
+  credentials(t);
+  let started;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).searchParams.has('signal'), false);
+    started = true;
+    return new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }));
+  });
+  const controller = new AbortController();
+  const pending = listDispatchTransactions({ fromDate: '2026-04-01' }, { signal: controller.signal });
+  assert.ok(started);
+  controller.abort();
+  await assert.rejects(pending, error => error.code === 'DISPATCH_TIMEOUT');
+});
+
 test('multi-item voucher verification reads each challan once per verification pass', async t => {
   credentials(t);
   const payloads = [1, 2, 3].map(jobCardNo => ({ challanNo: '100', invoiceNo: 'INV/1', jobCardNo, itemName: `Book ${jobCardNo}`, dispatchQty: '10' }));

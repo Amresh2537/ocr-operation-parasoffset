@@ -34,7 +34,7 @@ function serviceKey() {
   return key;
 }
 
-async function executeRequest(path, { method = "GET", body, auth = "dispatch", idempotencyKey } = {}) {
+async function executeRequest(path, { method = "GET", body, auth = "dispatch", idempotencyKey, signal } = {}) {
   const headers = { Accept: "application/json" };
   if (auth === "dispatch" && dispatchKey()) headers.Authorization = `Bearer ${dispatchKey()}`;
   else headers["x-service-key"] = serviceKey();
@@ -51,11 +51,11 @@ async function executeRequest(path, { method = "GET", body, auth = "dispatch", i
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
       redirect: "manual",
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
     });
     raw = await response.text();
   } catch (error) {
-    const timedOut = controller.signal.aborted || error?.name === "AbortError";
+    const timedOut = controller.signal.aborted || signal?.aborted || error?.name === "AbortError";
     throw new DispatchApiError(timedOut ? (method === "GET" ? "Dispatch ERP lookup timed out. Try again shortly." : "Dispatch ERP request timed out; the write outcome is unknown.") : "Dispatch ERP could not be reached.", {
       status: 502,
       code: timedOut ? "DISPATCH_TIMEOUT" : "DISPATCH_UNREACHABLE",
@@ -84,6 +84,8 @@ async function executeRequest(path, { method = "GET", body, auth = "dispatch", i
 const pendingReads = new Map();
 let readGeneration = 0;
 async function apiRequest(path, options = {}) {
+  // A bounded report must not cancel another caller's shared read.
+  if (options.signal && (!options.method || options.method === 'GET')) return executeRequest(path, options);
   if (options.method && options.method !== 'GET') {
     // A GET started before a write can still be pending after that write is
     // acknowledged. Neither post-write reads nor other callers may join it.
@@ -109,7 +111,7 @@ function queryString(values) {
   return query ? `?${query}` : "";
 }
 
-async function pagedDispatchList(resource, filters = {}) {
+async function pagedDispatchList(resource, filters = {}, options = {}) {
   const pageSize = Math.min(500, Number(filters.pageSize ?? 500));
   const startPage = Number(filters.page ?? 1);
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || !Number.isSafeInteger(startPage) || startPage < 1 || startPage > 20) {
@@ -117,7 +119,7 @@ async function pagedDispatchList(resource, filters = {}) {
   }
   const rows = [];
   for (let page = startPage; page <= 20; page += 1) {
-    const result = await apiRequest(`${resource}${queryString({ ...filters, page, pageSize })}`);
+    const result = await apiRequest(`${resource}${queryString({ ...filters, page, pageSize })}`, options);
     if (!Array.isArray(result.body?.data)) throw new DispatchApiError('ERP returned an invalid list response; absence cannot be established.', { code: 'ERP_LIST_INVALID' });
     const data = result.body.data;
     const total = result.body.total == null ? null : Number(result.body.total);
@@ -154,8 +156,8 @@ export async function createDispatchOrder(payload, { idempotencyKey = randomUUID
   return result.body;
 }
 
-export async function listDispatchTransactions(filters = {}) {
-  return pagedDispatchList("/api/dispatch-service/transactions", filters);
+export async function listDispatchTransactions(filters = {}, options = {}) {
+  return pagedDispatchList("/api/dispatch-service/transactions", filters, options);
 }
 
 export async function getDispatchTransaction(challanNo) {
