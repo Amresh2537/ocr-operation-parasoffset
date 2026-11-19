@@ -1,6 +1,6 @@
 import "server-only";
 import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
-import { transactionMatchesPayload } from './dispatch-rules.mjs';
+import { transactionMatchesPayload, normalizeDispatchText } from './dispatch-rules.mjs';
 import { listDispatchTransactions } from './dispatch-erp-client';
 const DONE = ['POSTED', 'ALREADY_RECORDED'];
 const delivery = value => /delivery|^dn$/i.test(value || '');
@@ -11,6 +11,7 @@ const reviewHold = message => Object.assign(new Error(message), { status: 409, c
 export async function verifyLinkedNotes(db, lines) {
   const verified = new Map();
   const notesByIdentity = new Map(), ledgerByChallan = new Map();
+  const ledgerByJob = new Map();
   const groups = [];
   for (const line of lines) {
     const source = dispatchSourceReferences(line);
@@ -28,8 +29,34 @@ export async function verifyLinkedNotes(db, lines) {
       noteKeys.add(noteKey);
       if (!notesByIdentity.has(noteKey)) {
         const dnLines = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: document.voucherGuid, sourcePresent: true }).toArray();
-        if (!dnLines.length || dnLines.some(row => !DONE.includes(row.processingState) || !row.proposedPayloads?.length)) throw reviewHold(`Delivery note ${reference} needs ERP verification before this invoice.`);
-        const payloads = dnLines.flatMap(row => row.proposedPayloads), used = new Set();
+        let payloads;
+        if (dnLines.length && dnLines.every(row => DONE.includes(row.processingState) && row.proposedPayloads?.length)) {
+          payloads = dnLines.flatMap(row => row.proposedPayloads);
+        } else {
+          // A local parser/matching failure does not erase a delivery already
+          // recorded in ERP. Verify this invoice's exact product allocations
+          // against fresh ERP evidence, independently of unrelated DN items.
+          payloads = [];
+          const targets = [...new Map(lines.filter(other => String(dispatchSourceReferences(other).linkedDnNos || '').split(/[\s,]+/).includes(reference))
+            .flatMap(other => other.proposedPayloads || []).map(target => [JSON.stringify([target.jobCardNo, normalizeDispatchText(target.itemName)]), target])).values()];
+          for (const target of targets) {
+            const job = String(target.jobCardNo);
+            if (!ledgerByJob.has(job)) ledgerByJob.set(job, await listDispatchTransactions({ jobCardNo: job }));
+            const matches = ledgerByJob.get(job).filter(tx => tx.id != null && tx.dispatchType === 'Delivery Note'
+              && String(tx.dnNo).trim() === reference && String(tx.jobCardNo) === job
+              && normalizeDispatchText(tx.itemName) === normalizeDispatchText(target.itemName)
+              && normalizeDispatchText(tx.partyName) === normalizeDispatchText(target.partyName)
+              && String(tx.dispatchDate).slice(0, 10) === document.voucherDate
+              && document.voucherDate <= line.voucherDate
+              && Number(tx.dispatchQty) > 0 && Number(tx.effectiveQty) === Number(tx.dispatchQty)
+              && (!tx.invoiceNo || String(tx.invoiceNo).trim() === String(line.voucherNumber).trim())
+              && (!tx.unit || !target.unit || normalizeDispatchText(tx.unit) === normalizeDispatchText(target.unit)));
+            if (!matches.length) throw reviewHold(`Delivery note ${reference} needs exact ERP product/quantity verification before this invoice.`);
+            payloads.push(...matches.map(tx => ({ ...tx, invoiceNo: '', dispatchType: 'Delivery Note' })));
+          }
+          if (!payloads.length) throw reviewHold(`Delivery note ${reference} has no verified invoice allocation.`);
+        }
+        const used = new Set();
         for (const payload of payloads) {
           if (!ledgerByChallan.has(payload.challanNo)) ledgerByChallan.set(payload.challanNo, await listDispatchTransactions({ challanNo: payload.challanNo }));
           const matches = ledgerByChallan.get(payload.challanNo).filter(tx => transactionMatchesPayload(tx, payload, { strictDocument: true }));

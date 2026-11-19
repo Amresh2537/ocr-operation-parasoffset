@@ -9,6 +9,7 @@ import { appendDispatchAudit } from './dispatch-audit';
 import { receivedAutomationAllowed, receivedAutomationPolicy } from './dispatch-automation-policy.mjs';
 import { admitReceivedVouchers, compareReceivedVouchers, queueAdmissionUpdate, prioritizeReceivedVouchers } from './dispatch-queue-admission.mjs';
 import { releaseAuthorizedDispatchSources } from './dispatch-source-authorization';
+import { prepareAutomaticInvoiceBilling } from './dispatch-invoice-billing';
 
 const OPEN = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR'];
 const DONE = ['POSTED', 'ALREADY_RECORDED'];
@@ -87,7 +88,10 @@ export async function startReceivedPush(db, actor, { key = 'received-push', scop
 
 
 async function processVoucher(db, run, item) {
-  const rows = await db.collection('dispatch_lines').find({ companyKey: item.companyKey, voucherGuid: item.voucherGuid, sourcePresent: true }).sort({ sourceLineIndex: 1 }).toArray();
+  let rows = await db.collection('dispatch_lines').find({ companyKey: item.companyKey, voucherGuid: item.voucherGuid, sourcePresent: true }).sort({ sourceLineIndex: 1 }).toArray();
+  const policy = await receivedAutomationPolicy(db);
+  if (policy?.enabled && policy.companyKey === item.companyKey && policy.automaticInvoiceBilling && !delivery(item.voucherTypeName))
+    rows = await prepareAutomaticInvoiceBilling(db, rows, { ...run.actor, type: 'automatic-invoice-billing', runId: run.runId });
   const physical = rows.filter(row => !DONE.includes(row.processingState) && row.quantityRole !== 'charge_only');
   const sourceHeld = physical.filter(row => row.reviewHold);
   const candidates = physical.filter(row => !row.reviewHold);
@@ -218,6 +222,9 @@ export async function runHostedReceivedPush(db, { maxSteps = 100, budgetMs = 180
   const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
   const scope = { companyKey: policy.companyKey,
     ...(lane === 'ALL' ? {} : { $and: [{ voucherDate: lane === 'CURRENT' ? { $gte: today } : { $lt: today } }] }) };
+  // Narrow automated work without hiding older source records or preventing
+  // an explicitly approved older invoice from being reconciled separately.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(policy.automaticFrom || '')) scope.$and = [...(scope.$and || []), { voucherDate: { $gte: policy.automaticFrom } }];
   const collection = runCollection(db);
   await collection.updateOne({ _id: key, status: 'BUSY', updatedAt: { $lt: new Date(Date.now() - 10 * 60_000) } },
     { $set: { status: 'RUNNING', updatedAt: new Date() } });
@@ -240,7 +247,8 @@ export async function runHostedReceivedPush(db, { maxSteps = 100, budgetMs = 180
   const startedAt = Date.now();
   let run;
   try {
-    await releaseAuthorizedDispatchSources(db, policy, scope);
+    await releaseAuthorizedDispatchSources(db, policy.automaticSourceReviewApproved ? { ...policy,
+      manualReviewApprovedPeriod: { from: policy.automaticFrom || dispatchProgressFrom, to: today } } : policy, scope);
     await runDispatchMaintenance(db, { scope, limit: 6, evaluate: false, allowPost: false });
     run = await startReceivedPush(db, actor, { key, scope, automatic: true });
     for (let step = 0; step < maxSteps && run?.status === 'RUNNING' && Date.now() - startedAt < budgetMs; step++) {

@@ -174,6 +174,7 @@ export function recordedDispatchForSource(source, transactions, { recoverMissing
   if (serials.length > 1) return null;
   const evidence = new Set(tokens([source.itemName, source.description, source.rawText].filter(Boolean).join(' ')));
   const matches = transactions.filter(transaction => {
+    if (transaction.dispatchType === 'Delivery Note') return false;
     if (normalizeDispatchText(transaction.invoiceNo) !== invoice || !normalizeDispatchText(transaction.challanNo)
       || (challan && normalizeDispatchText(transaction.challanNo) !== challan) || !sameNumber(transaction.dispatchQty, source.quantity)) return false;
     const partyMismatch = source.partyName && transaction.partyName && !clientMatches(source.partyName, transaction.partyName);
@@ -269,7 +270,9 @@ function buildPayload(source, order, quantity) {
     itemCode: String(order.itemCode || "").trim(),
     unit: String(order.unit || source.unit || "").trim(),
     orderQty: String(order.orderQty || ""),
-    rate: String(source.rate || "").trim(),
+    rate: String(source.rate || "").split('/')[0].trim(),
+    ...(dispatchType === 'Only for Invoice' ? { effectiveQty: '0',
+      ...(source.invoiceBilling?.jobValue ? { jobValue: String(source.invoiceBilling.jobValue) } : {}) } : {}),
     remarks: `Tally ${source.voucherTypeName || "voucher"} ${voucherNumber}; source line ${Number(source.sourceLineIndex || 0) + 1}`,
     isAdhoc: false,
     isBillable: dispatchType !== "Delivery Note",
@@ -422,7 +425,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     const pending = pendingValue !== '' && Number.isFinite(Number(pendingValue)) && Number(pendingValue) >= 0 ? Number(pendingValue) : positiveNumber(match.order.pendingQty);
     const ordered = positiveNumber(match.order.orderQty);
     const quantitySeverity = overrides.confirmQuantityException ? "visibility" : "block";
-    if (ordered !== null && match.quantity > ordered) flags.push(makeFlag("qty_exceeds_order", quantitySeverity));
+    if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice') && ordered !== null && match.quantity > ordered) flags.push(makeFlag("qty_exceeds_order", quantitySeverity));
     if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice') && pending !== null && match.quantity > pending) flags.push(makeFlag("qty_exceeds_pending", quantitySeverity, `Dispatch quantity ${match.quantity} exceeds pending quantity ${pending} on ERP order ${match.order.id}.`));
   }
 
@@ -465,6 +468,9 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
 export function transactionMatchesPayload(transaction, payload, { strictDocument = false } = {}) {
   if (!exactTransactionMatch(transaction, payload)) return false;
   if (!strictDocument) return true;
+  if (payload.dispatchType === 'Only for Invoice' && (transaction.dispatchType !== 'Only for Invoice'
+    || Number(transaction.effectiveQty) !== 0
+    || (payload.jobValue != null && Number(transaction.jobValue) !== Number(payload.jobValue)))) return false;
   if (payload.partyName && (!transaction.partyName || !clientMatches(transaction.partyName, payload.partyName))) return false;
   for (const field of ['invoiceNo', 'dnNo']) {
     if (payload[field] && normalizeDispatchText(transaction[field]) !== normalizeDispatchText(payload[field])) return false;

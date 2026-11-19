@@ -181,6 +181,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       const single = await getDispatchTransaction(source.challanNo);
       if (single) transactions = [single];
     }
+    if (linkedDnQuantityVerified && source.linkedDnNos && source.voucherNumber) {
+      const invoiceTransactions = await listDispatchTransactions({ invoiceNo: source.voucherNumber });
+      transactions = [...new Map([...transactions, ...invoiceTransactions].map(tx => [tx.id, tx])).values()];
+    }
     let siblingSources = null;
     if (/delivery|^dn$/i.test(source.voucherTypeName || '') && transactions.length) {
       const siblings = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
@@ -197,12 +201,13 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       ]);
       ({ orders, jobCards, jobEntries } = lookup);
       const challans = splitChallanNumbers(source.challanNo);
-      if (challans.length > 1 && !transactions.length) {
+      if (challans.length > 1 && !transactions.length && !linkedDnQuantityVerified) {
         const individual = await Promise.all(challans.map(challanNo => listDispatchTransactions({ challanNo })));
         if (individual.some(rows => rows.length)) localConflicts.push({ kind: 'MULTI_CHALLAN_PARTIAL' });
       }
-      const sourceForRules = dnResult.linkedChallans.length ? { ...source, linkedDnNos: dnResult.linkedChallans.join(', ') } : source;
-      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnResult.conflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic', linkedDnQuantityVerified, strictDocument, siblingSources });
+      const sourceForRules = dnResult.linkedChallans.length && !linkedDnQuantityVerified ? { ...source, linkedDnNos: dnResult.linkedChallans.join(', ') } : source;
+      const dnConflicts = linkedDnQuantityVerified ? [] : dnResult.conflicts;
+      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnConflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic', linkedDnQuantityVerified, strictDocument, siblingSources });
       // Only the uniquely matched job needs an FMS read. Do not download a
       // fiscal year or query every client job to suggest a missing S.No.
       if (!source.jobReference && !source.jobCardNo && !source.serialReference && !jobEntries.length && evaluation.matchedOrders.length === 1) {
@@ -317,6 +322,9 @@ async function duplicateBeforeWrite(payloads, knownSiblingPayloads = [], options
       if (!existing.length) {
         const single = await getDispatchTransaction(payload.challanNo);
         if (single) existing = [single];
+      }
+      if (!existing.length && options.strictDocument && payload.dispatchType === 'Only for Invoice' && payload.invoiceNo && knownSiblingPayloads.length) {
+        existing = await listDispatchTransactions({ invoiceNo: payload.invoiceNo });
       }
       const accountedFor = options.strictDocument
         ? existing.length > 0 && existing.every(transaction => [...payloads, ...knownSiblingPayloads].some(payload => transactionMatchesPayload(transaction, payload, options)))

@@ -17,6 +17,7 @@ export function dispatchReviewSummary(row) {
     ['Unit', row.unit || context.physicalUnit, !charge], ['Rate', row.rate, false], ['Amount', row.amount, false],
     ['Buyer GSTIN', context.buyerGstin, false],
     ['Dispatch document number', context.dispatchDocumentNumber, false],
+    ['Billing value excluding GST', row.invoiceBilling?.jobValue, false],
   ].map(([label,value,required]) => ({label,value,required,available:present(value)}));
   const reasons = [];
   const missing = source.filter(field => field.required && !field.available);

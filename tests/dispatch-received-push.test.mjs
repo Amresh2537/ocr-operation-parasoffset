@@ -64,6 +64,15 @@ test('durable approved period posts in the application without admitting other m
   assert.equal(db.state.dispatch_lines[1].processingState, 'UNPROCESSED');
 });
 
+test('automatic date cutoff excludes earlier vouchers while retaining their source records', async t => {
+  const db = setup([line('JUNE', { voucherDate: '2026-06-27' }), line('AUGUST', { voucherDate: '2026-08-01' })]);
+  authorizeHosted(t, db); db.state.dispatch_settings[0].automaticFrom = '2026-08-01';
+  const result = await runHostedReceivedPush(db, { maxSteps: 5 });
+  assert.equal(result.run.status, 'COMPLETED');
+  assert.deepEqual(writes, ['AUGUST']);
+  assert.equal(db.state.dispatch_lines[0].processingState, 'UNPROCESSED');
+});
+
 test('bridge and one-time Excel rows use the same automatic checks, posting and review states', async t => {
   const db = setup([
     line('BRIDGE-DN', { sourceKind: 'bridge', reportOnly: false, syncMode: 'LIVE' }),

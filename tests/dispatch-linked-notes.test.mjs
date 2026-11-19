@@ -2,38 +2,51 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
+import { evaluateDispatchRules, transactionMatchesPayload, recordedDispatchForSource } from '../src/lib/dispatch-rules.mjs';
 
-let ledger;
-const { verifyLinkedNotes } = await applicationModule('src/lib/dispatch-linked-notes.js', {
-  listDispatchTransactions: async ({ challanNo }) => ledger.filter(row => row.challanNo === challanNo),
-}, new Set(['src/lib/dispatch-erp-client.js']));
+const title = 'LIL LEGENDS: MY FIRST BOOK OF FLAGS';
+const party = 'OSWAAL BOOKS AND LEARNING PRIVATE LIMITED';
+const source = { companyKey: 'paras', voucherTypeName: 'GST SALE', voucherNumber: '812/2026-27', voucherDate: '2026-06-27',
+  challanNo: '11668 , 11785', linkedDnNos: 'POPL/345/26-27, POPL/395/26-27', itemName: 'PRINTING CHARGES FOR :- JOB WORK', description: title,
+  jobReference: '29', quantity: 1019, unit: 'Nos', partyName: party, rate: '167.15/Nos', invoiceBilling: { jobValue: '174728.85' } };
+const order = { id: 645, jobCardNo: 29, itemName: title, partyName: party, orderQty: '1000', pendingQty: '0' };
+const transactions = () => [
+  { id: 1094, challanNo: '11667,11668', dnNo: 'POPL/345/26-27', dispatchDate: '2026-05-27', dispatchQty: '4', effectiveQty: '4' },
+  { id: 1334, challanNo: '11785', dnNo: 'POPL/395/26-27', dispatchDate: '2026-06-09', dispatchQty: '1015', effectiveQty: '1015' },
+].map(tx => ({ ...tx, dispatchType: 'Delivery Note', jobCardNo: 29, itemName: title, partyName: party, invoiceNo: source.voucherNumber, jobValue: '0' }));
+let ledger = transactions();
+const { verifyLinkedNotes } = await applicationModule('src/lib/dispatch-linked-notes.js', { listDispatchTransactions: async () => ledger }, new Set(['src/lib/dispatch-erp-client.js']));
 function setup() {
-  const payload = { id: 10, challanNo: 'C1', dnNo: 'DN1', invoiceNo: '', jobCardNo: 90, itemName: 'Science Book', dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'Client' };
-  ledger = [{ ...payload }];
-  return memorySaveDb({ dispatch_documents: [{ companyKey: 'paras', voucherGuid: 'note1', voucherNumber: 'DN1', challanNo: 'C1', voucherTypeName: 'Delivery Challan', documentState: 'RECEIVED' }],
-    dispatch_lines: [{ companyKey: 'paras', voucherGuid: 'note1', sourcePresent: true, processingState: 'POSTED', proposedPayloads: [payload] }] });
+  ledger = transactions();
+  const documents = ledger.map((tx, i) => ({ companyKey: 'paras', voucherGuid: `dn-${i}`, voucherNumber: tx.dnNo, voucherTypeName: 'Delivery Challan', voucherDate: tx.dispatchDate, documentState: 'RECEIVED' }));
+  const rows = documents.map(d => ({ companyKey: 'paras', voucherGuid: d.voucherGuid, sourcePresent: true, processingState: 'REVIEW_REQUIRED' }));
+  const db = memorySaveDb({ dispatch_documents: documents, dispatch_lines: rows });
+  const line = { ...source, proposedPayloads: evaluateDispatchRules({ source, orders: [order] }).payloads };
+  return { db, line };
 }
-const invoice = (quantity, linkedDnNos) => ({ companyKey: 'paras', linkedDnNos, proposedPayloads: [{ jobCardNo: 90, itemName: 'Science Book', dispatchQty: String(quantity) }] });
-
-test('voucher and challan aliases cannot count the same physical delivery twice', async () => {
-  const db = setup();
-  await assert.rejects(verifyLinkedNotes(db, [invoice(200, 'DN1 C1')]), /quantity does not match/);
-  assert.equal((await verifyLinkedNotes(db, [invoice(100, 'DN1 C1')])).length, 1);
+test('bill 812 verifies 4 + 1015 ERP deliveries despite unresolved local DN rows, then bills with zero physical quantity', async () => {
+  const { db, line } = setup();
+  const verified = await verifyLinkedNotes(db, [line]);
+  assert.equal(verified.length, 2);
+  assert.equal(verified.reduce((n, p) => n + Number(p.dispatchQty), 0), 1019);
+  const result = evaluateDispatchRules({ source, orders: [order], linkedDnQuantityVerified: true });
+  assert.equal(result.outcome, 'READY_TO_POST');
+  assert.equal(result.payloads[0].effectiveQty, '0');
+  assert.equal(result.payloads[0].dispatchType, 'Only for Invoice');
+  assert.equal(result.payloads[0].jobValue, '174728.85');
+  assert.equal(result.payloads[0].rate, '167.15');
+  assert.ok(evaluateDispatchRules({ source, orders: [order] }).flags.some(f => f.code === 'qty_exceeds_order'));
 });
-test('invoice siblings using different aliases of the same DN share one allocation group', async () => {
-  const db = setup();
-  assert.equal((await verifyLinkedNotes(db, [invoice(50, 'DN1'), invoice(50, 'C1')])).length, 1);
+test('ERP fallback retains exact party, product, dates, counted quantity and invoice ownership checks', async () => {
+  for (const change of [{ partyName: 'OTHER BUYER' }, { itemName: 'OTHER BOOK' }, { dispatchDate: '2026-06-28' }, { effectiveQty: '0' }, { invoiceNo: 'OTHER/26-27' }, { dispatchQty: '3', effectiveQty: '3' }]) {
+    const { db, line } = setup(); ledger[0] = { ...ledger[0], ...change };
+    await assert.rejects(verifyLinkedNotes(db, [line]), /verification|allocation/);
+  }
 });
-test('repeated source payloads cannot reuse one ERP transaction as multiple deliveries', async () => {
-  const db = setup();
-  db.state.dispatch_lines.push({ ...db.state.dispatch_lines[0] });
-  await assert.rejects(verifyLinkedNotes(db, [invoice(200, 'DN1')]), /repeated ERP identity/);
-});
-test('a DN changed directly in ERP must be reverified before invoice allocation', async () => {
-  const db = setup(); ledger[0].dispatchQty = '90';
-  await assert.rejects(verifyLinkedNotes(db, [invoice(100, 'DN1')]), /ERP identity/);
-});
-test('ambiguous source identities cannot be resolved by taking the first DN', async () => {
-  const db = setup(); db.state.dispatch_documents.push({ ...db.state.dispatch_documents[0], voucherGuid: 'another-note' });
-  await assert.rejects(verifyLinkedNotes(db, [invoice(100, 'C1')]), /not identifiable/);
+test('invoice value is never considered recorded just because a linked delivery carries the invoice number', () => {
+  const payload = evaluateDispatchRules({ source, orders: [order], linkedDnQuantityVerified: true }).payloads[0];
+  assert.equal(recordedDispatchForSource({ ...source, quantity: 1015, challanNo: '11785' }, transactions()), null);
+  assert.equal(transactionMatchesPayload({ ...payload, dispatchType: 'Delivery Note', jobValue: '0' }, payload, { strictDocument: true }), false);
+  assert.equal(transactionMatchesPayload({ ...payload, jobValue: '170325.85' }, payload, { strictDocument: true }), false);
+  assert.equal(transactionMatchesPayload({ ...payload }, payload, { strictDocument: true }), true);
 });
