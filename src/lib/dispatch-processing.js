@@ -161,12 +161,16 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       }
     }
     const identity = dispatchDocumentIdentity(source);
-    let transactions = identity.transactionKey ? await listDispatchTransactions({ challanNo: identity.transactionKey }) : [];
+    // A fallback invoice number is not evidence of the ERP's physical challan.
+    // Recover existing invoice history before trying that fallback key.
+    const invoiceFirst = identity.invoiceNo && !identity.explicitTransactionKey;
+    let transactions = invoiceFirst ? await listDispatchTransactions({ invoiceNo: identity.invoiceNo }) : [];
+    if (!transactions.length && identity.transactionKey) transactions = await listDispatchTransactions({ challanNo: identity.transactionKey });
     if (identity.transactionKey && !transactions.length) {
       const single = await getDispatchTransaction(identity.transactionKey);
       if (single) transactions = [single];
     }
-    if (!transactions.length && identity.invoiceNo) transactions = await listDispatchTransactions({ invoiceNo: identity.invoiceNo });
+    if (!transactions.length && identity.invoiceNo && !invoiceFirst) transactions = await listDispatchTransactions({ invoiceNo: identity.invoiceNo });
     if (!transactions.length && identity.delivery && identity.dnNo && (source.jobReference || source.partyName)) {
       transactions = (await listDispatchTransactions(source.jobReference ? { jobCardNo: source.jobReference } : { partyName: source.partyName }))
         .filter(tx => String(tx.dnNo || '').trim() === identity.dnNo);

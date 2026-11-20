@@ -308,3 +308,38 @@ test('review queue displays each explicit terminal status instead of hiding retu
     assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /STATUS MATCH/, filter);
   }
 });
+
+test('missing-JC tab preserves its scope in entries, analytics and Clear filters; suggestions need confirmation', async () => {
+  setup(); pathname = '/dispatch/missing-job';
+  assert.ok(button('Missing JOB / JC'));
+  assert.match(text(control('Filter by state')), /Pending JC assignments/);
+  request = async url => {
+    const params = new URL(url, 'http://local').searchParams;
+    assert.equal(params.get('missingJob'), '1');
+    if (url.includes('/analytics?')) return { analytics: { total: 2 }, recorded: { posted: 0, alreadyRecorded: 0 } };
+    return { rows: [
+      { id: 'unknown', voucherGuid: 'u', itemName: 'NEEDS JC', processingState: 'REVIEW_REQUIRED' },
+      { id: 'suggested', voucherGuid: 's', itemName: 'UNCONFIRMED JC', processingState: 'REVIEW_REQUIRED', suggestedMatch: { jobCardNo: 1118 } },
+      { id: 'resolved', voucherGuid: 'r', itemName: 'ALREADY ASSIGNED', jobReference: '1118', processingState: 'REVIEW_REQUIRED' },
+      { id: 'rejected', voucherGuid: 'x', itemName: 'REJECTED SOURCE', processingState: 'REJECTED' },
+      { id: 'charge', voucherGuid: 'c', itemName: 'FREIGHT CHARGE', quantityRole: 'charge_only', processingState: 'REVIEW_REQUIRED' },
+      { id: 'completed', voucherGuid: 'p', itemName: 'COMPLETED SOURCE', processingState: 'POSTED' },
+    ], page: 1, pages: 1, total: 2, states: { REVIEW_REQUIRED: 2 } };
+  };
+  await loadEntries(); await loadAnalytics();
+  const items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
+  assert.match(items, /NEEDS JC/); assert.match(items, /UNCONFIRMED JC/);
+  assert.doesNotMatch(items, /ALREADY ASSIGNED/);
+  assert.doesNotMatch(items, /REJECTED SOURCE|FREIGHT CHARGE|COMPLETED SOURCE/);
+  assert.equal(nodes(render()).find(node => node.type === 'DispatchRegisterAnalytics').props.analytics.total, 2);
+  button('Clear filters').props.onClick();
+  await loadEntries();
+});
+
+test('missing-JC history remains available with an explicit completed filter', async () => {
+  setup(); pathname = '/dispatch/missing-job';
+  change('Filter by state', 'COMPLETED');
+  request = async () => ({ rows: [{ id: 'completed', voucherGuid: 'p', itemName: 'COMPLETED SOURCE', processingState: 'POSTED' }], page: 1, pages: 1, total: 1, states: { POSTED: 1 } });
+  await loadEntries();
+  assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /COMPLETED SOURCE/);
+});

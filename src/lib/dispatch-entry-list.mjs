@@ -2,6 +2,7 @@ import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { needsDispatchReview } from './dispatch-pipeline.mjs';
 import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 import { dispatchHoldExpression } from './dispatch-hold-reason.mjs';
+import { dispatchMissingJobExpression } from './dispatch-missing-job.mjs';
 
 export const dispatchPendingStates = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_REMOVED'];
 export const dispatchCompletedStates = ['POSTED', 'ALREADY_RECORDED'];
@@ -92,10 +93,17 @@ export function dispatchListQuery(params) {
   const direction = get('direction') || 'desc';
   const view = get('view') || 'entries';
   const hold = get('hold') || 'ALL';
+  const missingJob = get('missingJob') || '0';
+  if (!['0', '1'].includes(missingJob)) throw Object.assign(new Error('Invalid missing JOB filter.'), { status: 400 });
   if (!['ALL', 'TALLY_MISSING', 'ERP_HELD'].includes(hold)) throw Object.assign(new Error('Invalid hold reason filter.'), { status: 400 });
   const validStates = ['ALL', 'PENDING', 'COMPLETED', 'NEEDS_VERIFICATION', ...dispatchPendingStates, ...dispatchCompletedStates, 'REJECTED', 'SOURCE_OPTIONAL'];
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || !validStates.includes(state) || !['asc', 'desc'].includes(direction) || !['entries', 'review'].includes(view)) throw Object.assign(new Error('Invalid dispatch list filters.'), { status: 400 });
   const and = [];
+  if (missingJob === '1') {
+    and.push({ $expr: dispatchMissingJobExpression() });
+    and.push({ quantityRole: { $ne: 'charge_only' } });
+    if (state === 'ALL') and.push({ processingState: { $in: dispatchPendingStates } });
+  }
   if (hold !== 'ALL') and.push({ $expr: dispatchHoldExpression(hold) });
   // Review defaults to pending work. An explicit history status must replace
   // that default scope, rather than intersecting with it and matching nothing.

@@ -295,7 +295,9 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     return { outcome: 'ALREADY_RECORDED', ruleResult: delivery ? 'existing_delivery_challan_quantity' : 'existing_invoice_challan_quantity',
       flags: [...(dateMismatch ? [makeFlag('chalan_date_mismatch', 'visibility', 'Existing ERP dispatch has a different date; invoice, challan, item and quantity are already recorded.')] : []),
         ...(partyMismatch ? [makeFlag('party_name_mismatch', 'visibility', `Existing ERP party is ${recorded.partyName}; invoice party is ${effective.partyName}. The uniquely matched invoice/item/quantity is already recorded; no duplicate is needed.`)] : [])],
-      payloads: delivery ? [{ ...buildPayload(effective, { ...recorded, id: recorded.dispatchOrderId }, effective.quantity), challanNo: recorded.challanNo }] : [],
+      payloads: delivery ? [{ ...buildPayload(effective, { ...recorded, id: recorded.dispatchOrderId }, effective.quantity), challanNo: recorded.challanNo,
+        // Preserve the verified ERP value; older transactions may omit it.
+        effectiveQty: recorded.effectiveQty }] : [],
       matchedOrders: [], duplicate: true, existingTransaction: recorded };
   }
   const candidates = uniqueOrders(orders);

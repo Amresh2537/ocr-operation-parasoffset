@@ -40,9 +40,9 @@ export function createDispatchMcpServer({ db, grant }) {
       }
     });
   };
-  const filters = { search: z.string().max(150).optional(), buyer: z.string().max(150).optional(), job: z.string().max(100).optional(), from: z.string().max(10).optional(), to: z.string().max(10).optional(), state: z.string().max(50).optional(), page: z.number().int().min(1).max(100000).default(1) };
-  const query = input => dispatchListQuery(new URLSearchParams(Object.entries({ ...input, client: input.buyer || '', view: 'entries' }).filter(([, value]) => value !== undefined)));
-  tool('dispatch_search_entries', 'Search saved invoice and delivery-note item lines. Returns 20 rows per page with source fields, holds and versions.', filters, 'dispatch:read', async input => {
+  const filters = { search: z.string().max(150).optional(), buyer: z.string().max(150).optional(), job: z.string().max(100).optional(), from: z.string().max(10).optional(), to: z.string().max(10).optional(), state: z.string().max(50).optional(), missingJob: z.boolean().optional(), page: z.number().int().min(1).max(100000).default(1) };
+  const query = ({ missingJob, ...input }) => dispatchListQuery(new URLSearchParams(Object.entries({ ...input, ...(missingJob ? { missingJob: '1' } : {}), client: input.buyer || '', view: 'entries' }).filter(([, value]) => value !== undefined)));
+  tool('dispatch_search_entries', 'Search saved invoice and delivery-note item lines. Set missingJob=true to list pending invoices/DNs needing a confirmed JOB/JC assignment. Returns 20 rows per page with source fields, holds and versions.', filters, 'dispatch:read', async input => {
     const { filter, sort, page } = query(input);
     const [rows, total] = await Promise.all([
       db.collection('dispatch_lines').find(filter, { projection, maxTimeMS: 8000 }).sort(sort).skip((page - 1) * 20).limit(20).toArray(),

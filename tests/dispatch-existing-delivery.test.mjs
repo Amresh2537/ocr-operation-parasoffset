@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
-import { evaluateDispatchRules, recordedDeliveryForSource } from '../src/lib/dispatch-rules.mjs';
+import { evaluateDispatchRules, recordedDeliveryForSource, transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 
@@ -34,6 +34,19 @@ test('DN reconciliation fails closed for conflicting identities, quantities, par
   }
   assert.equal(recordedDeliveryForSource(source, [transaction], null), null, 'Sibling context is mandatory');
   assert.notEqual(evaluate({}, [{ ...transaction, id: undefined }]).outcome, 'ALREADY_RECORDED');
+});
+
+test('verified legacy sibling allocations preserve ERP effective quantity without inventing a missing value', () => {
+  for (const effectiveQty of [undefined, '7500']) {
+    const stored = { ...transaction, effectiveQty };
+    const result = evaluate({}, [stored]);
+    assert.equal(result.outcome, 'ALREADY_RECORDED');
+    assert.equal(result.payloads[0].effectiveQty, effectiveQty);
+    assert.equal(transactionMatchesPayload(stored, result.payloads[0], { strictDocument: true }), true);
+    if (effectiveQty !== undefined) {
+      assert.equal(transactionMatchesPayload({ ...stored, effectiveQty: '7400' }, result.payloads[0], { strictDocument: true }), false);
+    }
+  }
 });
 
 test('one ERP delivery cannot satisfy two competing source lines, and two ERP matches remain ambiguous', () => {

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { dispatchViewPaths, dispatchViewForPath } from '../src/lib/dispatch-navigation.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 
-test('eight dispatch sections include MCP management and one entries screen; legacy review links resolve to entries', () => {
-  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 8);
+test('nine dispatch sections include missing-JC work and MCP management and one entries screen; legacy review links resolve to entries', () => {
+  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 9);
   assert.equal(dispatchViewForPath('/dispatch/review-queue'), 'entries');
   assert.equal(dispatchViewForPath('/dispatch/review-queue/'), 'entries');
   for (const [view, path] of Object.entries(dispatchViewPaths)) {
