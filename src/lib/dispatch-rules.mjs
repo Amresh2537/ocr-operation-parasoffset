@@ -79,12 +79,12 @@ function clientMatches(left, right) {
 }
 
 function sourceTitleLines(source) {
-  return [source.itemName, ...String(source.description || '').split(/\r?\n/)]
+  return [source.itemName, source.learnedProductName, ...String(source.description || '').split(/\r?\n/)]
     .map(normalizeDispatchText).filter(Boolean);
 }
 
 function itemScore(source, order) {
-  const evidence = normalizeDispatchText([source.itemName, source.description, source.poNumber, source.lotReference, source.rawText].filter(Boolean).join(" "));
+  const evidence = normalizeDispatchText([source.itemName, source.description, source.learnedProductName, source.poNumber, source.lotReference, source.rawText].filter(Boolean).join(" "));
   const evidenceTokens = new Set(tokens(evidence));
   const orderTokens = tokens(order.itemName);
   const overlap = orderTokens.filter((token) => evidenceTokens.has(token)).length;
@@ -97,7 +97,7 @@ function itemScore(source, order) {
 }
 
 function reliableAutomaticOrder(source, orders) {
-  const evidence = new Set(tokens([source.itemName, source.description, source.rawText].filter(Boolean).join(' ')));
+  const evidence = new Set(tokens([source.itemName, source.description, source.learnedProductName, source.rawText].filter(Boolean).join(' ')));
   const titles = sourceTitleLines(source);
   const matches = orders.filter(order => {
     if (!clientMatches(source.partyName, order.partyName)) return false;

@@ -326,3 +326,10 @@ Node.js v24.7.0
 {"event":"dispatch_automatic_error","at":"2026-11-19T17:39:50.291Z","name":"MongoServerSelectionError","code":null}
 {"event":"dispatch_automatic_error","at":"2026-11-19T17:39:50.291Z","name":"MongoServerSelectionError","code":null}
 {"event":"dispatch_automatic_error","at":"2026-11-19T17:40:00.293Z","name":"MongoServerSelectionError","code":null}
+{"event":"dispatch_automatic_error","at":"2026-11-20T01:59:50.430Z","name":"MongoServerSelectionError","code":null}
+{"event":"dispatch_automatic_error","at":"2026-11-20T03:10:44.802Z","name":"MongoServerSelectionError","code":null}
+{"event":"dispatch_received_lane_deferred","lane":"CURRENT","deferred":true,"errorType":"MongoServerSelectionError","code":null}
+{"event":"dispatch_received_lane_deferred","lane":"HISTORY","deferred":true,"errorType":"MongoServerSelectionError","code":null}
+{"event":"dispatch_automatic_error","at":"2026-11-20T03:28:39.738Z","name":"MongoServerSelectionError","code":null}
+{"event":"dispatch_automatic_error","at":"2026-11-20T03:36:51.217Z","name":"MongoServerSelectionError","code":null}
+{"event":"dispatch_automatic_error","at":"2026-11-20T03:37:00.563Z","name":"MongoServerSelectionError","code":null}

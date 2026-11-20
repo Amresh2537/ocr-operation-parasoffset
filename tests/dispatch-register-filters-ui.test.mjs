@@ -309,7 +309,7 @@ test('review queue displays each explicit terminal status instead of hiding retu
   }
 });
 
-test('missing-JC tab preserves its scope in entries, analytics and Clear filters; suggestions need confirmation', async () => {
+test('missing-JC desk uses a separate queue, labels unconfirmed suggestions and preserves server scope', async () => {
   setup(); pathname = '/dispatch/missing-job';
   assert.ok(button('Missing JOB / JC'));
   assert.match(text(control('Filter by state')), /Pending JC assignments/);
@@ -326,12 +326,19 @@ test('missing-JC tab preserves its scope in entries, analytics and Clear filters
       { id: 'completed', voucherGuid: 'p', itemName: 'COMPLETED SOURCE', processingState: 'POSTED' },
     ], page: 1, pages: 1, total: 2, states: { REVIEW_REQUIRED: 2 } };
   };
-  await loadEntries(); await loadAnalytics();
+  await loadEntries();
   const items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
   assert.match(items, /NEEDS JC/); assert.match(items, /UNCONFIRMED JC/);
   assert.doesNotMatch(items, /ALREADY ASSIGNED/);
   assert.doesNotMatch(items, /REJECTED SOURCE|FREIGHT CHARGE|COMPLETED SOURCE/);
-  assert.equal(nodes(render()).find(node => node.type === 'DispatchRegisterAnalytics').props.analytics.total, 2);
+  assert.equal(nodes(render()).some(node => node.type === 'DispatchRegisterAnalytics'), false);
+  const queue = nodes(render()).find(node => node.props?.['aria-label'] === 'JC assignment queue');
+  assert.match(text(queue), /2items awaiting a JC/);
+  assert.match(items, /ERP suggestion available/);
+  assert.match(items, /Manual match needed/);
+  assert.match(items, /JC 1118/);
+  assert.ok(nodes(render()).some(node => node.type === 'details' && node.props.className === 'dispatch-more-filters' && node.props.open === false));
+  assert.match(text(render()), /Let’s find the right match/);
   button('Clear filters').props.onClick();
   await loadEntries();
 });
@@ -342,4 +349,19 @@ test('missing-JC history remains available with an explicit completed filter', a
   request = async () => ({ rows: [{ id: 'completed', voucherGuid: 'p', itemName: 'COMPLETED SOURCE', processingState: 'POSTED' }], page: 1, pages: 1, total: 1, states: { POSTED: 1 } });
   await loadEntries();
   assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /COMPLETED SOURCE/);
+});
+
+test('JC desk opens a focused assignment form with the suggestion, lookup and optional evidence', async () => {
+  setup(); pathname = '/dispatch/missing-job';
+  const row = { id: 'suggested', voucherGuid: 's', voucherNumber: 'INV/12', challanNo: '110', partyName: 'Buyer', description: 'PREMIUM BOTTLE BOX', itemName: 'PRINTED BOX', processingState: 'REVIEW_REQUIRED', suggestedMatch: { jobCardNo: 1118, orderId: 12 }, candidateOrders: [{ id: 12, jobCardNo: 1118, itemName: 'PREMIUM BOTTLE BOX', pendingQty: 100 }], flags: [] };
+  request = async () => ({ rows: [row], page: 1, pages: 1, total: 1 });
+  await loadEntries();
+  await button('Review first item →').props.onClick();
+  assert.match(text(render()), /ERP suggests JC 1118/);
+  assert.match(text(render()), /Which JC does this item belong to/);
+  assert.ok(nodes(render()).some(node => node.type === 'input' && node.props.placeholder === 'JOB number' && node.props.value === '1118'));
+  assert.ok(button('Check ERP'));
+  assert.ok(button('Save & recheck'));
+  assert.ok(nodes(render()).some(node => node.type === 'details' && node.props.className === 'dispatch-missing-evidence'));
+  assert.equal(nodes(render()).some(node => node.type === 'DispatchReviewSummary'), false);
 });

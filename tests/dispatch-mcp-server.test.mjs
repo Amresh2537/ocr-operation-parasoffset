@@ -24,9 +24,15 @@ test('official MCP transport initializes and advertises only granted tools', asy
   const read = (await rpc('tools/list', {})).result.tools.map(tool => tool.name);
   assert.ok(read.includes('dispatch_get_entry'));
   assert.ok(read.includes('dispatch_posting_summary'));
+  assert.ok(read.includes('dispatch_list_learning_rules'));
+  assert.ok(read.includes('dispatch_preview_learning'));
+  assert.ok(!read.includes('dispatch_teach_learning_rule'));
+  assert.ok(!read.includes('dispatch_set_learning_rule'));
   assert.ok(!read.includes('dispatch_save_correction'));
   const edit = (await rpc('tools/list', {}, ['dispatch:read', 'dispatch:edit'])).result.tools.map(tool => tool.name);
   assert.ok(edit.includes('dispatch_save_correction'));
+  assert.ok(edit.includes('dispatch_teach_learning_rule'));
+  assert.ok(edit.includes('dispatch_set_learning_rule'));
   assert.ok(!edit.includes('dispatch_post_entry'));
   assert.ok((await rpc('tools/list', {}, ['dispatch:read', 'dispatch:post'])).result.tools.some(tool => tool.name === 'dispatch_post_entry'));
 });

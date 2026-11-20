@@ -1,4 +1,5 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { applyDispatchLearning, assertDispatchLearningCurrent } from './dispatch-learning.mjs';
 import { detailedDocumentLookup, reconcileDetailedDispatch } from './dispatch-detailed-reconciliation.mjs';
 import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
@@ -189,9 +190,12 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
     }
     let evaluation = evaluateDispatchRules({ source, transactions, overrides: line.overrides || {}, strictDocument, siblingSources });
     let orders = [], jobCards = [], jobEntries = [];
+    let learning = { applied: [], conflict: false, reviewRequired: false };
     if (!evaluation.duplicate) {
+      learning = await applyDispatchLearning(db, source);
+      const matchingSource = learning.source;
       const [lookup, localConflicts, dnResult] = await Promise.all([
-        lookupCandidatesForLine(source), localConflictsForLine(db, line, source), linkedDnConflicts(db, line, source),
+        lookupCandidatesForLine(matchingSource), localConflictsForLine(db, line, source), linkedDnConflicts(db, line, source),
       ]);
       ({ orders, jobCards, jobEntries } = lookup);
       const challans = splitChallanNumbers(source.challanNo);
@@ -199,9 +203,17 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
         const individual = await Promise.all(challans.map(challanNo => listDispatchTransactions({ challanNo })));
         if (individual.some(rows => rows.length)) localConflicts.push({ kind: 'MULTI_CHALLAN_PARTIAL' });
       }
-      const sourceForRules = dnResult.linkedChallans.length && !linkedDnQuantityVerified ? { ...source, linkedDnNos: dnResult.linkedChallans.join(', ') } : source;
+      const sourceForRules = dnResult.linkedChallans.length && !linkedDnQuantityVerified ? { ...matchingSource, linkedDnNos: dnResult.linkedChallans.join(', ') } : matchingSource;
       const dnConflicts = linkedDnQuantityVerified ? [] : dnResult.conflicts;
       evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnConflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic', linkedDnQuantityVerified, strictDocument, siblingSources });
+      if (learning.applied.length) {
+        const held = learning.conflict || learning.reviewRequired;
+        evaluation.flags.push({ code: learning.conflict ? 'learned_rule_conflict' : held ? 'learned_rule_review' : 'learned_rule_applied', severity: held ? 'block' : 'visibility',
+          reason: learning.conflict ? 'Customer learning rules disagree. Assign this job manually or disable the conflicting rule.'
+            : held ? 'A customer learning rule suggests this match. Confirm the JC and ERP order before posting.'
+              : 'Customer learning applied; current ERP order, quantity and duplicate checks still apply.' });
+        if (held) { evaluation.outcome = 'REVIEW_REQUIRED'; evaluation.automaticMatch = null; }
+      }
       // Only the uniquely matched job needs an FMS read. Do not download a
       // fiscal year or query every client job to suggest a missing S.No.
       if (!source.jobReference && !source.jobCardNo && !source.serialReference && !jobEntries.length && evaluation.matchedOrders.length === 1) {
@@ -236,9 +248,11 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       || line.ruleResult !== evaluation.ruleResult || Boolean(line.lastTechnicalError)
       || Object.keys(recoveredFields).length > 0
       || JSON.stringify(line.flags || []) !== JSON.stringify(evaluation.flags)
+      || JSON.stringify(line.appliedLearningRules || []) !== JSON.stringify(learning.applied)
       || JSON.stringify(line.proposedPayloads || []) !== JSON.stringify(evaluation.payloads);
     line = await transition(db, line, {
       existingDocumentCandidates,
+      appliedLearningRules: learning.applied,
       erpOrderEvidence: { at: now, jobReference: source.jobReference || '', orders: orders.filter(order => Number(order.jobCardNo) === Number(source.jobReference)).slice(0, 10)
         .map(order => Object.fromEntries(['id', 'itemName', 'jobCardNo', 'partyName', 'pendingQty', 'orderQty'].map(key => [key, order[key]]))) },
       ...recoveredFields,
@@ -376,6 +390,7 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   if (lines.some((line) => ["POSTING", "VERIFICATION_REQUIRED"].includes(line.processingState))) throw Object.assign(new Error("Verify the previous ERP write outcome for every voucher line before attempting another write."), { status: 409 });
   if (!receivedPushAuthorized && readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
   if (!dispatchWritesEnabled()) throw Object.assign(new Error("Dispatch writes are disabled on the hosted server."), { status: 503 });
+  await assertDispatchLearningCurrent(db, readyLines);
   const payloads = readyLines.flatMap((line) => line.proposedPayloads || []);
   if (receivedPushAuthorized) {
     const keys = payloads.map(payload => JSON.stringify([payload.challanNo, payload.invoiceNo, payload.dnNo, payload.jobCardNo, payload.itemName, payload.dispatchQty]));
