@@ -29,6 +29,7 @@ export async function appendDispatchAudit(db, line, event) {
     lineItemRef: line.lineIdentity || "",
     extractedFields: safeValue(auditSourceSummary(line.sourceOriginal || line.sourceSnapshot || line.source || {})),
     ruleResult: event.ruleResult ?? line.ruleResult ?? "",
+    postingRuleAudit: safeValue(line.postingRuleAudit || []),
     flags: safeValue(event.flags ?? line.flags ?? []),
     overrideApplied: Boolean(line.overrides && (Object.keys(line.overrides.values || {}).length || line.overrides.quantitySplits?.length || line.overrides.confirmQuantityException)),
     overrideValue: safeValue(line.overrides ? { values: line.overrides.values || {}, quantitySplits: line.overrides.quantitySplits || [], confirmQuantityException: Boolean(line.overrides.confirmQuantityException), note: line.overrides.note || "" } : null),

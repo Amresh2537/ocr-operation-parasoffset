@@ -8,7 +8,7 @@ import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
 function setup() {
   const common = { companyKey: 'paras', voucherGuid: 'dn353', voucherNumber: 'POPL/353/26-27',
     voucherTypeName: 'Delivery Challan', voucherDate: '2026-05-29', challanNo: '11676',
-    partyName: 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD., DELHI', itemName: 'PRINTED SHEETS',
+    partyName: 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD.', itemName: 'PRINTED SHEETS',
     sourcePresent: true, sourceAlterId: 1, version: 1, reportOnly: true, syncMode: 'RECONCILIATION', processingState: 'REVIEW_REQUIRED' };
   const rows = [
     { ...common, _id: new ObjectId(), sourceLineIndex: 0, description: 'GREEN LAM MINI SHADE CARD\n2 FRAME X 3000', quantity: 6000 },
@@ -30,7 +30,7 @@ test('the real evaluator and writer post only the clean delivery item while keep
   t.after(() => { if (before === undefined) delete process.env.TALLY_COMPANY_NAME; else process.env.TALLY_COMPANY_NAME = before; });
   const db = setup(), transactions = [], sent = [];
   const services = {
-    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch', appendDispatchAudit: async () => {},
+    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch', listDispatchOrders: async () => [order], appendDispatchAudit: async () => {},
     listDispatchTransactions: async () => transactions, getDispatchTransaction: async () => null,
     lookupCandidatesForLine: async source => ({ orders: source.quantity === 6000 ? [order] : [], jobCards: [], jobEntries: [] }),
     findFmsEntries: async () => [], checkDispatchDuplicate: async () => null,
@@ -57,7 +57,7 @@ test('authorized automatic queue adds the missing line of a partly recorded vouc
   t.after(() => { if (before === undefined) delete process.env.TALLY_COMPANY_NAME; else process.env.TALLY_COMPANY_NAME = before; });
   const db = setup(), transactions = [{ ...existing }], sent = [];
   const services = {
-    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch', appendDispatchAudit: async () => {},
+    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch', listDispatchOrders: async () => [order], appendDispatchAudit: async () => {},
     listDispatchTransactions: async () => transactions, getDispatchTransaction: async () => null,
     findFmsEntries: async () => [], lookupCandidatesForLine: async () => ({ orders: [order], jobCards: [], jobEntries: [] }),
     checkDispatchDuplicate: async () => ({ challanExists: true, dnExists: true }),
@@ -119,9 +119,10 @@ test('an approved standalone invoice item posts while its unapproved source sibl
     row.voucherTypeName = 'GST SALE'; row.voucherNumber = 'INV/1';
     row.jobReference = '1068'; row.linkedDnNos = '';
   }
+  db.state.dispatch_lines[1].tallyJsonEvidence = { references: { allocationRequired: true } };
   db.state.dispatch_lines[1].reviewHold = { importId: 'source-review', reason: 'Component allocation missing' };
   const worker = await applicationModule('src/lib/dispatch-received-push.js', {
-    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch', appendDispatchAudit: async () => {},
+    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch', listDispatchOrders: async () => [order], appendDispatchAudit: async () => {},
     listDispatchTransactions: async () => transactions, getDispatchTransaction: async () => null,
     lookupCandidatesForLine: async () => ({ orders: [order], jobCards: [], jobEntries: [] }),
     checkDispatchDuplicate: async () => null,

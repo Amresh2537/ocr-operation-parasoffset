@@ -41,7 +41,7 @@ test('a later invoice can recognize its existing delivery while a future deliver
 });
 
 test('source approval, quantity reconciliation and item-scoped product identity remain required', () => {
-  for (const source of [{ ...row(), reviewHold: {} }, { ...row(), detailedJsonMapping: null },
+  for (const source of [{ ...row(), detailedJsonMapping: null },
     { ...row(), quantityRole: 'charge_only' }, { ...row(), challanNo: '1234' },
     { ...row(), invoiceContext: { ...row().invoiceContext, quantityVerification: 'source_verification_required' } },
     { ...row(), invoiceContext: { ...row().invoiceContext, jobNumbersNeedingConfirmation: ['1211'] } },

@@ -9,7 +9,8 @@ export async function linkedDispatchConflicts(db, line, source, { listTransactio
     const localRows = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherNumber: reference, sourcePresent: true }, { projection: { voucherNumber: 1, voucherTypeName: 1, challanNo: 1, dispatchDocumentNumber: 1, invoiceContext: 1, jobReference: 1, serialReference: 1, proposedPayloads: 1 } }).toArray();
     const keys = [...new Set([localDn?.challanNo, ...localRows.flatMap(row => [dispatchDocumentIdentity(row).transactionKey, ...(row.proposedPayloads || []).map(payload => payload.challanNo)]), reference].filter(Boolean))];
     let transactions = [];
-    const exactDn = tx => String(tx.dnNo || '').trim() === reference && tx.dispatchType === 'Delivery Note';
+    const exactDn = tx => String(tx.dnNo || '').trim() === reference && ['Delivery Note', 'Invoice'].includes(tx.dispatchType)
+      && Number(tx.effectiveQty ?? tx.dispatchQty) > 0;
     for (const challanNo of keys) {
       const found = await listTransactions({ challanNo });
       transactions.push(...found.filter(exactDn));

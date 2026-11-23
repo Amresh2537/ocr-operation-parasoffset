@@ -1,12 +1,13 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
+import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
 const present = value => value != null && String(value).trim() !== '';
 const blocking = flag => ['block', 'technical'].includes(flag.severity);
 const done = new Set(['POSTED', 'ALREADY_RECORDED']);
 
 export function dispatchSourceIssues(row) {
-  const values = { ...row, ...(row.overrides?.values || {}) };
+  const values = effectiveDispatchSource(row);
   if (row.quantityRole === 'charge_only') return [];
-  const detailed = Boolean(row.reviewHold || row.detailedSalesImportId || row.quantityRole);
+  const detailed = Boolean(row.reviewHold || row.detailedSalesImportId || row.quantityRole || row.tallySheetEvidence || row.tallySheetPendingReconciliation);
   if (!detailed) return [];
   const accounting = row.quantityRole === 'accounting_only';
   const missing = Object.entries({
@@ -16,12 +17,17 @@ export function dispatchSourceIssues(row) {
     'ERP document identifier': dispatchDocumentIdentity(values).transactionKey,
   }).filter(([, value]) => !present(value)).map(([label]) => label);
   const issues = [];
-  if (row.reviewHold?.manualApprovalRequired) issues.push({ code: 'source_manual_review',
-    reason: row.reviewHold.reason || 'Updated source awaits manual review before posting.',
-    action: 'Review the imported values and retained differences before approving this source for ERP posting.' });
+  if (row.tallySheetPendingReconciliation) issues.push({ code: 'source_identity_conflict',
+    reason: row.tallySheetEvidence?.reason || 'Source items or document identity require reconciliation.',
+    action: 'Resolve the stated item or document conflict before another ERP request.' });
+  const normalize = value => String(value ?? '').replace(/_x000D_/gi, '').replace(/\s+/g, ' ').trim();
+  const conflicts = (row.tallySheetEvidence?.conflicts || row.tallyJsonEvidence?.conflicts || row.tallyRecoEvidence?.conflicts || [])
+    .filter(item => normalize(item.existing) !== normalize(item.incoming));
+  if (conflicts.length) issues.push({ code: 'source_export_conflict', reason: 'Conflicting source document values require reconciliation.',
+    action: 'Resolve the differing values against the original invoice or delivery note.' });
   if (missing.length) issues.push({ code: 'source_fields_missing', reason: `Missing from source: ${missing.join(', ')}.`,
     fields: missing, action: 'Add these details from the original invoice or delivery challan. Accounting amounts cannot replace physical quantities.' });
-  const evidence = row.tallyJsonEvidence?.references || row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
+  const evidence = row.tallySheetEvidence?.references || row.tallyJsonEvidence?.references || row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
   if (evidence.allocationRequired && !row.overrides?.quantitySplits?.length) issues.push({
     code: 'source_allocation_missing', reason: `Item allocation is unresolved for JOB ${evidence.jobNumbers?.join(', ') || row.jobReference || 'not supplied'} / S.No ${evidence.serialNumbers?.join(', ') || row.serialReference || 'not supplied'}.`,
     action: 'Confirm the product and quantity for each JOB / S.No. For sets, confirm the BOX/TRAY or other component quantities.' });
@@ -80,7 +86,6 @@ export function dispatchPostingStatus(row) {
   if (blockers.length && candidates.length) blockers.unshift({ code: 'existing_document_conflict',
     reason: `ERP already has this invoice / DN: ${candidates.slice(0, 4).map(tx => `transaction ${tx.id}, JOB ${tx.jobCardNo}, ${tx.itemName}, qty ${tx.dispatchQty}, challan ${tx.challanNo}`).join('; ')}. Source: JOB ${row.jobReference || 'missing'}, qty ${row.quantity ?? 'missing'}.`,
     action: 'Confirm the differing JOB, product, quantity or allocation. Existing document evidence prevents a duplicate dispatch.' });
-  if (row.reviewHold && !blockers.length) blockers.push({ code: 'source_review_approval', reason: 'Source review has not been released for posting.', action: 'Automatic posting releases complete source items after the saved company authorization is enabled.' });
   const unique = [...new Map(blockers.map(item => [item.reason, item])).values()];
   if (unique.length) return { state: 'BLOCKED', title: 'Not pushed — correction required', reason: unique[0].reason,
     blockers: unique, missingFields: [...new Set(unique.flatMap(item => item.fields || []))], action: unique[0].action, checkedAt };

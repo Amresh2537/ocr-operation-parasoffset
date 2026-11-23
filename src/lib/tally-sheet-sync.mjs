@@ -91,8 +91,9 @@ export function sheetBundle(key, tables, state) {
         rate: sheetNumber(text(item.Rate).split('/')[0]), amount: sheetNumber(item.Amount),
         jobReference: jobs.length === 1 ? jobs[0] : '', serialReference: serials.length === 1 ? serials[0] : '',
         lotReference: lots.length === 1 ? lots[0] : '', poNumber: present(voucher.PONumber) ? voucher.PONumber : '',
-        // Transport DispatchDocNo is source evidence, not proof of an ERP challan.
-        challanNo: references.challanNo || headerRefs.challanNo || '', linkedDnNos: references.linkedDnNos || headerRefs.linkedDnNos || '' },
+        dispatchDocumentNumber: present(voucher.DispatchDocNo) ? voucher.DispatchDocNo : '',
+        challanNo: present(voucher.DispatchDocNo) ? voucher.DispatchDocNo : references.challanNo || headerRefs.challanNo || '',
+        linkedDnNos: references.linkedDnNos || headerRefs.linkedDnNos || '' },
       references: { jobs, serials, lots, allocationRequired: jobs.length > 1 || serials.length > 1 || lots.length > 1 }, quantityRole: role };
   });
   for (const name of ['Batches', 'Orders']) {
@@ -162,9 +163,18 @@ export function planSheetVoucher(bundle, documents, rows) {
     }
     const set = {}, changes = [], conflicts = [];
     const protectedRow = row && protectedSheetRow(row);
+    const sourceAmendment = Boolean(row && document?.tallySheet && row.tallySheetSourceFields
+      && ['POSTED', 'ALREADY_RECORDED', 'SOURCE_CHANGED_AFTER_POST'].includes(row.processingState)
+      && row.amendment?.status !== 'VERIFICATION_REQUIRED');
     for (const [field, value] of Object.entries(incoming.fields)) {
       if (!row) { set[field] = value; continue; }
       if (sameValue(field, row[field], value) || (!present(row[field]) && !present(value))) continue;
+      if (sourceAmendment && Object.hasOwn(row.tallySheetSourceFields, field)
+        && sameValue(field, row[field], row.tallySheetSourceFields[field])) {
+        set[field] = value;
+        changes.push({ field, before: row[field] ?? null, after: value, kind: 'source_changed_after_post' });
+        continue;
+      }
       if (!present(row[field]) && present(value)) {
         if (!protectedRow) { set[field] = value; changes.push({ field, before: row[field] ?? null, after: value, kind: 'filled' }); }
       } else if (field === 'quantityText' || field === 'billedQuantityText') continue;
@@ -175,7 +185,7 @@ export function planSheetVoucher(bundle, documents, rows) {
         set[field] = value; changes.push({ field, before: row[field], after: value, kind: 'source_changed' });
       } else if (present(value) || document?.tallySheet) conflicts.push({ field, existing: row[field] ?? null, incoming: value, protected: Boolean(protectedRow) });
     }
-    mapped.push({ incoming, row, set, changes, conflicts, protected: Boolean(protectedRow) });
+    mapped.push({ incoming, row, set, changes, conflicts, protected: Boolean(protectedRow), sourceAmendment });
   }
   return { ...identity, lines: mapped };
 }

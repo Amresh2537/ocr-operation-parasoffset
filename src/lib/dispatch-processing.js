@@ -1,4 +1,8 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { listPostingRules, postingCapacity, withPostingOrderLocks } from './dispatch-posting-rules.mjs';
+import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
+import { postPairedInvoice, verifyPairedInvoice } from './dispatch-paired-posting.mjs';
+import { previewDispatchAmendment, approveDispatchAmendment, verifyDispatchAmendment } from './dispatch-amendment-service';
 import { applyDispatchLearning, assertDispatchLearningCurrent } from './dispatch-learning.mjs';
 import { detailedDocumentLookup, reconcileDetailedDispatch } from './dispatch-detailed-reconciliation.mjs';
 import { dispatchPostingStatus, dispatchSourceIssues } from './dispatch-posting-status.mjs';
@@ -15,7 +19,7 @@ import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { appendDispatchAudit } from "./dispatch-audit";
-import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, } from "./dispatch-erp-client";
+import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, patchDispatchTransaction, readDispatchTransactionDetails } from "./dispatch-erp-client";
 import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
 
 const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
@@ -44,6 +48,7 @@ function dateDistance(left, right) {
 async function localConflictsForLine(db, line, source) {
   const conflicts = [];
   const linkedPair = other => {
+    other = effectiveSource(other);
     const currentDn = /delivery|^dn$/i.test(source.voucherTypeName || '');
     const otherDn = /delivery|^dn$/i.test(other.voucherTypeName || '');
     if (currentDn === otherDn) return false;
@@ -52,17 +57,23 @@ async function localConflictsForLine(db, line, source) {
     return String(invoice.linkedDnNos || '').split(/[\s,]+/).includes(dn.voucherNumber)
       && invoice.voucherDate >= dn.voucherDate;
   };
-  if (line.serialReference && line.jobReference && line.quantity != null) {
+  if (source.serialReference && (source.jobCardNo || source.jobReference) && source.quantity != null) {
     const reusedRows = await db.collection("dispatch_lines").find({
       _id: { $ne: line._id },
       companyKey: line.companyKey,
-      serialReference: line.serialReference,
-      jobReference: line.jobReference,
-      quantity: line.quantity,
+      $and: [
+        { $or: [{ serialReference: source.serialReference }, { 'overrides.values.serialReference': source.serialReference }] },
+        { $or: [{ jobReference: String(source.jobCardNo || source.jobReference) }, { 'overrides.values.jobCardNo': String(source.jobCardNo || source.jobReference) }] },
+      ],
+      quantity: source.quantity,
       voucherGuid: { $ne: line.voucherGuid },
       processingState: { $nin: ["REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"] },
-    }, { projection: { _id: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, linkedDnNos: 1 } }).limit(101).toArray();
-    const reused = reusedRows.find(other => !linkedPair(other)) || (reusedRows.length === 101 ? reusedRows[0] : null);
+    }, { projection: { _id: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, linkedDnNos: 1, serialReference: 1, jobReference: 1, 'overrides.values': 1 } }).limit(101).toArray();
+    const reused = reusedRows.find(other => {
+      const effective = effectiveSource(other);
+      return String(effective.serialReference) === String(source.serialReference)
+        && String(effective.jobCardNo || effective.jobReference) === String(source.jobCardNo || source.jobReference) && !linkedPair(other);
+    }) || (reusedRows.length === 101 ? reusedRows[0] : null);
     if (reused) {
       conflicts.push({ kind: "SNO_REUSE", lineId: reused._id, voucherNumber: reused.voucherNumber });
       if (String(line.voucherTypeName || "").toLowerCase().includes("delivery")) conflicts.push({ kind: "ITEM_DIFFERENT_DN", lineId: reused._id, voucherNumber: reused.voucherNumber });
@@ -70,9 +81,11 @@ async function localConflictsForLine(db, line, source) {
   }
   if (source.challanNo) {
     const sameChallan = await db.collection("dispatch_lines").find({
-      _id: { $ne: line._id }, companyKey: line.companyKey, challanNo: source.challanNo, voucherGuid: { $ne: line.voucherGuid },
-    }, { projection: { voucherDate: 1, voucherNumber: 1, voucherTypeName: 1, linkedDnNos: 1 } }).limit(10).toArray();
+      _id: { $ne: line._id }, companyKey: line.companyKey, voucherGuid: { $ne: line.voucherGuid },
+      $or: [{ challanNo: source.challanNo }, { 'overrides.values.challanNo': source.challanNo }, { dispatchDocumentNumber: source.challanNo }, { 'invoiceContext.dispatchDocumentNumber': source.challanNo }],
+    }, { projection: { voucherDate: 1, voucherNumber: 1, voucherTypeName: 1, linkedDnNos: 1, challanNo: 1, dispatchDocumentNumber: 1, invoiceContext: 1, 'overrides.values': 1 } }).limit(10).toArray();
     for (const item of sameChallan) {
+      if (String(effectiveSource(item).challanNo) !== String(source.challanNo)) continue;
       if (linkedPair(item)) continue;
       const distance = dateDistance(source.voucherDate, item.voucherDate);
       if (distance === 1) conflicts.push({ kind: "CHALLAN_DATE_SOFT", voucherNumber: item.voucherNumber });
@@ -87,7 +100,15 @@ async function linkedDnConflicts(db, line, source) {
 }
 
 async function lineRecord(db, id) {
-  return expandDispatchSources(await db.collection("dispatch_lines").findOne({ _id: objectId(id) }));
+  let line = expandDispatchSources(await db.collection("dispatch_lines").findOne({ _id: objectId(id) }));
+  if (line?.processingState === 'SOURCE_OPTIONAL' && isLegacySheetDelivery(line) && line.sourcePresent !== false && !line.attemptId && !line.erpTransactionId) {
+    const changed = await db.collection('dispatch_lines').updateOne({ _id: line._id, version: line.version, processingState: 'SOURCE_OPTIONAL' },
+      { $set: { processingState: 'UNPROCESSED', legacyDeliveryRecoveredAt: new Date() } });
+    if (changed.modifiedCount) line = { ...line, processingState: 'UNPROCESSED' };
+    if (changed.modifiedCount) await db.collection('dispatch_documents').updateOne({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, documentState: 'SOURCE_OPTIONAL' },
+      { $set: { documentState: 'RECEIVED', legacyDeliveryRecoveredAt: new Date() } });
+  }
+  return line;
 }
 
 async function transition(db, line, set, audit) {
@@ -112,6 +133,14 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (TERMINAL_STATES.has(line.processingState)) return line;
+  if (line.reviewHold && !line.attemptId && !dispatchSourceIssues(line).length) {
+    const released = await db.collection('dispatch_lines').updateOne({ _id: line._id,
+      version: line.version === undefined ? { $exists: false } : line.version,
+      $or: [{ attemptId: { $exists: false } }, { attemptId: null }] },
+      { $unset: { reviewHold: '' }, $set: { retiredSourceReview: { hold: line.reviewHold, at: new Date(), reason: 'Original-document ERP reconciliation replaces manual source approval.' } }, $inc: { version: 1 } });
+    if (!released.modifiedCount) throw Object.assign(Error('This dispatch row changed in another session. Refresh and recheck.'), { status: 409 });
+    line = { ...line, reviewHold: undefined, version: Number(line.version || 0) + 1 };
+  }
   // A source approval hold prevents writes, not read-only matching. Otherwise
   // Save & recheck returns UNPROCESSED forever without checking the corrections.
   if (['charge_only', 'accounting_only'].includes(line.quantityRole)) return line;
@@ -207,7 +236,8 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       }
       const sourceForRules = dnResult.linkedChallans.length && !linkedDnQuantityVerified ? { ...matchingSource, linkedDnNos: dnResult.linkedChallans.join(', ') } : matchingSource;
       const dnConflicts = linkedDnQuantityVerified ? [] : dnResult.conflicts;
-      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnConflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic', linkedDnQuantityVerified, strictDocument, siblingSources });
+      evaluation = evaluateDispatchRules({ source: sourceForRules, orders, jobEntries, transactions, localConflicts: [...localConflicts, ...dnConflicts], overrides: line.overrides || {}, missingJobInvoiceMode: process.env.DISPATCH_MISSING_JOB_INVOICE_MODE || 'automatic', linkedDnQuantityVerified, strictDocument, siblingSources,
+        postingRules: await listPostingRules(db, { companyKey: line.companyKey }) });
       if (learning.applied.length) {
         const held = learning.conflict || learning.reviewRequired;
         evaluation.flags.push({ code: learning.conflict ? 'learned_rule_conflict' : held ? 'learned_rule_review' : 'learned_rule_applied', severity: held ? 'block' : 'visibility',
@@ -224,9 +254,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       }
     }
     const suggestedMatch = dispatchMatchSuggestion(source, evaluation.matchedOrders, jobEntries);
-    if (evaluation.outcome === 'READY_TO_POST' && dispatchSourcePostingBlock(line)) {
+    const sourceBlock = dispatchSourcePostingBlock(line);
+    if (evaluation.outcome === 'READY_TO_POST' && sourceBlock) {
       evaluation.outcome = 'REVIEW_REQUIRED';
-      evaluation.flags.push({ code: 'source_review_approval', severity: 'block', reason: 'ERP matching completed. Review and confirm the source details before posting approval.' });
+      evaluation.flags.push({ code: 'source_details_unresolved', severity: 'block', reason: sourceBlock });
     }
     let duplicateCheck = null;
     if (evaluation.payloads.length && evaluation.outcome !== 'ALREADY_RECORDED') {
@@ -259,6 +290,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
     line = await transition(db, line, {
       existingDocumentCandidates,
       appliedLearningRules: learning.applied,
+      postingRuleAudit: evaluation.postingRuleAudit || [],
       erpOrderEvidence: { at: now, jobReference: source.jobReference || '', orders: orders.filter(order => Number(order.jobCardNo) === Number(source.jobReference)).slice(0, 10)
         .map(order => Object.fromEntries(['id', 'itemName', 'jobCardNo', 'partyName', 'pendingQty', 'orderQty'].map(key => [key, order[key]]))) },
       ...recoveredFields,
@@ -350,18 +382,104 @@ async function duplicateBeforeWrite(payloads, knownSiblingPayloads = [], options
 }
 
 export async function postDispatchLine(db, id, { actor, expectedVersion } = {}) {
-  const line = await lineRecord(db, id);
+  let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
+  if (expectedVersion !== undefined && Number(line.version || 0) !== Number(expectedVersion)) throw Object.assign(Error('This dispatch row changed. Refresh before posting.'), { status: 409 });
   if (["POSTED", "ALREADY_RECORDED"].includes(line.processingState)) return line;
+  if (line.processingState === 'SOURCE_CHANGED_AFTER_POST' && actor?.type === 'mcp') {
+    if (line.amendment?.status === 'VERIFICATION_REQUIRED') return verifyDispatchAmendment(db, line._id, { version: line.version }, actor);
+    const preview = await previewDispatchAmendment(db, line._id);
+    if (!preview.canApprove) throw Object.assign(Error(preview.reasons.join(' ')), { status: 409 });
+    return approveDispatchAmendment(db, line._id, { version: line.version, token: preview.token, approved: true,
+      note: 'Explicit MCP posting action reconciled the revised original document on its existing ERP transaction.' }, actor);
+  }
+  if (OPEN_STATES.has(line.processingState) && line.processingState !== 'READY_TO_POST') {
+    line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false });
+    if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
+  }
   // All writes use the voucher lease, even if the source currently has only
   // one item. A concurrent source upload can change its item count or fields.
   const results = await postDispatchVoucher(db, line.companyKey, line.voucherGuid, {
-    actor, expectedLineId: line._id, expectedVersion: expectedVersion ?? Number(line.version || 0),
+    actor, expectedLineId: line._id, expectedVersion: Number(line.version || 0),
   });
   return results.find(item => String(item._id) === String(line._id)) || results[0];
 }
 
-export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, expectedLineId, expectedVersion, receivedPushRunId, receivedPushKey = 'received-push', verifiedLinkedDnPayloads = [] } = {}) {
+function pairedIo(db, actor) {
+  return {
+    evaluate: id => evaluateDispatchLine(db, id, { actor, autoPost: false, strictDocument: true }),
+    postDelivery: (note, pairedBilling) => postDispatchVoucher(db, note.companyKey, note.voucherGuid, { actor, pairedBilling }),
+    list: listDispatchTransactions, patch: patchDispatchTransaction, details: readDispatchTransactionDetails,
+    save: (row, fields) => transition(db, row, fields),
+    audit: (row, event) => appendDispatchAudit(db, row, { actor: actorValue(actor), ...event }),
+  };
+}
+
+export async function postDispatchVoucher(db, companyKey, voucherGuid, options = {}) {
+  const all = await db.collection('dispatch_lines').find({ companyKey, voucherGuid, sourcePresent: true }).toArray();
+  const selected = options.expectedLineId && all.find(row => String(row._id) === String(options.expectedLineId));
+  if (options.expectedLineId && (!selected || Number(selected.version || 0) !== Number(options.expectedVersion)))
+    throw Object.assign(Error('This dispatch row changed. Refresh before posting.'), { status: 409 });
+  if (!dispatchWritesEnabled()) throw Object.assign(Error('Dispatch writes are disabled on the hosted server.'), { status: 503 });
+  const linkedInvoice = all.some(row => !/delivery|^dn$/i.test(row.voucherTypeName || '') && effectiveSource(row).linkedDnNos);
+  if (linkedInvoice) {
+    if (all.some(row => row.voucherDate < dispatchProgressFrom)) throw Object.assign(Error('Dispatch posting is limited to document dates from 1 April 2026 onwards.'), { status: 409 });
+    if (await conflictingVoucherNumber(db, all[0])) throw Object.assign(Error('Repeated invoice source identity requires reconciliation.'), { status: 409 });
+    if (options.receivedPushRunId) {
+      const run = await db.collection('dispatch_push_runs').findOne({ _id: options.receivedPushKey || 'received-push', runId: options.receivedPushRunId, status: 'BUSY' });
+      const target = run?.queue?.[run.cursor];
+      if (target?.companyKey !== companyKey || target?.voucherGuid !== voucherGuid || (run.actor?.type === 'automatic-received' && !(await receivedAutomationAllowed(db, run))))
+        throw Object.assign(Error('This voucher is not authorized by the active received-data push run.'), { status: 409 });
+    } else if (options.actor?.type !== 'mcp' && all.some(row => row.reportOnly || row.syncMode !== 'LIVE'))
+      throw Object.assign(Error('Report-only vouchers need an explicit authorized posting action.'), { status: 409 });
+    const paired = await postPairedInvoice(db, all, options, pairedIo(db, options.actor));
+    if (paired) return paired;
+  }
+  const rows = await db.collection('dispatch_lines').find({ companyKey, voucherGuid, sourcePresent: true, processingState: 'READY_TO_POST' }).toArray();
+  return withPostingOrderLocks(db, companyKey, rows.flatMap(row => row.proposedPayloads || []),
+    () => postDispatchVoucherLocked(db, companyKey, voucherGuid, { ...options,
+      capacityOrderIds: rows.flatMap(row => row.proposedPayloads || []).filter(p => p.dispatchType !== 'Only for Invoice').map(p => String(p.dispatchOrderId)) }));
+}
+
+async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
+  const rules = await listPostingRules(db, { companyKey });
+  const groups = new Map();
+  for (const line of lines) for (const payload of line.proposedPayloads || []) {
+    if (payload.dispatchType === 'Only for Invoice') continue;
+    const key = String(payload.dispatchOrderId);
+    if (!groups.has(key)) groups.set(key, { payload, source: effectiveSource(line), quantity: 0, lines: new Set() });
+    const group = groups.get(key);
+    if (group.payload.partyName !== payload.partyName) throw Object.assign(Error('Conflicting parties share an ERP order.'), { status: 409 });
+    group.quantity += Number(payload.effectiveQty ?? payload.dispatchQty);
+    group.lines.add(line);
+  }
+  if (!groups.size) return;
+  const uncertain = await db.collection('dispatch_lines').find({ companyKey, processingState: { $in: ['POSTING', 'VERIFICATION_REQUIRED'] } }).toArray();
+  for (const row of uncertain) {
+    if (row.attemptId === attemptId) continue;
+    if ((row.writePayloads || row.proposedPayloads || []).some(payload => groups.has(String(payload.dispatchOrderId))))
+      throw Object.assign(Error('An earlier dispatch on this order needs ERP verification before posting more quantity.'), { status: 409 });
+  }
+  for (const [key, group] of groups) {
+    const [orders, transactions] = await Promise.all([
+      listDispatchOrders({ jobCardNo: group.payload.jobCardNo }), listDispatchTransactions({ jobCardNo: group.payload.jobCardNo }),
+    ]);
+    const order = orders.find(order => String(order.id) === key);
+    if (!order) throw Object.assign(Error(`ERP order ${key} no longer exists. Recheck this dispatch.`), { status: 409 });
+    if (String(order.jobCardNo) !== String(group.payload.jobCardNo) || String(order.itemName).trim() !== String(group.payload.itemName).trim())
+      throw Object.assign(Error(`ERP order ${key} product or JOB changed. Recheck this dispatch.`), { status: 409 });
+    const audit = postingCapacity(group.source, order, group.quantity, rules, transactions);
+    for (const line of group.lines) {
+      line.postingRuleAudit = [...(line.postingRuleAudit || []).filter(a => String(a.orderId) !== key), audit];
+      line.proposedPayloads = line.proposedPayloads.map(payload => String(payload.dispatchOrderId) === key ? { ...payload, isAdhoc: audit.isAdhoc } : payload);
+      const persisted = await db.collection('dispatch_lines').updateOne({ _id: line._id, attemptId, processingState: 'POSTING' },
+        { $set: { postingRuleAudit: line.postingRuleAudit, proposedPayloads: line.proposedPayloads, writePayloads: line.proposedPayloads } });
+      if (persisted.matchedCount !== 1) throw Object.assign(Error('The posting intent changed before its rule evidence was saved. No ERP request was sent.'), { status: 409 });
+    }
+  }
+}
+
+async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, expectedLineId, expectedVersion, receivedPushRunId, receivedPushKey = 'received-push', verifiedLinkedDnPayloads = [], capacityOrderIds = [], pairedBilling } = {}) {
   let receivedPushAuthorized = false;
   let automaticRun;
   if (receivedPushRunId) {
@@ -385,7 +503,7 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   if (expectedLineId && (!selected || Number(selected.version || 0) !== Number(expectedVersion))) throw Object.assign(new Error("This dispatch row changed. Refresh before posting."), { status: 409 });
   const reviewBlock = lines.filter(line => line.processingState === 'READY_TO_POST' || String(line._id) === String(expectedLineId)).map(dispatchSourcePostingBlock).find(Boolean);
   if (reviewBlock) throw Object.assign(new Error(reviewBlock), { status: 409 });
-  if (lines.some(line => line.reviewHold && !TERMINAL_STATES.has(line.processingState) && line.quantityRole !== 'charge_only')
+  if (lines.some(line => dispatchSourcePostingBlock(line) && !TERMINAL_STATES.has(line.processingState) && line.quantityRole !== 'charge_only')
     && !/delivery|^dn$/i.test(lines[0].voucherTypeName || '')
     && lines.some(line => dispatchSourceReferences(line).linkedDnNos)) {
     throw Object.assign(new Error('A linked invoice cannot post while a source item still awaits allocation or approval.'), { status: 409 });
@@ -394,10 +512,12 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
   if (!readyLines.length || (selected && selected.processingState !== "READY_TO_POST")) throw Object.assign(new Error("No selected voucher line is ready to post."), { status: 409 });
   if (lines.some((line) => line.processingState === "SOURCE_CHANGED_AFTER_POST")) throw Object.assign(new Error("A previously posted source line changed in Tally. Reconcile that ERP entry before posting this voucher."), { status: 409 });
   if (lines.some((line) => ["POSTING", "VERIFICATION_REQUIRED"].includes(line.processingState))) throw Object.assign(new Error("Verify the previous ERP write outcome for every voucher line before attempting another write."), { status: 409 });
-  if (!receivedPushAuthorized && readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
+  if (!receivedPushAuthorized && actor?.type !== 'mcp' && readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
   if (!dispatchWritesEnabled()) throw Object.assign(new Error("Dispatch writes are disabled on the hosted server."), { status: 503 });
   await assertDispatchLearningCurrent(db, readyLines);
   const payloads = readyLines.flatMap((line) => line.proposedPayloads || []);
+  if (payloads.some(p => p.dispatchType !== 'Only for Invoice' && !capacityOrderIds.includes(String(p.dispatchOrderId))))
+    throw Object.assign(Error('The ERP order allocation changed while acquiring posting locks. Recheck before posting.'), { status: 409 });
   if (receivedPushAuthorized) {
     const keys = payloads.map(payload => JSON.stringify([payload.challanNo, payload.invoiceNo, payload.dnNo, payload.jobCardNo, payload.itemName, payload.dispatchQty]));
     if (new Set(keys).size !== keys.length) throw Object.assign(new Error('Repeated indistinguishable item payloads require manual allocation before pushing.'), { status: 409 });
@@ -444,6 +564,7 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
     }
     return results;
   }
+  let erpRequestStarted = false;
   try {
     const duplicate = await duplicateBeforeWrite(payloads, knownSiblingPayloads, verificationOptions);
     // Await settlement so the voucher lock covers all persisted outcomes.
@@ -456,9 +577,44 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
         { actor: actorValue(actor), outcome: 'READY_TO_POST', message: 'Automatic processing stopped before the ERP request; no write was sent.', resolved: false }));
       return paused;
     }
-    const response = await recordDispatchPayloads(payloads, { idempotencyKey: attemptId });
-    return await settle(await verifyDispatchPayloads(payloads, verificationOptions), response);
+    await refreshPostingCapacity(db, companyKey, claimed, attemptId);
+    if (pairedBilling) {
+      const invoice = await db.collection('dispatch_lines').find({ companyKey, voucherGuid: pairedBilling.voucherGuid, sourcePresent: true }).toArray();
+      const items = invoice.filter(row => row.quantityRole !== 'charge_only');
+      const snapshot = rows => JSON.stringify(rows.map(row => [String(row._id), row.version, row.processingState, row.sourceFingerprint]).sort());
+      if (!/delivery|^dn$/i.test(lines[0].voucherTypeName || '') || snapshot(items) !== pairedBilling.signature
+        || items.some(row => row.attemptId || row.erpTransactionId || dispatchSourcePostingBlock(row)
+          || effectiveSource(row).linkedDnNos !== lines[0].voucherNumber))
+        throw Object.assign(Error('The verified paired invoice changed before its billable delivery was written.'), { status: 409 });
+      // This DN has an already verified, paying invoice. Declare it billable at
+      // creation: ERP PATCH cannot change that flag later. Its DN value is zero
+      // until the separate, verified invoice attachment updates this same row.
+      for (const line of claimed) {
+        line.proposedPayloads = line.proposedPayloads.map(payload => ({ ...payload, isBillable: true, jobValue: '0' }));
+        const saved = await db.collection('dispatch_lines').updateOne({ _id: line._id, attemptId, processingState: 'POSTING' },
+          { $set: { proposedPayloads: line.proposedPayloads, writePayloads: line.proposedPayloads, pairedBilling } });
+        if (saved.matchedCount !== 1) throw Object.assign(Error('The paired delivery intent changed; no ERP write was sent.'), { status: 409 });
+      }
+    }
+    const freshPayloads = claimed.flatMap(line => line.proposedPayloads || []);
+    // Persist the rule version and cumulative quantities before sending isAdhoc.
+    for (const line of claimed) await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: 'POSTING', attemptId,
+      apiCall: { endpoint: '/api/dispatch/record', payloads: line.proposedPayloads }, message: 'Fresh ERP order capacity and active client posting rules verified.', resolved: false });
+    erpRequestStarted = true;
+    const response = await recordDispatchPayloads(freshPayloads, { idempotencyKey: attemptId });
+    return await settle(await verifyDispatchPayloads(freshPayloads, verificationOptions), response);
   } catch (error) {
+    if (!erpRequestStarted) {
+      const results = [];
+      const flags = [{ code: error.code === 'POSTING_RULE_BLOCKED' ? 'posting_rule_blocked' : 'posting_preflight_failed',
+        severity: error.status === 409 ? 'block' : 'technical', reason: String(error.message || error).slice(0, 1000) }];
+      for (const line of claimed) results.push(await transition(db, line, {
+        processingState: error.status === 409 ? 'REVIEW_REQUIRED' : 'ERROR', flags,
+        attemptId: null, writePayloads: null, writeIntentAt: null, lastTechnicalError: flags[0].reason,
+      }, { actor: actorValue(actor), outcome: error.status === 409 ? 'REVIEW_REQUIRED' : 'ERROR', flags,
+        message: 'Posting preflight refused the dispatch before any ERP request; unsent intent released.', resolved: false }));
+      return results;
+    }
     let verification = null;
     try { verification = await verifyDispatchPayloads(payloads, verificationOptions); } catch { /* ERP may still be unavailable */ }
     return await settle(verification, { status: error.status || 502, error: String(error.message || error) }, error);
@@ -471,6 +627,11 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, { actor, 
 export async function verifyDispatchLine(db, id, { actor } = {}) {
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
+  if (line.processingState === 'VERIFICATION_REQUIRED' && line.pairedWrite) {
+    const document = await db.collection('dispatch_documents').findOne({ companyKey: line.companyKey, voucherGuid: line.voucherGuid });
+    if (new Date(document?.writeLock?.expiresAt || 0) > new Date()) throw Object.assign(Error('An invoice write is still in progress.'), { status: 409 });
+    return (await verifyPairedInvoice(db, [line], actor, pairedIo(db, actor)))[0];
+  }
   if (!['POSTING', 'VERIFICATION_REQUIRED'].includes(line.processingState)) {
     throw Object.assign(new Error('Only a pending or uncertain ERP write can be verified. Source-change holds require reconciliation.'), { status: 409 });
   }

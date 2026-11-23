@@ -6,7 +6,7 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 
 const source = { voucherNumber: 'POPL/353/26-27', voucherTypeName: 'Delivery Challan', voucherDate: '2026-05-29',
-  challanNo: '11676', partyName: 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD., DELHI', itemName: 'PRINTED SHEETS',
+  challanNo: '11676', partyName: 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD.', itemName: 'PRINTED SHEETS',
   description: 'MIKASA SHADE CARD\n4+0 (CTP OLD)\n3 FRAME X 7500', quantity: 7500 };
 const transaction = { id: 1241, challanNo: '11676', dnNo: 'POPL/353/26-27', invoiceNo: '', dispatchDate: '2026-05-29',
   partyName: 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD.', itemName: 'MIKASA 1MM SHADE CARD', jobCardNo: 112,

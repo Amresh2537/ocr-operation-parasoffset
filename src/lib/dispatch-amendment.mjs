@@ -7,7 +7,7 @@ export const amendmentFields = {
 const text = value => String(value ?? '').trim();
 const numeric = new Set(['dispatchQty', 'effectiveQty', 'rate', 'jobValue']);
 // Avoid binary floating-point artifacts in the decimal-string ERP contract.
-function decimalProduct(left, right) {
+export function decimalProduct(left, right) {
   const parse = value => {
     const match = /^(\d+)(?:\.(\d+))?$/.exec(text(value));
     return match ? { coefficient: BigInt(match[1] + (match[2] || '')), scale: (match[2] || '').length } : null;

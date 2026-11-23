@@ -105,19 +105,17 @@ const heldRow = changes => ({ ...source, _id: new ObjectId(), companyKey: 'paras
   sourcePresent: true, quantityRole: 'physical_item', reportOnly: true, syncMode: 'RECONCILIATION',
   reviewHold: { manualApprovalRequired: true, importId: 'sheet-import', reason: 'Google Sheet source awaits verified reconciliation before ERP posting.' }, ...changes });
 
-test('source-held Save & recheck checks ERP and retains approval instead of returning UNPROCESSED', async () => {
+test('legacy approval metadata no longer prevents source recheck or a ready result', async () => {
   const row = heldRow({ reportOnly: false, syncMode: 'LIVE' });
   const db = memorySaveDb({ dispatch_lines: [row] });
-  const result = await saveDispatchOverride(db, row._id, { version: 1, values: { challanNo: '1971' }, note: 'Corrected from original document', processWithUpload: true }, { type: 'user' });
-  assert.equal(result.processingState, 'REVIEW_REQUIRED');
+  const result = await saveDispatchOverride(db, row._id, { version: 1, values: { challanNo: '1971' }, note: 'Corrected from original document', processWithUpload: false }, { type: 'user' });
+  assert.equal(result.processingState, 'READY_TO_POST');
   assert.ok(result.evaluatedAt);
   assert.equal(result.automaticMatch.orderId, 10);
-  assert.ok(result.reviewHold);
-  assert.ok(result.flags.some(flag => flag.code === 'source_review_approval'));
+  assert.ok(!result.flags.some(flag => flag.code === 'source_review_approval'));
   assert.equal(result.overrides.values.challanNo, '1971');
   assert.equal(row.challanNo, '110', 'Original source remains unchanged');
   assert.equal(writes, 0);
-  await assert.rejects(postDispatchLine(db, row._id, { expectedVersion: result.version }), /awaiting review/);
 });
 
 test('explicit source confirmation is versioned, audited and rechecked without posting or changing import mode', async () => {
@@ -140,7 +138,7 @@ test('source approval rejects stale versions, missing fields, unresolved allocat
     [{}, { version: 0 }, { type: 'user' }, /changed in another session/],
     [{ quantity: 0 }, {}, { type: 'user' }, /Physical quantity/],
     [{ tallyJsonEvidence: { references: { allocationRequired: true } } }, {}, { type: 'user' }, /allocation is unresolved/],
-    [{ tallyJsonEvidence: { conflicts: [{ field: 'quantity', existing: 100, incoming: 3005 }] } }, {}, { type: 'user' }, /differences still require reconciliation/],
+    [{ tallyJsonEvidence: { conflicts: [{ field: 'quantity', existing: 100, incoming: 3005 }] } }, {}, { type: 'user' }, /Conflicting source document values|differences still require reconciliation/],
     [{}, {}, { type: 'mcp' }, /interactive reviewer/],
     [{ attemptId: 'prior-attempt' }, {}, { type: 'user' }, /previous ERP write attempt/],
     [{}, { note: '' }, { type: 'user' }, /at least 10 characters/],

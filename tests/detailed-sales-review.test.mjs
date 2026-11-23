@@ -35,5 +35,5 @@ test('ambiguous item references remain visible and source DN match does not clai
 });
 test('review holds, charges and accounting records cannot dispatch physical quantities',()=>{
  for(const row of [{reviewHold:{reason:'approval pending'},quantityRole:'physical_item'},{quantityRole:'charge_only'},{quantityRole:'accounting_only'}])assert.ok(dispatchSourcePostingBlock(row));
- assert.equal(dispatchSourcePostingBlock({quantityRole:'physical_item'}),null);
+ assert.equal(dispatchSourcePostingBlock({quantityRole:'physical_item',voucherNumber:'INV/1',voucherDate:'2026-11-18',partyName:'Buyer',itemName:'Book',quantity:10,challanNo:'1971',reviewHold:{reason:'Legacy approval'}}),null);
 });

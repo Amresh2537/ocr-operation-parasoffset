@@ -13,14 +13,14 @@ const transaction = { id: 44, invoiceNo: '772/2026-27', challanNo: '110', dispat
 const order = { id: 12, jobCardNo: 900, itemName: 'KING QUEEN', partyName: 'SWASTIK GALLARY', pendingQty: '0', orderQty: '3120' };
 const entry = { jobNo: 900, itemName: 'KING QUEEN', serialNumber: 101 };
 
-test('invoice 772 / challan 110 / 3120 is resolved without a job or serial, despite incorrect ERP date', () => {
+test('a wrong-party existing invoice is held without creating a duplicate, even when document and quantity match', () => {
   const result = evaluateDispatchRules({ source, transactions: [transaction] });
-  assert.equal(result.outcome, 'ALREADY_RECORDED');
+  assert.equal(result.outcome, 'REVIEW_REQUIRED');
   assert.equal(result.existingTransaction.id, 44);
-  assert.ok(result.flags.some(flag => flag.code === 'party_name_mismatch' && flag.severity === 'visibility'));
+  assert.ok(result.flags.some(flag => flag.code === 'party_name_mismatch' && flag.severity === 'block'));
   assert.equal(result.payloads.length, 0);
   assert.ok(result.flags.some(flag => flag.code === 'chalan_date_mismatch' && flag.severity === 'visibility'));
-  assert.equal(needsDispatchReview({ processingState: result.outcome, flags: result.flags }), false);
+  assert.equal(needsDispatchReview({ processingState: result.outcome, flags: result.flags }), true);
 });
 
 test('another invoice, FY, quantity, item or explicit job cannot be hidden by this duplicate', () => {
@@ -64,9 +64,9 @@ function reset() {
 test('existing dispatch bypasses slow order/FMS lookups and cannot post again', async () => {
   const db = reset(); transactions = [transaction];
   const result = await evaluateDispatchLine(db, current._id, { autoPost: true });
-  assert.equal(result.processingState, 'ALREADY_RECORDED');
+  assert.equal(result.processingState, 'REVIEW_REQUIRED');
   assert.equal(result.erpTransactionId, 44);
-  assert.equal(current.processingState, 'ALREADY_RECORDED');
+  assert.equal(current.processingState, 'REVIEW_REQUIRED');
   assert.equal(lookups, 0); assert.equal(fmsReads, 0); assert.equal(writes, 0);
 });
 
@@ -83,7 +83,7 @@ test('new invoice persists a suggestion using only its uniquely matched job FMS 
 test('legacy blank challan recovers 110 by exact invoice identity, without claiming Tally supplied it', async () => {
   const db = reset(); current.challanNo = ''; transactions = [transaction];
   const result = await evaluateDispatchLine(db, current._id, { autoPost: true });
-  assert.equal(result.processingState, 'ALREADY_RECORDED');
+  assert.equal(result.processingState, 'REVIEW_REQUIRED');
   assert.deepEqual(filters, [{ invoiceNo: '772/2026-27' }]);
   assert.equal(result.existingDispatch.challanNo, '110');
   assert.equal(result.challanNo, '', 'Tally source must retain its original blank');

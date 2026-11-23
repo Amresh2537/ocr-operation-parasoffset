@@ -11,7 +11,10 @@ const { handleDispatchMcp } = await applicationModule('src/lib/dispatch-mcp-serv
   verifyDispatchLine: async () => { writes++; return row; },
   findErpJobCards: async () => [], findFmsEntries: async () => [], listDispatchOrders: async () => [], listDispatchTransactions: async () => [],
 }, new Set(['src/lib/dispatch-processing.js', 'src/lib/dispatch-erp-client.js']));
-const db = { collection: () => ({ findOne: async () => row, insertOne: async () => ({ insertedId: 'audit' }), updateOne: async () => ({ modifiedCount: 1 }) }) };
+const db = { collection: () => ({ findOne: async () => row, insertOne: async () => ({ insertedId: 'audit' }), updateOne: async () => ({ modifiedCount: 1 }),
+  countDocuments: async () => 1,
+  find: () => ({ sort() { return this; }, skip() { return this; }, limit() { return this; }, toArray: async () => [row] }),
+}) };
 const grant = scopes => ({ _id: 'connection', name: 'Claude', owner: { userId: '7' }, scopes });
 async function rpc(method, params, scopes = ['dispatch:read']) {
   const response = await handleDispatchMcp(new Request('https://example.com/api/dispatch/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), { db, grant: grant(scopes) });
@@ -26,15 +29,58 @@ test('official MCP transport initializes and advertises only granted tools', asy
   assert.ok(read.includes('dispatch_posting_summary'));
   assert.ok(read.includes('dispatch_list_learning_rules'));
   assert.ok(read.includes('dispatch_preview_learning'));
+  assert.ok(read.includes('dispatch_list_posting_rules'));
+  assert.ok(!read.includes('dispatch_set_posting_rule'));
   assert.ok(!read.includes('dispatch_teach_learning_rule'));
   assert.ok(!read.includes('dispatch_set_learning_rule'));
   assert.ok(!read.includes('dispatch_save_correction'));
   const edit = (await rpc('tools/list', {}, ['dispatch:read', 'dispatch:edit'])).result.tools.map(tool => tool.name);
   assert.ok(edit.includes('dispatch_save_correction'));
+  assert.ok(edit.includes('dispatch_set_posting_rule'));
   assert.ok(edit.includes('dispatch_teach_learning_rule'));
   assert.ok(edit.includes('dispatch_set_learning_rule'));
   assert.ok(!edit.includes('dispatch_post_entry'));
   assert.ok((await rpc('tools/list', {}, ['dispatch:read', 'dispatch:post'])).result.tools.some(tool => tool.name === 'dispatch_post_entry'));
+});
+
+test('get, search and correction responses expose effective challan/S.No/DN links while retaining source evidence privately', async () => {
+  Object.assign(row, { challanNo: '', serialReference: '2686', linkedDnNos: '', invoiceContext: { dispatchDocumentNumber: '1971' },
+    overrides: { values: { serialReference: '2693', linkedDnNos: 'POPL/1402/26-27' }, note: 'Private audit note' } });
+  try {
+    for (const [name, args, scopes] of [
+      ['dispatch_get_entry', { id: row._id }, ['dispatch:read']],
+      ['dispatch_search_entries', {}, ['dispatch:read']],
+      ['dispatch_save_correction', { id: row._id, version: 3, values: { serialReference: '2693' }, note: 'Correct printed S.No' }, ['dispatch:read', 'dispatch:edit']],
+    ]) {
+      const response = await rpc('tools/call', { name, arguments: args }, scopes);
+      assert.ok(!response.result.isError);
+      const result = response.result.structuredContent.rows?.[0] || response.result.structuredContent;
+      assert.equal(result.challanNo, '1971');
+      assert.equal(result.dispatchDocumentNumber, '1971');
+      assert.equal(result.serialReference, '2693');
+      assert.equal(result.linkedDnNos, 'POPL/1402/26-27');
+      assert.doesNotMatch(response.result.content[0].text, /Private audit note|must-not-leave-server/);
+    }
+    assert.equal(row.serialReference, '2686');
+  } finally {
+    for (const field of ['challanNo', 'serialReference', 'linkedDnNos', 'invoiceContext', 'overrides']) delete row[field];
+  }
+});
+
+test('MCP read-back shows real Sheet allocation and identity blockers without exposing raw source evidence', async () => {
+  row.tallySheetEvidence = { references: { allocationRequired: true }, reason: 'Item identities differ.', privateRaw: 'must-not-leave-source' };
+  row.tallySheetPendingReconciliation = true;
+  try {
+    const response = await rpc('tools/call', { name: 'dispatch_get_entry', arguments: { id: row._id } });
+    const status = response.result.structuredContent.postingStatus;
+    assert.equal(status.state, 'BLOCKED');
+    assert.ok(status.blockers.some(blocker => blocker.code === 'source_identity_conflict'));
+    assert.ok(status.blockers.some(blocker => blocker.code === 'source_allocation_missing'));
+    assert.doesNotMatch(response.result.content[0].text, /must-not-leave-source|privateRaw/);
+  } finally {
+    delete row.tallySheetEvidence;
+    delete row.tallySheetPendingReconciliation;
+  }
 });
 test('tool results expose business fields but never raw source links or internal documents', async () => {
   const response = await rpc('tools/call', { name: 'dispatch_get_entry', arguments: { id: row._id } });

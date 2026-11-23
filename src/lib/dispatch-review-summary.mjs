@@ -1,3 +1,4 @@
+import { dispatchSourceIssues } from './dispatch-posting-status.mjs';
 const present = value => value !== undefined && value !== null && String(value).trim() !== '';
 const unique = values => [...new Set((values || []).filter(present).map(String))];
 export function dispatchReviewSummary(row) {
@@ -37,7 +38,6 @@ export function dispatchReviewSummary(row) {
   const completed = ['POSTED','ALREADY_RECORDED'].includes(row.processingState);
   if (!completed && !row.automaticMatch && !row.proposedPayloads?.length)
     reasons.push({category:'ERP match pending',reason:charge ? 'Charge context is preserved; do not add this quantity to physical dispatch.' : 'Fresh ERP Job Card, product/order, duplicate and remaining-quantity checks are pending.'});
-  if (row.reviewHold) reasons.push({category:'Awaiting your approval',reason:'Source mapping is in review. ERP posting starts only after your explicit approval.'});
   return { source, reasons: [...new Map(reasons.map(r=>[r.reason,r])).values()], charge, completed,
     sourceQuantityVerified: context.quantityVerification === 'source_dn_quantity_match',
     optionalMissing:source.filter(f=>!f.required&&!f.available).map(f=>f.label),
@@ -46,8 +46,9 @@ export function dispatchReviewSummary(row) {
 }
 
 export function dispatchSourcePostingBlock(row) {
-  if (row.reviewHold) return 'Detailed source is awaiting review and explicit posting approval.';
   if (row.quantityRole === 'charge_only') return 'This is a charge line; its quantity cannot be posted as physical dispatch.';
   if (row.quantityRole === 'accounting_only') return 'Original product details and physical quantity/unit are missing from this accounting record.';
+  const issues = dispatchSourceIssues(row);
+  if (issues.length) return issues.map(issue => issue.reason).join(' ');
   return null;
 }

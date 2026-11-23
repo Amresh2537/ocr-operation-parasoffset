@@ -34,7 +34,7 @@ const services = {
 const { receivedPushSnapshot, receivedPushPreview, startReceivedPush, stepReceivedPush, endReceivedPush, runAutomaticReceivedPush, runHostedReceivedPush, runApprovedPeriodPush } = await applicationModule('src/lib/dispatch-received-push.js', services,
   new Set(['src/lib/dispatch-processing.js', 'src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
 
-const dnPayload = () => ({ dnNo: 'POPL/2/26-27', invoiceNo: '', dispatchType: 'Delivery Note', challanNo: '200', itemName: 'Science 8', jobCardNo: 100, dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'School' });
+const dnPayload = () => ({ dispatchOrderId: 1, effectiveQty: '100', dnNo: 'POPL/2/26-27', invoiceNo: '', dispatchType: 'Delivery Note', challanNo: '200', itemName: 'Science 8', jobCardNo: 100, dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'School' });
 function line(guid, extra = {}) {
   return { _id: new ObjectId(), companyKey: 'paras', voucherGuid: guid, voucherNumber: guid,
     voucherDate: '2026-04-01', voucherTypeName: 'Delivery Challan', sourcePresent: true, sourceAlterId: 1,
@@ -43,7 +43,7 @@ function line(guid, extra = {}) {
 }
 function setup(rows) {
   enabled = true; writes = []; evaluations = []; hold = false; pauseEvaluation = null; wrongDn = false; maintenanceCalls = 0; evaluationError = null;
-  return memorySaveDb({ dispatch_lines: rows, dispatch_documents: rows.map(row => ({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherNumber: row.voucherNumber, voucherTypeName: row.voucherTypeName, documentState: 'RECEIVED' })) });
+  return memorySaveDb({ dispatch_lines: rows, dispatch_documents: rows.map(row => ({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherNumber: row.voucherNumber, voucherDate: row.voucherDate, voucherTypeName: row.voucherTypeName, documentState: 'RECEIVED' })) });
 }
 
 function authorizeHosted(t, db) {
@@ -296,7 +296,7 @@ test('a source version change or previous write attempt after preview prevents p
 function invoiceSetup(quantities = [100]) {
   const dn = line('POPL/2/26-27', { processingState: 'ALREADY_RECORDED' });
   const invoices = quantities.map(quantity => line('INV/7', { voucherTypeName: 'GST SALE', voucherDate: '2026-04-10', linkedDnNos: 'POPL/2/26-27', quantity,
-    proposedPayloads: [{ ...dnPayload(), dnNo: '', invoiceNo: 'INV/7', linkedDnNos: 'POPL/2/26-27', dispatchType: 'Only for Invoice', dispatchQty: String(quantity), dispatchDate: '2026-04-10' }] }));
+    proposedPayloads: [{ ...dnPayload(), dnNo: '', invoiceNo: 'INV/7', linkedDnNos: 'POPL/2/26-27', dispatchType: 'Only for Invoice', effectiveQty: '0', dispatchQty: String(quantity), dispatchDate: '2026-04-10' }] }));
   return setup([dn, ...invoices]);
 }
 
@@ -391,18 +391,23 @@ test('the real evaluator and writer attach a later invoice to a verified DN rath
       const verified = payloads.map(payload => transactions.find(tx => transactionMatchesPayload(tx, payload, options))).filter(Boolean);
       return { complete: verified.length === payloads.length, verified, missing: payloads.filter(payload => !transactions.some(tx => transactionMatchesPayload(tx, payload, options))) };
     },
+    patchDispatchTransaction: async (id, patch) => Object.assign(transactions.find(tx => tx.id === id), patch),
     recordDispatchPayloads: async payloads => { sent++; transactions.push(...payloads.map(payload => ({ ...payload, id: 102 }))); return { status: 200 }; },
   };
   db.state.dispatch_lines[1].jobReference = '100';
+  db.state.dispatch_lines[1].rate = '2';
+  db.state.dispatch_lines[1].amount = '200';
   const actual = await applicationModule('src/lib/dispatch-received-push.js', realServices, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
   const run = await actual.startReceivedPush(db, { userId: 'admin' });
   const result = await actual.stepReceivedPush(db, run.runId);
   assert.equal(result.totals.posted, 1, result.lastResult.message);
-  assert.equal(sent, 1);
+  assert.equal(sent, 0);
+  assert.equal(transactions.length, 1);
   assert.equal(transactions[0].dnNo, 'POPL/2/26-27');
-  assert.equal(transactions[1].invoiceNo, 'INV/7');
-  assert.equal(transactions[1].dispatchType, 'Only for Invoice');
-  assert.equal(transactions[1].dispatchDate, '2026-04-10');
+  assert.equal(transactions[0].invoiceNo, 'INV/7');
+  assert.equal(transactions[0].dispatchType, 'Invoice');
+  assert.equal(transactions[0].dispatchDate, '2026-04-01');
+  assert.equal(transactions[0].effectiveQty, '100');
   assert.equal(db.state.dispatch_lines[1].reportOnly, true);
 });
 
@@ -461,6 +466,7 @@ test('automatic backfill never selects explicit report-only reconciliations', as
 test('a source-held linked invoice sibling cannot be silently excluded from its allocation', async () => {
   const db = invoiceSetup([50, 50]);
   db.state.dispatch_lines[2].reviewHold = { importId: 'source-review' };
+  db.state.dispatch_lines[2].tallyJsonEvidence = { references: { allocationRequired: true } };
   const run = await startReceivedPush(db, { userId: 'admin' });
   const next = await stepReceivedPush(db, run.runId);
   assert.equal(next.totals.posted, 0);

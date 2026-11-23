@@ -44,6 +44,17 @@ test('source mapper preserves leading zero IDs, allocations, separate buyers and
   assert.equal(bundle.lines[0].allocations.Batches[0].OrderNo, '00042');
   assert.equal(bundle.lines[0].fields.challanNo, '');
 });
+
+test('historical dispatch document numbers map to challan on both delivery notes and invoices', () => {
+  for (const type of ['GST SALE', 'Delivery Challan']) {
+    const { tables } = fixture();
+    tables.Vouchers[0].Type = type;
+    tables.Vouchers[0].DispatchDocNo = '1971';
+    const bundle = sheetBundle(key, tables, state);
+    assert.equal(bundle.lines[0].fields.challanNo, '1971');
+    assert.equal(bundle.lines[0].fields.dispatchDocumentNumber, '1971');
+  }
+});
 test('changed header versions, item gaps, orphan allocations and nonreconciling amounts cannot import', () => {
   for (const [change, pattern] of [
     [t => { t.Vouchers[0].ALTERID = '11'; }, /version/],

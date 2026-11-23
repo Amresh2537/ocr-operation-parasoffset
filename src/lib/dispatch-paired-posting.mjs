@@ -1,0 +1,160 @@
+import { randomUUID } from 'node:crypto';
+import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
+import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { decimalProduct } from './dispatch-amendment.mjs';
+
+const done = row => ['POSTED', 'ALREADY_RECORDED'].includes(row.processingState);
+const fail = message => Object.assign(new Error(message), { status: 409, code: 'DISPATCH_REVIEW_HOLD' });
+const normal = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\b(pvt|private|limited|ltd)\b/g, '').replace(/\s+/g, ' ').trim();
+const signature = rows => JSON.stringify(rows.map(row => [String(row._id), row.version, row.processingState, row.sourceFingerprint]).sort());
+const refs = row => [...new Set(String(dispatchSourceReferences(row).linkedDnNos || '').split(/[\s,]+/).filter(Boolean))];
+
+// A single referenced delivery and invoice share the same physical ERP rows.
+// Attach billing with primary-key PATCH; never create an invoice-only duplicate.
+// Multi-DN invoices continue through the existing verified allocation flow.
+export async function postPairedInvoice(db, rows, options, io) {
+  if (!rows.length || /delivery|^dn$/i.test(rows[0].voucherTypeName || '')) return null;
+  const items = rows.filter(row => row.quantityRole !== 'charge_only');
+  const references = [...new Set(items.flatMap(refs))];
+  if (references.length !== 1 || items.some(row => refs(row).length !== 1)) return null;
+  if (items.every(done)) return rows;
+  if (items.some(row => row.processingState === 'VERIFICATION_REQUIRED' && row.pairedWrite))
+    return verifyPairedInvoice(db, rows, options.actor, io);
+  if (items.some(row => done(row) || row.attemptId || ['SOURCE_CHANGED_AFTER_POST', 'POSTING', 'VERIFICATION_REQUIRED', 'REJECTED', 'SOURCE_REMOVED', 'SOURCE_CANCELLED'].includes(row.processingState)))
+    throw fail('Resolve the existing invoice write or changed source before linking its delivery.');
+  const sourceBlock = items.map(dispatchSourcePostingBlock).find(Boolean);
+  if (sourceBlock) throw fail(sourceBlock);
+  const reference = references[0];
+  const documents = await db.collection('dispatch_documents').find({ companyKey: rows[0].companyKey, voucherNumber: reference }).toArray();
+  const notes = documents.filter(doc => /delivery|^dn$/i.test(doc.voucherTypeName || ''));
+  if (notes.length !== 1 || ['SOURCE_CANCELLED', 'SOURCE_REMOVED'].includes(notes[0].documentState)) throw fail(`Delivery ${reference} is missing, cancelled or ambiguous.`);
+  const note = notes[0];
+  let dnRows = await db.collection('dispatch_lines').find({ companyKey: note.companyKey, voucherGuid: note.voucherGuid, sourcePresent: true }).toArray();
+  if (!dnRows.length || note.voucherDate > rows[0].voucherDate) throw fail('Delivery items are missing or dated after the invoice.');
+  const evaluated = [];
+  for (const row of items) evaluated.push(await io.evaluate(row._id));
+  const allowed = new Set(['dn_referenced_never_written', 'qty_exceeds_pending', 'qty_exceeds_order', 'multi_chalan_dedup_gap']);
+  if (evaluated.some(row => !row.proposedPayloads?.length || row.flags?.some(flag => ['block', 'technical'].includes(flag.severity) && !allowed.has(flag.code))))
+    throw fail('Invoice source or ERP item matching is unresolved; no delivery was posted.');
+  for (const [index, row] of dnRows.entries()) if (!done(row)) dnRows[index] = await io.evaluate(row._id);
+  const invoicePayloads = evaluated.flatMap(row => row.proposedPayloads || []);
+  if (rows.some(row => row.quantityRole === 'charge_only' && Number(row.amount) !== 0)
+    && evaluated.some(row => row.invoiceBilling?.jobValue == null)) throw fail('Invoice charges need an explicit product billing allocation before linking the delivery.');
+  const invoiceValue = payload => {
+    const row = evaluated.find(row => row.proposedPayloads.includes(payload));
+    const value = payload.jobValue ?? row.amount ?? decimalProduct(payload.rate, payload.dispatchQty);
+    if (value == null || !/^\d+(?:\.\d+)?$/.test(String(value).replaceAll(',', ''))) throw fail('The original invoice item value must be verified before attaching billing.');
+    return String(value).replaceAll(',', '');
+  };
+  // Resolve every value before creating an unrecorded DN.
+  const values = new Map(invoicePayloads.map(payload => [payload, invoiceValue(payload)]));
+  if (evaluated.some(row => row.proposedPayloads.some(payload => normal(payload.partyName) !== normal(row.partyName))))
+    throw fail('Invoice and ERP order parties differ. A quantity rule cannot authorize a wrong-party match.');
+  const dnPayloads = dnRows.filter(row => row.quantityRole !== 'charge_only').flatMap(row => row.proposedPayloads || []);
+  const sameItem = (a, b) => String(a.dispatchOrderId) === String(b.dispatchOrderId)
+    && String(a.jobCardNo) === String(b.jobCardNo) && normal(a.itemName) === normal(b.itemName)
+    && normal(a.partyName) === normal(b.partyName) && Number(a.dispatchQty) === Number(b.dispatchQty);
+  const used = new Set();
+  const allocations = invoicePayloads.map(payload => {
+    const matches = dnPayloads.map((dn, index) => ({ dn, index })).filter(({ dn, index }) => !used.has(index) && sameItem(payload, dn));
+    if (matches.length !== 1) throw fail('Invoice and delivery need a unique, equal JOB/product/order/party/quantity allocation.');
+    used.add(matches[0].index);
+    return { invoice: payload, dn: matches[0].dn };
+  });
+  if (used.size !== dnPayloads.length) throw fail('Invoice does not cover the complete delivery allocation.');
+  if (dnRows.some(row => !done(row) && (row.processingState !== 'READY_TO_POST' || dispatchSourcePostingBlock(row))))
+    throw fail('The linked delivery has an unresolved quantity, source or ERP conflict.');
+  if (!dnRows.every(done)) {
+    if (options.receivedPushRunId) throw fail('The linked delivery must finish its own authorized queue step first.');
+    await io.postDelivery(note, { voucherGuid: rows[0].voucherGuid, signature: signature(evaluated) });
+    dnRows = await db.collection('dispatch_lines').find({ companyKey: note.companyKey, voucherGuid: note.voucherGuid, sourcePresent: true }).toArray();
+    if (!dnRows.every(row => done(row) || row.quantityRole === 'charge_only')) throw fail('Delivery write needs verification before invoice linking.');
+  }
+  const token = randomUUID(), locked = [];
+  try {
+    for (const guid of [...new Set([rows[0].voucherGuid, note.voucherGuid])].sort()) {
+      const document = await db.collection('dispatch_documents').findOneAndUpdate({ companyKey: note.companyKey, voucherGuid: guid,
+        $or: [{ writeLock: { $exists: false } }, { 'writeLock.expiresAt': { $lt: new Date() } }] },
+      { $set: { writeLock: { attemptId: token, expiresAt: new Date(Date.now() + 5 * 60_000) } } }, { returnDocument: 'after' });
+      if (!document || ['SOURCE_CANCELLED', 'SOURCE_REMOVED'].includes(document.documentState)) throw fail('Invoice or delivery is being synced, cancelled or posted. Recheck before retrying.');
+      locked.push(guid);
+    }
+    const currentInvoice = await db.collection('dispatch_lines').find({ companyKey: note.companyKey, voucherGuid: rows[0].voucherGuid, sourcePresent: true }).toArray();
+    const currentDn = await db.collection('dispatch_lines').find({ companyKey: note.companyKey, voucherGuid: note.voucherGuid, sourcePresent: true }).toArray();
+    if (signature(currentInvoice.filter(row => row.quantityRole !== 'charge_only')) !== signature(evaluated)
+      || signature(currentDn) !== signature(dnRows)) throw fail('Invoice or delivery source changed before linking. Recheck the latest allocation.');
+    const transactions = await io.list({ challanNo: allocations[0].dn.challanNo });
+    const targets = new Set();
+    const planned = [];
+    for (const { invoice, dn } of allocations) {
+      const matches = transactions.filter(tx => tx.id != null && !targets.has(String(tx.id)) && String(tx.dnNo) === reference
+        && sameItem(invoice, tx) && Number(tx.effectiveQty) === Number(tx.dispatchQty)
+        && String(tx.dispatchDate).slice(0, 10) <= rows[0].voucherDate
+        && (!tx.invoiceNo || tx.invoiceNo === rows[0].voucherNumber));
+      if (matches.length !== 1) throw fail('Fresh ERP delivery does not uniquely match the invoice, or belongs to another invoice.');
+      let tx = matches[0];
+      if (io.details) tx = await io.details(tx);
+      if (tx.isAdhoc === true && tx.isBillable !== true)
+        throw fail('ERP recorded this excess delivery as nonbillable. Its billing flag needs an ERP-side correction; no invoice PATCH or replacement dispatch was sent.');
+      targets.add(String(tx.id));
+      planned.push({ transactionId: tx.id, baseline: tx, patch: { invoiceNo: rows[0].voucherNumber,
+        dnNo: reference, linkedDnNos: reference, dispatchType: 'Invoice', rate: String(invoice.rate || '0'),
+        jobValue: values.get(invoice) } });
+    }
+    // Document-number collisions are checked independently of quantity rules.
+    const existingInvoice = await io.list({ invoiceNo: rows[0].voucherNumber });
+    if (existingInvoice.some(tx => !targets.has(String(tx.id)))) throw fail('Another ERP dispatch already uses this invoice; no second dispatch will be created.');
+    const claimed = [];
+    try {
+      for (const row of evaluated) {
+        const plans = row.proposedPayloads.map(payload => planned[allocations.findIndex(a => a.invoice === payload)]);
+        claimed.push(await io.save(row, { processingState: 'VERIFICATION_REQUIRED', attemptId: token,
+          pairedWrite: { reference, noteGuid: note.voucherGuid, plans, sourceFingerprint: row.sourceFingerprint, at: new Date() } }));
+      }
+      for (const row of claimed) await io.audit(row, { outcome: 'POSTING', attemptId: token,
+        apiCall: { method: 'PATCH', plans: row.pairedWrite.plans }, message: 'Link invoice to verified physical DN transactions; counted quantity is unchanged.', resolved: false });
+    } catch (error) {
+      // No ERP request has been sent yet, so release only our unsent intents.
+      for (const row of claimed) await io.save(row, { processingState: 'REVIEW_REQUIRED', attemptId: null, pairedWrite: null });
+      throw error;
+    }
+    for (const plan of planned) {
+      try { await io.patch(plan.transactionId, plan.patch, { idempotencyKey: `${token}:${plan.transactionId}` }); }
+      catch { break; } // Unknown/partial outcomes are read back, never resent.
+    }
+    return await verifyPairedInvoice(db, claimed, options.actor, io);
+  } finally {
+    for (const guid of locked) await db.collection('dispatch_documents').updateOne({ companyKey: note.companyKey, voucherGuid: guid, 'writeLock.attemptId': token }, { $unset: { writeLock: '' } });
+  }
+}
+
+export async function verifyPairedInvoice(db, rows, actor, io) {
+  const result = [];
+  for (const row of rows) {
+    if (!row.pairedWrite || done(row)) { result.push(row); continue; }
+    const verified = [];
+    let reason = 'The existing invoice attachment does not yet match fresh ERP readback. No update or dispatch will be resent.';
+    for (const plan of row.pairedWrite.plans) {
+      const ledger = await io.list({ challanNo: plan.baseline.challanNo });
+      let tx = ledger.find(tx => String(tx.id) === String(plan.transactionId));
+      if (tx && io.details) tx = await io.details(tx);
+      if (tx?.isAdhoc === true && tx.isBillable !== true)
+        reason = `ERP transaction ${tx.id} remains nonbillable, so its invoice billing cannot be verified. Its billing flag requires an ERP-side correction; the ERP update API does not support this field. No replacement dispatch or resend is allowed.`;
+      if (tx && (tx.isAdhoc !== true || tx.isBillable === true) && Object.entries({ ...plan.baseline, ...plan.patch }).every(([key, value]) =>
+        // Server-managed metadata is not part of a dispatch identity.
+        !['id', 'challanNo', 'dispatchOrderId', 'jobCardNo', 'itemName', 'partyName', 'dispatchQty', 'effectiveQty', 'dispatchDate', ...Object.keys(plan.patch)].includes(key)
+        || (['dispatchQty', 'effectiveQty', 'rate', 'jobValue'].includes(key) ? Number(tx[key]) === Number(value) : String(tx[key] ?? '') === String(value ?? '')))) verified.push(tx);
+    }
+    if (verified.length !== row.pairedWrite.plans.length) {
+      result.push(row.lastTechnicalError === reason ? row : await io.save(row, { lastTechnicalError: reason }));
+      continue;
+    }
+    const saved = await io.save(row, { processingState: 'POSTED', erpTransactionId: verified[0].id, erpTransactions: verified,
+      proposedPayloads: verified, writePayloads: verified, verifiedAt: new Date(), lastTechnicalError: '',
+      flags: [], pairedWrite: { ...row.pairedWrite, verifiedAt: new Date() } });
+    await io.audit(saved, { actor, outcome: 'POSTED', transactionId: verified[0].id,
+      message: 'Invoice and delivery verified on the same ERP transaction(s); physical quantity was counted once.', resolved: true });
+    result.push(saved);
+  }
+  return result;
+}

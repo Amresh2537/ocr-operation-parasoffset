@@ -6,9 +6,11 @@ import { memorySaveDb, matches } from './helpers/memory-save-db.mjs';
 import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
 
 const payload = { challanNo: '110', invoiceNo: '772/2026-27', jobCardNo: 900,
-  itemName: 'History 6', dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'School' };
+  itemName: 'History 6', dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'School', dispatchOrderId: 900 };
 let transactions, writes, readOptions, writeGate;
 const services = {
+  listDispatchOrders: async ({jobCardNo}) => [{ id: Number(jobCardNo), jobCardNo, itemName: 'History 6', partyName: 'School', orderQty: '1000', pendingQty: '1000' }],
+  listDispatchTransactions: async () => transactions,
   dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch',
   checkDispatchDuplicate: async () => null, appendDispatchAudit: async () => {},
   verifyDispatchPayloads: async (payloads, options) => {
@@ -32,7 +34,7 @@ const { postDispatchLine, postDispatchVoucher, verifyDispatchLine } = await appl
 function setup(extra = {}) {
   transactions = []; writes = 0; readOptions = []; writeGate = null;
   const row = { _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'v1', sourcePresent: true,
-    sourceAlterId: 1, version: 1, processingState: 'READY_TO_POST', reportOnly: false, syncMode: 'LIVE',
+    partyName: 'School', sourceAlterId: 1, version: 1, processingState: 'READY_TO_POST', reportOnly: false, syncMode: 'LIVE',
     proposedPayloads: [payload], ...extra };
   const db = memorySaveDb({ dispatch_lines: [row], dispatch_documents: [{ companyKey: 'paras', voucherGuid: 'v1', alterId: 1 }] });
   const collection = db.collection.bind(db);
@@ -104,7 +106,7 @@ test('a source sibling added before the lease is acquired invalidates the old po
 
 test('a partially recorded batch cannot be resent when the coarse duplicate endpoint returns no evidence', async () => {
   const db = setup();
-  db.state.dispatch_lines.push({ ...db.state.dispatch_lines[0], _id: new ObjectId(), proposedPayloads: [{ ...payload, jobCardNo: 901 }] });
+  db.state.dispatch_lines.push({ ...db.state.dispatch_lines[0], _id: new ObjectId(), proposedPayloads: [{ ...payload, jobCardNo: 901, dispatchOrderId: 901 }] });
   transactions = [{ ...payload, id: 1 }];
   const result = await postDispatchVoucher(db, 'paras', 'v1');
   assert.equal(writes, 0);

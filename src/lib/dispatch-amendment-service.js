@@ -5,6 +5,7 @@ import { buildDispatchAmendment, amendmentVerified, amendmentSourceSnapshot } fr
 import { listDispatchTransactions, listDispatchOrders, patchDispatchTransaction, dispatchWritesEnabled, checkDispatchDuplicate } from './dispatch-erp-client';
 import { appendDispatchAudit } from './dispatch-audit';
 import { verifyLinkedNotes } from './dispatch-linked-notes';
+import { listPostingRules, postingCapacity, withPostingOrderLocks } from './dispatch-posting-rules.mjs';
 
 const fail = message => Object.assign(new Error(message), { status: 409 });
 async function readLine(db, id) {
@@ -83,19 +84,47 @@ async function settle(db, line, transactions, actor) {
   await appendDispatchAudit(db, result, { actor, outcome: result.processingState, apiResponse: { previous: line.amendment.baseline, updated: transaction }, message: 'Approved change verified on the existing ERP transaction; no new entry was created.', resolved: !sourceChangedAgain });
   return result;
 }
-export async function approveDispatchAmendment(db, id, input, actor) {
+async function withAmendmentCapacity(db, line, preview, work) {
+  const baseline = preview.baseline;
+  const increase = Number(preview.patch.dispatchQty) - Number(baseline.dispatchQty);
+  if (!(increase > 0) || ['Only for Invoice', 'Material Return'].includes(baseline.dispatchType)) return work([]);
+  const findOrder = orders => {
+    const matches = orders.filter(order => baseline.dispatchOrderId != null ? String(order.id) === String(baseline.dispatchOrderId)
+      : String(order.jobCardNo) === String(baseline.jobCardNo) && String(order.itemName).trim() === String(baseline.itemName).trim());
+    if (matches.length !== 1) throw fail('The exact ERP order must be verified before increasing an existing dispatch.');
+    return matches[0];
+  };
+  const order = findOrder(await listDispatchOrders({ jobCardNo: baseline.jobCardNo }));
+  return withPostingOrderLocks(db, line.companyKey, [{ dispatchOrderId: order.id, dispatchType: baseline.dispatchType }], async () => {
+    const [orders, ledger, rules] = await Promise.all([listDispatchOrders({ jobCardNo: baseline.jobCardNo }),
+      listDispatchTransactions({ jobCardNo: baseline.jobCardNo }), listPostingRules(db, { companyKey: line.companyKey })]);
+    const audit = postingCapacity(line, findOrder(orders), increase, rules, ledger);
+    if (audit.isAdhoc && baseline.isAdhoc !== true) throw fail('The documented ERP update contract cannot enable an excess-quantity override on this existing entry. Reconcile its order before increasing quantity.');
+    const fresh = await freshPreview(db, line);
+    if (fresh.token !== preview.token) throw fail('ERP data changed while acquiring the order lock. Refresh the amendment.');
+    return work([audit]);
+  });
+}
+
+export async function approveDispatchAmendment(db, id, input, actor, { automaticPolicy } = {}) {
   if (!actor?.userId) throw fail('Sign in to approve dispatch changes.');
   if (input.approved !== true || !String(input.note || '').trim()) throw fail('Explicit approval and a review note are required.');
   if (!dispatchWritesEnabled()) throw fail('ERP updates are disabled on this server.');
   return withLease(db, id, input, async (line, attemptId) => {
-    if (line.reportOnly || line.syncMode !== 'LIVE') throw fail('Report-only vouchers cannot update ERP.');
+    if (actor?.type !== 'mcp' && !automaticPolicy && (line.reportOnly || line.syncMode !== 'LIVE')) throw fail('Report-only vouchers cannot update ERP.');
     const preview = await freshPreview(db, line);
     if (preview.token !== input.token) throw fail('Source or ERP data changed since the comparison was displayed. Refresh and approve the latest values.');
     if (!preview.canApprove) throw fail(preview.reasons.join(' '));
+    return withAmendmentCapacity(db, line, preview, async postingRuleAudit => {
     const duplicate = await checkDispatchDuplicate({ invoiceNo: preview.baseline.invoiceNo || undefined, dnNo: preview.baseline.dnNo || undefined, excludeId: preview.transactionId });
     if (duplicate?.invoiceExists || duplicate?.dnExists) throw fail('Another ERP entry uses this document number; reconcile it first.');
+    if (automaticPolicy) {
+      const policy = await db.collection('dispatch_settings').findOne({ _id: 'received-automation' });
+      if (!policy?.enabled || policy.companyKey !== line.companyKey || policy.companyKey !== automaticPolicy.companyKey || policy.generation !== automaticPolicy.generation)
+        throw fail('Automatic source reconciliation has been disabled or its authorization changed.');
+    }
     // Persist exact approved values and the reviewer before any ERP request.
-    let current = await save(db, line, { amendment: { ...preview, sourceFingerprint: line.sourceFingerprint, approvedSource: amendmentSourceSnapshot(line), status: 'VERIFICATION_REQUIRED', attemptId, approvedBy: actor, approvedAt: new Date(), note: input.note }, lastTechnicalError: '' });
+    let current = await save(db, line, { ...(postingRuleAudit.length ? { postingRuleAudit } : {}), amendment: { ...preview, sourceFingerprint: line.sourceFingerprint, approvedSource: amendmentSourceSnapshot(line), status: 'VERIFICATION_REQUIRED', attemptId, approvedBy: actor, approvedAt: new Date(), note: input.note }, lastTechnicalError: '' });
     await appendDispatchAudit(db, current, { actor, outcome: 'AMENDMENT_APPROVED', attemptId,
       apiCall: { endpoint: `/api/dispatch-service/transactions/${preview.transactionId}`, method: 'PATCH', previous: preview.baseline, patch: preview.patch, note: input.note }, message: 'User approved changes to the existing ERP entry.', resolved: false });
     try {
@@ -109,6 +138,7 @@ export async function approveDispatchAmendment(db, id, input, actor) {
       return save(db, current, { lastTechnicalError: `ERP update could not be verified: ${String(error.message).slice(0, 700)}. No automatic retry will be made.` });
     }
     return settle(db, current, transactions, actor);
+    });
   });
 }
 export async function verifyDispatchAmendment(db, id, input, actor) {
@@ -125,4 +155,40 @@ export async function rejectDispatchAmendment(db, id, input, actor) {
     await appendDispatchAudit(db, result, { actor, outcome: 'REJECTED', message: `Source amendment rejected; existing ERP entry retained. ${input.note}`, resolved: true });
     return result;
   });
+}
+
+// The company posting authorization also covers subsequent original-document
+// revisions. Reuse the same primary-key update, source lease and read-back.
+export async function reconcileAutomaticDispatchAmendments(db, policy, { limit = 20 } = {}) {
+  if (!policy?.enabled || !policy.companyKey || !dispatchWritesEnabled()) return { updated: 0, held: 0, verifying: 0 };
+  const rows = await db.collection('dispatch_lines').find({ companyKey: policy.companyKey, sourcePresent: true,
+    processingState: 'SOURCE_CHANGED_AFTER_POST', voucherDate: { $gte: '2026-04-01' } }).sort({ updatedAt: 1 }).limit(limit).toArray();
+  const totals = { updated: 0, held: 0, verifying: 0 };
+  const actor = { type: 'automatic-source-reconciliation', userId: String(policy.enabledBy || 'company-policy') };
+  for (const row of rows) {
+    try {
+      let result;
+      if (row.amendment?.status === 'VERIFICATION_REQUIRED') result = await verifyDispatchAmendment(db, row._id, { version: row.version }, actor);
+      else {
+        const preview = await previewDispatchAmendment(db, row._id);
+        if (!preview.canApprove) {
+          totals.held++;
+          // Keep the precise contract/allocation reason visible; never replace
+          // an unsupported edit with a new dispatch.
+          await db.collection('dispatch_lines').updateOne({ _id: row._id, version: row.version }, { $set: {
+            amendmentBlockers: preview.reasons, amendmentCheckedAt: new Date() } });
+          continue;
+        }
+        result = await approveDispatchAmendment(db, row._id, { version: row.version, token: preview.token,
+          approved: true, note: 'Original-document revision reconciled under saved company posting authorization.' }, actor, { automaticPolicy: policy });
+      }
+      if (result.processingState === 'POSTED') totals.updated++;
+      else totals.verifying++;
+    } catch (error) {
+      totals.held++;
+      await db.collection('dispatch_lines').updateOne({ _id: row._id, version: row.version }, { $set: {
+        amendmentBlockers: [String(error.message || error).slice(0, 1000)], amendmentCheckedAt: new Date() } });
+    }
+  }
+  return totals;
 }

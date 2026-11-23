@@ -20,7 +20,7 @@
           "source": { "itemName": "PRINTED SHEETS", "description": "V.P.K.O# 4311 + 4312 S.No 896, JOB:-370", "quantity": 5050, "unit": "Nos", "jobReference": "370", "serialReference": "896" },
           "orders": [{ "id": 1102, "jobCardNo": 370, "itemName": "VPKO 4311 + 4312", "partyName": "VEE PEE CREATIONS PVT LTD", "orderQty": "10000", "pendingQty": "6000", "unit": "Nos" }],
           "jobEntries": [{ "serialNumber": 896, "jobNo": 370, "itemName": "VPKO 4311 + 4312" }],
-          "transactions": [{ "id": 2502, "challanNo": "543", "jobCardNo": 370, "itemName": "VPKO 4311 + 4312", "dispatchQty": "5050" }],
+          "transactions": [{ "id": 2502, "dnNo": "POPL/716/26-27", "challanNo": "543", "jobCardNo": 370, "itemName": "VPKO 4311 + 4312", "dispatchQty": "5050" }],
           "expected": { "ruleNumber": 1, "flags": [], "outcome": "ALREADY_RECORDED", "specOutcome": "Already recorded as transaction 2502" }
         }
       ]

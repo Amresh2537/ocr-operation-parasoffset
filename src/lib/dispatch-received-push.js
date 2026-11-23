@@ -10,6 +10,9 @@ import { receivedAutomationAllowed, receivedAutomationPolicy } from './dispatch-
 import { admitReceivedVouchers, compareReceivedVouchers, queueAdmissionUpdate, prioritizeReceivedVouchers } from './dispatch-queue-admission.mjs';
 import { releaseAuthorizedDispatchSources } from './dispatch-source-authorization';
 import { prepareAutomaticInvoiceBilling } from './dispatch-invoice-billing';
+import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
+import { reconcileAutomaticDispatchAmendments } from './dispatch-amendment-service';
 
 const OPEN = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR'];
 const DONE = ['POSTED', 'ALREADY_RECORDED'];
@@ -34,9 +37,22 @@ export async function endReceivedPush(db, runId, actor) {
   return receivedPushSnapshot({ ...run, ...next });
 }
 
+async function recoverLegacyDeliveries(db, scope) {
+  const to = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const legacy = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true, processingState: 'SOURCE_OPTIONAL',
+    voucherDate: { $gte: dispatchProgressFrom, $lte: to }, attemptId: { $in: [null] } }).limit(500).toArray();
+  for (const row of legacy.filter(isLegacySheetDelivery)) {
+    if (row.erpTransactionId) continue;
+    await db.collection('dispatch_lines').updateOne({ _id: row._id, version: row.version, processingState: 'SOURCE_OPTIONAL' },
+      { $set: { processingState: 'UNPROCESSED', legacyDeliveryRecoveredAt: new Date() }, $inc: { version: 1 } });
+    await db.collection('dispatch_documents').updateOne({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, documentState: 'SOURCE_OPTIONAL' },
+      { $set: { documentState: 'RECEIVED', legacyDeliveryRecoveredAt: new Date() } });
+  }
+}
+
 export async function receivedPushPreview(db, { scope = {}, automatic = false } = {}) {
   const to = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
-  const rows = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true, reviewHold: { $exists: false },
+  const rows = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true,
     quantityRole: { $nin: ['charge_only', 'accounting_only'] },
     voucherDate: { $gte: dispatchProgressFrom, $lte: to }, processingState: { $in: OPEN },
     $or: [{ attemptId: { $exists: false } }, { attemptId: null }],
@@ -93,8 +109,8 @@ async function processVoucher(db, run, item) {
   if (policy?.enabled && policy.companyKey === item.companyKey && policy.automaticInvoiceBilling && !delivery(item.voucherTypeName))
     rows = await prepareAutomaticInvoiceBilling(db, rows, { ...run.actor, type: 'automatic-invoice-billing', runId: run.runId });
   const physical = rows.filter(row => !DONE.includes(row.processingState) && row.quantityRole !== 'charge_only');
-  const sourceHeld = physical.filter(row => row.reviewHold);
-  const candidates = physical.filter(row => !row.reviewHold);
+  const sourceHeld = physical.filter(row => dispatchSourcePostingBlock(row));
+  const candidates = physical.filter(row => !dispatchSourcePostingBlock(row));
   if (run.actor?.type === 'automatic-backfill' && physical.some(row => row.reportOnly || row.syncMode !== 'BACKFILL')) {
     return { posted: 0, alreadyRecorded: 0, held: physical.length, errors: 0, message: 'Automatic posting paused: the voucher is now report-only or belongs to the current-data worker.' };
   }
@@ -230,7 +246,7 @@ export async function runHostedReceivedPush(db, { maxSteps = 100, budgetMs = 180
     { $set: { status: 'RUNNING', updatedAt: new Date() } });
   const previous = await collection.findOne({ _id: key });
   if (previous && ['RUNNING', 'BUSY'].includes(previous.status) && await receivedAutomationAllowed(db, previous)) {
-    const ready = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true, reviewHold: { $exists: false },
+    const ready = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true,
       processingState: 'READY_TO_POST', $or: [{ attemptId: { $exists: false } }, { attemptId: null }],
     }, { projection: { voucherGuid: 1 }, maxTimeMS: 8000 }).limit(500).toArray();
     const queue = prioritizeReceivedVouchers(previous, new Set(ready.map(row => row.voucherGuid)));
@@ -262,10 +278,12 @@ export async function runHostedReceivedPush(db, { maxSteps = 100, budgetMs = 180
 }
 
 export async function runHostedDispatchWorkers(db) {
+  const amendments = await reconcileAutomaticDispatchAmendments(db, await receivedAutomationPolicy(db))
+    .catch(error => ({ deferred: true, errorType: error.name, code: error.code || null }));
   const approved = await runApprovedPeriodPush(db).catch(error => ({ deferred: true, errorType: error.name, code: error.code || null }));
   const lanes = ['CURRENT', 'HISTORY'];
   const outcomes = await Promise.allSettled(lanes.map(lane => runHostedReceivedPush(db, { lane })));
-  return { APPROVED: approved, ...Object.fromEntries(outcomes.map((outcome, index) => {
+  return { AMENDMENTS: amendments, APPROVED: approved, ...Object.fromEntries(outcomes.map((outcome, index) => {
     if (outcome.status === 'fulfilled') return [lanes[index], outcome.value];
     const error = { deferred: true, errorType: outcome.reason.name, code: outcome.reason.code || null };
     console.error(JSON.stringify({ event: 'dispatch_received_lane_deferred', lane: lanes[index], ...error }));

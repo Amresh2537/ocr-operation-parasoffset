@@ -9,7 +9,7 @@ let transactions, patches, failPatch, failRead, enabled, audits, pendingQty;
 const services = {
   dispatchWritesEnabled: () => enabled,
   listDispatchTransactions: async () => { if (failRead) throw Error('ERP unavailable'); return structuredClone(transactions); },
-  listDispatchOrders: async () => [{ id: 9, jobCardNo: 90, itemName: 'Book', pendingQty }],
+  listDispatchOrders: async () => [{ id: 9, jobCardNo: 90, itemName: 'Book', partyName: 'Client', orderQty: '200', pendingQty }],
   checkDispatchDuplicate: async () => ({ invoiceExists: false, dnExists: false }),
   patchDispatchTransaction: async (id, patch) => { patches.push({ id, patch }); if (failPatch) throw Error('Timeout'); Object.assign(transactions.find(row => row.id === id), patch); },
   appendDispatchAudit: async (_db, _line, audit) => { audits.push(audit); },
@@ -223,4 +223,33 @@ test('adding delivery references cannot silently change a physical invoice into 
   const preview = buildDispatchAmendment(db.state.dispatch_lines[0], transactions);
   assert.equal(preview.canApprove, false);
   assert.match(preview.reasons.join(' '), /dispatch type/);
+});
+
+test('saved company authorization reconciles a supported source revision on the existing ERP primary key', async () => {
+  const db = setup();
+  db.state.dispatch_settings = [{ _id: 'received-automation', enabled: true, companyKey: 'paras', generation: 'g1' }];
+  const totals = await app.reconcileAutomaticDispatchAmendments(db, { enabled: true, companyKey: 'paras', enabledBy: 'admin', generation: 'g1' });
+  assert.deepEqual(totals, { updated: 1, held: 0, verifying: 0 });
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].id, 44);
+  assert.equal(db.state.dispatch_lines[0].processingState, 'POSTED');
+});
+
+test('unsupported challan identity edits expose the ERP contract blocker and never create a replacement dispatch', async () => {
+  const db = setup();
+  db.state.dispatch_lines[0].challanNo = 'CH2';
+  const totals = await app.reconcileAutomaticDispatchAmendments(db, { enabled: true, companyKey: 'paras', enabledBy: 'admin' });
+  assert.equal(totals.held, 1);
+  assert.equal(patches.length, 0);
+  assert.match(db.state.dispatch_lines[0].amendmentBlockers.join(' '), /challanNo changed/);
+});
+
+test('an existing isAdhoc flag cannot bypass cumulative order limits during a source amendment', async () => {
+  const db = setup();
+  db.state.dispatch_lines[0].quantity = 350;
+  transactions[0].isAdhoc = true;
+  const input = await approval(db);
+  await assert.rejects(app.approveDispatchAmendment(db, String(db.state.dispatch_lines[0]._id), input, actor), /ordered 200, dispatched 100, requested 250.*allowed 200/);
+  assert.equal(patches.length, 0);
+  assert.equal(db.state.dispatch_order_locks.length, 0);
 });

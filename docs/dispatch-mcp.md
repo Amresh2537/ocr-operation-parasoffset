@@ -1,5 +1,27 @@
 # Dispatch MCP connector
 
+## November 22 dispatch corrections (server 1.4)
+
+`dispatch_get_entry`, `dispatch_search_entries` and `dispatch_save_correction` return effective corrected JOB, S.No, challan and DN links. `dispatchDocumentNumber` remains separately visible; it supplies the challan when the original challan field was omitted. Immutable source evidence and override history remain separate and private.
+
+The Tally → Google Sheet → app programmatic import remains supported, as confirmed by the user on 23 November. `--apply` imports structured source and `--watch` continues synchronization; neither performs an ERP write. Existing source snapshots, legacy IDs and ERP references are retained. Complete rows do not require a second source approval merely because they arrived through the Sheet. Incomplete quantities, conflicting source facts and unresolved allocations still produce specific blockers. Verified edits to Sheet-owned fields stage a revision on the same recorded row for ERP reconciliation; uncertain ERP attempts are never overwritten. No AI/OCR pass is needed for these already structured inputs.
+
+Physical Delivery Challans are dispatch documents even when Tally marks them optional for accounting. Optional sales drafts, cancellations and removed source lines remain excluded. Legacy Sheet DN rows can be corrected and rechecked. An explicit MCP `dispatch:post` action authorizes its selected stored record without a second source approval step; the server write switch and all ERP guards still apply.
+
+A single linked DN and invoice share the same physical ERP transaction(s). The application posts an unrecorded DN first, then attaches invoice billing with a primary-key PATCH and verifies the result. An already recorded DN receives the invoice link without another physical write. The two dates may differ; the physical delivery keeps its date. A failed or unknown PATCH is verified rather than replayed. Multiple-DN invoices retain the existing exact, zero-additional-quantity allocation flow.
+
+The live ERP service projection omits `linkedDnNos`, `isAdhoc` and `isBillable`. Pair verification reads native `/api/dispatch/history` and joins these fields only after primary key and shared transaction identity match. A newly created delivery with a verified paying invoice is marked billable on creation, with zero DN job value until attachment. ERP PATCH rejects changes to the billing flag. Existing nonbillable excess deliveries therefore require an ERP-side correction before linking; they cannot be replaced or falsely marked posted.
+
+### Client posting rules
+
+`dispatch_list_posting_rules({companyKey, includeInactive})` reads active rules without a redeploy. The initial business rules are Penguin Random House India **5%** and Surbhi Agencies **10%**. Legal suffix/punctuation differences are normalized; an unrelated buyer cannot use another customer's rule.
+
+`dispatch_set_posting_rule({companyKey, partyName, itemName?, jobCardNo?, tolerancePercent, active, version, note})` requires `dispatch:edit`. Read the current version first; use version 0 for a new client/item/job scope. Saved rules have audit history. Disabling a default rule removes its allowance. Equal-specificity rules use the stricter tolerance.
+
+Posting serializes requests sharing an ERP order and rereads current rules, the order balance and the physical dispatch ledger. It checks cumulative dispatched quantity plus the entire requested batch against `orderQty * (1 + tolerancePercent / 100)`. Only an allowed excess sends `isAdhoc: true`. Each intent/audit includes the rule ID/version, order quantity, dispatched-to-date, requested quantity and limit. Duplicate, DN allocation and wrong-party checks cannot be waived. A preflight failure releases the unsent queue intent; an unknown ERP write outcome remains locked for verification.
+
+Source revisions use an existing ERP primary key. Supported date/quantity/rate/PO/DN-link revisions can reconcile automatically under saved company authorization, or through an explicit MCP posting action. The currently documented PATCH allowlist does **not** include challan, job-card or S.No identity changes. Those stay held with the precise `amendmentBlockers`; the application never substitutes a new dispatch for an unsupported edit. See [dispatch amendments](dispatch-amendments.md).
+
 Open **Dispatch → Manage → MCP connections** as a Dispatch administrator.
 
 ## Connect Claude or ChatGPT

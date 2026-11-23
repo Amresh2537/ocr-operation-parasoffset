@@ -1,0 +1,179 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ObjectId } from 'mongodb';
+import { applicationModule } from './helpers/phase10-module-loader.mjs';
+import { memorySaveDb, matches } from './helpers/memory-save-db.mjs';
+import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
+import { effectiveDispatchSource, dispatchSourceState } from '../src/lib/dispatch-effective-source.mjs';
+import { setPostingRule } from '../src/lib/dispatch-posting-rules.mjs';
+
+const party = 'Penguin Random House India Pvt. Ltd.';
+const order = { id: 42, jobCardNo: 1310, partyName: party, itemName: 'Penguin Printed Book', orderQty: '3000', pendingQty: '3000', poNo: '4500049929' };
+async function fixture({ postedDn = false, timeout = false, wrongParty = false, nonbillableReadback = false, projectedReadback = false, existingNonbillable = false, changeInvoiceBeforeWrite = false } = {}) {
+  const common = { companyKey: 'paras', sourcePresent: true, sourceAlterId: 1, version: 1, processingState: 'REVIEW_REQUIRED',
+    reportOnly: true, syncMode: 'RECONCILIATION', sourceKind: 'tally-sheet', bridgeId: 'google-sheet-import',
+    voucherDate: '2026-11-18', partyName: party, itemName: order.itemName, quantity: 3005, unit: 'Nos',
+    jobReference: '1310', serialReference: '2582', challanNo: '', invoiceContext: { dispatchDocumentNumber: '1971' },
+    sourceOriginal: { challanNo: '' }, reviewHold: { manualApprovalRequired: true, reason: 'Google Sheet source awaits verified reconciliation before ERP posting.' } };
+  const dn = { ...common, _id: new ObjectId(), voucherGuid: 'dn1402', voucherNumber: 'POPL/1402/26-27', voucherTypeName: 'Delivery Challan', processingState: 'SOURCE_OPTIONAL' };
+  const invoice = { ...common, _id: new ObjectId(), voucherGuid: 'invoice2565', voucherNumber: '2565/2026-27', voucherTypeName: 'GST SALE',
+    linkedDnNos: dn.voucherNumber, rate: '10', amount: '30050', invoiceBilling: { jobValue: '30050' } };
+  const db = memorySaveDb({ dispatch_lines: [dn, invoice], dispatch_documents: [dn, invoice].map(row => ({ companyKey: row.companyKey,
+    voucherGuid: row.voucherGuid, voucherNumber: row.voucherNumber, voucherDate: row.voucherDate, voucherTypeName: row.voucherTypeName, documentState: 'RECEIVED' })) });
+  const collection = db.collection.bind(db);
+  db.collection = name => ({ ...collection(name), countDocuments: async query => (db.state[name] || []).filter(row => matches(row, query)).length });
+  let ledger = postedDn ? [{ id: 77, dispatchOrderId: 42, jobCardNo: 1310, partyName: wrongParty ? 'Wrong Buyer' : party,
+    itemName: order.itemName, challanNo: '1971', dnNo: dn.voucherNumber, invoiceNo: '', dispatchType: 'Delivery Note',
+    dispatchDate: dn.voucherDate, dispatchQty: '3005', effectiveQty: '3005', rate: '0', jobValue: '0', isAdhoc: true, isBillable: !existingNonbillable }] : [];
+  const calls = [], audits = [];
+  const list = async filter => ledger.filter(tx => Object.entries(filter).every(([key, value]) => String(tx[key]) === String(value)));
+  const api = await applicationModule('src/lib/dispatch-processing.js', {
+    dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch',
+    appendDispatchAudit: async (_db, row, event) => audits.push({ row: structuredClone(row), event }),
+    listDispatchTransactions: async filter => (await list(filter)).map(tx => {
+      if (!projectedReadback) return tx;
+      const copy = { ...tx }; delete copy.isBillable; delete copy.linkedDnNos; return copy;
+    }),
+    readDispatchTransactionDetails: async tx => ({ ...ledger.find(row => row.id === tx.id) }),
+    getDispatchTransaction: async challan => ledger.find(tx => tx.challanNo === challan) || null,
+    checkDispatchDuplicate: async () => null,
+    lookupCandidatesForLine: async () => ({ orders: [{ ...order, pendingQty: ledger.length ? '-5' : '3000' }], jobCards: [],
+      jobEntries: [{ serialNumber: 2582, jobNo: 1310, itemName: order.itemName, poNumber: order.poNo }] }),
+    listDispatchOrders: async () => {
+      if (changeInvoiceBeforeWrite) db.state.dispatch_lines.find(row => String(row._id) === String(invoice._id)).version++;
+      return [{ ...order, pendingQty: ledger.length ? '-5' : '3000' }];
+    },
+    verifyDispatchPayloads: async (payloads, options) => {
+      const verified = payloads.flatMap(payload => ledger.filter(tx => transactionMatchesPayload(tx, payload, options)));
+      return { complete: verified.length === payloads.length, verified, missing: payloads.filter(payload => !ledger.some(tx => transactionMatchesPayload(tx, payload, options))) };
+    },
+    recordDispatchPayloads: async payloads => { calls.push({ method: 'POST', payloads }); ledger.push(...payloads.map((payload, i) => ({ ...payload, id: 77 + i }))); return {}; },
+    patchDispatchTransaction: async (id, patch) => { calls.push({ method: 'PATCH', id, patch }); if (timeout) throw Error('Timeout'); Object.assign(ledger.find(tx => tx.id === id), patch, nonbillableReadback ? { isBillable: false } : {}); },
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  return { db, dn, invoice, api, calls, audits, ledger: () => ledger };
+}
+
+test('Penguin invoice-first posts one 3005 dispatch with challan 1971 and both document numbers; later DN does not repost', async () => {
+  const f = await fixture();
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp', userId: 'owner' }, expectedVersion: 1 });
+  assert.equal(result.processingState, 'POSTED', JSON.stringify(result.flags));
+  assert.equal(f.ledger().length, 1);
+  assert.equal(f.ledger()[0].invoiceNo, '2565/2026-27');
+  assert.equal(f.ledger()[0].dnNo, 'POPL/1402/26-27');
+  assert.equal(f.ledger()[0].challanNo, '1971');
+  assert.equal(f.ledger()[0].effectiveQty, '3005');
+  assert.equal(f.calls[0].payloads[0].isBillable, true);
+  assert.equal(f.calls[0].payloads[0].jobValue, '0');
+  assert.equal('isBillable' in f.calls.find(call => call.method === 'PATCH').patch, false);
+  assert.equal(f.calls[0].payloads[0].isAdhoc, true);
+  assert.ok(f.audits.some(a => a.row.postingRuleAudit?.some(rule => rule.tolerancePercent === 5 && rule.orderQty === 3000 && rule.requestedQty === 3005)));
+  const dn = f.db.state.dispatch_lines[0];
+  await f.api.postDispatchLine(f.db, dn._id, { actor: { type: 'mcp' }, expectedVersion: dn.version });
+  assert.equal(f.calls.filter(call => call.method === 'POST').length, 1);
+});
+test('an already-posted DN accepts invoice linking without any additional quantity write', async () => {
+  const f = await fixture({ postedDn: true });
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(f.calls.filter(call => call.method === 'POST').length, 0);
+  assert.equal(f.ledger().reduce((sum, tx) => sum + Number(tx.effectiveQty), 0), 3005);
+});
+test('unknown invoice-link outcome remains verification-required and a second post never resends PATCH or creates quantity', async () => {
+  const f = await fixture({ timeout: true });
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  assert.equal(result.processingState, 'VERIFICATION_REQUIRED');
+  const before = f.calls.length;
+  await f.api.postDispatchLine(f.db, result._id, { actor: { type: 'mcp' }, expectedVersion: result.version });
+  assert.equal(f.calls.length, before);
+  assert.equal(f.ledger().length, 1);
+});
+test('legacy DN corrections are accepted, reflected effectively and preserve the immutable source', async () => {
+  const f = await fixture();
+  f.db.state.dispatch_lines[0].serialReference = '2686';
+  f.db.state.dispatch_lines[0].description = 'S.No 2686 JOB: 1310';
+  const result = await f.api.saveDispatchOverride(f.db, f.dn._id, { version: 1, values: { challanNo: '1971', serialReference: '2582' }, note: 'Verified original DN' }, { type: 'mcp' });
+  assert.equal(result.processingState, 'READY_TO_POST');
+  assert.equal(effectiveDispatchSource(result).challanNo, '1971');
+  assert.equal(f.db.state.dispatch_lines[0].sourceOriginal.challanNo, '');
+  assert.equal(f.db.state.dispatch_lines[0].serialReference, '2686');
+  assert.equal(effectiveDispatchSource(result).serialReference, '2582');
+});
+test('a wrong-party ERP DN cannot be linked or bypassed by a tolerance rule', async () => {
+  const f = await fixture({ postedDn: true, wrongParty: true });
+  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /delivery|party|match/i);
+  assert.equal(f.calls.length, 0);
+});
+
+test('disabling a rule after evaluation blocks the fresh ERP write and releases its unsent queue intent', async () => {
+  const f = await fixture();
+  const ready = await f.api.evaluateDispatchLine(f.db, f.dn._id, { actor: { type: 'mcp' } });
+  assert.equal(ready.processingState, 'READY_TO_POST');
+  await setPostingRule(f.db, { companyKey: 'paras', partyName: party, version: 1, tolerancePercent: 5, active: false, note: 'Approval withdrawn' }, {});
+  const result = await f.api.postDispatchLine(f.db, ready._id, { actor: { type: 'mcp' }, expectedVersion: ready.version });
+  assert.equal(result.processingState, 'REVIEW_REQUIRED');
+  assert.equal(result.attemptId, null);
+  assert.match(result.flags[0].reason, /ordered 3000.*requested 3005.*allowed 3000/);
+  assert.equal(f.calls.length, 0);
+});
+
+test('a Penguin quantity above 105% is held before creating either member of the pair', async () => {
+  const f = await fixture();
+  f.db.state.dispatch_lines.forEach(row => { row.quantity = 3151; });
+  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /quantity|conflict/i);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.ledger().length, 0);
+});
+
+test('physical optional-accounting DNs are dispatchable; optional sales drafts and cancelled documents remain excluded', () => {
+  const dn = { voucherTypeName: 'Delivery Challan', isOptional: true, lines: [{ quantity: 3005 }] };
+  assert.equal(dispatchSourceState(dn), 'UNPROCESSED');
+  assert.equal(dispatchSourceState({ ...dn, voucherTypeName: 'GST SALE' }), 'SOURCE_OPTIONAL');
+  assert.equal(dispatchSourceState({ ...dn, isCancelled: true }), 'SOURCE_CANCELLED');
+  assert.equal(dispatchSourceState({ ...dn, lines: [{ quantity: 0 }] }), 'SOURCE_OPTIONAL');
+});
+
+test('an invoice DN link saved as a correction is used for pairing and local duplicate checks', async () => {
+  const f = await fixture();
+  const invoice = f.db.state.dispatch_lines[1];
+  invoice.overrides = { values: { linkedDnNos: invoice.linkedDnNos, challanNo: '1971' } };
+  invoice.linkedDnNos = '';
+  const result = await f.api.postDispatchLine(f.db, invoice._id, { actor: { type: 'mcp' }, expectedVersion: invoice.version });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(f.ledger().length, 1);
+  assert.equal(f.ledger()[0].effectiveQty, '3005');
+});
+
+test('a nonbillable ERP readback cannot mark the linked invoice posted or cause a duplicate resend', async () => {
+  const f = await fixture({ nonbillableReadback: true });
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  assert.equal(result.processingState, 'VERIFICATION_REQUIRED');
+  assert.match(result.lastTechnicalError, /nonbillable.*ERP-side correction/);
+  const calls = f.calls.length;
+  await f.api.verifyDispatchLine(f.db, result._id, { actor: { type: 'mcp' } });
+  assert.equal(f.calls.length, calls);
+  assert.equal(f.ledger().length, 1);
+});
+
+test('service projection omissions are verified from native ERP history without sending another dispatch', async () => {
+  const f = await fixture({ projectedReadback: true });
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(result.erpTransactions[0].isBillable, true);
+  assert.equal(result.erpTransactions[0].linkedDnNos, f.dn.voucherNumber);
+  assert.equal(f.calls.filter(call => call.method === 'POST').length, 1);
+});
+
+test('an existing nonbillable excess DN is held before invoice mutation, without replacement or resend', async () => {
+  const f = await fixture({ postedDn: true, existingNonbillable: true });
+  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /billing flag needs an ERP-side correction/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.ledger().length, 1);
+  assert.equal(f.ledger()[0].invoiceNo, '');
+});
+
+test('an invoice changed during delivery preflight cannot authorize a billable DN write', async () => {
+  const f = await fixture({ changeInvoiceBeforeWrite: true });
+  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /Delivery write needs verification/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.ledger().length, 0);
+});

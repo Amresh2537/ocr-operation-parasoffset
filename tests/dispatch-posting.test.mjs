@@ -6,8 +6,10 @@ import { memorySaveDb } from './helpers/memory-save-db.mjs';
 
 let writes = 0, verificationReads = 0, pauseAudit, beforeVerification, enabled = true, verificationOptions = [];
 const payload = { challanNo: '110', invoiceNo: '772/2026-27', jobCardNo: 900,
-  itemName: 'KING QUEEN', dispatchQty: '100' };
+  itemName: 'KING QUEEN', partyName: 'School', dispatchOrderId: 900, dispatchQty: '100' };
 const services = {
+  listDispatchOrders: async ({ jobCardNo }) => [{ id: Number(jobCardNo), jobCardNo, itemName: 'KING QUEEN', partyName: 'School', orderQty: '1000', pendingQty: '1000' }],
+  listDispatchTransactions: async () => [],
   dispatchWritesEnabled: () => enabled,
   dispatchWriteMode: () => 'legacy-batch',
   checkDispatchDuplicate: async () => null,
@@ -30,7 +32,7 @@ function setup() {
   writes = 0; verificationReads = 0; pauseAudit = null; beforeVerification = null; enabled = true; verificationOptions = [];
   const lines = [0, 1].map(index => ({ _id: new ObjectId(), companyKey: 'paras', voucherGuid: '772',
     sourcePresent: true, sourceLineIndex: index, processingState: 'READY_TO_POST', version: 1,
-    syncMode: 'LIVE', reportOnly: false, proposedPayloads: [{ ...payload, jobCardNo: 900 + index }] }));
+    syncMode: 'LIVE', reportOnly: false, partyName: 'School', proposedPayloads: [{ ...payload, jobCardNo: 900 + index, dispatchOrderId: 900 + index }] }));
   return memorySaveDb({ dispatch_lines: lines, dispatch_documents: [{ companyKey: 'paras', voucherGuid: '772' }] });
 }
 

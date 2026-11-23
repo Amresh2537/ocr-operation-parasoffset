@@ -44,7 +44,7 @@ test("a recorded human quantity confirmation changes the rule block to a visible
 });
 
 test("a complete physical transaction is already recorded per line", () => {
-  const transaction = { challanNo: "543", jobCardNo: 525, itemName: order.itemName, dispatchQty: "6050", id: 2502 };
+  const transaction = { dnNo: source.voucherNumber, challanNo: "543", jobCardNo: 525, itemName: order.itemName, dispatchQty: "6050", id: 2502 };
   const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [fmsEntry], transactions: [transaction] });
   assert.equal(result.outcome, "ALREADY_RECORDED");
 });

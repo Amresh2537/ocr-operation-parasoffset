@@ -2,11 +2,19 @@ import { createHash } from 'node:crypto';
 import { invoiceHeaderDetails, invoiceItemDetails, xmlValues } from '../../bridge/invoice-details.mjs';
 import { dispatchReferences } from '../../bridge/dispatch-references.mjs';
 import { expandDispatchSources } from './dispatch-source-compression.mjs';
+import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
 
 // Normalize the raw export on the server too, so installed bridges can keep
 // sending the complete XML without an installer update for every tag alias.
 export function normalizeTallySource(document) {
   document = expandDispatchSources(document);
+  const header = effectiveDispatchSource({ ...document, overrides: undefined });
+  if (header.dispatchDocumentNumber) document = { ...document, dispatchDocumentNumber: header.dispatchDocumentNumber,
+    challanNo: document.challanNo || header.dispatchDocumentNumber };
+  document = { ...document, lines: document.lines.map(line => {
+    const number = effectiveDispatchSource({ ...line, overrides: undefined }).dispatchDocumentNumber || header.dispatchDocumentNumber;
+    return number ? { ...line, dispatchDocumentNumber: number, challanNo: line.challanNo || number } : line;
+  }) };
   if (!document.source?.tallyXml && !document.lines.some(line => line.source?.tallyXml)) return document;
   const parsed = invoiceHeaderDetails(document.source?.tallyXml);
   const received = Object.fromEntries(Object.entries(parsed).filter(([, value]) => Array.isArray(value) ? value.length : value !== ''));

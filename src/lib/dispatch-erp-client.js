@@ -160,6 +160,29 @@ export async function listDispatchTransactions(filters = {}, options = {}) {
   return pagedDispatchList("/api/dispatch-service/transactions", filters, options);
 }
 
+// The service projection omits billing/link flags. The ERP's own history UI
+// exposes them. Join by primary key and verify the complete common identity;
+// never infer billing success from a service response that omitted the flag.
+export async function readDispatchTransactionDetails(transaction) {
+  if (!transaction?.id || !Number.isSafeInteger(Number(transaction.jobCardNo))) throw new DispatchApiError('A verified ERP transaction and JOB are required.', { status: 409 });
+  const result = await apiRequest(`/api/dispatch/history${queryString({ jobCardNo: transaction.jobCardNo })}`, { auth: 'service' });
+  if (!Array.isArray(result.body)) throw new DispatchApiError('ERP history returned an invalid response.', { code: 'ERP_HISTORY_INVALID' });
+  const matches = result.body.filter(row => String(row.id) === String(transaction.id));
+  if (matches.length !== 1) throw new DispatchApiError('ERP transaction history could not be uniquely verified.', { status: 409 });
+  const row = matches[0];
+  const fields = { challanNo: 'challan_no', dispatchDate: 'dispatch_date', jobCardNo: 'job_card_no', partyName: 'party_name',
+    itemName: 'item_name', poNo: 'po_no', dispatchQty: 'dispatch_qty', effectiveQty: 'effective_qty', rate: 'rate',
+    jobValue: 'job_value', dispatchType: 'dispatch_type', invoiceNo: 'invoice_no', dnNo: 'dn_no' };
+  const numbers = new Set(['jobCardNo', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue']);
+  if (Object.entries(fields).some(([key, native]) => numbers.has(key)
+    ? transaction[key] == null || row[native] == null || !Number.isFinite(Number(row[native])) || Number(transaction[key]) !== Number(row[native])
+    : String(transaction[key] ?? '') !== String(row[native] ?? ''))
+    || typeof row.is_billable !== 'boolean' || typeof row.is_adhoc !== 'boolean'
+    || (row.linked_dn_nos != null && typeof row.linked_dn_nos !== 'string'))
+    throw new DispatchApiError('ERP service and history snapshots differ; refresh before verifying the update.', { status: 409, code: 'ERP_HISTORY_CHANGED' });
+  return { ...transaction, linkedDnNos: row.linked_dn_nos || '', isBillable: row.is_billable, isAdhoc: row.is_adhoc };
+}
+
 export async function getDispatchTransaction(challanNo) {
   if (!String(challanNo || "").trim()) return null;
   try { return (await apiRequest(`/api/dispatch-service/transactions/${encodeURIComponent(String(challanNo).trim())}`)).body || null; }

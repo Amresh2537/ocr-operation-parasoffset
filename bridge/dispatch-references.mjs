@@ -1,3 +1,11 @@
+export function effectiveDispatchSource(row) {
+  const dispatchDocumentNumber = String(row.dispatchDocumentNumber || row.invoiceContext?.dispatchDocumentNumber
+    || row.source?.invoice?.dispatchDocumentNumber || row.sourceOriginal?.dispatchDocumentNumber || '').trim();
+  const values = row.overrides?.values || {};
+  return { ...row, dispatchDocumentNumber, challanNo: row.challanNo || dispatchDocumentNumber, ...values,
+    ...(values.jobCardNo !== undefined ? { jobReference: String(values.jobCardNo) } : {}) };
+}
+
 function reference(text, pattern) {
   return String(text || '').match(pattern)?.[1]?.trim() || '';
 }
@@ -29,6 +37,7 @@ export function dispatchReferences(text) {
 }
 
 export function dispatchSourceReferences(line) {
+  line = effectiveDispatchSource(line);
   const rawText = [line.itemName, line.description, line.source?.description, line.source?.stockItemName, line.source?.narration, line.source?.orderTerms].filter(Boolean).join(' ');
   const refs = dispatchReferences(rawText);
   return { ...line, rawText,

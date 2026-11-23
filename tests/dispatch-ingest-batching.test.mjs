@@ -1,3 +1,4 @@
+import { dispatchSourceState } from '../src/lib/dispatch-effective-source.mjs';
 import { dispatchProgressFrom } from '../src/lib/dispatch-progress.mjs';
 import { amendmentSourceSnapshot } from '../src/lib/dispatch-amendment.mjs';
 import { storeDispatchSources, expandDispatchSources } from '../src/lib/dispatch-source-compression.mjs';
@@ -22,7 +23,7 @@ function harness(existing = null, prior = null, receipt = null, { receiptReadFai
     async updateMany(filter, update) { updates.push({ name, filter, update }); return {}; },
   }; } };
   const deps = {
-    amendmentSourceSnapshot,
+    amendmentSourceSnapshot, dispatchSourceState,
     storeDispatchSources,
     dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource, dispatchProgressFrom,
     database: async () => db, authenticateBridgeRequest: () => true,

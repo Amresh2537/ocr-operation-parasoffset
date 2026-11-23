@@ -42,7 +42,7 @@ export async function verifyLinkedNotes(db, lines) {
           for (const target of targets) {
             const job = String(target.jobCardNo);
             if (!ledgerByJob.has(job)) ledgerByJob.set(job, await listDispatchTransactions({ jobCardNo: job }));
-            const matches = ledgerByJob.get(job).filter(tx => tx.id != null && tx.dispatchType === 'Delivery Note'
+            const matches = ledgerByJob.get(job).filter(tx => tx.id != null && ['Delivery Note', 'Invoice'].includes(tx.dispatchType)
               && String(tx.dnNo).trim() === reference && String(tx.jobCardNo) === job
               && normalizeDispatchText(tx.itemName) === normalizeDispatchText(target.itemName)
               && normalizeDispatchText(tx.partyName) === normalizeDispatchText(target.partyName)

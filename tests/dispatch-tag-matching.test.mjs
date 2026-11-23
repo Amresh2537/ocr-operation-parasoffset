@@ -12,9 +12,10 @@ const order = { id: 54, jobCardNo: 2185, itemName: 'TAG KOOTONS', partyName: 'Kn
 const transaction = { ...order, id: 59, invoiceNo: '29/2026-27', challanNo: '10965', dispatchQty: '2500', dispatchDate: '2026-04-04' };
 const alternatives = [order, { ...order, id: 452, itemName: 'TAG WILD MUSK' }, { ...order, id: 453, itemName: 'TAG WILD MUSK BLUE' }];
 
-test('existing tag dispatch reconciles despite stock-category plural and party spelling', () => {
+test('a differently spelled ERP party remains held while preserving the existing tag dispatch identity', () => {
   const result = evaluateDispatchRules({ source, transactions: [transaction], strictDocument: true });
-  assert.equal(result.outcome, 'ALREADY_RECORDED');
+  assert.equal(result.outcome, 'REVIEW_REQUIRED');
+  assert.ok(result.flags.some(flag => flag.code === 'party_name_mismatch' && flag.severity === 'block'));
   assert.equal(result.existingTransaction.id, 59);
   assert.equal(result.payloads.length, 0, 'do not resend the existing physical dispatch');
 });
@@ -61,11 +62,11 @@ test('tag reconciliation persists verified ERP identity without order lookups or
     appendDispatchAudit: async (_db, _line, event) => events.push(event),
   }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
   const result = await evaluateDispatchLine(db, line._id, { autoPost: true, strictDocument: true });
-  assert.equal(result.processingState, 'ALREADY_RECORDED');
+  assert.equal(result.processingState, 'REVIEW_REQUIRED');
   assert.equal(line.erpTransactionId, 59);
   assert.equal(line.existingDispatch.challanNo, '10965');
   assert.equal(line.proposedPayloads.length, 0);
   assert.ok(line.verifiedAt instanceof Date);
   assert.equal(events.length, 1);
-  assert.equal(events[0].resolved, true);
+  assert.equal(events[0].resolved, false);
 });

@@ -22,6 +22,7 @@ export const tallyLineSchema = z.object({
   lotReference: optionalText(300),
   serialReference: optionalText(300),
   challanNo: optionalText(300),
+  dispatchDocumentNumber: optionalText(300),
   linkedDnNos: optionalText(500),
   source: z.record(z.string(), z.unknown()).optional().default({}),
 });
@@ -36,6 +37,7 @@ export const tallyDocumentSchema = z.object({
   partyName: optionalText(1000),
   reference: optionalText(1000),
   challanNo: optionalText(300),
+  dispatchDocumentNumber: optionalText(300),
   linkedDnNos: optionalText(500),
   isCancelled: z.boolean().default(false),
   isOptional: z.boolean().default(false),

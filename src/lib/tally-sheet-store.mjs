@@ -3,12 +3,15 @@ import { ObjectId, BSON } from 'mongodb';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { sourceId, planSheetVoucher } from './tally-sheet-sync.mjs';
+import { dispatchSourceState } from './dispatch-effective-source.mjs';
+import { amendmentSourceSnapshot } from './dispatch-amendment.mjs';
 
 export const sheetDocumentProjection = Object.fromEntries(['companyKey','voucherGuid','voucherTypeName','voucherNumber','voucherDate','date',
   'tallySheetVoucherGuid','tallyJsonVoucherGuid','tallyRecoEvidence.tallyVoucherGuid','tallyJsonEvidence.tallyVoucherGuid','writeLock','tallySheet','alterId'].map(key => [key, 1]));
-export const sheetLineProjection = Object.fromEntries(['companyKey','voucherGuid','lineIdentity','sourceLineIndex','sourcePresent','version','processingState',
+export const sheetLineProjection = Object.fromEntries(['companyKey','voucherGuid','voucherNumber','voucherTypeName','voucherDate','partyName','lineIdentity','sourceLineIndex','sourcePresent','version','processingState',
   'itemName','description','quantity','quantityText','billedQuantity','billedQuantityText','unit','rate','amount','jobReference','serialReference','lotReference',
-  'poNumber','challanNo','linkedDnNos','attemptId','erpTransactionId','tallySheetLine','tallySheetSourceFields','flags','reviewHold','sourceAlterId','sourceFingerprint'].map(key => [key, 1]));
+  'poNumber','challanNo','dispatchDocumentNumber','linkedDnNos','attemptId','erpTransactionId','tallySheetLine','tallySheetSourceFields','flags','reviewHold','sourceAlterId','sourceFingerprint',
+  'quantityRole','sourceOriginal','sourceBeforeChange','amendment.status'].map(key => [key, 1]));
 export async function loadSheetTargets(db, companyKey, { session, bundle } = {}) {
   const guid = bundle?.voucher.VoucherGUID;
   const documents = await db.collection('dispatch_documents').find({ companyKey, ...(bundle ? { $or: [
@@ -44,7 +47,9 @@ export async function storeSheetBundle(client, db, bundle) {
       const now = new Date(), actor = { type: 'tally-sheet-sync', spreadsheetId: bundle.spreadsheetId };
       const source = { spreadsheetId: bundle.spreadsheetId, key: bundle.key, sha256: bundle.state.SHA256,
         alterId: Number(bundle.state.ALTERID), completedAt: bundle.state.CompletedAt, readAt: bundle.readAt };
-      const hold = { importId: `tally-sheet:${id}`, at: now, manualApprovalRequired: true, reason: 'Google Sheet source awaits verified reconciliation before ERP posting.' };
+      const hold = { importId: `tally-sheet:${id}`, at: now, manualApprovalRequired: false, reason: plan.reason || 'Source identity or item allocation differs.' };
+      const sourceState = dispatchSourceState({ voucherTypeName: bundle.voucher.Type,
+        isCancelled: bundle.isCancelled, isOptional: bundle.isOptional, lines: bundle.lines.map(line => line.fields) });
       const raw = JSON.stringify({ source, voucher: bundle.voucher, tables: bundle.tables });
       if (Buffer.byteLength(raw) > 8 * 1024 * 1024) throw Error('Sheet source voucher exceeds safe storage limit');
       const previous = await db.collection('tally_sheet_sources').findOne({ _id: id }, { ...options, projection: { sha256: 1, payloadGzip: 1, alterId: 1, updatedAt: 1 } });
@@ -100,8 +105,8 @@ export async function storeSheetBundle(client, db, bundle) {
             voucherTypeName: bundle.voucher.Type, voucherNumber: bundle.voucher.Number, voucherDate: bundle.voucherDate, date: bundle.voucherDate,
             partyName: bundle.voucher.Party, alterId: Number(bundle.state.ALTERID), sourceKind: 'tally-sheet',
             bridgeId: 'google-sheet-import', reportOnly: true, syncMode: 'RECONCILIATION',
-            documentState: bundle.isCancelled ? 'SOURCE_CANCELLED' : bundle.isOptional ? 'SOURCE_OPTIONAL' : 'RECEIVED',
-            isCancelled: bundle.isCancelled, isOptional: bundle.isOptional, lines: [], reviewHold: hold, createdAt: now };
+            documentState: sourceState === 'UNPROCESSED' ? 'RECEIVED' : sourceState,
+            isCancelled: bundle.isCancelled, isOptional: bundle.isOptional, lines: [], createdAt: now };
           await db.collection('dispatch_documents').insertOne(document, options);
         }
         for (const mapping of plan.lines) {
@@ -109,23 +114,40 @@ export async function storeSheetBundle(client, db, bundle) {
           const evidence = { ...source, sourceId: id, tallyVoucherGuid: bundle.voucher.VoucherGUID,
             sourceRow: incoming.sourceRow, references: incoming.references, changes: mapping.changes, conflicts: mapping.conflicts };
           const changed = !row || mapping.changes.length || mapping.conflicts.length
-            || (!mapping.protected && (bundle.isCancelled !== Boolean(row.processingState === 'SOURCE_CANCELLED') || bundle.isOptional !== Boolean(row.processingState === 'SOURCE_OPTIONAL')));
-          const materialProtectedChange = mapping.protected && plan.document?.tallySheet && (mapping.conflicts.length || bundle.isCancelled || bundle.isOptional);
+            || (!mapping.protected && (row.reviewHold || row.flags?.some(flag => ['tally_sheet_review','source_manual_review','source_review_approval'].includes(flag.code))
+              || (row.processingState === 'SOURCE_CANCELLED') !== (sourceState === 'SOURCE_CANCELLED')
+              || (row.processingState === 'SOURCE_OPTIONAL') !== (sourceState === 'SOURCE_OPTIONAL')));
+          const materialProtectedChange = mapping.protected && plan.document?.tallySheet && (mapping.conflicts.length || bundle.isCancelled || sourceState === 'SOURCE_OPTIONAL');
           const set = { tallySheetLine: incoming.index + 1, tallySheetEvidence: evidence };
-          if (!mapping.protected) set.tallySheetSourceFields = incoming.fields;
+          if (!mapping.protected) Object.assign(set, { quantityRole: incoming.quantityRole, invoiceContext: context(bundle) });
+          if (!mapping.protected || mapping.sourceAmendment && !mapping.conflicts.length
+            || !row?.tallySheetSourceFields && !mapping.conflicts.length && !mapping.changes.length) set.tallySheetSourceFields = incoming.fields;
           if (row && changed && !mapping.protected) {
             Object.assign(set, mapping.set, { version: Number(row.version || 0) + 1, sourcePresent: true,
               sourceFingerprint: `sheet:${bundle.state.SHA256}:${incoming.index + 1}`, reportOnly: true, syncMode: 'RECONCILIATION',
-              processingState: bundle.isCancelled ? 'SOURCE_CANCELLED' : bundle.isOptional ? 'SOURCE_OPTIONAL' : 'REVIEW_REQUIRED', reviewHold: hold,
+              processingState: mapping.conflicts.length ? 'REVIEW_REQUIRED' : sourceState,
+              quantityRole: incoming.quantityRole, source: sourceFields(bundle, incoming), invoiceContext: context(bundle),
+              sourceOriginal: { ...(row.sourceOriginal || {}), ...Object.fromEntries(Object.keys(incoming.fields).map(field => [field, Object.hasOwn(mapping.set, field) ? mapping.set[field] : row[field] ?? incoming.fields[field]])),
+                voucherNumber: bundle.voucher.Number, voucherDate: bundle.voucherDate, voucherTypeName: bundle.voucher.Type, partyName: bundle.voucher.Party },
               proposedPayloads: [], automaticMatch: null, suggestedMatch: null, candidateOrders: [], erpOrderEvidence: null,
-              flags: [{ code: 'tally_sheet_review', severity: 'block', reason: 'Sheet source changed; review source evidence and recheck ERP before posting.' }], updatedAt: now });
+              flags: mapping.conflicts.length ? [{ code: 'source_export_conflict', severity: 'block', reason: 'Source values differ from the retained record; reconcile the actual conflict.' }] : [],
+              ...(row.reviewHold ? { retiredSourceReview: { hold: row.reviewHold, at: now } } : {}), updatedAt: now });
+          } else if (mapping.sourceAmendment && mapping.changes.length && !mapping.conflicts.length && !bundle.isCancelled && sourceState !== 'SOURCE_OPTIONAL') {
+            Object.assign(set, mapping.set, { processingState: 'SOURCE_CHANGED_AFTER_POST', sourcePresent: true,
+              sourceBeforeChange: row.sourceBeforeChange || amendmentSourceSnapshot(row.sourceOriginal ? { ...row, ...row.sourceOriginal } : row),
+              sourceOriginal: { ...incoming.fields, voucherNumber: bundle.voucher.Number, voucherDate: bundle.voucherDate, voucherTypeName: bundle.voucher.Type, partyName: bundle.voucher.Party },
+              source: sourceFields(bundle, incoming), quantityRole: incoming.quantityRole, invoiceContext: context(bundle),
+              sourceFingerprint: `sheet:${bundle.state.SHA256}:${incoming.index + 1}`, sourceAlterId: Number(bundle.state.ALTERID),
+              version: Number(row.version || 0) + 1, updatedAt: now,
+              flags: [{ code: 'source_changed_after_post', severity: 'block', reason: 'Tally source changed; update the existing ERP transaction after fresh verification.' }] });
           } else if (materialProtectedChange || (mapping.protected && mapping.conflicts.length)) Object.assign(set, { tallySheetPendingReconciliation: true,
             flags: [...(row.flags || []).filter(flag => flag.code !== 'tally_sheet_changed_after_post'),
               { code: 'tally_sheet_changed_after_post', severity: 'block', reason: 'New Sheet source differs from a protected ERP record. Original fields and posting references retained.' }],
-            ...(materialProtectedChange && ['POSTED','ALREADY_RECORDED'].includes(row.processingState) ? { processingState: 'SOURCE_CHANGED_AFTER_POST' } : {}), updatedAt: now });
+              ...(materialProtectedChange && ['POSTED','ALREADY_RECORDED'].includes(row.processingState) ? { processingState: 'SOURCE_CHANGED_AFTER_POST' } : {}), updatedAt: now });
           if (row) {
             const updated = await db.collection('dispatch_lines').updateOne({ _id: row._id, processingState: row.processingState,
-              version: row.version === undefined ? { $exists: false } : row.version }, { $set: set }, options);
+              version: row.version === undefined ? { $exists: false } : row.version }, { $set: set,
+                ...(changed && !mapping.protected || mapping.sourceAmendment && mapping.changes.length && !mapping.conflicts.length && !bundle.isCancelled ? { $unset: { reviewHold: '', tallySheetPendingReconciliation: '' } } : {}) }, options);
             if (!updated.matchedCount) throw Error('Dispatch item changed during Sheet sync');
           } else {
             const line = { _id: new ObjectId(), company: bundle.voucher.Company, companyKey: bundle.companyKey, voucherGuid: guid,
@@ -135,24 +157,26 @@ export async function storeSheetBundle(client, db, bundle) {
               sourceAlterId: Number(bundle.state.ALTERID), sourceFingerprint: `sheet:${bundle.state.SHA256}:${incoming.index + 1}`,
               quantityRole: incoming.quantityRole, source: sourceFields(bundle, incoming), invoiceContext: context(bundle),
               sourceOriginal: { ...incoming.fields, voucherNumber: bundle.voucher.Number, voucherDate: bundle.voucherDate, voucherTypeName: bundle.voucher.Type, partyName: bundle.voucher.Party },
-              processingState: bundle.isCancelled ? 'SOURCE_CANCELLED' : bundle.isOptional ? 'SOURCE_OPTIONAL' : 'REVIEW_REQUIRED',
-              reviewHold: hold, reportOnly: true, syncMode: 'RECONCILIATION', bridgeId: 'google-sheet-import',
-              flags: [{ code: 'tally_sheet_review', severity: 'block', reason: 'New Sheet source awaits matching and source review.' }],
-              createdAt: now, updatedAt: now, events: [{ at: now, actor, state: 'REVIEW_REQUIRED', message: 'Google Sheet source imported; no ERP request sent.' }] };
+              processingState: sourceState,
+              reportOnly: true, syncMode: 'RECONCILIATION', bridgeId: 'google-sheet-import', flags: [],
+              createdAt: now, updatedAt: now, events: [{ at: now, actor, state: sourceState, message: 'Tally source imported programmatically; fresh ERP checks are required before posting.' }] };
             await db.collection('dispatch_lines').insertOne(line, options);
             projectionWrites.push({ incoming, line });
           }
-          if (row && changed && !mapping.protected) projectionWrites.push({ incoming, row, set });
+          if (row && changed && (!mapping.protected || mapping.sourceAmendment && !mapping.conflicts.length)) projectionWrites.push({ incoming, row, set });
         }
-        // Update only known array positions; retain legacy IDs and all other
-        // item evidence. Protected line snapshots are never overwritten.
-        const docSet = { tallySheet: source, tallySheetVoucherGuid: bundle.voucher.VoucherGUID, updatedAt: now };
+        // Update only known array positions. Source revisions retain their
+        // accepted baseline; legacy identities and ERP references stay intact.
+        const docSet = { tallySheet: source, tallySheetVoucherGuid: bundle.voucher.VoucherGUID,
+          documentState: sourceState === 'UNPROCESSED' ? 'RECEIVED' : sourceState,
+          isCancelled: bundle.isCancelled, isOptional: bundle.isOptional, updatedAt: now };
         for (const write of projectionWrites) {
           if (write.line) docSet[`lines.${write.incoming.index}`] = { ...write.incoming.fields, lineIdentity: write.line.lineIdentity,
             source: write.line.source, quantityRole: write.line.quantityRole };
           else for (const [field, value] of Object.entries(write.set)) if (Object.hasOwn(write.incoming.fields, field)) docSet[`lines.${write.incoming.index}.${field}`] = value;
         }
-        await db.collection('dispatch_documents').updateOne({ _id: document._id }, { $set: docSet, $unset: { writeLock: '' } }, options);
+        await db.collection('dispatch_documents').updateOne({ _id: document._id }, { $set: docSet,
+          $unset: { writeLock: '', ...(!plan.lines.some(line => line.conflicts.length) ? { reviewHold: '', tallySheetPendingReconciliation: '' } : {}) } }, options);
       }
       const receipt = { ...source, sourceKey: bundle.key, status: plan.status, reason: plan.reason || '',
         documentId: document?._id || null, mappedVoucherGuid: document?.voucherGuid || null, updatedAt: now };

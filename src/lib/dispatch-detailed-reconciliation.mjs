@@ -9,7 +9,7 @@ export function detailedDocumentLookup(source) {
     || context?.quantityVerification !== 'source_dn_quantity_match'
     || context.challanNumbers?.length !== 1 || !context.invoiceNumber) return null;
   const dnNo = context.challanNumbers[0];
-  if (source.challanNo !== dnNo || source.reviewHold
+  if (source.challanNo !== dnNo
     || source.detailedJsonMapping.evidence?.allocationRequired
     || context.jobNumbersNeedingConfirmation?.length) return null;
   const delivery = /delivery|^dn$/i.test(source.voucherTypeName || '');

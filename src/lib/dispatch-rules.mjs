@@ -1,4 +1,5 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
+import { matchingPostingRule, postingCapacity, postingPartyMatches } from './dispatch-posting-rules.mjs';
 const STOP_WORDS = new Set(["the", "and", "for", "with", "pvt", "ltd", "private", "limited", "printed", "sheets", "sheet", "nos", "pcs", "piece", "pieces"]);
 
 export const DISPATCH_FLAG_REASONS = Object.freeze({
@@ -126,6 +127,10 @@ function uniqueOrders(orders) {
 }
 
 function sourceSerials(source) {
+  if (Object.hasOwn(source.overrides?.values || {}, 'serialReference')) {
+    const corrected = integerReference(source.overrides.values.serialReference);
+    return corrected ? [corrected] : [];
+  }
   const raw = [source.serialReference, source.description, source.rawText].filter(Boolean).join(" ");
   const matches = [...raw.matchAll(/(?:S\.?\s*NO\.?|SERIAL)\s*[:#-]?\s*(\d+)/gi)].map((match) => Number(match[1]));
   const direct = integerReference(source.serialReference);
@@ -156,7 +161,8 @@ function determineDispatchType(source) {
 
 function exactTransactionMatch(transaction, payload) {
   if (!transaction) return false;
-  if (transaction.invoiceNo && payload.invoiceNo && normalizeDispatchText(transaction.invoiceNo) !== normalizeDispatchText(payload.invoiceNo)) return false;
+  if (payload.invoiceNo && normalizeDispatchText(transaction.invoiceNo) !== normalizeDispatchText(payload.invoiceNo)) return false;
+  if (payload.dnNo && normalizeDispatchText(transaction.dnNo) !== normalizeDispatchText(payload.dnNo)) return false;
   if (transaction.partyName && payload.partyName && !clientMatches(transaction.partyName, payload.partyName)) return false;
   return normalizeDispatchText(transaction.challanNo) === normalizeDispatchText(payload.challanNo)
     && String(transaction.jobCardNo || "") === String(payload.jobCardNo || "")
@@ -284,17 +290,17 @@ function buildPayload(source, order, quantity) {
   };
 }
 
-export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review", linkedDnQuantityVerified = false, strictDocument = false, siblingSources = null }) {
+export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review", linkedDnQuantityVerified = false, strictDocument = false, siblingSources = null, postingRules = [] }) {
   const effective = { ...source, ...(overrides.values || {}) };
   const recorded = overrides.quantitySplits?.length ? null : recordedDispatchForSource(effective, transactions, { recoverMissingChallan: true })
     || recordedDeliveryForSource(effective, transactions, siblingSources);
   if (recorded) {
-    const partyMismatch = recorded.partyName && effective.partyName && !clientMatches(recorded.partyName, effective.partyName);
+    const partyMismatch = recorded.partyName && effective.partyName && !postingPartyMatches(recorded.partyName, effective.partyName);
     const dateMismatch = recorded.dispatchDate && String(recorded.dispatchDate).slice(0, 10) !== String(effective.voucherDate).slice(0, 10);
     const delivery = determineDispatchType(effective) === 'Delivery Note';
-    return { outcome: 'ALREADY_RECORDED', ruleResult: delivery ? 'existing_delivery_challan_quantity' : 'existing_invoice_challan_quantity',
+    return { outcome: partyMismatch ? 'REVIEW_REQUIRED' : 'ALREADY_RECORDED', ruleResult: delivery ? 'existing_delivery_challan_quantity' : 'existing_invoice_challan_quantity',
       flags: [...(dateMismatch ? [makeFlag('chalan_date_mismatch', 'visibility', 'Existing ERP dispatch has a different date; invoice, challan, item and quantity are already recorded.')] : []),
-        ...(partyMismatch ? [makeFlag('party_name_mismatch', 'visibility', `Existing ERP party is ${recorded.partyName}; invoice party is ${effective.partyName}. The uniquely matched invoice/item/quantity is already recorded; no duplicate is needed.`)] : [])],
+        ...(partyMismatch ? [makeFlag('party_name_mismatch', 'block', `Existing ERP party is ${recorded.partyName}; invoice party is ${effective.partyName}. Reconcile the existing transaction; no posting rule can authorize a wrong-party match.`)] : [])],
       payloads: delivery ? [{ ...buildPayload(effective, { ...recorded, id: recorded.dispatchOrderId }, effective.quantity), challanNo: recorded.challanNo,
         // Preserve the verified ERP value; older transactions may omit it.
         effectiveQty: recorded.effectiveQty }] : [],
@@ -432,7 +438,13 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   }
   if ((overrides.values && Object.keys(overrides.values).length) || overrideSplits.length || overrides.confirmQuantityException) flags.push(makeFlag("confirmed_override_written", "visibility"));
 
+  const postingRuleAudit = [];
   for (const match of matchedOrders) {
+    if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice') && matchingPostingRule(postingRules, effective, match.order)) {
+      try { postingRuleAudit.push(postingCapacity(effective, match.order, match.quantity, postingRules, transactions)); }
+      catch (error) { flags.push(makeFlag('qty_exceeds_order', 'block', error.message)); }
+      continue;
+    }
     const pendingValue = String(match.order.pendingQty ?? '').replaceAll(',', '').trim();
     const pending = pendingValue !== '' && Number.isFinite(Number(pendingValue)) && Number(pendingValue) >= 0 ? Number(pendingValue) : positiveNumber(match.order.pendingQty);
     const ordered = positiveNumber(match.order.orderQty);
@@ -454,6 +466,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   if (localConflicts.some((conflict) => conflict.kind === "MULTI_CHALLAN_PARTIAL")) flags.push(makeFlag("multi_chalan_dedup_gap"));
 
   const payloads = matchedOrders.filter((match) => match.order && match.quantity).map((match) => buildPayload(effective, match.order, match.quantity));
+  for (const payload of payloads) payload.isAdhoc = postingRuleAudit.some(audit => String(audit.orderId) === String(payload.dispatchOrderId) && audit.isAdhoc);
   const usedTransactions = new Set();
   const duplicate = payloads.length && payloads.every(payload => {
     const index = transactions.findIndex((transaction, index) => {
@@ -477,6 +490,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     matchedOrders: matchedOrders.map((match) => match.order),
     duplicate: false,
     automaticMatch,
+    postingRuleAudit,
   };
 }
 

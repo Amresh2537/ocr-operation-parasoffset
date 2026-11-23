@@ -1,5 +1,6 @@
 import { dispatchProgressFrom } from '@/lib/dispatch-progress.mjs';
 import { amendmentSourceSnapshot } from '@/lib/dispatch-amendment.mjs';
+import { dispatchSourceState } from '@/lib/dispatch-effective-source.mjs';
 import { dispatchLineSourceChanged, dispatchSourceFingerprint, normalizeTallySource } from '@/lib/dispatch-source-refresh.mjs';
 import { database } from "@/lib/mongodb";
 import { authenticateBridgeRequest, companyKey, tallyBatchSchema } from "@/lib/dispatch-bridge";
@@ -119,7 +120,7 @@ export async function POST(request) {
           staleDocuments += 1;
           continue;
         }
-      const documentState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "RECEIVED";
+      const documentState = dispatchSourceState(document) === 'UNPROCESSED' ? 'RECEIVED' : dispatchSourceState(document);
       await db.collection("dispatch_documents").updateOne(
         { companyKey: key, voucherGuid: document.voucherGuid },
         { $set: storeDispatchSources({ ...document, company: batch.company, companyKey: key, voucherDate: document.date, documentState, bridgeId: batch.bridgeId, syncId: batch.syncId, reportOnly: batch.reportOnly, syncMode: batch.syncMode, sourceUpdatedAt: now, updatedAt: now }), $setOnInsert: { createdAt: now } },
@@ -127,7 +128,7 @@ export async function POST(request) {
       );
       const identities = document.lines.map((line) => line.lineIdentity);
       for (const [lineIndex, line] of document.lines.entries()) {
-        const processingState = document.isCancelled ? "SOURCE_CANCELLED" : document.isOptional ? "SOURCE_OPTIONAL" : "UNPROCESSED";
+        const processingState = dispatchSourceState(document);
         const prior = await db.collection("dispatch_lines").findOne(
           { companyKey: key, voucherGuid: document.voucherGuid, lineIdentity: line.lineIdentity },
           { projection: { _id: 1, sourceAlterId: 1, sourcePresent: 1, sourceOriginal: 1, sourceBeforeChange: 1, sourceFingerprint: 1, processingState: 1, version: 1, attemptId: 1, erpTransactionId: 1, reportOnly: 1, syncMode: 1, sourceLineIndex: 1 } },
@@ -172,7 +173,7 @@ export async function POST(request) {
           { upsert: true },
         );
         await appendDispatchAudit(db, { ...update, _id: result.upsertedId || prior?._id }, { outcome: nextState, ruleResult: "tally_source_ingest", flags: update.flags || [], message: sourceChanged ? "Changed Tally source version recorded." : "Tally source line recorded for this sync attempt.", resolved: ["POSTED", "ALREADY_RECORDED"].includes(nextState) });
-        if (!document.isCancelled && !document.isOptional && !wasWritten && (sourceChanged || !prior || ["UNPROCESSED", "ERROR"].includes(nextState))) {
+        if (dispatchSourceState(document) === 'UNPROCESSED' && !wasWritten && (sourceChanged || !prior || ["UNPROCESSED", "ERROR"].includes(nextState))) {
           lineIdsToProcess.push(result.upsertedId || prior?._id);
         }
         linesRecorded += 1;

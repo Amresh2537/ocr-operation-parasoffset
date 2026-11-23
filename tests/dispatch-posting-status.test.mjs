@@ -89,14 +89,13 @@ test('disabled/revoked policy and attempted rows cannot release source review', 
   assert.ok(db.state.dispatch_lines[1].reviewHold);
 });
 
-test('manual reconciliation review cannot be released by company-wide automatic authorization', async () => {
+test('legacy manual approval metadata does not gate complete original-document fields', async () => {
   const manual = { ...source(), reviewHold: { importId: 'reco', manualApprovalRequired: true, reason: 'Review October changes.' } };
   const { db, releaseAuthorizedDispatchSources } = await setup([manual]);
   const result = await releaseAuthorizedDispatchSources(db, policy);
-  assert.equal(result.released, 0);
-  assert.equal(result.blocked, 1);
-  assert.ok(db.state.dispatch_lines[0].reviewHold.manualApprovalRequired);
-  assert.ok(db.state.dispatch_lines[0].postingStatus.blockers.some(issue => issue.code === 'source_manual_review'));
+  assert.equal(result.released, 1);
+  assert.equal(result.blocked, 0);
+  assert.equal(db.state.dispatch_lines[0].reviewHold, undefined);
 });
 
 test('explicit period approval releases complete manual imports but retains conflicting source values', async () => {
