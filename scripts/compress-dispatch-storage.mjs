@@ -1,5 +1,6 @@
 // Requires a verified backup and a deployed reader/writer handshake. Updates
 // only tallyXml fields with compare-and-set guards; never deletes records.
+import './lib/server-runtime.mjs';
 import { MongoClient, BSON } from 'mongodb';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -9,9 +10,9 @@ import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { assertDispatchCompressionReader, dispatchCompressionUpdate } from '../src/lib/dispatch-compression-migration.mjs';
 
-process.loadEnvFile('.env.local');
 const argument = key => process.argv.find(value => value.startsWith(`--${key}=`))?.slice(key.length + 3);
-const reader = argument('reader-url') || 'https://ocr-operation-parasoffset.vercel.app';
+const reader = argument('reader-url') || process.env.DISPATCH_MCP_PUBLIC_URL;
+if (!reader) throw new Error('Set DISPATCH_MCP_PUBLIC_URL in .env or supply --reader-url with the current app origin.');
 const database = process.env.MONGODB_DB || 'paras_pdf_extraction';
 const names = ['dispatch_documents', 'dispatch_lines', 'dispatch_audit'];
 const client = new MongoClient(process.env.MONGODB_URI, { maxPoolSize: 2, compressors: ['zlib'], serverSelectionTimeoutMS: 10000, socketTimeoutMS: 90000 });

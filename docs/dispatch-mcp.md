@@ -26,7 +26,7 @@ Open **Dispatch → Manage → MCP connections** as a Dispatch administrator.
 
 ## Connect Claude or ChatGPT
 
-1. Deploy this application to its public HTTPS address. Set `DISPATCH_MCP_PUBLIC_URL` to the origin, for example `https://ocr-operation-parasoffset.vercel.app`, without a path. On Vercel, `VERCEL_PROJECT_PRODUCTION_URL` is used automatically when an explicit origin is not configured.
+1. Deploy this application to its public HTTPS address. Set `DISPATCH_MCP_PUBLIC_URL` to the current origin, for example `https://your-app.vercel.app`, without a path. On Vercel, `VERCEL_PROJECT_PRODUCTION_URL` is used automatically when an explicit origin is not configured. Local diagnostic scripts reuse the value in `.env`; update it when the app URL changes. See [lookup evidence and diagnostics](dispatch-lookup.md).
 2. Copy the MCP server URL shown in Manage: `<origin>/api/dispatch/mcp`.
 3. Add that URL as a custom remote MCP connector in Claude or ChatGPT. Select OAuth. Dynamic client registration supplies the client ID; no ERP service key is needed or shared.
 4. Sign in to this application and review the consent panel in MCP connections. Verify the callback destination and requested permissions, then allow or deny.

@@ -148,10 +148,41 @@ test('a nonbillable ERP readback cannot mark the linked invoice posted or cause 
   const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
   assert.equal(result.processingState, 'VERIFICATION_REQUIRED');
   assert.match(result.lastTechnicalError, /nonbillable.*ERP-side correction/);
+  assert.ok(!result.flags.some(flag => flag.code === 'dn_referenced_never_written'));
   const calls = f.calls.length;
   await f.api.verifyDispatchLine(f.db, result._id, { actor: { type: 'mcp' } });
   assert.equal(f.calls.length, calls);
   assert.equal(f.ledger().length, 1);
+});
+
+test('a physically verified pair retires stale source/DN warnings while preserving real pending billing and unrelated flags', async () => {
+  const f = await fixture({ nonbillableReadback: true });
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  const row = f.db.state.dispatch_lines.find(row => String(row._id) === String(result._id));
+  row.flags.push(...['tally_sheet_review', 'source_manual_review', 'dn_referenced_never_written'].map(code => ({ code, severity: 'block', reason: 'Stale review warning' })),
+    { code: 'unrelated_guard', severity: 'block', reason: 'Retain this independent guard' });
+  const calls = f.calls.length;
+  const verified = await f.api.verifyDispatchLine(f.db, row._id, { actor: { type: 'mcp' } });
+  assert.equal(verified.processingState, 'VERIFICATION_REQUIRED');
+  assert.deepEqual(verified.flags.filter(flag => flag.severity === 'block').map(flag => flag.code), ['unrelated_guard']);
+  assert.match(verified.postingStatus.reason, /nonbillable/);
+  const again = await f.api.verifyDispatchLine(f.db, verified._id, { actor: { type: 'mcp' } });
+  assert.equal(again.version, verified.version);
+  assert.equal(f.calls.length, calls);
+});
+
+test('stale-warning cleanup cannot hide a changed physical delivery or genuine source conflicts', async () => {
+  for (const changed of ['quantity', 'source']) {
+    const f = await fixture({ nonbillableReadback: true });
+    const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+    const row = f.db.state.dispatch_lines.find(row => String(row._id) === String(result._id));
+    row.flags.push({ code: 'dn_referenced_never_written', severity: 'block', reason: 'Keep until physical/source identity is verified' });
+    if (changed === 'quantity') f.ledger()[0].effectiveQty = '1';
+    else row.tallySheetEvidence = { conflicts: [{ existing: '1310', incoming: '9999' }] };
+    const verified = await f.api.verifyDispatchLine(f.db, row._id, { actor: { type: 'mcp' } });
+    assert.equal(verified.processingState, 'VERIFICATION_REQUIRED');
+    assert.ok(verified.flags.some(flag => flag.code === 'dn_referenced_never_written'));
+  }
 });
 
 test('service projection omissions are verified from native ERP history without sending another dispatch', async () => {

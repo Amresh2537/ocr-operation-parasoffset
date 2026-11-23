@@ -345,7 +345,7 @@ One-time setup after deploying this code:
 1. Generate a separate trigger secret with `openssl rand -hex 32`.
 2. In Vercel's **Production** environment, set `PDF_AUTOMATION_ENABLED=true` and `CRON_SECRET` to that generated value. Redeploy the new code so these settings apply. Keep the existing session secret unchanged.
 3. In GitHub **Settings → Secrets and variables → Actions**, add repository secrets:
-   - `PDF_AUTOMATION_URL`: `https://ocr-operation-parasoffset.vercel.app`
+   - `PDF_AUTOMATION_URL`: the current public app origin (the same origin configured as `DISPATCH_MCP_PUBLIC_URL`, without a path)
    - `PDF_AUTOMATION_SECRET`: the same value as Vercel's `CRON_SECRET`.
 4. In the app, scan the intended folder once. The folder remains registered even when empty. Previously scanned folders are recovered from existing file records. The worker uses the shared Google OAuth/service-account connection and selected AI model, with the existing token budget.
 5. In GitHub **Actions → Background PDF and plate automation**, select **Run workflow**. Check the PDF and plate jobs and the app's background fetch/processing status.

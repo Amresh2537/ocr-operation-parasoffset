@@ -91,6 +91,22 @@ test('tool results expose business fields but never raw source links or internal
   const corrected = await rpc('tools/call', { name: 'dispatch_save_correction', arguments: { id: row._id, version: 3, values: { orderId: 1 }, note: 'Confirmed matching order' } }, ['dispatch:read', 'dispatch:edit']);
   assert.doesNotMatch(corrected.result.content[0].text, /must-not-leave-server|private-raw-source-url|internal-audit/);
 });
+
+test('get and search expose the actual pending ERP reason instead of a generic verification message', async () => {
+  const previous = row.processingState;
+  row.processingState = 'VERIFICATION_REQUIRED';
+  row.lastTechnicalError = 'ERP transaction 3660 remains nonbillable; billing eligibility needs correction.';
+  try {
+    for (const [name, args] of [['dispatch_get_entry', { id: row._id }], ['dispatch_search_entries', {}]]) {
+      const response = await rpc('tools/call', { name, arguments: args });
+      const result = response.result.structuredContent.rows?.[0] || response.result.structuredContent;
+      assert.equal(result.lastTechnicalError, row.lastTechnicalError);
+      assert.equal(result.postingStatus.reason, row.lastTechnicalError);
+      assert.equal(result.postingStatus.state, 'VERIFYING');
+      assert.doesNotMatch(response.result.content[0].text, /private-raw-source-url|must-not-leave-server/);
+    }
+  } finally { row.processingState = previous; delete row.lastTechnicalError; }
+});
 test('read-only tokens cannot invoke edit or ERP-post tools; malformed identifiers never reach handlers', async () => {
   writes = 0;
   const denied = await rpc('tools/call', { name: 'dispatch_post_entry', arguments: { id: row._id, version: 3 } });

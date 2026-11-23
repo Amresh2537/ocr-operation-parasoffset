@@ -14,7 +14,7 @@
 
 The dispatch/Sheet regression suite passed **507/507**. Repository ESLint (excluding private local diagnostics), production build and production HTTP/authentication smoke checks passed. Targeted native-history and paired-write tests also passed after adding the precise pending-billing diagnostic. Local evidence is in ignored `output/dispatch-nov22-20261123/`; live source backups are in ignored `backups/penguin-1310-nov22-2026/`.
 
-An earlier full suite had 1,432 passing, 35 failing and 4 skipped tests. The same 35 failure names reproduced on unchanged HEAD in `phase10-save.test.mjs` and `save-queue-integration.test.mjs`; there were no additional failures in that comparison. Whole-workspace lint also encounters local diagnostic artifacts; changed application/test/script files pass lint. Private diagnostic files are excluded from the commit.
+An earlier full suite had 1,432 passing, 35 failing and 4 skipped tests. The same 35 failure names reproduced on unchanged HEAD in `phase10-save.test.mjs` and `save-queue-integration.test.mjs`. Subsequent investigation found their historical fixtures lacked an upload-date anchor, causing new date warnings as the calendar advanced. Supplying the original fixture upload timestamps fixes these failures without changing production guards. The current full suite passes **1,496 tests, 4 skipped, zero failures**; lint, build and production HTTP/authentication smoke also pass. See [lookup follow-up](../docs/dispatch-lookup.md). Private diagnostic files are excluded from the commit.
 
 ## Live Penguin result
 
@@ -47,7 +47,7 @@ After the ERP-side billing correction, run `node scripts/repair-penguin-1310.mjs
 
 Application commit **90077c373a8f17c657f97e01a51921ab7c2f0886** was pushed to `main`. The existing GitHub → Vercel integration reported **success: Deployment has completed**, deployment **B2DxihYwRipkJG5qn1A2fhGh7xUz**.
 
-However, live requests to `/`, `/api/dispatch/entries` and `/api/erp/auth/session` at `https://ocr-operation-parasoffset.vercel.app` all returned **HTTP 402**, `server: Vercel`, `x-vercel-error: DEPLOYMENT_DISABLED`, body **Payment required**. Therefore the application is published but production availability is blocked at the hosting layer. This is not a successful live HTTP/authentication smoke result. The Vercel account/project needs reactivation or its billing/usage restriction resolved. No Vercel account-management credentials are available locally, and no billing changes were made.
+Initial requests to the old `https://ocr-operation-parasoffset.vercel.app` returned HTTP 402 `DEPLOYMENT_DISABLED`. The user subsequently identified the current app origin as **https://ocr-operation-parasoffset-livid.vercel.app**. That origin returned HTTP 200 at `/` and the expected unauthenticated 307 redirect from `/dispatch/entries`; its authenticated read-only MCP also worked. The earlier hosting diagnosis concerned the obsolete URL and does not establish a hosting block on the current app. `DISPATCH_MCP_PUBLIC_URL` now stores the current origin locally, and diagnostic scripts reuse it. No billing changes were made.
 
 GitHub Actions showed `startup_failure` on this release and preceding unchanged commits; this is separate from the passing local checks and successful Vercel build. No automation policy, customer master, original source, unrelated order or global ERP write setting was changed during this repair.
 

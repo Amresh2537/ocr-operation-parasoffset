@@ -10,6 +10,9 @@ import { writeFileSync } from 'node:fs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 const id='507f1f77bcf86cd799439011';
 const base={jobNumberMatchReview:{sourceJobNumber:269,jobCardNumber:269,jobCardKey:'269:2026-27:',confirmedBy:'mock-reviewer',confirmedAt:'2026-10-03'},_id:new ObjectId(id),status:'MATCHED',reviewed:true,jobNumber:269,jobName:'Example Book',jobCardNumber:269,selectedOperationId:8268,actualMachineId:7,workDate:'2026-09-28',quantity:100,unit:'sheets',processType:'PRINTING',sourceMachineName:'CD-6LX',fileName:'printing (1).pdf',page:1,sourceRow:'Page 1 Day Row 1'};
+// Model the original upload date so this historical fixture does not acquire
+// unrelated date warnings as the calendar advances.
+base.createdAt = new Date('2026-10-03T12:00:00Z');
 let state, scenario, calls, timeline, actor, masterBarrier;
 let reviewCallbacks = [];
 let mongoClient, mongoAttempts;

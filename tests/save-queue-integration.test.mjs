@@ -45,6 +45,8 @@ const { POST: enqueue, GET: snapshot } = await applicationModule('src/app/api/en
 function reset(kind = 'verified') {
   process.env.PDF_ERP_WRITE_MODE = 'live'; actor = 'reviewer'; scenario = kind; calls = []; callbacks = [];
   state = { entries: [{ _id: new ObjectId(rowId), fileName: 'printing.pdf', page: 1, sourceRow: 'Page 1 Row 1', rawText: 'Example Book', status: 'PENDING_REVIEW', jobNumber: 269, jobCardNumber: 269, jobName: 'Example Book', quantity: 100, selectedOperationId: 8268, actualMachineId: 7, workDate: '2026-09-28', processType: 'PRINTING', sourceMachineName: 'CD-6LX' }], completions: [] };
+  // Historical production dates are anchored to their original upload time.
+  state.entries[0].createdAt = new Date('2026-10-03T12:00:00Z');
   db = memorySaveDb(state);
 }
 async function review(changes = {}) {

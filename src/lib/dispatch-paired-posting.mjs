@@ -133,11 +133,16 @@ export async function verifyPairedInvoice(db, rows, actor, io) {
   for (const row of rows) {
     if (!row.pairedWrite || done(row)) { result.push(row); continue; }
     const verified = [];
+    let physicalVerified = 0;
     let reason = 'The existing invoice attachment does not yet match fresh ERP readback. No update or dispatch will be resent.';
     for (const plan of row.pairedWrite.plans) {
       const ledger = await io.list({ challanNo: plan.baseline.challanNo });
       let tx = ledger.find(tx => String(tx.id) === String(plan.transactionId));
       if (tx && io.details) tx = await io.details(tx);
+      if (tx && tx.dnNo === row.pairedWrite.reference && Number(tx.effectiveQty) > 0
+        && ['id', 'challanNo', 'dispatchOrderId', 'jobCardNo', 'itemName', 'partyName', 'dispatchQty', 'effectiveQty'].every(key =>
+          ['dispatchQty', 'effectiveQty'].includes(key) ? Number(tx[key]) === Number(plan.baseline[key])
+            : String(tx[key] ?? '') === String(plan.baseline[key] ?? ''))) physicalVerified++;
       if (tx?.isAdhoc === true && tx.isBillable !== true)
         reason = `ERP transaction ${tx.id} remains nonbillable, so its invoice billing cannot be verified. Its billing flag requires an ERP-side correction; the ERP update API does not support this field. No replacement dispatch or resend is allowed.`;
       if (tx && (tx.isAdhoc !== true || tx.isBillable === true) && Object.entries({ ...plan.baseline, ...plan.patch }).every(([key, value]) =>
@@ -146,7 +151,12 @@ export async function verifyPairedInvoice(db, rows, actor, io) {
         || (['dispatchQty', 'effectiveQty', 'rate', 'jobValue'].includes(key) ? Number(tx[key]) === Number(value) : String(tx[key] ?? '') === String(value ?? '')))) verified.push(tx);
     }
     if (verified.length !== row.pairedWrite.plans.length) {
-      result.push(row.lastTechnicalError === reason ? row : await io.save(row, { lastTechnicalError: reason }));
+      const completeSource = !dispatchSourcePostingBlock(row) && row.sourceFingerprint === row.pairedWrite.sourceFingerprint;
+      const obsolete = new Set(['dn_referenced_never_written', 'tally_sheet_review', 'source_manual_review', 'source_review_approval']);
+      const flags = physicalVerified === row.pairedWrite.plans.length && completeSource
+        ? (row.flags || []).filter(flag => !obsolete.has(flag.code)) : row.flags || [];
+      const changed = row.lastTechnicalError !== reason || flags.length !== (row.flags || []).length;
+      result.push(changed ? await io.save(row, { lastTechnicalError: reason, flags }) : row);
       continue;
     }
     const saved = await io.save(row, { processingState: 'POSTED', erpTransactionId: verified[0].id, erpTransactions: verified,
