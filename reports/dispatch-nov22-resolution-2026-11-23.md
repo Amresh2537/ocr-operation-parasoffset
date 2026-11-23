@@ -12,7 +12,7 @@
 
 ## Validation
 
-The dispatch/Sheet regression suite passed **507/507**. Changed-file ESLint, production build and production HTTP/authentication smoke checks passed. Targeted native-history and paired-write tests also passed after adding the precise pending-billing diagnostic. Local evidence is in ignored `output/dispatch-nov22-20261123/`; live source backups are in ignored `backups/penguin-1310-nov22-2026/`.
+The dispatch/Sheet regression suite passed **507/507**. Repository ESLint (excluding private local diagnostics), production build and production HTTP/authentication smoke checks passed. Targeted native-history and paired-write tests also passed after adding the precise pending-billing diagnostic. Local evidence is in ignored `output/dispatch-nov22-20261123/`; live source backups are in ignored `backups/penguin-1310-nov22-2026/`.
 
 An earlier full suite had 1,432 passing, 35 failing and 4 skipped tests. The same 35 failure names reproduced on unchanged HEAD in `phase10-save.test.mjs` and `save-queue-integration.test.mjs`; there were no additional failures in that comparison. Whole-workspace lint also encounters local diagnostic artifacts; changed application/test/script files pass lint. Private diagnostic files are excluded from the commit.
 
@@ -45,6 +45,10 @@ After the ERP-side billing correction, run `node scripts/repair-penguin-1310.mjs
 
 ## Rollout
 
-Production uses the existing GitHub `main` → Vercel integration. Release success must be checked against the published commit's Vercel status and HTTP/authentication boundary. GitHub Actions already showed `startup_failure` on preceding unchanged commits; an unavailable runner is separate from the local validation results. No automation policy, customer master, original source, unrelated order or global ERP write setting was changed during this repair.
+Application commit **90077c373a8f17c657f97e01a51921ab7c2f0886** was pushed to `main`. The existing GitHub → Vercel integration reported **success: Deployment has completed**, deployment **B2DxihYwRipkJG5qn1A2fhGh7xUz**.
+
+However, live requests to `/`, `/api/dispatch/entries` and `/api/erp/auth/session` at `https://ocr-operation-parasoffset.vercel.app` all returned **HTTP 402**, `server: Vercel`, `x-vercel-error: DEPLOYMENT_DISABLED`, body **Payment required**. Therefore the application is published but production availability is blocked at the hosting layer. This is not a successful live HTTP/authentication smoke result. The Vercel account/project needs reactivation or its billing/usage restriction resolved. No Vercel account-management credentials are available locally, and no billing changes were made.
+
+GitHub Actions showed `startup_failure` on this release and preceding unchanged commits; this is separate from the passing local checks and successful Vercel build. No automation policy, customer master, original source, unrelated order or global ERP write setting was changed during this repair.
 
 Application fixes and partial live repair do not establish that the two external ERP requirements above are resolved, or guarantee that future source/API failures cannot occur.
