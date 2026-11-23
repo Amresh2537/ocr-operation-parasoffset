@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { gzipSync } from 'node:zlib';
 import { withXmlExport } from "./xml-export.mjs";
 import { dispatchReferences as parseDispatchReferences } from "./dispatch-references.mjs";
 import { invoiceHeaderDetails, invoiceItemDetails, xmlValues } from "./invoice-details.mjs";
@@ -9,7 +10,7 @@ export function dispatchReferences(text) {
   return { challanNo, linkedDnNos };
 }
 
-export const BRIDGE_VERSION = "1.0.11";
+export const BRIDGE_VERSION = "1.0.12";
 const DOCUMENTS_FROM = "2026-04-01";
 
 function escapeXml(value) {
@@ -63,6 +64,13 @@ function stableLineIdentity(block, itemName, occurrence) {
   return `derived:${createHash("sha256").update(`${itemName.trim().toLowerCase()}|${occurrence}`).digest("hex").slice(0, 24)}`;
 }
 
+function originalVoucherSource(xml) {
+  const bytes = Buffer.from(xml, 'utf8');
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const packed = `~dispatch-gzip-v1:${bytes.length}:${sha256}:${gzipSync(bytes).toString('base64')}`;
+  return { tallyXml: Buffer.byteLength(packed) < bytes.length ? packed : xml, sha256 };
+}
+
 async function postTally(tallyUrl, xml, configuredTimeoutSeconds, consumeExport, stage = 'Tally request', onDownload) {
   const requestedTimeout = Number(configuredTimeoutSeconds);
   const timeoutSeconds = Number.isFinite(requestedTimeout) && requestedTimeout >= 25
@@ -99,6 +107,8 @@ function collectionRequest(companyName, watermark = 0, companies = false, { inde
   const type = companies ? "Company" : "Voucher";
   const fetch = companies ? "NAME,GUID,ALTERID" : index ? 'GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER' : "*,GUID,MASTERID,ALTERID,DATE,VOUCHERTYPENAME,VOUCHERNUMBER,PARTYLEDGERNAME,REFERENCE,NARRATION,BASICORDERTERMS,BASICORDERREF,BASICSHIPDOCUMENTNO,DISPATCHDOCNO,CHALLANNO,ISOPTIONAL,ISCANCELLED,ALLINVENTORYENTRIES.*,INVENTORYENTRIES.*,ALLLEDGERENTRIES.*,LEDGERENTRIES.*,BASICORDERDETAILS.*,EWAYBILLDETAILS.*";
   if (!companies && !index && (!selected.length || selected.length > 20)) throw new Error('Tally detail requests require 1 to 20 selected vouchers.');
+  const detailFetch = `${fetch},${['ALLINVENTORYENTRIES', 'INVENTORYENTRIES'].flatMap(prefix =>
+    ['BASICUSERDESCRIPTION', 'BATCHALLOCATIONS', 'ORDERALLOCATIONS', 'ACCOUNTINGALLOCATIONS', 'RATEDETAILS', 'GSTDETAILS'].map(child => `${prefix}.${child}.*`)).join(',')},ALLLEDGERENTRIES.BILLALLOCATIONS.*,LEDGERENTRIES.BILLALLOCATIONS.*,BASICORDERTERMS.*,BASICBUYERADDRESS.*,CONSIGNEEADDRESS.*,ADDRESS.*,EWAYBILLDETAILS.TRANSPORTERDETAILS.*`;
   const selection = selected.map(item => {
     if (/^[1-9]\d*$/.test(item.masterId)) return `($$Number:$MasterID = ${item.masterId})`;
     if (!/^[A-Za-z0-9._:-]{1,300}$/.test(item.guid)) throw new Error('Tally returned an unsafe voucher identifier; the watermark was not advanced.');
@@ -107,7 +117,7 @@ function collectionRequest(companyName, watermark = 0, companies = false, { inde
   const filterName = index ? 'BridgeChanged' : 'BridgeSelected';
   const filter = companies ? "" : `<FILTER>${filterName}</FILTER>`;
   const formula = companies ? "" : `<SYSTEM TYPE="Formulae" NAME="${filterName}">${index ? `$$Number:$AlterID &gt; ${Math.max(0, Number(watermark) || 0)}` : escapeXml(selection)}</SYSTEM>`;
-  const methods = fetch.split(',').map(name => `<NATIVEMETHOD>${name}</NATIVEMETHOD>`).join('');
+  const methods = (companies || index ? fetch : detailFetch).split(',').map(name => `<NATIVEMETHOD>${name}</NATIVEMETHOD>`).join('');
   return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>${collection}</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${companyName ? `<SVCURRENTCOMPANY>${escapeXml(companyName)}</SVCURRENTCOMPANY>` : ""}</STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="${collection}" ISINITIALIZE="Yes"><TYPE>${type}</TYPE>${methods}${filter}</COLLECTION>${formula}</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`;
 }
 
@@ -203,7 +213,12 @@ export async function readChangedVouchers(config, { onBatch, onProgress = () => 
       partyName: tagValue(voucher, "PARTYLEDGERNAME"), reference: tagValue(voucher, "REFERENCE"),
       challanNo: voucherRefs.challanNo, linkedDnNos: voucherRefs.linkedDnNos,
       isCancelled: /^yes$/i.test(tagValue(voucher, "ISCANCELLED")), isOptional: /^yes$/i.test(tagValue(voucher, "ISOPTIONAL")),
-      sourceVersion: String(alterId), source: { narration: tagValue(header, "NARRATION"), invoice, tallyXml: header }, lines,
+      sourceVersion: String(alterId), source: { narration: tagValue(header, "NARRATION"), invoice, tallyXml: header,
+        // Keep the exact returned voucher, including UDFs and unnamed inventory
+        // entries, independently of the dispatch projection. Compression readers
+        // already round-trip nested tallyXml fields with checksum verification.
+        originalVoucher: originalVoucherSource(voucher),
+        inventoryEntriesRead: rawLines.length, inventoryEntriesMapped: lines.length }, lines,
     };
     const bytes = Buffer.byteLength(JSON.stringify(document), 'utf8');
     if (bytes > 3 * 1024 * 1024) throw new Error(`Voucher ${voucherNumber} exceeds the safe single-voucher upload size. No source was truncated and the watermark was not advanced.`);

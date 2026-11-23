@@ -285,7 +285,7 @@ test('legacy review link uses the unified entries screen and preserves recorded 
   await loadEntries();
   assert.match(text(render()), /1 matching entries/);
   assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /RECORDED ITEM/);
-  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Dispatch register'));
+  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Dispatch entries'));
   button('Clear filters').props.onClick();
   assert.equal(control('Filter by state').props.value, 'ALL');
   assert.match(text(control('Filter by state')), /All statuses/);
@@ -296,7 +296,7 @@ test('legacy review link uses the unified entries screen and preserves recorded 
   await loadEntries();
   assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /PENDING ITEM/);
   assert.doesNotMatch(text(render()), /RECORDED ITEM/);
-  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Dispatch register'));
+  assert.ok(nodes(render()).some(node => node.type === 'h2' && text(node) === 'Dispatch entries'));
 });
 
 test('review queue displays each explicit terminal status instead of hiding returned server rows', async () => {

@@ -60,6 +60,23 @@ export async function POST(request) {
       return Response.json({ error: "Tally ALTERID moved behind the server watermark. A restore or company rewrite may have occurred.", code: "WATERMARK_REGRESSION" }, { status: 409 });
     }
 
+    // File imports can use synthetic voucher/item identities. A bridge cutover
+    // must reconcile those identities before it can create duplicates or mark
+    // accepted legacy lines as removed. Check the entire batch before writes.
+    for (const document of batch.documents) {
+      if (document.date < dispatchProgressFrom) continue;
+      const imported = await db.collection('dispatch_documents').findOne({
+        companyKey: key, voucherTypeName: document.voucherTypeName, voucherNumber: document.voucherNumber,
+        $or: [{ voucherDate: document.date }, { date: document.date }],
+        sourceKind: { $in: ['excel', 'detailed-json', 'tally-reco', 'tally-sheet'] },
+      }, { projection: { voucherGuid: 1, lines: 1 } });
+      if (imported && (imported.voucherGuid !== document.voucherGuid
+        || (imported.lines || []).some(line => !document.lines.some(incoming => incoming.lineIdentity === line.lineIdentity)))) {
+        return Response.json({ error: `Voucher ${document.voucherNumber} already exists under imported voucher or item identities. Reconcile the existing IDs and posting history before bridge cutover.`,
+          code: 'IMPORT_IDENTITY_RECONCILIATION_REQUIRED' }, { status: 409 });
+      }
+    }
+
     const claimed = await db.collection("dispatch_sync_runs").updateOne(
       { syncId: batch.syncId },
       { $setOnInsert: { syncId: batch.syncId, sourceBatchHash, bridgeId: batch.bridgeId, company: batch.company, companyKey: key, previousAlterId: batch.previousAlterId, maxAlterId: batch.maxAlterId, reportOnly: batch.reportOnly, syncMode: batch.syncMode, status: "RECEIVING", startedAt: new Date() } },

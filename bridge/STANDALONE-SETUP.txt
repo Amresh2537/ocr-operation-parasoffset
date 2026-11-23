@@ -206,3 +206,22 @@ uncertain writes require readback and are never blindly resent.
 The progress panel shows current and backfill counts separately. A source sync
 completing means its documents were stored; the independent ERP queue can still
 be processing. Errors from ERP processing remain visible in worker status.
+
+EXPORTER FIELD COVERAGE (1.0.12)
+------------------------------
+Deploy the matching hosted application before replacing bridge program files.
+The bridge explicitly requests nested description, batch, order, accounting,
+GST, address and transporter collections, as the Sheets exporter does.
+Structured source details retain discounts, rate units, all line description
+JOB/S.No/LOT matches, tracking numbers, batch/order allocations, LR fields,
+party-ledger flags and bill allocations. Exact returned voucher XML is retained
+with SHA-256, using the hosted reader's checksum-verified gzip format when useful.
+
+This package has been locally tested; it does not establish live Tally parity.
+Use the actual company voucher type names (the supplied workbook uses GST SALE
+and Delivery Challan). Start with report-only reconciliation for a small period.
+Older file imports may have excel: voucher IDs and excel-item-/tally-item- IDs.
+The matching hosted app blocks these identity collisions before source writes.
+Reconcile old and real Tally identities, preserving posting history, before
+cutover. Restart alone cannot repair historical source data or migrate IDs.
+Never enable automatic ERP posting merely to test source completeness.

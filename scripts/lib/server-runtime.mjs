@@ -7,6 +7,7 @@ const root = pathToFileURL(`${projectRoot}/`);
 // Standalone workers use the same server modules as Next without its bundler.
 registerHooks({ resolve(specifier, context, next) {
   if (specifier === 'server-only') return { url: 'data:text/javascript,export{}', shortCircuit: true };
+  if (specifier === 'next/headers') return next('next/headers.js', context);
   if (specifier.startsWith('@/') || specifier.startsWith('.')) {
     const url = specifier.startsWith('@/') ? new URL(`src/${specifier.slice(2)}`, root) : new URL(specifier, context.parentURL);
     if (url.protocol === 'file:' && !/\.[a-z]+$/i.test(url.pathname)) {

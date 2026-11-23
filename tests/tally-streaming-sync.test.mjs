@@ -106,7 +106,7 @@ test("streamed sync checkpoints only after all uploads and can retry partial fai
   assert.equal(JSON.parse(await readFile(configFile, "utf8")).watermark, 100);
   const status = await (await fetch(`http://127.0.0.1:${port}/api/status`)).json();
   assert.equal(status.running, false);
-  assert.equal(status.bridgeVersion, '1.0.11');
+  assert.equal(status.bridgeVersion, '1.0.12');
   assert.equal(status.uploaded, 41);
   assert.equal(status.fetched, 41);
   assert.equal(status.stage, 'complete');

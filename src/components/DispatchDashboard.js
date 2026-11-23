@@ -7,7 +7,6 @@ import { dispatchViewPaths, dispatchViewForPath, dispatchStatusUrl } from "@/lib
 import DispatchLoading from "@/components/DispatchLoading";
 import DispatchReviewSummary from "@/components/DispatchReviewSummary";
 import DispatchRegisterAnalytics from "@/components/DispatchRegisterAnalytics";
-import DispatchReconciliationSummary from "@/components/DispatchReconciliationSummary";
 import DispatchSource from "@/components/DispatchSource";
 import DispatchMcpConnections from "@/components/DispatchMcpConnections";
 import DispatchPartyFilter from "@/components/DispatchPartyFilter";
@@ -358,7 +357,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const chooseRow = (row) => {
     setShowAllCorrections(false);
     setSelectedLineId(row.id);
-    setFix({ challanNo: row.overrides?.values?.challanNo || displayedChallan(row), jobCardNo: String(row.overrides?.values?.jobCardNo || row.jobReference || row.automaticMatch?.jobCardNo || row.suggestedMatch?.jobCardNo || ""), orderId: String(row.overrides?.values?.orderId ?? row.suggestedMatch?.orderId ?? ""), confirmQuantityException: Boolean(row.overrides?.confirmQuantityException), note: row.overrides?.note || "", reason: "", serialReference: row.overrides?.values?.serialReference ?? (row.serialReference || (!row.automaticMatch && row.suggestedMatch?.serialReference) || ""), linkedDnNos: row.overrides?.values?.linkedDnNos ?? row.linkedDnNos ?? "" });
+    setFix({ challanNo: row.overrides?.values?.challanNo || displayedChallan(row), jobCardNo: String(row.overrides?.values?.jobCardNo || row.jobReference || row.automaticMatch?.jobCardNo || row.suggestedMatch?.jobCardNo || ""), orderId: String(row.overrides?.values?.orderId ?? row.suggestedMatch?.orderId ?? ""), confirmQuantityException: Boolean(row.overrides?.confirmQuantityException), confirmSourceReview: false, note: row.overrides?.note || "", reason: "", serialReference: row.overrides?.values?.serialReference ?? (row.serialReference || (!row.automaticMatch && row.suggestedMatch?.serialReference) || ""), linkedDnNos: row.overrides?.values?.linkedDnNos ?? row.linkedDnNos ?? "" });
     setJobLookup(null);
     setJobLookupRequest(null);
     setSplits(Object.fromEntries((row.overrides?.quantitySplits || []).map((item) => [String(item.orderId), String(item.quantity)])));
@@ -431,8 +430,8 @@ export default function DispatchDashboard({ user, admin = false }) {
       const quantitySplits = Object.entries(splits).filter(([, quantity]) => quantity !== "" && Number(quantity) > 0).map(([orderId, quantity]) => ({ orderId: Number(orderId), quantity: Number(quantity) }));
       if (quantitySplits.length && Math.abs(quantitySplits.reduce((sum, item) => sum + item.quantity, 0) - Number(selectedRow.quantity)) > 0.000001) throw new Error(`Split quantities must total ${selectedRow.quantity}.`);
       const uploadEnabled = !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled;
-      const recheckOnly = action === "override" && !Object.keys(values).length && !quantitySplits.length && !fix.confirmQuantityException;
-      const payload = recheckOnly ? { action: "evaluate" } : action === "override" ? { action, version: Number(selectedRow.version || 0), values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, note: fix.note, processWithUpload: !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled } :
+      const recheckOnly = action === "override" && !Object.keys(values).length && !quantitySplits.length && !fix.confirmQuantityException && !fix.confirmSourceReview;
+      const payload = recheckOnly ? { action: "evaluate" } : action === "override" ? { action, version: Number(selectedRow.version || 0), values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, confirmSourceReview: Boolean(fix.confirmSourceReview), note: fix.note, processWithUpload: !fix.confirmSourceReview && !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled } :
         action === "post" || action === "reject" ? { action, version: Number(selectedRow.version || 0), ...(action === "reject" ? { reason: fix.reason } : {}) } : { action };
       const response = await fetch(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       let body = await response.json();
@@ -467,8 +466,8 @@ export default function DispatchDashboard({ user, admin = false }) {
   const title = views.find((view) => view.id === activeView)?.label || "Dispatch";
   const visibleViews = views.filter((view) => view.label.toLowerCase().includes(menuSearch.trim().toLowerCase()));
 
-  return <div className={`dispatch-app-shell${['entries', 'missing-job'].includes(activeView) ? ' dispatch-readable' : ''}${missingJobView ? ' dispatch-missing-workspace' : ''}`}>
-    <aside className="dispatch-sidebar">
+  return <div className={`dispatch-app-shell dispatch-icon-navigation${['entries', 'missing-job'].includes(activeView) ? ' dispatch-readable' : ''}${missingJobView ? ' dispatch-missing-workspace' : ''}`}>
+    <aside id="dispatch-navigation" className="dispatch-sidebar" aria-label="Main navigation">
       <div className="dispatch-side-brand">
         <Image src="/paras-offset-logo.png" alt="Paras Offset" width={250} height={281} priority />
         <span><b>Paras Offset</b><small>Dispatch reconciliation</small></span>
@@ -480,30 +479,30 @@ export default function DispatchDashboard({ user, admin = false }) {
 
       <nav className="dispatch-nav" aria-label="Dispatch workspace">
         <p>Workspace</p>
-        {visibleViews.filter((view) => !["setup", "fetch-history", "mcp-connectors"].includes(view.id)).map((view) => <button key={view.id} type="button" className={activeView === view.id ? "active" : ""} onClick={() => { setActiveView(view.id); setStateFilter("ALL"); }}>
+        {visibleViews.filter((view) => !["setup", "fetch-history", "mcp-connectors"].includes(view.id)).map((view) => <button key={view.id} type="button" aria-label={view.label} title={view.label} className={activeView === view.id ? "active" : ""} onClick={() => { setActiveView(view.id); setStateFilter("ALL"); }}>
           <span><AppIcon name={view.icon} /></span>
           <b>{view.label}</b>
           {view.id === "entries" && data.stats.review > 0 ? <em>{data.stats.review}</em> : null}
         </button>)}
         {admin && <p>Manage</p>}
-        {admin && <button type="button" onClick={() => router.push('/admin/access')}><span><AppIcon name="settings" /></span><b>User access</b></button>}
-        {visibleViews.filter((view) => admin && ["setup", "fetch-history", "mcp-connectors"].includes(view.id)).map((view) => <button key={view.id} type="button" className={activeView === view.id ? "active" : ""} onClick={() => { setActiveView(view.id); setStateFilter("ALL"); }}><span><AppIcon name={view.icon} /></span><b>{view.label}</b></button>)}
+        {admin && <button type="button" aria-label="User access" title="User access" onClick={() => router.push('/admin/access')}><span><AppIcon name="settings" /></span><b>User access</b></button>}
+        {visibleViews.filter((view) => admin && ["setup", "fetch-history", "mcp-connectors"].includes(view.id)).map((view) => <button key={view.id} type="button" aria-label={view.label} title={view.label} className={activeView === view.id ? "active" : ""} onClick={() => { setActiveView(view.id); setStateFilter("ALL"); }}><span><AppIcon name={view.icon} /></span><b>{view.label}</b></button>)}
       </nav>
 
       <div className="sidebar-bottom">
-        <button className="sidebar-switch" type="button" onClick={() => router.push("/choose-mode")}><SidebarIcon name="switch" /><span>Switch mode</span><SidebarIcon name="chevron" /></button>
-        <div className="sidebar-connection"><i className="connected" />ERP connected</div>
+        <button className="sidebar-switch" type="button" aria-label="Switch mode" title="Switch mode" onClick={() => router.push("/choose-mode")}><SidebarIcon name="switch" /><span>Switch mode</span><SidebarIcon name="chevron" /></button>
+        <div className="sidebar-connection"><i className="connected" /><span>ERP connected</span></div>
         <div className="dispatch-side-user">
           <div className="dispatch-user-avatar">{String(user?.userId || "U").slice(0, 1).toUpperCase()}</div>
           <span><b>ERP user</b><small>{maskedPhone(user?.phone)}</small></span>
         </div>
-        <button className="sidebar-signout" type="button" onClick={signOut} disabled={signingOut} aria-label="Sign out"><AppIcon name="logout" />{signingOut ? "Signing out…" : "Sign out"}</button>
+        <button className="sidebar-signout" type="button" onClick={signOut} disabled={signingOut} aria-label="Sign out"><AppIcon name="logout" /><span>{signingOut ? "Signing out…" : "Sign out"}</span></button>
       </div>
     </aside>
 
     <main className="dispatch-workspace">
       <header className="dispatch-workspace-head">
-        <div><p>DISPATCH CONTROL</p><h1>{title}</h1></div>
+        <div className="dispatch-page-title"><div><p>DISPATCH</p><h1>{title}</h1></div></div>
         <button type="button" onClick={() => loadStatus()} disabled={loading}><AppIcon name="refresh" />{loading ? "Refreshing…" : "Refresh data"}</button>
       </header>
 
@@ -512,41 +511,35 @@ export default function DispatchDashboard({ user, admin = false }) {
         {actionMessage ? <div role="status" className="dispatch-result-message">{actionMessage}</div> : null}
         {syncMessage ? <div className="dispatch-contract-note"><span>{syncMessage}</span></div> : null}
 
-        {["daily", "entries"].includes(activeView) && <DispatchReconciliationSummary revision={reportRevision} onReview={period => { clearEntryFilters(); setFromDate(period.from); setToDate(period.to); setStateFilter('PENDING'); setActiveView('entries'); }} />}
 
         {loading || (!statusReady && !selfLoadingView && !error) ? <DispatchLoading label={selfLoadingView ? 'Checking Tally connection...' : statusReady ? 'Refreshing dispatch data...' : `Loading ${title.toLowerCase()}...`} compact={statusReady || selfLoadingView} /> : null}
-        {activeView === "entries" && <DispatchRegisterAnalytics analytics={currentAnalytics?.analytics} recorded={currentAnalytics?.recorded} loading={analyticsLoading || (!currentAnalytics && !analyticsError)} error={analyticsError} buyers={allPartiesSelected ? [] : selectedParties} filtered={Boolean(search || clientSearch || (!allPartiesSelected && selectedParties.length) || jobSearch || fromDate || toDate || stateFilter !== 'ALL' || holdFilter !== 'ALL')} />}
         {["daily", "gaps"].includes(activeView) && <DispatchPipeline admin={admin} view={activeView} revision={reportRevision} onReview={openReview} onSync={() => requestSync("LIVE")} syncDisabled={syncBusy || !connection} />}
         {statusReady || selfLoadingView ? <>
-        {statusReady && !missingJobView && <section className={`dispatch-health-banner dispatch-health-compact ${healthy ? "healthy" : lastRunFailed ? "failed" : "waiting"}`}>
+        {statusReady && !["entries", "missing-job"].includes(activeView) && <section className={`dispatch-health-banner dispatch-health-compact ${healthy ? "healthy" : lastRunFailed ? "failed" : "waiting"}`}>
             <div className="dispatch-health-copy"><p>LIVE OPERATIONS</p><h2>{healthy ? "Tally bridge is connected" : lastRunFailed ? "Latest sync needs attention" : connection ? "Waiting for the first Tally sync" : "Tally bridge not connected"}</h2><span>{healthy ? `Last successful upload from ${connection?.company || "Tally"} at ${dateTime(connection?.lastSuccessfulSyncAt)}. Last attempt: ${dateTime(connection?.lastAttemptAt)}.` : connection?.stale ? `The bridge has not reported recently. Last attempt: ${dateTime(connection?.lastAttemptAt)}; last successful sync: ${dateTime(connection?.lastSuccessfulSyncAt)}.` : lastRunFailed ? connection?.lastBridgeError || data.lastRun?.error || "Open Entry log to inspect the failed bridge run." : connection ? "The bridge is registered. Run a report-only sync from the Tally computer." : "Start the bridge on the Tally computer, connect it to this app, then run a report-only sync."}</span></div>
             <div className="dispatch-health-state"><i /><span><small>SYNC HEALTH</small><b>{healthy ? "Connected" : lastRunFailed ? "Action required" : "Waiting"}</b></span></div>
         </section>}
         {activeView === "mcp-connectors" && admin && <DispatchMcpConnections />}
         {activeView === "fetch-history" && admin && <DispatchFetchHistory onReview={openReview} onRefresh={() => loadStatus({ quiet: true })} />}
         {activeView === "runs" && <section className="dispatch-card"><div className="dispatch-card-head"><div><p>PIPELINE ACTIVITY</p><h2>Run history</h2></div><button onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>Run now</button></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Started</th><th>Mode</th><th>Documents received</th><th>Lines received</th><th>Result</th></tr></thead><tbody>{data.runs.length ? data.runs.map(run => <tr key={run.id}><td>{dateTime(run.startedAt)}</td><td>{run.syncMode || "Bridge sync"}{run.reportOnly && <small>Report only</small>}</td><td>{run.documentsRecorded ?? "-"}</td><td>{run.linesRecorded ?? "-"}</td><td><span className={`dispatch-status ${stateTone(run.status)}`}>{stateLabel(run.status)}</span>{run.error && <small>{run.error}</small>}</td></tr>) : <tr><td colSpan="5">No runs received yet.</td></tr>}</tbody></table></div></section>}
-        {activeView === "entries" && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Use the filters below to find pending work or a specific job.</span></div>}
+        {activeView === "entries" && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Get the latest Tally entries, or search the list below.</span></div>}
         {missingJobView && <section className="dispatch-missing-hero" aria-label="JC assignment queue">
           <div className="dispatch-missing-intro"><span className="dispatch-missing-kicker"><AppIcon name="review" />JC ASSIGNMENT DESK</span><h2>Match the remaining jobs.</h2><p>Review an ERP suggestion or assign a JC yourself.<br />Once resolved, the item leaves this queue.</p><div className="dispatch-missing-hero-actions"><button type="button" disabled={busyAction || !filteredRows.length} onClick={() => openReview(filteredRows[0].id, { keepView: true })}>Review first item <span aria-hidden="true">→</span></button><span>Other matched jobs continue automatically.</span></div></div>
           <div className="dispatch-missing-total" aria-live="polite"><span>{currentEntries ? currentEntries.total.toLocaleString('en-IN') : '—'}</span><strong>{['ALL', 'PENDING'].includes(stateFilter) ? 'items awaiting a JC' : 'items in selected status'}</strong><small>{entryError ? 'Queue count unavailable' : currentEntries ? 'Across all matching pages' : 'Loading queue…'}</small></div>
         </section>}
         {["entries", "missing-job"].includes(activeView) ? <section className={`dispatch-card dispatch-wide-card dispatch-entry-workspace${missingJobView ? ' dispatch-missing-desk' : ''}`}>
           <p role="status" aria-live="polite" className={`dispatch-review-busy${busyAction ? '' : ' idle'}`}><span className="dispatch-loading-dot" aria-hidden="true" />{busyAction ? busyMessage || 'Processing entry…' : autoReview || 'Checking pending entries in the background.'}</p>
-          <div className="dispatch-card-head"><div><p>{missingJobView ? 'YOUR REVIEW QUEUE' : 'DISPATCH ENTRIES'}</p><h2>{missingJobView ? "Find a match. Confirm. Move on." : "Dispatch register"}</h2></div><span>{currentEntries ? missingJobView ? `Page ${currentEntries.page} of ${currentEntries.pages}` : `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : missingJobView ? 'Loading assignment queue…' : 'Loading full register — recent snapshot shown'}</span></div>
-          {!missingJobView && <p className="dispatch-register-help">Find and review all dispatch items here. Use Entry status to show pending work, items needing review or completed ERP entries.</p>}
-          {!missingJobView && <ol className="dispatch-work-guide" aria-label="How to review a dispatch entry">
-            <li><b>1</b><span><strong>Select an item</strong><small>Search by invoice, client or job.</small></span></li>
-            <li><b>2</b><span><strong>Compare the details</strong><small>Tally data and ERP orders appear together.</small></span></li>
-            <li><b>3</b><span><strong>Resolve &amp; save</strong><small>Fill only the details still needed.</small></span></li>
-          </ol>}
+          <div className="dispatch-card-head"><div><p>{missingJobView ? 'YOUR REVIEW QUEUE' : 'DISPATCH ENTRIES'}</p><h2>{missingJobView ? "Find a match. Confirm. Move on." : "Dispatch entries"}</h2></div><span>{currentEntries ? missingJobView ? `Page ${currentEntries.page} of ${currentEntries.pages}` : `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : missingJobView ? 'Loading assignment queue…' : 'Loading full register — recent snapshot shown'}</span></div>
+          {!missingJobView && <p className="dispatch-register-help">Search for an invoice, choose an item, then check its details and save any corrections.</p>}
+        {!missingJobView && <DispatchRegisterAnalytics analytics={currentAnalytics?.analytics} recorded={currentAnalytics?.recorded} loading={analyticsLoading || (!currentAnalytics && !analyticsError)} error={analyticsError} buyers={allPartiesSelected ? [] : selectedParties} filtered={Boolean(search || clientSearch || (!allPartiesSelected && selectedParties.length) || jobSearch || fromDate || toDate || stateFilter !== 'ALL' || holdFilter !== 'ALL')} />}
           <div className="dispatch-filterbar dispatch-register-filters">
             <div className="dispatch-search-filters">
-            <label className="dispatch-date-filter">Invoice or item<input value={search} onChange={(event) => changeEntryFilter(setSearch, event.target.value)} placeholder="Invoice / DN / challan / item" aria-label="Search document or item" maxLength={150} /></label>
+            <label className="dispatch-date-filter">Invoice, delivery note or item<input value={search} onChange={(event) => changeEntryFilter(setSearch, event.target.value)} placeholder="Invoice / DN / challan / item" aria-label="Search document or item" maxLength={150} /></label>
             <DispatchPartyFilter selected={selectedParties} onChange={(value, { all = false } = {}) => { setAllPartiesSelected(all); changeEntryFilter(setSelectedParties, value); }} />
             <label className="dispatch-date-filter">Client<input value={clientSearch} onChange={(event) => changeEntryFilter(setClientSearch, event.target.value)} placeholder="Search client" aria-label="Search client" maxLength={150} /></label>
             </div>
-            <details className="dispatch-more-filters" open={!missingJobView}><summary>More filters <span>Date, status &amp; references</span></summary><div className="dispatch-advanced-filters">
-            <label className="dispatch-date-filter">Job number<input value={jobSearch} onChange={(event) => changeEntryFilter(setJobSearch, event.target.value)} placeholder="e.g. 900" aria-label="Filter by job number" maxLength={150} /></label>
+            <details className="dispatch-more-filters" open={!missingJobView}><summary>More filters <span>Date, status and sorting</span></summary><div className="dispatch-advanced-filters">
+            <label className="dispatch-date-filter">Job card number<input value={jobSearch} onChange={(event) => changeEntryFilter(setJobSearch, event.target.value)} placeholder="e.g. 900" aria-label="Filter by job number" maxLength={150} /></label>
             <label className="dispatch-date-filter">From date<input type="date" value={fromDate} onChange={event => changeEntryFilter(setFromDate, event.target.value)} /></label>
             <label className="dispatch-date-filter">To date<input type="date" value={toDate} onChange={event => changeEntryFilter(setToDate, event.target.value)} /></label>
             <label className="dispatch-date-filter">Date order<select value={dateSort} onChange={(event) => changeEntryFilter(setDateSort, event.target.value)} aria-label="Sort entries by date"><option value="desc">Date, newest first</option><option value="asc">Date, oldest first</option></select></label>
@@ -570,7 +563,7 @@ export default function DispatchDashboard({ user, admin = false }) {
               <option value="POSTING">ERP write in progress</option>
               <option value="SOURCE_OPTIONAL">Optional / draft</option>
             </select></label>
-            <label className="dispatch-date-filter">Why held?<select value={holdFilter} onChange={event => changeEntryFilter(setHoldFilter, event.target.value)} aria-label="Filter by hold reason"><option value="ALL">All reasons</option><option value="TALLY_MISSING">Tally fields missing</option><option value="ERP_HELD">Held by ERP</option></select></label>
+            <label className="dispatch-date-filter">Needs attention<select value={holdFilter} onChange={event => changeEntryFilter(setHoldFilter, event.target.value)} aria-label="Filter by hold reason"><option value="ALL">All reasons</option><option value="TALLY_MISSING">Tally fields missing</option><option value="ERP_HELD">Held by ERP</option></select></label>
             </div></details>
             <button type="button" onClick={clearEntryFilters}>Clear filters</button>
           </div>
@@ -633,8 +626,9 @@ export default function DispatchDashboard({ user, admin = false }) {
                 {(reviewFields.dn || showAllCorrections) && <label>Against delivery note<input value={fix.linkedDnNos || ""} onChange={event => setFix(current => ({ ...current, linkedDnNos: event.target.value }))} placeholder="DN reference from invoice" /></label>}
                 {selectedRow?.flags?.some((flag) => flag.code === "ambiguous_split") && orderOptions.length ? <fieldset className="dispatch-split-fields"><legend>Quantity split by ERP order</legend>{orderOptions.map((order) => <label key={order.id}>{order.itemName} · PO {order.poNo || "—"}<input type="number" min="0" step="any" value={splits[String(order.id)] || ""} onChange={(event) => setSplits((current) => ({ ...current, [String(order.id)]: event.target.value }))} /></label>)}<p>Total {Object.values(splits).reduce((sum, value) => sum + (Number(value) || 0), 0)} / {selectedRow.quantity}</p></fieldset> : null}
                 {selectedRow?.flags?.some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code)) ? <label className="dispatch-quantity-confirm"><input type="checkbox" checked={fix.confirmQuantityException} onChange={(event) => setFix((current) => ({ ...current, confirmQuantityException: event.target.checked }))} /><span>I confirm this quantity exceeds the ERP order or pending balance. Explain the decision in the review note before upload.</span></label> : null}
-                <label>Review note (optional unless confirming excess quantity)<input value={fix.note} onChange={(event) => setFix((current) => ({ ...current, note: event.target.value }))} placeholder="Why this override is correct" /></label>
-                <div className="dispatch-actions"><button type="button" onClick={() => lineAction("override")} disabled={busyAction || jobLookup?.loading}>{selectedRow?.reportOnly || selectedRow?.syncMode !== "LIVE" || !data.configured.writesEnabled ? "Save & recheck" : "Write to ERP & next"}</button><button type="button" onClick={() => lineAction("evaluate")} disabled={busyAction}>Recheck rules</button><button type="button" onClick={skipNext} disabled={busyAction || filteredRows.length < 2}>Skip for now</button></div>
+                {selectedRow.reviewHold && <label className="dispatch-quantity-confirm"><input type="checkbox" checked={Boolean(fix.confirmSourceReview)} onChange={event => setFix(current => ({ ...current, confirmSourceReview: event.target.checked }))} /><span>I reviewed the imported source details and corrections. Confirm source review and recheck ERP without posting.</span></label>}
+                <label>Review note (required for source review or excess quantity)<input value={fix.note} onChange={(event) => setFix((current) => ({ ...current, note: event.target.value }))} placeholder="Why this override is correct" /></label>
+                <div className="dispatch-actions"><button type="button" onClick={() => lineAction("override")} disabled={busyAction || jobLookup?.loading}>{fix.confirmSourceReview ? "Confirm source & recheck" : selectedRow?.reportOnly || selectedRow?.syncMode !== "LIVE" || !data.configured.writesEnabled ? "Save & recheck" : "Write to ERP & next"}</button><button type="button" onClick={() => lineAction("evaluate")} disabled={busyAction}>Recheck rules</button><button type="button" onClick={skipNext} disabled={busyAction || filteredRows.length < 2}>Skip for now</button></div>
                 <details className="dispatch-reject-details"><summary>Wrong source item? Reject it</summary><p>Use this only when the source item should not be processed. Enter a reason for the entry log.</p><label>Reject reason<input value={fix.reason} onChange={(event) => setFix((current) => ({ ...current, reason: event.target.value }))} placeholder="Wrong source document or other reason" /></label>
                 <div className="dispatch-actions"><button type="button" onClick={() => lineAction("reject")} disabled={busyAction || !fix.reason.trim()}>Reject source line</button></div></details>
               </div> : null}

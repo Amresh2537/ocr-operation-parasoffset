@@ -24,7 +24,7 @@ export async function GET(request, { params }) {
 }
 
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("override"), version: z.number().int().nonnegative(), values: z.object({ challanNo: z.string().trim().max(300).optional(), jobCardNo: z.string().trim().max(100).optional(), orderId: z.number().int().positive().nullable().optional(), serialReference: z.string().trim().max(100).optional(), linkedDnNos: z.string().trim().max(500).optional() }).strict(), quantitySplits: z.array(z.object({ orderId: z.number().int().positive(), quantity: z.number().positive() })).max(50).default([]), confirmQuantityException: z.boolean().default(false), note: z.string().max(1000).default(""), processWithUpload: z.boolean().default(false) }),
+  z.object({ action: z.literal("override"), version: z.number().int().nonnegative(), values: z.object({ challanNo: z.string().trim().max(300).optional(), jobCardNo: z.string().trim().max(100).optional(), orderId: z.number().int().positive().nullable().optional(), serialReference: z.string().trim().max(100).optional(), linkedDnNos: z.string().trim().max(500).optional() }).strict(), quantitySplits: z.array(z.object({ orderId: z.number().int().positive(), quantity: z.number().positive() })).max(50).default([]), confirmQuantityException: z.boolean().default(false), confirmSourceReview: z.boolean().default(false), note: z.string().max(1000).default(""), processWithUpload: z.boolean().default(false) }),
   z.object({ action: z.literal("post"), version: z.number().int().nonnegative() }),
   z.object({ action: z.literal("verify") }),
   z.object({ action: z.literal("evaluate") }),

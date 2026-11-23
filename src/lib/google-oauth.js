@@ -121,14 +121,16 @@ export async function finishGoogleOAuth(request, code, returnedState) {
   cookieStore.delete(TOKEN_COOKIE);
 }
 
-export async function getGoogleOAuthClient() {
+export async function getGoogleOAuthClient({ background = false } = {}) {
   if (!isGoogleOAuthConfigured()) return null;
   let connection = await sharedTokens();
   if (connection?.unavailable) throw new Error('Shared Google Drive connection could not be verified. Try again.');
   if (connection?.disabled) return null;
   let tokens = connection?.tokens;
-  const cookieStore = await cookies();
-  const legacyTokenValue = cookieStore.get(TOKEN_COOKIE)?.value;
+  // Scheduled importers use only the durable shared grant. They have no
+  // Next.js request/cookie context and must never depend on browser cookies.
+  const cookieStore = background ? null : await cookies();
+  const legacyTokenValue = cookieStore?.get(TOKEN_COOKIE)?.value;
   const legacyTokens = legacyTokenValue ? unseal(legacyTokenValue) : null;
   if (!connection && legacyTokens?.refresh_token) {
     await saveSharedTokens(legacyTokens, { migration: true });

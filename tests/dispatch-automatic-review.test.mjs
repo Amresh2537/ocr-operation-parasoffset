@@ -100,7 +100,59 @@ const erpServices = {
   appendDispatchAudit: async () => { audits++; }, dispatchWritesEnabled: () => true,
   recordDispatchPayloads: async () => { writes++; throw Error('Review must not write'); },
 };
-const { evaluateDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', erpServices, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+const { evaluateDispatchLine, saveDispatchOverride, postDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', erpServices, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+const heldRow = changes => ({ ...source, _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'source-review', processingState: 'UNPROCESSED', version: 1,
+  sourcePresent: true, quantityRole: 'physical_item', reportOnly: true, syncMode: 'RECONCILIATION',
+  reviewHold: { manualApprovalRequired: true, importId: 'sheet-import', reason: 'Google Sheet source awaits verified reconciliation before ERP posting.' }, ...changes });
+
+test('source-held Save & recheck checks ERP and retains approval instead of returning UNPROCESSED', async () => {
+  const row = heldRow({ reportOnly: false, syncMode: 'LIVE' });
+  const db = memorySaveDb({ dispatch_lines: [row] });
+  const result = await saveDispatchOverride(db, row._id, { version: 1, values: { challanNo: '1971' }, note: 'Corrected from original document', processWithUpload: true }, { type: 'user' });
+  assert.equal(result.processingState, 'REVIEW_REQUIRED');
+  assert.ok(result.evaluatedAt);
+  assert.equal(result.automaticMatch.orderId, 10);
+  assert.ok(result.reviewHold);
+  assert.ok(result.flags.some(flag => flag.code === 'source_review_approval'));
+  assert.equal(result.overrides.values.challanNo, '1971');
+  assert.equal(row.challanNo, '110', 'Original source remains unchanged');
+  assert.equal(writes, 0);
+  await assert.rejects(postDispatchLine(db, row._id, { expectedVersion: result.version }), /awaiting review/);
+});
+
+test('explicit source confirmation is versioned, audited and rechecked without posting or changing import mode', async () => {
+  const row = heldRow();
+  const db = memorySaveDb({ dispatch_lines: [row] });
+  const result = await saveDispatchOverride(db, row._id, { version: 1, confirmSourceReview: true, note: 'Compared source quantity and item with original invoice', processWithUpload: true }, { type: 'user', userId: 'reviewer' });
+  assert.equal(result.processingState, 'READY_TO_POST');
+  assert.equal(result.reviewHold, undefined);
+  assert.equal(row.reviewHold, undefined);
+  assert.equal(result.sourceReviewApproval.actor.userId, 'reviewer');
+  assert.equal(result.sourceReviewApproval.importId, 'sheet-import');
+  assert.equal(result.sourceReviewApproval.hold.manualApprovalRequired, true);
+  assert.equal(result.reportOnly, true);
+  assert.equal(result.syncMode, 'RECONCILIATION');
+  assert.equal(writes, 0);
+});
+
+test('source approval rejects stale versions, missing fields, unresolved allocation/conflicts and noninteractive calls', async () => {
+  for (const [changes, input, actor, pattern] of [
+    [{}, { version: 0 }, { type: 'user' }, /changed in another session/],
+    [{ quantity: 0 }, {}, { type: 'user' }, /Physical quantity/],
+    [{ tallyJsonEvidence: { references: { allocationRequired: true } } }, {}, { type: 'user' }, /allocation is unresolved/],
+    [{ tallyJsonEvidence: { conflicts: [{ field: 'quantity', existing: 100, incoming: 3005 }] } }, {}, { type: 'user' }, /differences still require reconciliation/],
+    [{}, {}, { type: 'mcp' }, /interactive reviewer/],
+    [{ attemptId: 'prior-attempt' }, {}, { type: 'user' }, /previous ERP write attempt/],
+    [{}, { note: '' }, { type: 'user' }, /at least 10 characters/],
+  ]) {
+    const row = heldRow(changes);
+    const db = memorySaveDb({ dispatch_lines: [row] });
+    await assert.rejects(saveDispatchOverride(db, row._id, { version: 1, confirmSourceReview: true, note: 'Reviewed original invoice', ...input }, actor), pattern);
+    assert.ok(row.reviewHold);
+    assert.equal(row.version, 1);
+  }
+  assert.equal(writes, 0);
+});
 test('application evaluation persists automatic ERP resolution without modifying source or posting', async () => {
   const row = { ...source, _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'v1', processingState: 'UNPROCESSED', version: 1, sourcePresent: true, reportOnly: false, syncMode: 'LIVE' };
   const db = memorySaveDb({ dispatch_lines: [row] });

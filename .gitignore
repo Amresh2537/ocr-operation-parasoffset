@@ -49,6 +49,7 @@ next-env.d.ts
 
 # Local reconciliation source data and database snapshots
 /output/tally-reco-october-20261118/
+/output/tally-sheet-sync-*/
 /output/october-november-posting-20261118/
 /output/tally-excel-2026-11-14/
 /outputs/tally-review-20261114/

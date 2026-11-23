@@ -47,6 +47,7 @@ const actions = {
   integration_not_configured: 'Restore the ERP connection or credentials. The background worker will retry automatically.',
   received_push_review: 'Resolve the exact delivery, allocation or connection issue above; the worker will recheck the entry.',
   voucher_number_reused: 'Resolve the duplicate source identity for this invoice number before posting.',
+  source_review_approval: 'Review the imported source details and corrections, tick the source review confirmation, add a review note, then Save & recheck. This does not post to ERP.',
   write_409_unclassified: 'Verify the existing ERP write outcome before trying again.',
 };
 

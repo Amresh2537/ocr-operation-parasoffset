@@ -24,7 +24,9 @@ export function normalizeTallySource(document) {
     const refs = dispatchReferences(`${itemEvidence}\n${headerEvidence}`);
     const itemChallan = ['BASICSHIPDOCUMENTNO', 'DISPATCHDOCNO', 'CHALLANNO'].flatMap(tag => xmlValues(line.source?.tallyXml, tag))[0];
     const details = invoiceItemDetails(line.source?.tallyXml, description);
-    return { ...line, ...(description !== line.description ? { description, source: { ...line.source, description } } : {}),
+    const receivedDetails = Object.fromEntries(Object.entries(details).filter(([, value]) => Array.isArray(value) ? value.length : value !== ''));
+    return { ...line, ...(description !== line.description ? { description } : {}),
+      source: { ...line.source, ...(description !== line.description ? { description } : {}), details: { ...line.source?.details, ...receivedDetails } },
       challanNo: line.challanNo || itemChallan || itemRefs.challanNo || challanNo,
       poNumber: line.poNumber || details.orderNumbers[0] || parsed.poNumber || '',
       jobReference: line.jobReference || refs.jobReference,

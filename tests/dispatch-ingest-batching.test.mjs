@@ -7,15 +7,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { voucherBatches } from "../bridge/batches.mjs";
+import { invoiceHeaderDetails, invoiceItemDetails } from '../bridge/invoice-details.mjs';
 
 const source = (await readFile(new URL("../src/app/api/dispatch/bridge/ingest/route.js", import.meta.url), "utf8"))
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 
-function harness(existing = null, prior = null, receipt = null, { receiptReadFails = false, failEvaluation = false } = {}) {
+function harness(existing = null, prior = null, receipt = null, { receiptReadFails = false, failEvaluation = false, imported = null } = {}) {
   const updates = [];
   let evaluations = 0;
   const db = { collection(name) { return {
-    async findOne() { if (name === 'dispatch_sync_runs' && receiptReadFails) throw Error('Receipt read unavailable'); return name === "dispatch_settings" ? { watermark: 400 } : name === 'dispatch_lines' ? prior : name === 'dispatch_sync_runs' ? receipt : null; },
+    async findOne() { if (name === 'dispatch_sync_runs' && receiptReadFails) throw Error('Receipt read unavailable'); return name === "dispatch_settings" ? { watermark: 400 } : name === 'dispatch_lines' ? prior : name === 'dispatch_sync_runs' ? receipt : name === 'dispatch_documents' ? imported : null; },
     async findOneAndUpdate() { return name === "dispatch_documents" ? existing : null; },
     async updateOne(filter, update) { updates.push({ name, filter, update }); return { upsertedCount: 1, upsertedId: "line-1" }; },
     async updateMany(filter, update) { updates.push({ name, filter, update }); return {}; },
@@ -42,6 +43,42 @@ function request({ reportOnly = true, syncMode = "LIVE", maxAlterId = 500 } = {}
     documents: [{ voucherGuid: "v1", alterId: 100, voucherTypeName: "GST SALE", voucherNumber: "1", date: "2026-04-01", lines: [{ lineIdentity: "l1", itemName: "Book", quantity: 10 }] }],
   }) };
 }
+
+test('expanded exporter evidence reaches both document and item database updates', async () => {
+  const xml = await readFile(new URL('../fixtures/tally-export-parity.xml', import.meta.url), 'utf8');
+  const itemXml = xml.match(/<ALLINVENTORYENTRIES\.LIST>[\s\S]*?<\/ALLINVENTORYENTRIES\.LIST>/)[0];
+  const header = xml.replace(/<ALLINVENTORYENTRIES\.LIST>[\s\S]*?<\/ALLINVENTORYENTRIES\.LIST>/g, '');
+  const input = await request({ syncMode: 'RECONCILIATION' }).json();
+  input.documents[0].source = { invoice: invoiceHeaderDetails(header), tallyXml: header,
+    originalVoucher: { tallyXml: xml, sha256: createHash('sha256').update(xml).digest('hex') } };
+  input.documents[0].lines[0].source = { tallyXml: itemXml, details: invoiceItemDetails(itemXml, '') };
+  const app = harness();
+  assert.equal((await app.POST({ json: async () => input })).status, 200);
+  const doc = expandDispatchSources(app.updates.find(row => row.name === 'dispatch_documents' && row.update.$set?.source).update.$set);
+  const line = expandDispatchSources(app.updates.find(row => row.name === 'dispatch_lines' && row.update.$set?.sourceOriginal).update.$set);
+  assert.equal(doc.source.originalVoucher.tallyXml, xml);
+  assert.deepEqual(doc.source.invoice.partyAmounts, ['-100']);
+  assert.equal(doc.source.invoice.lrNumber, '00042');
+  assert.equal(line.source.details.discount, '10');
+  assert.equal(line.source.details.batches[0].trackingNumber, 'DN/01');
+  assert.equal(line.sourceOriginal.source.details.orders[0].dueDate, '20261030');
+  assert.equal(app.evaluations(), 0);
+});
+
+test('bridge cutover rejects legacy voucher and item identity collisions before any writes', async () => {
+  for (const imported of [
+    { voucherGuid: 'excel:synthetic', lines: [{ lineIdentity: 'l1' }] },
+    { voucherGuid: 'v1', lines: [{ lineIdentity: 'tally-item-1' }] },
+  ]) {
+    const app = harness(null, null, null, { imported });
+    const response = await app.POST(request({ syncMode: 'RECONCILIATION' }));
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, 'IMPORT_IDENTITY_RECONCILIATION_REQUIRED');
+    assert.equal(app.updates.length, 0); assert.equal(app.evaluations(), 0);
+  }
+  const compatible = harness(null, null, null, { imported: { voucherGuid: 'v1', lines: [{ lineIdentity: 'l1' }] } });
+  assert.equal((await compatible.POST(request({ syncMode: 'RECONCILIATION' }))).status, 200);
+});
 
 test('enabled storage compression keeps the durable receipt and original XML evidence intact', async t => {
   const previous = process.env.DISPATCH_SOURCE_COMPRESSION;

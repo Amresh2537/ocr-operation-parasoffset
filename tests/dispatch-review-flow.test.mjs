@@ -81,6 +81,29 @@ test('dispatch URL selects Run history on first render and menu navigation chang
   assert.equal(text(nodes(refreshed.render()).find(node => node.type === 'h1')), 'Run history');
 });
 
+test('icon navigation stays available with accessible labels and no top Menu button', () => {
+  const app = harness({ initialPath: '/dispatch/entries' });
+  const tree = nodes(app.render());
+  const sidebar = tree.find(node => node.type === 'aside');
+  assert.equal(sidebar.props.hidden, undefined);
+  assert.equal(sidebar.props['aria-label'], 'Main navigation');
+  assert.ok(tree[0].props.className.includes('dispatch-icon-navigation'));
+  assert.equal(tree.some(node => node.props?.className === 'dispatch-menu-toggle'), false);
+  assert.equal(app.button('Daily dashboard').props['aria-label'], 'Daily dashboard');
+  assert.equal(app.button('Entries').props.title, 'Entries');
+  app.button('Daily dashboard').props.onClick();
+  assert.equal(globalThis.__dispatchHooks.pathname, '/dispatch/daily-dashboard');
+});
+
+test('Entries has a single workspace with its counts and no testing reconciliation banner', () => {
+  const app = harness({ initialPath: '/dispatch/entries' });
+  const tree = nodes(app.render());
+  assert.equal(tree.filter(node => node.type === 'DispatchReconciliationSummary').length, 0);
+  const workspace = tree.find(node => node.type === 'section' && node.props?.className?.includes('dispatch-entry-workspace'));
+  assert.equal(nodes(workspace).filter(node => node.type === 'DispatchRegisterAnalytics').length, 1);
+  assert.equal(tree.filter(node => node.props?.className?.includes('dispatch-health-banner')).length, 0);
+});
+
 test('initial dispatch load shows a loader instead of disconnected or empty-history messages', async () => {
   const app = harness({ initialPath: '/dispatch/run-history', initialLoading: true });
   let tree = app.render();
@@ -189,6 +212,21 @@ test("report-only review never requests an ERP post and skip keeps the row pendi
   assert.ok(text(app.render()).includes("This entry remains in Entries for review"));
 });
 
+test('source review requires explicit confirmation and sends a read-only save even on a live entry', async () => {
+  const app = harness({ rowChanges: { reviewHold: { manualApprovalRequired: true } } });
+  await app.open();
+  const label = nodes(app.render()).find(node => node.type === 'label' && text(node).includes('Confirm source review'));
+  const confirmation = nodes(label).find(node => node.type === 'input' && node.props.type === 'checkbox');
+  assert.ok(confirmation);
+  assert.equal(confirmation.props.checked, false);
+  confirmation.props.onChange({ target: { checked: true } });
+  await app.button('Confirm source & recheck').props.onClick();
+  const payload = app.requests.find(request => request.body?.action === 'override')?.body;
+  assert.equal(payload.confirmSourceReview, true);
+  assert.equal(payload.processWithUpload, false);
+  assert.ok(!app.requests.some(request => request.body?.action === 'post'));
+});
+
 
 test('opening a missing-reference row automatically loads ERP job and serial suggestions', async () => {
   const detail = { ...row('a'), processingState: 'REVIEW_REQUIRED', jobReference: '', serialReference: '',
@@ -250,7 +288,7 @@ test('review presents Tally then ERP then unresolved details and hides optional 
   const tree = nodes(app.render());
   assert.ok(tree.findIndex(node => node.type === 'DispatchSource') < tree.findIndex(node => node.type === 'DispatchErpPreview'));
   assert.ok(tree.findIndex(node => node.type === 'DispatchErpPreview') < tree.findIndex(node => node.type === 'p' && text(node).includes('3 · MISSING')));
-  const labels = tree.filter(node => node.type === 'label').map(text);
+  const labels = nodes(tree.find(node => node.props?.className === 'dispatch-fix-form')).filter(node => node.type === 'label').map(text);
   assert.ok(!labels.some(label => label.startsWith('Job card number')));
   assert.ok(!labels.some(label => label.startsWith('Serial / S.No')));
   assert.ok(!labels.some(label => label.startsWith('Against delivery note')));

@@ -1,6 +1,8 @@
 const present = value => value !== undefined && value !== null && String(value).trim() !== '';
 const unique = values => [...new Set((values || []).filter(present).map(String))];
 export function dispatchReviewSummary(row) {
+  const values = row.overrides?.values || {};
+  row = { ...row, ...values, jobReference: values.jobCardNo ?? row.jobReference };
   const context = row.invoiceContext || {};
   const evidence = row.tallyJsonEvidence?.references || row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
   const charge = row.quantityRole === 'charge_only';

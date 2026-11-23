@@ -1,7 +1,7 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
 import { applyDispatchLearning, assertDispatchLearningCurrent } from './dispatch-learning.mjs';
 import { detailedDocumentLookup, reconcileDetailedDispatch } from './dispatch-detailed-reconciliation.mjs';
-import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
+import { dispatchPostingStatus, dispatchSourceIssues } from './dispatch-posting-status.mjs';
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { conflictingVoucherNumber } from './dispatch-voucher-identity.mjs';
 import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
@@ -112,7 +112,9 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (TERMINAL_STATES.has(line.processingState)) return line;
-  if (dispatchSourcePostingBlock(line)) return line;
+  // A source approval hold prevents writes, not read-only matching. Otherwise
+  // Save & recheck returns UNPROCESSED forever without checking the corrections.
+  if (['charge_only', 'accounting_only'].includes(line.quantityRole)) return line;
   if (!OPEN_STATES.has(line.processingState) && line.processingState !== "VERIFICATION_REQUIRED") return line;
   if (line.processingState === "VERIFICATION_REQUIRED") return line;
   if (await conflictingVoucherNumber(db, line)) return transition(db, line, { processingState: 'REVIEW_REQUIRED', flags: [{ code: 'voucher_number_reused', severity: 'block', reason: 'This voucher number already exists under another Tally identity in the same company, voucher type and financial year. Reconcile the original entry before posting.' }] },
@@ -222,6 +224,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       }
     }
     const suggestedMatch = dispatchMatchSuggestion(source, evaluation.matchedOrders, jobEntries);
+    if (evaluation.outcome === 'READY_TO_POST' && dispatchSourcePostingBlock(line)) {
+      evaluation.outcome = 'REVIEW_REQUIRED';
+      evaluation.flags.push({ code: 'source_review_approval', severity: 'block', reason: 'ERP matching completed. Review and confirm the source details before posting approval.' });
+    }
     let duplicateCheck = null;
     if (evaluation.payloads.length && evaluation.outcome !== 'ALREADY_RECORDED') {
       const first = evaluation.payloads[0];
@@ -498,12 +504,12 @@ export async function verifyDispatchLine(db, id, { actor } = {}) {
   return line;
 }
 
-export async function saveDispatchOverride(db, id, { version, values = {}, quantitySplits = [], confirmQuantityException = false, note = "", processWithUpload = false }, actor) {
+export async function saveDispatchOverride(db, id, { version, values = {}, quantitySplits = [], confirmQuantityException = false, confirmSourceReview = false, note = "", processWithUpload = false }, actor) {
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (!OPEN_STATES.has(line.processingState)) throw Object.assign(new Error("This row is locked and cannot accept a new override."), { status: 409 });
   if (Number(version) !== Number(line.version || 0)) throw Object.assign(new Error("This row changed in another session. Refresh before saving the override."), { status: 409 });
-  if (!Object.keys(values).length && !quantitySplits.length && !confirmQuantityException) throw Object.assign(new Error("Enter a field correction, quantity split, or quantity confirmation before saving an override."), { status: 400 });
+  if (!Object.keys(values).length && !quantitySplits.length && !confirmQuantityException && !confirmSourceReview) throw Object.assign(new Error("Enter a field correction, quantity split, or quantity confirmation before saving an override."), { status: 400 });
   if (confirmQuantityException) {
     if (!(line.flags || []).some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code))) throw Object.assign(new Error("This row has no quantity exception to confirm."), { status: 400 });
     if (String(note).trim().length < 10) throw Object.assign(new Error("Explain the quantity exception in the review note (at least 10 characters)."), { status: 400 });
@@ -517,16 +523,27 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
     if (!confirmed) throw Object.assign(new Error("The job card number was not confirmed by the live ERP."), { status: 409 });
   }
   const override = { values: { ...(line.overrides?.values || {}), ...values }, quantitySplits, confirmQuantityException, note: String(note || "").slice(0, 1000), by: actorValue(actor), at: new Date() };
+  let sourceReviewApproval;
+  if (confirmSourceReview) {
+    if (actor?.type !== 'user' || !line.reviewHold) throw Object.assign(new Error('Source review confirmation requires an interactive reviewer and an active source hold.'), { status: 409 });
+    if (line.attemptId) throw Object.assign(new Error('Verify the previous ERP write attempt before confirming source review.'), { status: 409 });
+    if (String(note).trim().length < 10) throw Object.assign(new Error('Explain the source review in the note (at least 10 characters).'), { status: 400 });
+    const issues = dispatchSourceIssues({ ...line, overrides: override, reviewHold: undefined });
+    const normalize = value => String(value ?? '').replace(/_x000D_/gi, '').replace(/\s+/g, ' ').trim();
+    const conflicts = (line.tallyJsonEvidence?.conflicts || line.tallyRecoEvidence?.conflicts || []).filter(item => normalize(item.existing) !== normalize(item.incoming));
+    if (issues.length || conflicts.length) throw Object.assign(new Error(issues.length ? issues.map(item => item.reason).join(' ') : 'Source export differences still require reconciliation before source review can be confirmed.'), { status: 409 });
+    sourceReviewApproval = { at: new Date(), actor: actorValue(actor), note: override.note, sourceVersion: line.version, importId: line.reviewHold.importId, hold: line.reviewHold };
+  }
   const nextVersion = Number(line.version || 0) + 1;
   const result = await db.collection("dispatch_lines").updateOne(
     { _id: line._id, version: Number(line.version || 0) === 0 ? { $in: [null, 0] } : Number(line.version), processingState: { $in: [...OPEN_STATES] } },
-    { $set: { overrides: override, processingState: "UNPROCESSED", version: nextVersion, updatedAt: new Date() }, $push: { overrideHistory: override } },
+    { $set: { overrides: override, processingState: "UNPROCESSED", version: nextVersion, updatedAt: new Date(), ...(sourceReviewApproval ? { sourceReviewApproval } : {}) }, $push: { overrideHistory: override }, ...(sourceReviewApproval ? { $unset: { reviewHold: '' } } : {}) },
   );
   if (!result.modifiedCount) throw Object.assign(new Error("This row changed in another session. Refresh before saving the override."), { status: 409 });
-  line = { ...line, overrides: override, processingState: "UNPROCESSED", version: nextVersion };
-  await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: "UNPROCESSED", message: "Human override saved separately from immutable source fields.", resolved: false });
+  line = { ...line, overrides: override, processingState: "UNPROCESSED", version: nextVersion, ...(sourceReviewApproval ? { sourceReviewApproval, reviewHold: undefined } : {}) };
+  await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: "UNPROCESSED", message: sourceReviewApproval ? "Reviewer confirmed source details and saved corrections for read-only ERP recheck. No posting authorization was granted." : "Human override saved separately from immutable source fields.", resolved: false });
   line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false });
-  if (processWithUpload && line.processingState === "READY_TO_POST") return postDispatchLine(db, line._id, { actor, expectedVersion: line.version });
+  if (processWithUpload && !confirmSourceReview && line.processingState === "READY_TO_POST") return postDispatchLine(db, line._id, { actor, expectedVersion: line.version });
   return line;
 }
 

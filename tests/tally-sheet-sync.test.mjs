@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SHEET_TABLES, tableRecords, readSheetState, changedSheetKeys, sheetBundle, planSheetVoucher, sourceId } from '../src/lib/tally-sheet-sync.mjs';
+import { readTallySheet } from '../src/lib/tally-sheet-reader.mjs';
+
+const key = JSON.stringify(['company-1','voucher-1']);
+const hash = 'a'.repeat(64);
+const state = { Key: key, SHA256: hash, ALTERID: '10', RawXML: 'local: data/xml/test.xml', CompletedAt: '2026-11-21T00:00:00.000Z' };
+function fixture() {
+  const voucher = Object.fromEntries(SHEET_TABLES.Vouchers.map(field => [field, '']));
+  Object.assign(voucher, { Key: key, Company: 'PARAS', CompanyGUID: 'company-1', VoucherGUID: 'voucher-1', ALTERID: '10', MasterID: '1', Type: 'GST SALE', Number: '1/26', Date: '20261023', Party: 'Party', Buyer: 'Buyer', SHA256: hash, ItemAmountSum: '100', Cancelled: 'No', Optional: 'No' });
+  const item = Object.fromEntries(SHEET_TABLES.Items.map(field => [field, '']));
+  Object.assign(item, { Key: key, VoucherNumber: '1/26', Line: '1', Item: 'BOX', Description: 'Printed box\nJOB: 123 S.No 456', ActualQty: '10 Nos', BilledQty: '10 Nos', Amount: '100', Rate: '10/Nos', Discount: '0', JOBReferences: '123', SerialReferences: '456' });
+  const tables = { Vouchers: [voucher], Items: [item], Ledgers: [], Batches: [], Orders: [] };
+  return { tables, bundle: sheetBundle(key, tables, state) };
+}
+function stored(bundle) {
+  return { documents: [{ _id: 'doc', companyKey: 'paras', voucherGuid: 'excel:old-id', voucherNumber: '1/26', voucherTypeName: 'GST SALE', voucherDate: '2026-10-23' }],
+    rows: [{ _id: 'row', companyKey: 'paras', voucherGuid: 'excel:old-id', lineIdentity: 'excel-item-1', sourceLineIndex: 0, sourcePresent: true, processingState: 'REVIEW_REQUIRED', ...bundle.lines[0].fields }] };
+}
+test('headers, completion identities, duplicate keys and ALTERID rollback fail explicitly', () => {
+  assert.throws(() => tableRecords('Items', ['Wrong'], []), /headers/);
+  assert.throws(() => readSheetState([state, state]), /Duplicate/);
+  assert.throws(() => readSheetState([{ ...state, CompletedAt: '' }]), /completion/);
+  assert.throws(() => changedSheetKeys(readSheetState([state]), new Map([[key, { sha256: hash, alterId: 11 }]])), /backwards/);
+});
+test('unchanged sources skip details; hash changes at the same version still refresh', () => {
+  const states = readSheetState([state]);
+  assert.deepEqual(changedSheetKeys(states, new Map([[key, { sha256: hash, alterId: 10 }]])), []);
+  assert.deepEqual(changedSheetKeys(states, new Map([[key, { sha256: 'b'.repeat(64), alterId: 10 }]])), [key]);
+  assert.notEqual(sourceId('sheet1', key), sourceId('sheet2', key));
+});
+test('source mapper preserves leading zero IDs, allocations, separate buyers and multiple references', () => {
+  const { tables } = fixture();
+  tables.Items[0].JOBReferences = '00123\n00124';
+  tables.Items[0].Description = 'Printed box';
+  tables.Items[0].SerialReferences = '000456';
+  tables.Batches = [{ Key: key, VoucherNumber: '1/26', ItemLine: '1', Allocation: '1', OrderNo: '00042', Batch: '001', TrackingNumber: 'Not Applicable' }];
+  const bundle = sheetBundle(key, tables, state);
+  assert.equal(bundle.voucher.Buyer, 'Buyer'); assert.equal(bundle.voucher.Party, 'Party');
+  assert.equal(bundle.lines[0].fields.jobReference, '');
+  assert.equal(bundle.lines[0].fields.serialReference, '000456');
+  assert.equal(bundle.lines[0].references.allocationRequired, true);
+  assert.equal(bundle.lines[0].allocations.Batches[0].OrderNo, '00042');
+  assert.equal(bundle.lines[0].fields.challanNo, '');
+});
+test('changed header versions, item gaps, orphan allocations and nonreconciling amounts cannot import', () => {
+  for (const [change, pattern] of [
+    [t => { t.Vouchers[0].ALTERID = '11'; }, /version/],
+    [t => { t.Items[0].Line = '2'; }, /item line/],
+    [t => { t.Batches = [{ Key: key, VoucherNumber: '1/26', ItemLine: '2', Allocation: '1' }]; }, /allocation/],
+    [t => { t.Vouchers[0].ItemAmountSum = '999'; }, /reconcile/],
+  ]) { const { tables } = fixture(); change(tables); assert.throws(() => sheetBundle(key, tables, state), pattern); }
+});
+test('legacy voucher and item IDs are retained and ambiguous duplicate vouchers are held', () => {
+  const { bundle } = fixture(), { documents, rows } = stored(bundle);
+  const plan = planSheetVoucher(bundle, documents, rows);
+  assert.equal(plan.status, 'MATCHED'); assert.equal(plan.document.voucherGuid, 'excel:old-id');
+  assert.equal(plan.lines[0].row.lineIdentity, 'excel-item-1');
+  assert.equal(planSheetVoucher(bundle, [...documents, { ...documents[0], _id: 'duplicate', voucherGuid: 'voucher-1' }], rows).status, 'IDENTITY_REVIEW');
+});
+test('date changes, item removal/reordering and active locks do not guess identities', () => {
+  const { bundle } = fixture(), { documents, rows } = stored(bundle);
+  assert.equal(planSheetVoucher(bundle, [{ ...documents[0], voucherDate: '2026-10-24' }], rows).status, 'IDENTITY_REVIEW');
+  assert.equal(planSheetVoucher(bundle, documents, []).status, 'ITEM_REVIEW');
+  assert.equal(planSheetVoucher(bundle, documents, [{ ...rows[0], itemName: 'OTHER' }]).status, 'ITEM_REVIEW');
+  assert.equal(planSheetVoucher(bundle, [{ ...documents[0], writeLock: { expiresAt: new Date(Date.now() + 10000) } }], rows).status, 'BUSY');
+});
+test('initial conflicting facts are retained, numeric zero can fill a blank, and posted values remain protected', () => {
+  const { bundle } = fixture(), { documents, rows } = stored(bundle);
+  rows[0].quantity = 9; rows[0].rate = null;
+  bundle.lines[0].fields.rate = 0;
+  let plan = planSheetVoucher(bundle, documents, rows);
+  assert.equal(plan.lines[0].set.quantity, undefined); assert.equal(plan.lines[0].set.rate, 0);
+  assert.equal(plan.lines[0].conflicts[0].field, 'quantity');
+  rows[0].processingState = 'POSTED'; rows[0].erpTransactionId = 'ERP-123';
+  plan = planSheetVoucher(bundle, documents, rows);
+  assert.deepEqual(plan.lines[0].set, {}); assert.equal(plan.lines[0].protected, true);
+});
+test('subsequent source edits can replace their own unposted values while preserving manual differences', () => {
+  const { bundle } = fixture(), { documents, rows } = stored(bundle);
+  documents[0].tallySheet = { sha256: 'old', alterId: 9 };
+  rows[0].tallySheetSourceFields = { ...rows[0] };
+  bundle.lines[0].fields.quantity = 12;
+  let plan = planSheetVoucher(bundle, documents, rows);
+  assert.equal(plan.lines[0].set.quantity, 12);
+  rows[0].quantity = 11;
+  plan = planSheetVoucher(bundle, documents, rows);
+  assert.equal(plan.lines[0].set.quantity, undefined); assert.equal(plan.lines[0].conflicts[0].field, 'quantity');
+});
+
+test('a second real source GUID cannot silently reuse an already mapped legacy voucher', () => {
+  const { bundle } = fixture(), { documents, rows } = stored(bundle);
+  documents[0].tallySheetVoucherGuid = 'different-real-guid';
+  assert.equal(planSheetVoucher(bundle, documents, rows).status, 'IDENTITY_REVIEW');
+});
+
+test('repeated stock names cannot be remapped by row position after an ambiguous edit', () => {
+  const { bundle } = fixture(), { documents, rows } = stored(bundle);
+  bundle.lines.push({ ...structuredClone(bundle.lines[0]), index: 1 });
+  rows.push({ ...rows[0], _id: 'row2', sourceLineIndex: 1, lineIdentity: 'legacy2' });
+  bundle.lines[0].fields.description = 'Different product title';
+  assert.equal(planSheetVoucher(bundle, documents, rows).status, 'ITEM_REVIEW');
+});
+
+function sheetsDouble({ moved = false, changed = false } = {}) {
+  const { tables } = fixture(); tables._SyncState = [state];
+  const requests = [], reads = new Map();
+  const names = Object.keys(SHEET_TABLES);
+  const cells = Object.fromEntries(names.map(name => [name, [SHEET_TABLES[name], ...tables[name].map(record => SHEET_TABLES[name].map(field => record[field] || ''))]]));
+  const number = value => [...value].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+  return { requests, spreadsheets: {
+    get: async () => ({ data: { sheets: names.map(title => ({ properties: { title, gridProperties: { rowCount: 2 } } })) } }),
+    values: { batchGet: async ({ ranges }) => ({ data: { valueRanges: ranges.map(range => {
+      requests.push(range); reads.set(range, (reads.get(range) || 0) + 1);
+      const [, name, fromCol, from, toCol, to] = /^'([^']+)'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(range);
+      let rows = cells[name].slice(Number(from) - 1, Number(to)).map(row => row.slice(number(fromCol) - 1, number(toCol)));
+      if (moved && name === 'Items' && fromCol === toCol && Number(from) === 2 && reads.get(range) > 1) rows = [['different-key']];
+      if (changed && name === '_SyncState' && reads.get(range) > 1) rows = [rows[0], [key, 'b'.repeat(64), '11', '', state.CompletedAt]];
+      return { range, values: rows };
+    }) } }) },
+  } };
+}
+test('live reader fetches detail only for changed keys and checks row positions and completion twice', async () => {
+  const sheets = sheetsDouble();
+  const read = await readTallySheet(sheets, 'sheet', new Map(), { limit: 1 });
+  assert.equal(read.bundles.length, 1); assert.equal(read.detailRows, 2);
+  assert.equal(sheets.requests.filter(range => range.startsWith("'_SyncState'")).length, 2);
+  const unchanged = sheetsDouble();
+  assert.equal((await readTallySheet(unchanged, 'sheet', new Map([[key, { sha256: hash, alterId: 10 }]]))).bundles.length, 0);
+  assert.equal(unchanged.requests.length, 1);
+});
+test('live reader refuses shifted rows and in-progress voucher updates without acknowledging them', async () => {
+  await assert.rejects(readTallySheet(sheetsDouble({ moved: true }), 'sheet'), /moved/);
+  await assert.rejects(readTallySheet(sheetsDouble({ changed: true }), 'sheet'), /changed|incomplete/);
+});

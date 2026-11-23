@@ -28,6 +28,14 @@ For “how many entries are posted/pending/failed/blocked?”, call `dispatch_po
 
 Edits support JOB, S.No, selected ERP dispatch order, challan identity and linked DN corrections through the application's version-checked override workflow. They preserve the original source invoice buyer, product, quantity and amount. The connector does not provide arbitrary database writes, SQL, file access, credential access or automatic order creation. Completed entries remain protected. Posting still requires application approval, live-write authorization, quantity/duplicate checks and ERP readback; the connector cannot bypass historical/backfill restrictions.
 
+## ERP dispatch lookup
+
+`dispatch_lookup_erp_job` accepts any of `job` (printed JOB/job card), `serialNumber` (team job number/S.No), `challanNo`, `dnNo`, or `invoiceNo`. `serialNumber` requires an ISO `date` to select the FMS fiscal year. Optional `partyName` matches the exact party, ignoring case and whitespace. Existing `{ job, date }` calls remain supported. Date only scopes FMS items; it never limits dispatch orders or transactions.
+
+The response includes individual `transactions` with ERP IDs, type, document references, dispatch date and quantity, party, item, job card identity and creator when available. Orders are checked against the card's internal ID and party; legacy orders without an ID require matching card number and party. Other records sharing a printed number appear under `numberingClashes` or `unverifiedTransactions`. A dispatch transaction can exist even when `orders` is empty. An individual challan is also matched within comma-separated ERP challan lists; when the targeted ERP search misses it, the lookup falls back to a paginated transaction scan.
+
+FMS `dispatched` is omitted because it is not reliable transaction evidence. `status: "not_found_by_lookup"` and empty `transactions` mean only that these searches found no matching transactions, never that goods were not dispatched. `searched` and `notes` describe the scope and limitation. ERP failures and pagination limits return errors, not a false empty result. Refresh the connector's tool discovery after deployment to see the expanded inputs.
+
 ## Authentication and audit
 
 - Official MCP SDK, stateless Streamable HTTP with JSON responses.

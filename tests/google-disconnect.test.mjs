@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
+import { registerHooks } from 'node:module';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 let active;
@@ -21,8 +22,8 @@ async function harness(t) {
   const legacy = seal({ refresh_token: 'old-browser' });
   active = { db, state, legacy };
   const oauth = await applicationModule('src/lib/google-oauth.js', {
-    cookies: async () => ({ get: key => active.state.otherBrowser && key === 'paras_google_drive_tokens' ? { value: active.legacy } : undefined,
-      delete: () => {}, set: () => {} }),
+    cookies: async () => { if (active.state.forbidCookies) throw Error('No cookie context in worker'); return ({ get: key => active.state.otherBrowser && key === 'paras_google_drive_tokens' ? { value: active.legacy } : undefined,
+      delete: () => {}, set: () => {} }); },
     database: async () => { if (active.state.unavailable) throw Error('Database unavailable'); return active.db; },
   }, new Set(['src/lib/mongodb.js', 'next/headers']));
   return { ...oauth, db, state };
@@ -34,6 +35,18 @@ test('disconnect cannot be reversed by another browser with a legacy Drive token
   h.state.otherBrowser = true;
   assert.equal(await h.hasGoogleOAuthSession(), false);
   assert.equal(await h.getGoogleOAuthClient(), null);
+});
+
+test('a background reader uses the durable Google grant without a Next cookie context', async t => {
+  const googleModule = import.meta.resolve('googleapis');
+  const hook = registerHooks({ resolve(specifier, context, next) { return next(specifier === 'googleapis' ? googleModule : specifier, context); } });
+  t.after(() => hook.deregister());
+  const h = await harness(t);
+  h.state.forbidCookies = true;
+  const client = await h.getGoogleOAuthClient({ background: true });
+  assert.equal(client.credentials.refresh_token, 'shared');
+  await h.db.collection('app_settings').updateOne({ _id: 'google-drive-oauth' }, { $set: { disabled: true } });
+  assert.equal(await h.getGoogleOAuthClient({ background: true }), null);
 });
 
 test('an old refresh cannot restore a disconnected connection or replace a newer reconnect', async t => {

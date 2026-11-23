@@ -53,3 +53,14 @@ test('read-only tokens cannot invoke edit or ERP-post tools; malformed identifie
   assert.ok(malformed.error || malformed.result?.isError);
   assert.equal(writes, 0);
 });
+test('ERP lookup accepts legacy JOB/date and document searches with explicit inconclusive results', async () => {
+  for (const args of [{ job: '1148', date: '2026-10-17' }, { challanNo: '1498' }, { dnNo: 'POPL/1235/26-27' }, { invoiceNo: '2472/2026-27' }, { serialNumber: '2693', date: '2026-10-17' }]) {
+    const response = await rpc('tools/call', { name: 'dispatch_lookup_erp_job', arguments: args });
+    assert.ok(!response.result.isError);
+    assert.equal(response.result.structuredContent.status, 'not_found_by_lookup');
+    assert.deepEqual(response.result.structuredContent.transactions, []);
+    assert.match(response.result.structuredContent.notes.join(' '), /never proof/);
+  }
+  const invalid = await rpc('tools/call', { name: 'dispatch_lookup_erp_job', arguments: {} });
+  assert.equal(invalid.result.isError, true);
+});
