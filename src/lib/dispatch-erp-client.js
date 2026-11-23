@@ -118,17 +118,29 @@ async function pagedDispatchList(resource, filters = {}, options = {}) {
     throw new DispatchApiError('Invalid ERP pagination parameters.', { status: 400, code: 'ERP_LIST_INVALID' });
   }
   const rows = [];
+  const seen = new Set();
+  let expectedTotal;
   for (let page = startPage; page <= 20; page += 1) {
     const result = await apiRequest(`${resource}${queryString({ ...filters, page, pageSize })}`, options);
     if (!Array.isArray(result.body?.data)) throw new DispatchApiError('ERP returned an invalid list response; absence cannot be established.', { code: 'ERP_LIST_INVALID' });
     const data = result.body.data;
     const total = result.body.total == null ? null : Number(result.body.total);
-    if (total !== null && (!Number.isSafeInteger(total) || total < 0 || result.body.total === '')) {
+    if (total !== null && (!['number', 'string'].includes(typeof result.body.total) || !/^\d+$/.test(String(result.body.total)) || !Number.isSafeInteger(total) || total < 0)) {
       throw new DispatchApiError('ERP returned an invalid list total.', { code: 'ERP_LIST_INVALID' });
     }
     if (total !== null && total > 20 * pageSize) throw new DispatchApiError('ERP list exceeds the safe pagination limit.', { status: 503, code: 'ERP_LIST_LIMIT' });
+    if (expectedTotal !== undefined && expectedTotal !== total) throw new DispatchApiError('ERP list total changed during pagination; absence cannot be established.', { code: 'ERP_LIST_INCOMPLETE' });
+    expectedTotal = total;
+    if (result.body.page != null && Number(result.body.page) !== page) throw new DispatchApiError('ERP returned the wrong page; absence cannot be established.', { code: 'ERP_LIST_INCOMPLETE' });
+    for (const row of data) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) throw new DispatchApiError('ERP returned an invalid list row.', { code: 'ERP_LIST_INVALID' });
+      const key = row.id != null ? `id:${row.id}` : JSON.stringify(Object.entries(row).sort(([a], [b]) => a.localeCompare(b)));
+      if (seen.has(key)) throw new DispatchApiError('ERP pagination repeated a record; the partial list cannot establish absence.', { code: 'ERP_LIST_INCOMPLETE' });
+      seen.add(key);
+    }
     rows.push(...data);
     const received = (startPage - 1) * pageSize + rows.length;
+    if (total !== null && received > total) throw new DispatchApiError('ERP list row count exceeds its reported total.', { code: 'ERP_LIST_INCOMPLETE' });
     if (total !== null ? received >= total : data.length < pageSize) return rows;
     if (!data.length) throw new DispatchApiError('ERP returned an incomplete list; absence cannot be established.', { code: 'ERP_LIST_INCOMPLETE' });
   }
@@ -230,7 +242,20 @@ export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) 
   const cache = globalThis.__dispatchFmsYearCache ||= new Map();
   let cached = cache.get(cacheKey);
   if (!cached || Date.now() - cached.at > 60_000) {
-    const entries = await pagedDispatchList('/api/fms-service/entries', { fyStart: `${fyYear}-04-01`, fyEnd: `${fyYear + 1}-03-31` });
+    let entries, failure;
+    // Some FMS installations sort tied dates unstably at a page boundary.
+    // Retry only reads with a different bounded page size; accept a scan only
+    // when its total and unique records prove complete. Never cache a partial.
+    for (const pageSize of [500, 499, 497]) {
+      try {
+        entries = await pagedDispatchList('/api/fms-service/entries', { fyStart: `${fyYear}-04-01`, fyEnd: `${fyYear + 1}-03-31`, pageSize });
+        break;
+      } catch (error) {
+        if (error.code !== 'ERP_LIST_INCOMPLETE') throw error;
+        failure = error;
+      }
+    }
+    if (!entries) throw failure;
     cached = { at: Date.now(), entries };
     cache.set(cacheKey, cached);
   }

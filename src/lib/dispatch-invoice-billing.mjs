@@ -1,3 +1,5 @@
+import { decimalProduct } from './dispatch-amendment.mjs';
+
 const terminal = new Set(['POSTED', 'ALREADY_RECORDED', 'POSTING', 'VERIFICATION_REQUIRED', 'REJECTED', 'SOURCE_CANCELLED', 'SOURCE_OPTIONAL', 'SOURCE_REMOVED', 'SOURCE_CHANGED_AFTER_POST']);
 const text = value => String(value ?? '').trim();
 const normal = value => text(value).toLowerCase().replace(/\s+/g, ' ');
@@ -9,6 +11,49 @@ function cents(value) {
   return BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
 }
 const currency = amount => `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`;
+
+// A source item can be split across several verified physical deliveries. Its
+// printed value (including allocated packing) belongs to the whole item once.
+export function allocatePairedInvoiceValues(rows, { charges = [] } = {}) {
+  const values = new Map();
+  const printedValuesAvailable = rows.every(row => row.amount != null);
+  if (charges.length && !printedValuesAvailable) throw hold('Original item values are required to verify invoice charges.');
+  let printedTotal = charges.reduce((sum, row) => sum + cents(row.amount), 0n), allocatedTotal = 0n;
+  const quantity = value => {
+    const match = /^(\d+)(?:\.(\d+))?$/.exec(text(value));
+    if (!match || !Number.isFinite(Number(value)) || !(Number(value) > 0)) throw hold('Invoice allocation needs positive decimal quantities.');
+    return { coefficient: BigInt(match[1] + (match[2] || '')), scale: (match[2] || '').length };
+  };
+  for (const row of rows) {
+    const payloads = row.proposedPayloads || [];
+    if (!payloads.length) throw hold('Invoice allocation payloads are missing.');
+    const quantities = [quantity(row.quantity), ...payloads.map(payload => quantity(payload.dispatchQty))];
+    const scale = Math.max(...quantities.map(part => part.scale));
+    const units = quantities.map(part => part.coefficient * 10n ** BigInt(scale - part.scale));
+    const totalQuantity = units.shift();
+    if (units.reduce((sum, value) => sum + value, 0n) !== totalQuantity)
+      throw hold('Invoice split quantities must equal the original item quantity before any delivery is posted.');
+    const totalValue = row.invoiceBilling?.jobValue ?? row.amount;
+    const amount = totalValue != null ? cents(totalValue) : payloads.reduce((sum, payload) =>
+      sum + cents(payload.jobValue ?? decimalProduct(payload.rate, payload.dispatchQty)), 0n);
+    allocatedTotal += amount;
+    if (row.amount != null) {
+      const printing = cents(row.amount); printedTotal += printing;
+      if (amount < printing || (!charges.length && amount !== printing))
+        throw hold('Allocated invoice value differs from its printed item value; recheck the billing allocation.');
+    }
+    const shares = units.map((qty, index) => ({ index, value: amount * qty / totalQuantity, remainder: amount * qty % totalQuantity }));
+    let remainder = amount - shares.reduce((sum, share) => sum + share.value, 0n);
+    for (const share of [...shares].sort((a, b) => a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1)) {
+      if (!remainder) break;
+      share.value++; remainder--;
+    }
+    shares.forEach(share => values.set(payloads[share.index], currency(share.value)));
+  }
+  if (printedValuesAvailable && allocatedTotal !== printedTotal)
+    throw hold('Allocated invoice values do not match the printed items and charges. Recheck billing before posting.');
+  return values;
+}
 
 // Deterministic source mapping only. Fresh ERP/DN verification still controls
 // every write; this plan never supplies a JOB, DN or physical allocation.

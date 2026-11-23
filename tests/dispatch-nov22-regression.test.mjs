@@ -9,7 +9,7 @@ import { setPostingRule } from '../src/lib/dispatch-posting-rules.mjs';
 
 const party = 'Penguin Random House India Pvt. Ltd.';
 const order = { id: 42, jobCardNo: 1310, partyName: party, itemName: 'Penguin Printed Book', orderQty: '3000', pendingQty: '3000', poNo: '4500049929' };
-async function fixture({ postedDn = false, timeout = false, wrongParty = false, nonbillableReadback = false, projectedReadback = false, existingNonbillable = false, changeInvoiceBeforeWrite = false } = {}) {
+async function fixture({ postedDn = false, timeout = false, wrongParty = false, nonbillableReadback = false, projectedReadback = false, existingNonbillable = false, changeInvoiceBeforeWrite = false, changeChargeBeforeWrite = false, changeChargeAfterDelivery = false, split = false } = {}) {
   const common = { companyKey: 'paras', sourcePresent: true, sourceAlterId: 1, version: 1, processingState: 'REVIEW_REQUIRED',
     reportOnly: true, syncMode: 'RECONCILIATION', sourceKind: 'tally-sheet', bridgeId: 'google-sheet-import',
     voucherDate: '2026-11-18', partyName: party, itemName: order.itemName, quantity: 3005, unit: 'Nos',
@@ -18,6 +18,8 @@ async function fixture({ postedDn = false, timeout = false, wrongParty = false, 
   const dn = { ...common, _id: new ObjectId(), voucherGuid: 'dn1402', voucherNumber: 'POPL/1402/26-27', voucherTypeName: 'Delivery Challan', processingState: 'SOURCE_OPTIONAL' };
   const invoice = { ...common, _id: new ObjectId(), voucherGuid: 'invoice2565', voucherNumber: '2565/2026-27', voucherTypeName: 'GST SALE',
     linkedDnNos: dn.voucherNumber, rate: '10', amount: '30050', invoiceBilling: { jobValue: '30050' } };
+  const candidateOrders = split ? [{ ...order, orderQty: '2000' }, { ...order, id: 43, orderQty: '1000' }] : [order];
+  if (split) for (const row of [dn, invoice]) row.overrides = { values: {}, quantitySplits: [{ orderId: 42, quantity: 2000 }, { orderId: 43, quantity: 1005 }], note: 'Confirmed order allocation' };
   const db = memorySaveDb({ dispatch_lines: [dn, invoice], dispatch_documents: [dn, invoice].map(row => ({ companyKey: row.companyKey,
     voucherGuid: row.voucherGuid, voucherNumber: row.voucherNumber, voucherDate: row.voucherDate, voucherTypeName: row.voucherTypeName, documentState: 'RECEIVED' })) });
   const collection = db.collection.bind(db);
@@ -26,6 +28,8 @@ async function fixture({ postedDn = false, timeout = false, wrongParty = false, 
     itemName: order.itemName, challanNo: '1971', dnNo: dn.voucherNumber, invoiceNo: '', dispatchType: 'Delivery Note',
     dispatchDate: dn.voucherDate, dispatchQty: '3005', effectiveQty: '3005', rate: '0', jobValue: '0', isAdhoc: true, isBillable: !existingNonbillable }] : [];
   const calls = [], audits = [];
+  const currentOrders = () => candidateOrders.map(order => ({ ...order, pendingQty: String(Number(order.orderQty)
+    - ledger.filter(tx => Number(tx.dispatchOrderId) === Number(order.id)).reduce((sum, tx) => sum + Number(tx.effectiveQty), 0)) }));
   const list = async filter => ledger.filter(tx => Object.entries(filter).every(([key, value]) => String(tx[key]) === String(value)));
   const api = await applicationModule('src/lib/dispatch-processing.js', {
     dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch',
@@ -37,17 +41,22 @@ async function fixture({ postedDn = false, timeout = false, wrongParty = false, 
     readDispatchTransactionDetails: async tx => ({ ...ledger.find(row => row.id === tx.id) }),
     getDispatchTransaction: async challan => ledger.find(tx => tx.challanNo === challan) || null,
     checkDispatchDuplicate: async () => null,
-    lookupCandidatesForLine: async () => ({ orders: [{ ...order, pendingQty: ledger.length ? '-5' : '3000' }], jobCards: [],
+    lookupCandidatesForLine: async () => ({ orders: currentOrders(), jobCards: [],
       jobEntries: [{ serialNumber: 2582, jobNo: 1310, itemName: order.itemName, poNumber: order.poNo }] }),
     listDispatchOrders: async () => {
       if (changeInvoiceBeforeWrite) db.state.dispatch_lines.find(row => String(row._id) === String(invoice._id)).version++;
-      return [{ ...order, pendingQty: ledger.length ? '-5' : '3000' }];
+      if (changeChargeBeforeWrite) db.state.dispatch_lines.find(row => row.voucherGuid === invoice.voucherGuid && row.quantityRole === 'charge_only').version++;
+      return currentOrders();
     },
     verifyDispatchPayloads: async (payloads, options) => {
       const verified = payloads.flatMap(payload => ledger.filter(tx => transactionMatchesPayload(tx, payload, options)));
       return { complete: verified.length === payloads.length, verified, missing: payloads.filter(payload => !ledger.some(tx => transactionMatchesPayload(tx, payload, options))) };
     },
-    recordDispatchPayloads: async payloads => { calls.push({ method: 'POST', payloads }); ledger.push(...payloads.map((payload, i) => ({ ...payload, id: 77 + i }))); return {}; },
+    recordDispatchPayloads: async payloads => {
+      calls.push({ method: 'POST', payloads }); ledger.push(...payloads.map((payload, i) => ({ ...payload, id: 77 + i })));
+      if (changeChargeAfterDelivery) db.state.dispatch_lines.find(row => row.voucherGuid === invoice.voucherGuid && row.quantityRole === 'charge_only').version++;
+      return {};
+    },
     patchDispatchTransaction: async (id, patch) => { calls.push({ method: 'PATCH', id, patch }); if (timeout) throw Error('Timeout'); Object.assign(ledger.find(tx => tx.id === id), patch, nonbillableReadback ? { isBillable: false } : {}); },
   }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
   return { db, dn, invoice, api, calls, audits, ledger: () => ledger };
@@ -207,4 +216,96 @@ test('an invoice changed during delivery preflight cannot authorize a billable D
   await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /Delivery write needs verification/);
   assert.equal(f.calls.length, 0);
   assert.equal(f.ledger().length, 0);
+});
+
+function addPacking(f) {
+  const invoice = f.db.state.dispatch_lines.find(row => row.voucherGuid === f.invoice.voucherGuid);
+  invoice.invoiceBilling = { jobValue: '30150', printingValue: '30050', packingValue: '100' };
+  f.db.state.dispatch_lines.push({ ...structuredClone(invoice), _id: new ObjectId(), quantityRole: 'charge_only', itemName: 'Packing charges', quantity: 0, amount: '100', invoiceBilling: undefined });
+}
+
+test('paired invoice attachment includes the verified packing allocation once', async () => {
+  const f = await fixture(); addPacking(f);
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(f.ledger()[0].jobValue, '30150.00');
+  assert.equal(f.ledger().length, 1);
+  assert.equal(f.ledger()[0].effectiveQty, '3005');
+});
+
+test('a charge changed during delivery preflight cannot authorize an outdated paired invoice', async () => {
+  const f = await fixture({ changeChargeBeforeWrite: true }); addPacking(f);
+  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /Delivery write needs verification/);
+  assert.equal(f.calls.length, 0);
+});
+
+test('a stale prepared invoice value cannot post after the printed item amount changes', async () => {
+  const f = await fixture();
+  f.db.state.dispatch_lines.find(row => row.voucherGuid === f.invoice.voucherGuid).amount = '40000';
+  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /printed item value/);
+  assert.equal(f.calls.length, 0);
+});
+
+test('a charge changed after physical delivery is held before invoice PATCH', async () => {
+  const f = await fixture({ changeChargeAfterDelivery: true }); addPacking(f);
+  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /source changed before linking/);
+  assert.equal(f.calls.filter(call => call.method === 'POST').length, 1);
+  assert.equal(f.calls.filter(call => call.method === 'PATCH').length, 0);
+});
+
+test('eventual ERP success verifies the original write without approving a newer source or cancellation', async () => {
+  for (const change of ['fingerprint', 'amount', 'source-conflict', 'removed', 'cancelled', 'charge']) {
+    const f = await fixture({ timeout: true });
+    const pending = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+    const row = f.db.state.dispatch_lines.find(row => String(row._id) === String(pending._id));
+    Object.assign(f.ledger()[0], row.pairedWrite.plans[0].patch);
+    if (change === 'fingerprint') row.sourceFingerprint = 'new-source-revision';
+    if (change === 'amount') row.amount = '40000';
+    if (change === 'source-conflict') row.tallySheetEvidence = { conflicts: [{ existing: '3005', incoming: '4000' }] };
+    if (change === 'removed') row.sourcePresent = false;
+    if (change === 'cancelled') f.db.state.dispatch_documents.find(doc => doc.voucherGuid === row.voucherGuid).documentState = 'SOURCE_CANCELLED';
+    if (change === 'charge') f.db.state.dispatch_lines.push({ ...structuredClone(row), _id: new ObjectId(), quantityRole: 'charge_only', amount: '100' });
+    row.version++;
+    const calls = f.calls.length;
+    const result = await f.api.verifyDispatchLine(f.db, row._id, { actor: { type: 'mcp' } });
+    assert.equal(result.processingState, change === 'removed' ? 'SOURCE_REMOVED' : change === 'cancelled' ? 'SOURCE_CANCELLED' : 'SOURCE_CHANGED_AFTER_POST', change);
+    assert.equal(result.erpTransactionId, 77);
+    assert.ok(result.pairedWrite.verifiedAt);
+    assert.ok(result.flags.some(flag => flag.code === 'source_changed_after_post'));
+    assert.equal(f.calls.length, calls);
+    assert.equal(f.ledger().length, 1);
+  }
+});
+
+test('an approved two-order quantity split attaches the printed invoice value once across both existing deliveries', async () => {
+  const f = await fixture({ split: true });
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  assert.equal(result.processingState, 'POSTED');
+  assert.deepEqual(f.ledger().map(tx => tx.jobValue), ['20000.00', '10050.00']);
+  assert.equal(f.ledger().reduce((sum, tx) => sum + Number(tx.effectiveQty), 0), 3005);
+  assert.equal(f.calls.filter(call => call.method === 'POST').length, 1);
+  assert.equal(f.calls.filter(call => call.method === 'PATCH').length, 2);
+});
+
+test('a missing verification plan cannot approve an unknown invoice or create a replacement', async () => {
+  const f = await fixture({ timeout: true });
+  const pending = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  const row = f.db.state.dispatch_lines.find(row => String(row._id) === String(pending._id));
+  row.pairedWrite.plans = [];
+  const calls = f.calls.length;
+  await assert.rejects(f.api.verifyDispatchLine(f.db, row._id, { actor: { type: 'mcp' } }), /verification plan is missing/);
+  assert.equal(row.processingState, 'VERIFICATION_REQUIRED');
+  assert.equal(f.calls.length, calls);
+});
+
+test('charge metadata refresh alone does not turn a verified unchanged invoice into a source revision', async () => {
+  const f = await fixture({ timeout: true }); addPacking(f);
+  const pending = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  const row = f.db.state.dispatch_lines.find(row => String(row._id) === String(pending._id));
+  Object.assign(f.ledger()[0], row.pairedWrite.plans[0].patch);
+  const charge = f.db.state.dispatch_lines.find(row => row.quantityRole === 'charge_only');
+  charge.version++; charge.processingState = 'CONTEXT_ONLY';
+  const result = await f.api.verifyDispatchLine(f.db, row._id, { actor: { type: 'mcp' } });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(f.ledger()[0].jobValue, '30150.00');
 });

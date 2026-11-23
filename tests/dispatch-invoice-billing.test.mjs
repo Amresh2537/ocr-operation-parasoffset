@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planInvoiceBilling } from '../src/lib/dispatch-invoice-billing.mjs';
+import { planInvoiceBilling, allocatePairedInvoiceValues } from '../src/lib/dispatch-invoice-billing.mjs';
 import { ObjectId } from 'mongodb';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
@@ -33,6 +33,29 @@ test('previous writes, cancelled sources, standalone invoices and lone carton pr
 test('multiple physical items without shared charges keep their individual billing values', () => {
   const plan = planInvoiceBilling([item({ amount: '50.00' }), item({ _id: 'second', itemName: 'Another book', amount: '75.25' })]);
   assert.deepEqual(plan.items.map(i => i.billing.jobValue), ['50.00', '75.25']);
+});
+
+test('paired splits preserve one printed total and allocate currency remainders exactly', () => {
+  const payloads = [{ dispatchQty: '1', jobValue: '100' }, { dispatchQty: '2', jobValue: '100' }];
+  const values = allocatePairedInvoiceValues([{ quantity: 3, amount: '100', proposedPayloads: payloads }]);
+  assert.deepEqual(payloads.map(payload => values.get(payload)), ['33.33', '66.67']);
+  const decimal = [{ dispatchQty: '0.1' }, { dispatchQty: '0.2' }];
+  const fractional = allocatePairedInvoiceValues([{ quantity: '0.3', amount: '0.05', proposedPayloads: decimal }]);
+  assert.deepEqual(decimal.map(payload => fractional.get(payload)), ['0.02', '0.03']);
+});
+
+test('paired billing includes verified charges and does not multiply the line total across splits', () => {
+  const payloads = [{ dispatchQty: '1' }, { dispatchQty: '1' }, { dispatchQty: '1' }];
+  const values = allocatePairedInvoiceValues([{ quantity: 3, amount: '90', invoiceBilling: { jobValue: '100.01' }, proposedPayloads: payloads }], { charges: [{ amount: '10.01' }] });
+  assert.deepEqual(payloads.map(payload => values.get(payload)), ['33.34', '33.34', '33.33']);
+});
+
+test('paired billing refuses incomplete quantities and unverified monetary precision before a delivery write', () => {
+  assert.throws(() => allocatePairedInvoiceValues([{ quantity: 3, amount: '100', proposedPayloads: [{ dispatchQty: '1' }, { dispatchQty: '1' }] }]), /split quantities/);
+  assert.throws(() => allocatePairedInvoiceValues([{ quantity: 1, amount: '0.001', proposedPayloads: [{ dispatchQty: '1' }] }]), /precision/);
+  assert.throws(() => allocatePairedInvoiceValues([{ quantity: 1, proposedPayloads: [{ dispatchQty: '1' }] }]), /printed/);
+  assert.throws(() => allocatePairedInvoiceValues([{ quantity: 1, amount: '100', invoiceBilling: { jobValue: '90' }, proposedPayloads: [{ dispatchQty: '1' }] }]), /printed item value/);
+  assert.throws(() => allocatePairedInvoiceValues([{ quantity: 1, amount: '100', invoiceBilling: { jobValue: '110' }, proposedPayloads: [{ dispatchQty: '1' }] }], { charges: [{ amount: '20' }] }), /printed items and charges/);
 });
 
 test('application preparation persists source-derived billing once and preserves original quantities on retry', async () => {

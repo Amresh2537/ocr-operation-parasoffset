@@ -582,7 +582,7 @@ async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, e
       const invoice = await db.collection('dispatch_lines').find({ companyKey, voucherGuid: pairedBilling.voucherGuid, sourcePresent: true }).toArray();
       const items = invoice.filter(row => row.quantityRole !== 'charge_only');
       const snapshot = rows => JSON.stringify(rows.map(row => [String(row._id), row.version, row.processingState, row.sourceFingerprint]).sort());
-      if (!/delivery|^dn$/i.test(lines[0].voucherTypeName || '') || snapshot(items) !== pairedBilling.signature
+      if (!/delivery|^dn$/i.test(lines[0].voucherTypeName || '') || snapshot(invoice) !== pairedBilling.signature
         || items.some(row => row.attemptId || row.erpTransactionId || dispatchSourcePostingBlock(row)
           || effectiveSource(row).linkedDnNos !== lines[0].voucherNumber))
         throw Object.assign(Error('The verified paired invoice changed before its billable delivery was written.'), { status: 409 });

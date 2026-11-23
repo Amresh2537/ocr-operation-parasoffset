@@ -151,6 +151,27 @@ test('hitting the ERP pagination limit cannot silently return a partial ledger',
   await assert.rejects(listDispatchTransactions({ pageSize: 1 }), /limit|incomplete/i);
 });
 
+test('an ERP that repeats pages cannot make a partial ledger look complete', async t => {
+  credentials(t);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return Response.json({ data: [{ id: 1 }], total: 2 }); });
+  await assert.rejects(listDispatchTransactions({ pageSize: 1 }), /repeated/);
+  assert.equal(calls, 2);
+});
+
+test('changed totals, wrong pages, duplicate IDs and inconsistent row counts fail closed', async t => {
+  credentials(t);
+  let responses;
+  t.mock.method(globalThis, 'fetch', async () => Response.json(responses.shift()));
+  for (responses of [
+    [{ data: [{ id: 1 }], total: 2 }, { data: [{ id: 2 }], total: 3 }],
+    [{ data: [{ id: 1 }], total: 2, page: 2 }],
+    [{ data: [{ id: 1 }, { id: 1 }] }],
+    [{ data: [{ id: 1 }], total: 0 }],
+    [{ data: [{ id: 1 }], total: true }],
+  ]) await assert.rejects(listDispatchTransactions({ pageSize: 1 }));
+});
+
 test('serial lookup continues to the next page when FMS omits its total', async t => {
   credentials(t);
   let calls = 0;
@@ -159,6 +180,31 @@ test('serial lookup continues to the next page when FMS omits its total', async 
   const rows = await findFmsEntries({ serialNumber: '9999', voucherDate: '2031-04-01' });
   assert.equal(rows[0]?.jobNo, 900);
   assert.equal(calls, 2);
+});
+
+test('FMS page overlap retries a different page size and caches only a complete scan', async t => {
+  credentials(t); const calls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const query = new URL(url).searchParams, size = Number(query.get('pageSize')), page = Number(query.get('page'));
+    calls.push(`${size}:${page}`);
+    const data = page === 1 ? Array.from({ length: size }, (_, i) => ({ id: i + 1, serialNumber: i + 1 }))
+      : size === 500 ? [{ id: 500, serialNumber: 500 }] : [{ id: 500, serialNumber: 500 }, { id: 501, serialNumber: 9999, jobNo: 900 }];
+    return Response.json({ data, total: 501, page });
+  });
+  const filter = { serialNumber: '9999', voucherDate: '2035-04-01' };
+  assert.equal((await findFmsEntries(filter))[0].id, 501);
+  assert.deepEqual(calls, ['500:1', '500:2', '499:1', '499:2']);
+  await findFmsEntries(filter);
+  assert.equal(calls.length, 4);
+});
+
+test('FMS overlap recovery remains bounded and never caches an incomplete year', async t => {
+  credentials(t); let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return Response.json({ data: [{ id: 1 }], total: 2 }); });
+  for (let i = 1; i <= 2; i++) {
+    await assert.rejects(findFmsEntries({ serialNumber: '9999', voucherDate: '2036-04-01' }), /repeated/);
+    assert.equal(calls, i * 6);
+  }
 });
 
 test('post-write verification cannot share an unfinished pre-write read', async t => {
