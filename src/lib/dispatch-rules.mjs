@@ -141,9 +141,27 @@ function sourceSerials(source) {
 function orderMatchesFmsEntry(order, entry) {
   if (Number(order.jobCardNo) !== Number(entry.jobNo)) return false;
   if (normalizeDispatchText(order.itemName) !== normalizeDispatchText(entry.itemName)) return false;
-  const leftPo = normalizeDispatchText(order.poNo);
-  const rightPo = normalizeDispatchText(entry.poNumber);
-  return !leftPo || !rightPo || leftPo === rightPo;
+  if (order.jobCardId != null && entry.jobCardId != null && Number(order.jobCardId) !== Number(entry.jobCardId)) return false;
+  const leftPo = String(order.poNo || '').split(/[,;]/).map(normalizeDispatchText).filter(Boolean);
+  const rightPo = String(entry.poNumber || '').split(/[,;]/).map(normalizeDispatchText).filter(Boolean);
+  return !leftPo.length || !rightPo.length || leftPo.some(po => rightPo.includes(po));
+}
+
+function serialOrderScope(source, orders, entries) {
+  const serial = sourceSerials(source)[0] || integerReference(source.serialReference);
+  const job = integerReference(source.jobCardNo || source.jobReference);
+  const selected = serial && entries.filter(entry => Number(entry.serialNumber) === serial && (!job || Number(entry.jobNo) === job));
+  if (!selected || selected.length !== 1) return { orders };
+  const target = selected[0];
+  const siblings = entries.filter(entry => Number(entry.jobNo) === Number(target.jobNo)
+    && normalizeDispatchText(entry.itemName) === normalizeDispatchText(target.itemName)
+    && (entry.jobCardId == null || target.jobCardId == null || Number(entry.jobCardId) === Number(target.jobCardId)));
+  const quantities = new Set(siblings.map(entry => positiveNumber(entry.qty)).filter(Boolean));
+  if (quantities.size < 2 || !positiveNumber(target.qty)) return { orders };
+  // Equal product names on one JC can represent different S.No/PO allocations.
+  // Neither a JOB-only fallback nor a manual order choice may select a sibling.
+  const matches = orders.filter(order => orderMatchesFmsEntry(order, target) && sameNumber(order.orderQty, target.qty));
+  return { orders: matches, target, rejected: orders.filter(order => !matches.includes(order)) };
 }
 
 function makeFlag(code, severity = "block", detail = "") {
@@ -306,8 +324,11 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
         effectiveQty: recorded.effectiveQty }] : [],
       matchedOrders: [], duplicate: true, existingTransaction: recorded };
   }
-  const candidates = uniqueOrders(orders);
   const flags = [];
+  const scope = serialOrderScope(effective, uniqueOrders(orders), jobEntries);
+  const candidates = scope.orders;
+  if (scope.target && !candidates.length) flags.push(makeFlag('missing_dispatch_order', 'block',
+    `ERP FMS confirms JOB ${scope.target.jobNo} / S.No ${scope.target.serialNumber}: order quantity ${scope.target.qty}. No dispatch order matches that allocation. Existing orders ${scope.rejected.map(order => `#${order.id} (${order.orderQty})`).join(', ') || 'none'} cannot be substituted for this S.No.`));
   const serials = sourceSerials(effective);
   const jobReference = integerReference(effective.jobCardNo || effective.jobReference);
   const sourceQuantity = positiveNumber(effective.quantity);
@@ -491,6 +512,9 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     duplicate: false,
     automaticMatch,
     postingRuleAudit,
+    serialAllocation: scope.target ? { jobNo: scope.target.jobNo, serialNumber: scope.target.serialNumber,
+      fmsId: scope.target.id, orderQty: scope.target.qty, itemName: scope.target.itemName,
+      excludedOrders: scope.rejected.map(order => ({ id: order.id, orderQty: order.orderQty, pendingQty: order.pendingQty })) } : null,
   };
 }
 

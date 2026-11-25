@@ -78,7 +78,7 @@ export function createDispatchMcpServer({ db, grant }) {
   }, 'dispatch:read', input => dispatchErpLookup(input, { listDispatchOrders, findErpJobCards, findFmsEntries, listDispatchTransactions }));
   tool('dispatch_save_correction', 'Save a version-checked JOB, S.No, ERP order or DN-link correction. Original invoice buyer, product, quantity and values are preserved. Does not post to ERP.', {
     id: lineId, version,
-    values: z.object({ jobCardNo: z.string().max(100).optional(), orderId: z.number().int().positive().nullable().optional(), serialReference: z.string().max(100).optional(), challanNo: z.string().max(300).optional(), linkedDnNos: z.string().max(500).optional() }).strict(),
+    values: z.object({ quantity: z.number().positive().finite().optional(), jobCardNo: z.string().max(100).optional(), orderId: z.number().int().positive().nullable().optional(), serialReference: z.string().max(100).optional(), challanNo: z.string().max(300).optional(), linkedDnNos: z.string().max(500).optional() }).strict(),
     note: z.string().min(1).max(1000),
   }, 'dispatch:edit', async ({ id, ...input }) => format(await saveDispatchOverride(db, id, { ...input, quantitySplits: [], confirmQuantityException: false, processWithUpload: false }, actor)));
   tool('dispatch_recheck_entry', 'Re-run matching and duplicate checks without posting an ERP transaction.', { id: lineId }, 'dispatch:edit', async ({ id }) => format(await evaluateDispatchLine(db, id, { actor, autoPost: false })));

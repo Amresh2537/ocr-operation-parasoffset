@@ -17,16 +17,19 @@ export async function GET(request, { params }) {
     const { id } = await params;
     if (!/^[a-f\d]{24}$/i.test(id)) return Response.json({ error: "Invalid dispatch line." }, { status: 400 });
     const db = await database({ ensureIndexes: false, interactive: true });
-    const row = await db.collection("dispatch_lines").findOne({ _id: new ObjectId(id) }, { projection: { dispatchDocumentNumber: 1, tallyJsonEvidence: 1, tallyJsonImportId: 1, invoiceBilling: 1, tallyRecoEvidence: 1, tallyRecoImportId: 1, erpOrderEvidence: 1, postingStatus: 1, postingApproval: 1, existingDocumentCandidates: 1, invoiceContext: 1, detailedJsonMapping: 1, quantityRole: 1, physicalQuantity: 1, physicalQuantityCandidate: 1, reviewHold: 1, detailedSalesImportId: 1, sourceKind: 1, bridgeId: 1, companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, partyName: 1, lineIdentity: 1, sourceLineIndex: 1, itemName: 1, description: 1, quantity: 1, quantityText: 1, unit: 1, rate: 1, amount: 1, poNumber: 1, jobReference: 1, lotReference: 1, serialReference: 1, challanNo: 1, linkedDnNos: 1, processingState: 1, sourcePresent: 1, sourceAlterId: 1, updatedAt: 1, version: 1, flags: 1, ruleResult: 1, candidateOrders: 1, suggestedMatch: 1, automaticMatch: 1, evaluatedAt: 1, overrides: 1, reportOnly: 1, syncMode: 1, lastTechnicalError: 1, proposedPayloads: 1, existingDispatch: 1, erpTransactions: 1, verifiedAt: 1, erpTransactionId: 1, 'amendment.status': 1 } });
+    const row = await db.collection("dispatch_lines").findOne({ _id: new ObjectId(id) }, { projection: { serialAllocation: 1, dispatchDocumentNumber: 1, tallyJsonEvidence: 1, tallyJsonImportId: 1, invoiceBilling: 1, tallyRecoEvidence: 1, tallyRecoImportId: 1, erpOrderEvidence: 1, postingStatus: 1, postingApproval: 1, existingDocumentCandidates: 1, invoiceContext: 1, detailedJsonMapping: 1, quantityRole: 1, physicalQuantity: 1, physicalQuantityCandidate: 1, reviewHold: 1, detailedSalesImportId: 1, sourceKind: 1, bridgeId: 1, companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, partyName: 1, lineIdentity: 1, sourceLineIndex: 1, itemName: 1, description: 1, quantity: 1, quantityText: 1, unit: 1, rate: 1, amount: 1, poNumber: 1, jobReference: 1, lotReference: 1, serialReference: 1, challanNo: 1, linkedDnNos: 1, processingState: 1, sourcePresent: 1, sourceAlterId: 1, updatedAt: 1, version: 1, flags: 1, ruleResult: 1, candidateOrders: 1, suggestedMatch: 1, automaticMatch: 1, evaluatedAt: 1, overrides: 1, reportOnly: 1, syncMode: 1, lastTechnicalError: 1, proposedPayloads: 1, existingDispatch: 1, erpTransactions: 1, verifiedAt: 1, erpTransactionId: 1, 'amendment.status': 1 } });
     if (!row) return Response.json({ error: "Dispatch line not found." }, { status: 404 });
     const { _id, ...item } = effectiveDispatchSource(row);
-    return Response.json({ id: String(_id), ...item, postingStatus: dispatchPostingStatus(item) }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ id: String(_id), ...item, originalQuantity: row.quantity, postingStatus: dispatchPostingStatus(item) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return errorResponse(error); }
 }
 
+const overrideSchema = z.object({ action: z.literal("override"), version: z.number().int().nonnegative(), values: z.object({ quantity: z.number().positive().finite().optional(), challanNo: z.string().trim().max(300).optional(), jobCardNo: z.string().trim().max(100).optional(), orderId: z.number().int().positive().nullable().optional(), serialReference: z.string().trim().max(100).optional(), linkedDnNos: z.string().trim().max(500).optional() }).strict(), quantitySplits: z.array(z.object({ orderId: z.number().int().positive(), quantity: z.number().positive() })).max(50).default([]), confirmQuantityException: z.boolean().default(false), confirmSourceReview: z.boolean().default(false), note: z.string().max(1000).default(""), processWithUpload: z.boolean().default(false) });
+
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("override"), version: z.number().int().nonnegative(), values: z.object({ challanNo: z.string().trim().max(300).optional(), jobCardNo: z.string().trim().max(100).optional(), orderId: z.number().int().positive().nullable().optional(), serialReference: z.string().trim().max(100).optional(), linkedDnNos: z.string().trim().max(500).optional() }).strict(), quantitySplits: z.array(z.object({ orderId: z.number().int().positive(), quantity: z.number().positive() })).max(50).default([]), confirmQuantityException: z.boolean().default(false), confirmSourceReview: z.boolean().default(false), note: z.string().max(1000).default(""), processWithUpload: z.boolean().default(false) }),
+  overrideSchema,
   z.object({ action: z.literal("post"), version: z.number().int().nonnegative() }),
+  z.object({ action: z.literal("save_to_erp"), version: z.number().int().nonnegative(), corrections: overrideSchema.omit({ action: true, version: true, processWithUpload: true }).strict().optional() }),
   z.object({ action: z.literal("verify") }),
   z.object({ action: z.literal("evaluate") }),
   z.object({ action: z.literal("reject"), version: z.number().int().nonnegative(), reason: z.string().trim().min(1).max(1000) }),
@@ -36,16 +39,22 @@ export async function POST(request, { params }) {
   if (!(await canAccessDispatch())) return Response.json({ error: "Dispatch administrator access required." }, { status: 403 });
   try {
     const { id } = await params;
+    if (!/^[a-f\d]{24}$/i.test(id)) return Response.json({ error: "Invalid dispatch line." }, { status: 400 });
     const input = schema.parse(await request.json());
     const session = await erpSession();
+    if (!session?.user?.userId) return Response.json({ error: "ERP login required." }, { status: 401 });
     const actor = { type: "user", userId: session?.user?.userId, phone: session?.user?.phone };
     const db = await database();
     let line;
     if (input.action === "override") line = await saveDispatchOverride(db, id, input, actor);
     if (input.action === "post") line = await postDispatchLine(db, id, { actor, expectedVersion: input.version });
+    if (input.action === "save_to_erp") {
+      const corrected = input.corrections && await saveDispatchOverride(db, id, { ...input.corrections, version: input.version, processWithUpload: false }, actor);
+      line = await postDispatchLine(db, id, { actor, expectedVersion: corrected ? corrected.version : input.version, manualPost: true });
+    }
     if (input.action === "verify") line = await verifyDispatchLine(db, id, { actor });
     if (input.action === "evaluate") line = await evaluateDispatchLine(db, id, { actor, autoPost: false });
     if (input.action === "reject") line = await rejectDispatchLine(db, id, input, actor);
-    return Response.json({ id: String(line._id), state: line.processingState, version: line.version, flags: line.flags || [] });
+    return Response.json({ id: String(line._id), state: line.processingState, version: line.version, flags: line.flags || [], erpTransactionId: line.erpTransactionId || null });
   } catch (error) { return errorResponse(error, 400); }
 }

@@ -109,6 +109,112 @@ test('stopping hosted automation during duplicate lookup prevents the ERP reques
 });
 
 
+test('explicit manual save authorizes historical data and posts only the selected item', async () => {
+  const db = setup();
+  db.state.dispatch_lines.forEach(row => { row.reportOnly = true; row.syncMode = 'RECONCILIATION'; });
+  const selected = db.state.dispatch_lines[0];
+  const result = await postDispatchVoucher(db, 'paras', '772', { actor: { type: 'user', userId: 'reviewer' },
+    manualPost: true, expectedLineId: selected._id, expectedVersion: 1 });
+  assert.equal(writes, 1);
+  assert.equal(result.length, 1);
+  assert.equal(selected.processingState, 'POSTED');
+  assert.equal(db.state.dispatch_lines[1].processingState, 'READY_TO_POST');
+  assert.ok(verificationOptions.every(options => options.strictDocument === true));
+});
+
+test('manual historical save retains login, version, source hold and write-enable guards', async () => {
+  for (const scenario of ['login', 'version', 'source', 'disabled']) {
+    const db = setup(), selected = db.state.dispatch_lines[0];
+    selected.reportOnly = true;
+    const options = { manualPost: true, actor: { type: 'user', userId: 'reviewer' }, expectedLineId: selected._id, expectedVersion: 1 };
+    if (scenario === 'login') options.actor = { type: 'system' };
+    if (scenario === 'version') options.expectedVersion = 0;
+    if (scenario === 'source') selected.reviewHold = { importId: 'pending' };
+    if (scenario === 'disabled') enabled = false;
+    await assert.rejects(postDispatchVoucher(db, 'paras', '772', options));
+    assert.equal(writes, 0, scenario);
+  }
+});
+
+test('manual save rechecks a previously ready item and reports missing required data without writing', async () => {
+  const db = setup(), selected = db.state.dispatch_lines[0];
+  Object.assign(selected, { voucherNumber: '772/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-11-24',
+    challanNo: '110', jobReference: '900', itemName: 'KING QUEEN', quantity: 0, reportOnly: true });
+  let lookups = 0;
+  const { postDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async () => { lookups++; return { orders: [], jobCards: [], jobEntries: [] }; },
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  await assert.rejects(postDispatchLine(db, String(selected._id), { manualPost: true,
+    actor: { type: 'user', userId: 'reviewer' }, expectedVersion: 1 }), error => {
+    assert.equal(error.status, 409);
+    assert.ok(error.issues.some(issue => /quantity/i.test(issue)), JSON.stringify(error.issues));
+    return true;
+  });
+  assert.equal(lookups, 1, 'cached READY_TO_POST must not bypass a fresh evaluation');
+  assert.equal(writes, 0);
+});
+
+test('manual save rechecks legacy optional Sheet delivery notes instead of treating them as optional sales drafts', async () => {
+  const db = setup(), selected = db.state.dispatch_lines[0];
+  Object.assign(selected, { processingState: 'SOURCE_OPTIONAL', sourceKind: 'tally-sheet',
+    voucherNumber: 'POPL/1431/26-27', voucherTypeName: 'Delivery Challan', voucherDate: '2026-11-24',
+    challanNo: '110', jobReference: '900', itemName: 'KING QUEEN', quantity: 100, reportOnly: true });
+  db.state.dispatch_documents[0].documentState = 'SOURCE_OPTIONAL';
+  let lookups = 0;
+  const { postDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async () => { lookups++; return { orders: [], jobCards: [], jobEntries: [] }; },
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  await assert.rejects(postDispatchLine(db, String(selected._id), { manualPost: true,
+    actor: { type: 'user', userId: 'reviewer' }, expectedVersion: 1 }), error => {
+    assert.equal(error.status, 409);
+    assert.ok(error.issues.some(issue => /dispatch order/i.test(issue)), JSON.stringify(error.issues));
+    return true;
+  });
+  assert.equal(lookups, 1);
+  assert.equal(db.state.dispatch_documents[0].documentState, 'RECEIVED');
+  assert.equal(selected.processingState, 'REVIEW_REQUIRED');
+  assert.equal(writes, 0);
+});
+
+test('manual save reports why cancelled, rejected and uncertain entries cannot be resent', async () => {
+  const { postDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', services,
+    new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  for (const state of ['SOURCE_OPTIONAL', 'SOURCE_CANCELLED', 'SOURCE_REMOVED', 'REJECTED', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST']) {
+    const db = setup(), selected = db.state.dispatch_lines[0];
+    selected.processingState = state;
+    await assert.rejects(postDispatchLine(db, String(selected._id), { manualPost: true,
+      actor: { type: 'user', userId: 'reviewer' }, expectedVersion: 1 }), error => {
+      assert.equal(error.status, 409);
+      assert.ok(error.issues.length > 0, state);
+      return true;
+    });
+    assert.equal(writes, 0, state);
+  }
+});
+
+test('quantity corrections preserve original source, require a note, and revalidate the ERP payload', async () => {
+  const db = setup(), selected = db.state.dispatch_lines[0];
+  Object.assign(selected, { voucherNumber: '772/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-11-24',
+    challanNo: '110', jobReference: '900', itemName: 'KING QUEEN', quantity: 100, reportOnly: true });
+  const { saveDispatchOverride } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async () => ({ orders: await services.listDispatchOrders({ jobCardNo: 900 }), jobCards: [], jobEntries: [] }),
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  for (const quantity of [0, -1, Infinity, '90']) {
+    await assert.rejects(saveDispatchOverride(db, String(selected._id), { version: 1, values: { quantity }, note: 'Checked original document' }, { type: 'user', userId: 'reviewer' }), /greater than zero/);
+  }
+  await assert.rejects(saveDispatchOverride(db, String(selected._id), { version: 1, values: { quantity: 90 } }, { type: 'user', userId: 'reviewer' }), /review note/);
+  const result = await saveDispatchOverride(db, String(selected._id), { version: 1, values: { quantity: 90 }, note: 'Corrected from original signed document' }, { type: 'user', userId: 'reviewer' });
+  assert.equal(result.processingState, 'READY_TO_POST');
+  assert.equal(selected.quantity, 100);
+  assert.equal(selected.overrides.values.quantity, 90);
+  assert.equal(result.proposedPayloads[0].dispatchQty, '90');
+  assert.equal(selected.overrideHistory[0].values.quantity, 90);
+  assert.equal(writes, 0);
+});
+
 test('maintenance selects April onwards by document date and backs off unresolved retries', async () => {
   enabled = true;
   const queries = [];
