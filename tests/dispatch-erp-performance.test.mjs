@@ -182,30 +182,59 @@ test('serial lookup continues to the next page when FMS omits its total', async 
   assert.equal(calls, 2);
 });
 
-test('FMS page overlap retries a different page size and caches only a complete scan', async t => {
+function dateRecoveryMock(year, calls, mode = '') {
+  const all = Array.from({ length: 501 }, (_, i) => ({ id: i + 1, serialNumber: i === 500 ? 9999 : i + 1,
+    jobNo: 900, date: i < 250 ? year + '-05-01' : year + '-11-01' }));
+  if (mode === 'duplicate') all[500].id = 1;
+  return async url => {
+    const q = new URL(url).searchParams, from = q.get('fyStart'), to = q.get('fyEnd');
+    const page = Number(q.get('page')), size = Number(q.get('pageSize'));
+    calls.push({ from, to, page, size });
+    const full = from === year + '-04-01' && to === (year + 1) + '-03-31';
+    const rows = all.filter(row => row.date >= from && row.date <= to);
+    let total = rows.length;
+    if (mode === 'changed' && full && size === 1) total++;
+    let data = full && page === 2 ? all.slice(499) : rows.slice(0, size);
+    if (mode === 'incomplete' && !full && rows.length) data = data.slice(1);
+    if (mode === 'ignored') { total = all.length; data = all.slice(0, size); }
+    return Response.json({ data, total, page, pageSize: size });
+  };
+}
+
+test('unstable FMS pages recover through complete disjoint date ranges and cache only the complete year', async t => {
   credentials(t); const calls = [];
-  t.mock.method(globalThis, 'fetch', async url => {
-    const query = new URL(url).searchParams, size = Number(query.get('pageSize')), page = Number(query.get('page'));
-    calls.push(`${size}:${page}`);
-    const data = page === 1 ? Array.from({ length: size }, (_, i) => ({ id: i + 1, serialNumber: i + 1 }))
-      : size === 500 ? [{ id: 500, serialNumber: 500 }] : [{ id: 500, serialNumber: 500 }, { id: 501, serialNumber: 9999, jobNo: 900 }];
-    return Response.json({ data, total: 501, page });
-  });
+  t.mock.method(globalThis, 'fetch', dateRecoveryMock(2035, calls));
   const filter = { serialNumber: '9999', voucherDate: '2035-04-01' };
   assert.equal((await findFmsEntries(filter))[0].id, 501);
-  assert.deepEqual(calls, ['500:1', '500:2', '499:1', '499:2']);
+  assert.equal(calls.length, 6);
+  assert.ok(calls.some(call => call.from !== '2035-04-01'));
+  assert.equal(calls.at(-1).size, 1, 'recheck year total after collecting every range');
   await findFmsEntries(filter);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 6);
+  assert.deepEqual(await findFmsEntries({ ...filter, serialNumber: '8888' }), []);
 });
 
 test('FMS overlap recovery remains bounded and never caches an incomplete year', async t => {
   credentials(t); let calls = 0;
   t.mock.method(globalThis, 'fetch', async () => { calls++; return Response.json({ data: [{ id: 1 }], total: 2 }); });
   for (let i = 1; i <= 2; i++) {
-    await assert.rejects(findFmsEntries({ serialNumber: '9999', voucherDate: '2036-04-01' }), /repeated/);
-    assert.equal(calls, i * 6);
+    await assert.rejects(findFmsEntries({ serialNumber: '9999', voucherDate: '2036-04-01' }), error => error.code === 'ERP_LIST_INCOMPLETE');
+    assert.equal(calls, i * 3);
   }
 });
+
+for (const [index, mode] of ['duplicate', 'changed', 'incomplete', 'ignored'].entries()) {
+  test('FMS date recovery rejects ' + mode + ' ranges without accepting or caching a partial result', async t => {
+    credentials(t); const calls = [], year = 2040 + index;
+    t.mock.method(globalThis, 'fetch', dateRecoveryMock(year, calls, mode));
+    const filter = { serialNumber: '9999', voucherDate: year + '-04-01' };
+    await assert.rejects(findFmsEntries(filter), error => error.code === 'ERP_LIST_INCOMPLETE');
+    const before = calls.length;
+    assert.ok(before <= 66, 'date recovery must stay bounded');
+    await assert.rejects(findFmsEntries(filter), error => error.code === 'ERP_LIST_INCOMPLETE');
+    assert.ok(calls.length > before, 'a failed scan must not be cached');
+  });
+}
 
 test('post-write verification cannot share an unfinished pre-write read', async t => {
   credentials(t);

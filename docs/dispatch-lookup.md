@@ -12,6 +12,23 @@ A serial search confirms the exact FMS product by item name/code and card/buyer 
 
 Transactions retain their individual IDs, document numbers, dates, quantities, effective quantities, items, buyer, job/card/order keys and creator where ERP supplies them. Physical totals use `effectiveQty`; invoice-only gross quantity must not be added again. The service's paged reads fail if completeness cannot be established. A challan token such as `1498` can match the stored list `1498,1499,1534`, while `149` cannot.
 
+## FMS serial lookup pagination recovery
+
+The November 25 live check reproduced repeated record IDs at page boundaries
+when FMS sorted records with tied dates. Changing page sizes did not recover a
+complete fiscal year. Serial lookup now falls back to disjoint inclusive date
+ranges, bisecting until each range fits in one 500-row response. It verifies
+each range's count, unique IDs across the year, parent/child totals, and the
+year total again after collection. Only a complete year is cached. Missing
+totals, ignored date filters, changing totals, duplicates or more than 500
+records on a single date remain explicit errors, never a false empty result.
+Recovery has a 64-request and 10,000-record bound and performs GET requests only.
+
+Read-only verification on November 25 returned S.No 2693 / JOB 1386 transaction
+3566, quantity 2,180, DN POPL/1235/26-27 and challans 1498,1499,1534 on both a cold
+and a cached lookup. These checks exercise the local updated client against
+live ERP; hosted MCP needs the same application change deployed separately.
+
 ## Current deployment and diagnostics
 
 Store the current public app origin, without a path, in `DISPATCH_MCP_PUBLIC_URL`. Local diagnostic and storage-readiness scripts use this value; `--reader-url` remains an explicit storage-script override. The local `.env` stays ignored by Git. Deployed MCP/OAuth configuration and external schedulers use their own environment settings; editing local `.env` does not update those remote settings.
