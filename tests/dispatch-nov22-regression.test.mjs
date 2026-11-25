@@ -73,7 +73,7 @@ test('Penguin invoice-first posts one 3005 dispatch with challan 1971 and both d
   assert.equal(f.ledger()[0].effectiveQty, '3005');
   assert.equal(f.calls[0].payloads[0].isBillable, true);
   assert.equal(f.calls[0].payloads[0].jobValue, '0');
-  assert.equal('isBillable' in f.calls.find(call => call.method === 'PATCH').patch, false);
+  assert.equal(f.calls.find(call => call.method === 'PATCH').patch.isBillable, true);
   assert.equal(f.calls[0].payloads[0].isAdhoc, true);
   assert.ok(f.audits.some(a => a.row.postingRuleAudit?.some(rule => rule.tolerancePercent === 5 && rule.orderQty === 3000 && rule.requestedQty === 3005)));
   const dn = f.db.state.dispatch_lines[0];
@@ -156,7 +156,7 @@ test('a nonbillable ERP readback cannot mark the linked invoice posted or cause 
   const f = await fixture({ nonbillableReadback: true });
   const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
   assert.equal(result.processingState, 'VERIFICATION_REQUIRED');
-  assert.match(result.lastTechnicalError, /nonbillable.*ERP-side correction/);
+  assert.match(result.lastTechnicalError, /nonbillable.*audited billing correction/);
   assert.ok(!result.flags.some(flag => flag.code === 'dn_referenced_never_written'));
   const calls = f.calls.length;
   await f.api.verifyDispatchLine(f.db, result._id, { actor: { type: 'mcp' } });
@@ -203,12 +203,17 @@ test('service projection omissions are verified from native ERP history without 
   assert.equal(f.calls.filter(call => call.method === 'POST').length, 1);
 });
 
-test('an existing nonbillable excess DN is held before invoice mutation, without replacement or resend', async () => {
+test('an existing nonbillable excess DN becomes billable on the same primary key without another dispatch', async () => {
   const f = await fixture({ postedDn: true, existingNonbillable: true });
-  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /billing flag needs an ERP-side correction/);
-  assert.equal(f.calls.length, 0);
+  const result = await f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].method, 'PATCH');
+  assert.equal(f.calls[0].id, 77);
+  assert.equal(f.calls[0].patch.isBillable, true);
   assert.equal(f.ledger().length, 1);
-  assert.equal(f.ledger()[0].invoiceNo, '');
+  assert.equal(f.ledger()[0].invoiceNo, '2565/2026-27');
+  assert.equal(f.ledger()[0].effectiveQty, '3005');
 });
 
 test('an invoice changed during delivery preflight cannot authorize a billable DN write', async () => {

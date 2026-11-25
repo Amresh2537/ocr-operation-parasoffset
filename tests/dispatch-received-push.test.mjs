@@ -378,7 +378,7 @@ test('the real evaluator and writer attach a later invoice to a verified DN rath
   const db = invoiceSetup();
   db.state.dispatch_documents[0].challanNo = '200';
   let sent = 0;
-  const transactions = [{ ...dnPayload(), id: 101 }];
+  const transactions = [{ ...dnPayload(), id: 101, isBillable: false, isAdhoc: false }];
   const realServices = {
     dispatchWritesEnabled: () => true,
     dispatchWriteMode: () => 'legacy-batch',
@@ -408,6 +408,7 @@ test('the real evaluator and writer attach a later invoice to a verified DN rath
   assert.equal(transactions[0].dispatchType, 'Invoice');
   assert.equal(transactions[0].dispatchDate, '2026-04-01');
   assert.equal(transactions[0].effectiveQty, '100');
+  assert.equal(transactions[0].isBillable, true);
   assert.equal(db.state.dispatch_lines[1].reportOnly, true);
 });
 

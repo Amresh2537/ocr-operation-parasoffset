@@ -34,13 +34,17 @@ test('official MCP transport initializes and advertises only granted tools', asy
   assert.ok(!read.includes('dispatch_teach_learning_rule'));
   assert.ok(!read.includes('dispatch_set_learning_rule'));
   assert.ok(!read.includes('dispatch_save_correction'));
+  assert.ok(read.includes('dispatch_preview_erp_correction'));
+  assert.ok(!read.includes('dispatch_apply_erp_correction'));
   const edit = (await rpc('tools/list', {}, ['dispatch:read', 'dispatch:edit'])).result.tools.map(tool => tool.name);
   assert.ok(edit.includes('dispatch_save_correction'));
   assert.ok(edit.includes('dispatch_set_posting_rule'));
   assert.ok(edit.includes('dispatch_teach_learning_rule'));
   assert.ok(edit.includes('dispatch_set_learning_rule'));
   assert.ok(!edit.includes('dispatch_post_entry'));
+  assert.ok(!edit.includes('dispatch_apply_erp_correction'));
   assert.ok((await rpc('tools/list', {}, ['dispatch:read', 'dispatch:post'])).result.tools.some(tool => tool.name === 'dispatch_post_entry'));
+  assert.ok((await rpc('tools/list', {}, ['dispatch:read', 'dispatch:post'])).result.tools.some(tool => tool.name === 'dispatch_apply_erp_correction'));
 });
 
 test('get, search and correction responses expose effective challan/S.No/DN links while retaining source evidence privately', async () => {

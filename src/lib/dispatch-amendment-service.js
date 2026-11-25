@@ -2,7 +2,7 @@ import "server-only";
 import { ObjectId } from 'mongodb';
 import { randomUUID } from 'node:crypto';
 import { buildDispatchAmendment, amendmentVerified, amendmentSourceSnapshot } from './dispatch-amendment.mjs';
-import { listDispatchTransactions, listDispatchOrders, patchDispatchTransaction, dispatchWritesEnabled, checkDispatchDuplicate } from './dispatch-erp-client';
+import { listDispatchTransactions, listDispatchOrders, patchDispatchTransaction, dispatchWritesEnabled, checkDispatchDuplicate, getDispatchTransactionById } from './dispatch-erp-client';
 import { appendDispatchAudit } from './dispatch-audit';
 import { verifyLinkedNotes } from './dispatch-linked-notes';
 import { listPostingRules, postingCapacity, withPostingOrderLocks } from './dispatch-posting-rules.mjs';
@@ -15,6 +15,12 @@ async function readLine(db, id) {
   return line;
 }
 async function transactionsFor(line) {
+  const id = line.amendment?.transactionId || line.erpTransactionId;
+  if (id) {
+    const row = await getDispatchTransactionById(id);
+    if (!row) throw fail('The existing ERP transaction was not found by primary key; no replacement may be created.');
+    return [row];
+  }
   const challanNo = line.amendment?.challanNo || line.sourceBeforeChange?.challanNo || line.challanNo;
   if (!challanNo) throw fail('The original ERP challan is unavailable; manual reconciliation is required.');
   return listDispatchTransactions({ challanNo });
@@ -116,8 +122,8 @@ export async function approveDispatchAmendment(db, id, input, actor, { automatic
     if (preview.token !== input.token) throw fail('Source or ERP data changed since the comparison was displayed. Refresh and approve the latest values.');
     if (!preview.canApprove) throw fail(preview.reasons.join(' '));
     return withAmendmentCapacity(db, line, preview, async postingRuleAudit => {
-    const duplicate = await checkDispatchDuplicate({ invoiceNo: preview.baseline.invoiceNo || undefined, dnNo: preview.baseline.dnNo || undefined, excludeId: preview.transactionId });
-    if (duplicate?.invoiceExists || duplicate?.dnExists) throw fail('Another ERP entry uses this document number; reconcile it first.');
+    const duplicate = await checkDispatchDuplicate({ challanNo: preview.patch.challanNo || undefined, invoiceNo: preview.baseline.invoiceNo || undefined, dnNo: preview.baseline.dnNo || undefined, excludeId: preview.transactionId });
+    if (duplicate?.challanExists || duplicate?.invoiceExists || duplicate?.dnExists) throw fail('Another ERP entry uses this document number; reconcile it first.');
     if (automaticPolicy) {
       const policy = await db.collection('dispatch_settings').findOne({ _id: 'received-automation' });
       if (!policy?.enabled || policy.companyKey !== line.companyKey || policy.companyKey !== automaticPolicy.companyKey || policy.generation !== automaticPolicy.generation)

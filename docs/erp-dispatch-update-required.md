@@ -1,5 +1,14 @@
 # ERP dispatch updates required
 
+## Update on 24 November 2026
+
+The newly supplied API references document billing, challan/JOB identity and
+FMS S.No update contracts. Client support and an audited MCP correction workflow
+have now been implemented; see [existing ERP record corrections](dispatch-erp-corrections.md).
+The observations below are historical checks from 23 November, not a claim
+that these fields remain unsupported by the updated server. No live billing
+correction or deployment was performed as part of this code update.
+
 ## Verified on 23 November 2026
 
 The deployed OCR MCP server is version 1.4.2. JOB 1386 returns Surbhi transaction 3566 (2,180 units, challans 1498,1499,1534) and separates Pinwheel orders 13,14,18 as numbering clashes. Invoice 2565 returns effective challan 1971 and an accurate pending billing reason.

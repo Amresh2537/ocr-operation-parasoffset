@@ -9,6 +9,7 @@ const native = { id: 3660, challan_no: '1971', job_card_no: 1310, dispatch_date:
   po_no: '4500052583', linked_dn_nos: '1402', is_billable: true, is_adhoc: true };
 test('native history supplies omitted flags only after the shared transaction identity matches', async t => {
   t.mock.method(globalThis, 'fetch', async url => {
+    if (String(url).includes('/transactions/by-id/')) return Response.json({ error: 'Legacy endpoint' }, { status: 404 });
     assert.match(String(url), /\/api\/dispatch\/history\?jobCardNo=1310$/);
     return Response.json([native]);
   });
@@ -19,7 +20,8 @@ test('native history supplies omitted flags only after the shared transaction id
 test('history joins fail closed for changed billing, wrong quantity, missing flags and duplicate IDs', async t => {
   const old = process.env.ERP_AUTH_SERVICE_KEY; process.env.ERP_AUTH_SERVICE_KEY = 'test-service-key';
   let body;
-  t.mock.method(globalThis, 'fetch', async () => Response.json(body));
+  t.mock.method(globalThis, 'fetch', async url => String(url).includes('/transactions/by-id/')
+    ? Response.json({ error: 'Legacy endpoint' }, { status: 404 }) : Response.json(body));
   try {
     for (body of [[{ ...native, effective_qty: '0' }], [{ ...native, invoice_no: 'other' }], [{ ...native, is_billable: undefined }], [native, native], []])
       await assert.rejects(api.readDispatchTransactionDetails(tx));

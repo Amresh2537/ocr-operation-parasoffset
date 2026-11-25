@@ -96,12 +96,11 @@ export async function postPairedInvoice(db, rows, options, io) {
       if (matches.length !== 1) throw fail('Fresh ERP delivery does not uniquely match the invoice, or belongs to another invoice.');
       let tx = matches[0];
       if (io.details) tx = await io.details(tx);
-      if (tx.isAdhoc === true && tx.isBillable !== true)
-        throw fail('ERP recorded this excess delivery as nonbillable. Its billing flag needs an ERP-side correction; no invoice PATCH or replacement dispatch was sent.');
+      if (typeof tx.isBillable !== 'boolean') throw fail('ERP billing eligibility is unavailable; refresh the existing delivery before invoice linking.');
       targets.add(String(tx.id));
       planned.push({ transactionId: tx.id, baseline: tx, patch: { invoiceNo: rows[0].voucherNumber,
         dnNo: reference, linkedDnNos: reference, dispatchType: 'Invoice', rate: String(invoice.rate || '0'),
-        jobValue: values.get(invoice) } });
+        jobValue: values.get(invoice), isBillable: true } });
     }
     // Document-number collisions are checked independently of quantity rules.
     const existingInvoice = await io.list({ invoiceNo: rows[0].voucherNumber });
@@ -147,9 +146,9 @@ export async function verifyPairedInvoice(db, rows, actor, io) {
         && ['id', 'challanNo', 'dispatchOrderId', 'jobCardNo', 'itemName', 'partyName', 'dispatchQty', 'effectiveQty'].every(key =>
           ['dispatchQty', 'effectiveQty'].includes(key) ? Number(tx[key]) === Number(plan.baseline[key])
             : String(tx[key] ?? '') === String(plan.baseline[key] ?? ''))) physicalVerified++;
-      if (tx?.isAdhoc === true && tx.isBillable !== true)
-        reason = `ERP transaction ${tx.id} remains nonbillable, so its invoice billing cannot be verified. Its billing flag requires an ERP-side correction; the ERP update API does not support this field. No replacement dispatch or resend is allowed.`;
-      if (tx && (tx.isAdhoc !== true || tx.isBillable === true) && Object.entries({ ...plan.baseline, ...plan.patch }).every(([key, value]) =>
+      if (tx && tx.isBillable !== true)
+        reason = `ERP transaction ${tx.id} remains nonbillable, so its invoice billing cannot be verified. Use the audited billing correction workflow to update this existing transaction, then verify again. No replacement dispatch or resend is allowed.`;
+      if (tx && tx.isBillable === true && Object.entries({ ...plan.baseline, ...plan.patch }).every(([key, value]) =>
         // Server-managed metadata is not part of a dispatch identity.
         !['id', 'challanNo', 'dispatchOrderId', 'jobCardNo', 'itemName', 'partyName', 'dispatchQty', 'effectiveQty', 'dispatchDate', ...Object.keys(plan.patch)].includes(key)
         || (['dispatchQty', 'effectiveQty', 'rate', 'jobValue'].includes(key) ? Number(tx[key]) === Number(value) : String(tx[key] ?? '') === String(value ?? '')))) verified.push(tx);

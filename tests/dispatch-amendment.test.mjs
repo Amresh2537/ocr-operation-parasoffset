@@ -8,6 +8,7 @@ import { memorySaveDb } from './helpers/memory-save-db.mjs';
 let transactions, patches, failPatch, failRead, enabled, audits, pendingQty;
 const services = {
   dispatchWritesEnabled: () => enabled,
+  getDispatchTransactionById: async id => { if (failRead) throw Error('ERP unavailable'); return structuredClone(transactions.find(row => String(row.id) === String(id)) || null); },
   listDispatchTransactions: async () => { if (failRead) throw Error('ERP unavailable'); return structuredClone(transactions); },
   listDispatchOrders: async () => [{ id: 9, jobCardNo: 90, itemName: 'Book', partyName: 'Client', orderQty: '200', pendingQty }],
   checkDispatchDuplicate: async () => ({ invoiceExists: false, dnExists: false }),
@@ -235,13 +236,23 @@ test('saved company authorization reconciles a supported source revision on the 
   assert.equal(db.state.dispatch_lines[0].processingState, 'POSTED');
 });
 
-test('unsupported challan identity edits expose the ERP contract blocker and never create a replacement dispatch', async () => {
+test('challan identity edits cannot be mixed with quantity changes or create a replacement dispatch', async () => {
   const db = setup();
   db.state.dispatch_lines[0].challanNo = 'CH2';
   const totals = await app.reconcileAutomaticDispatchAmendments(db, { enabled: true, companyKey: 'paras', enabledBy: 'admin' });
   assert.equal(totals.held, 1);
   assert.equal(patches.length, 0);
-  assert.match(db.state.dispatch_lines[0].amendmentBlockers.join(' '), /challanNo changed/);
+  assert.match(db.state.dispatch_lines[0].amendmentBlockers.join(' '), /challan identity correction separately/);
+});
+
+test('a standalone challan correction verifies the same primary key after the old challan stops matching', async () => {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  line.quantity = 100; line.challanNo = 'CH2';
+  const result = await app.approveDispatchAmendment(db, String(line._id), await approval(db), actor);
+  assert.deepEqual(patches, [{ id: 44, patch: { challanNo: 'CH2' } }]);
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(result.erpTransactionId, 44);
+  assert.equal(transactions[0].effectiveQty, '100');
 });
 
 test('an existing isAdhoc flag cannot bypass cumulative order limits during a source amendment', async () => {

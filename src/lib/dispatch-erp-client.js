@@ -172,11 +172,53 @@ export async function listDispatchTransactions(filters = {}, options = {}) {
   return pagedDispatchList("/api/dispatch-service/transactions", filters, options);
 }
 
-// The service projection omits billing/link flags. The ERP's own history UI
-// exposes them. Join by primary key and verify the complete common identity;
-// never infer billing success from a service response that omitted the flag.
+function positiveId(value) {
+  if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0)
+    throw new DispatchApiError('A positive ERP database ID is required.', { status: 400 });
+  return Number(value);
+}
+
+export async function getDispatchTransactionById(id) {
+  const numeric = positiveId(id);
+  try {
+    const row = (await apiRequest(`/api/dispatch-service/transactions/by-id/${numeric}`)).body;
+    if (!row || Number(row.id) !== numeric) throw new DispatchApiError('ERP returned a different transaction ID.', { code: 'ERP_READBACK_INVALID' });
+    return row;
+  } catch (error) { if (error.status === 404) return null; throw error; }
+}
+
+export async function getFmsEntryById(id) {
+  const numeric = positiveId(id);
+  try {
+    const row = (await apiRequest(`/api/fms-service/entries/by-id/${numeric}`)).body;
+    if (!row || Number(row.id) !== numeric) throw new DispatchApiError('ERP returned a different FMS entry ID.', { code: 'ERP_READBACK_INVALID' });
+    return row;
+  } catch (error) { if (error.status === 404) return null; throw error; }
+}
+
+export async function patchFmsSerialNumber(id, serialNumber, { idempotencyKey } = {}) {
+  if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503 });
+  const numeric = positiveId(id);
+  if (!Number.isSafeInteger(serialNumber) || serialNumber <= 0) throw new DispatchApiError('serialNumber must be a positive integer.', { status: 400 });
+  try { return await apiRequest(`/api/fms-service/entries/${numeric}/serial-number`, { method: 'PATCH', body: { serialNumber }, idempotencyKey }); }
+  finally { globalThis.__dispatchFmsYearCache?.clear(); }
+}
+
+// Prefer the documented immutable-ID read. Legacy installations can still
+// supply omitted billing/link flags through their native history projection.
 export async function readDispatchTransactionDetails(transaction) {
   if (!transaction?.id || !Number.isSafeInteger(Number(transaction.jobCardNo))) throw new DispatchApiError('A verified ERP transaction and JOB are required.', { status: 409 });
+  const saved = await getDispatchTransactionById(transaction.id);
+  if (saved) {
+    const numeric = new Set(['jobCardNo', 'jobCardId', 'dispatchOrderId', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue']);
+    const fields = ['challanNo', 'dispatchDate', 'jobCardNo', 'partyName', 'itemName', 'poNo', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue', 'dispatchType', 'invoiceNo', 'dnNo',
+      ...['jobCardId', 'dispatchOrderId'].filter(key => transaction[key] != null)];
+    if (fields.some(key => numeric.has(key)
+      ? saved[key] == null || transaction[key] == null || !Number.isFinite(Number(saved[key])) || Number(saved[key]) !== Number(transaction[key])
+      : String(saved[key] ?? '') !== String(transaction[key] ?? '')))
+      throw new DispatchApiError('ERP list and primary-key snapshots differ; refresh before verification.', { status: 409, code: 'ERP_HISTORY_CHANGED' });
+    if (typeof saved.isBillable === 'boolean' && typeof saved.isAdhoc === 'boolean' && typeof saved.linkedDnNos === 'string') return saved;
+  }
   const result = await apiRequest(`/api/dispatch/history${queryString({ jobCardNo: transaction.jobCardNo })}`, { auth: 'service' });
   if (!Array.isArray(result.body)) throw new DispatchApiError('ERP history returned an invalid response.', { code: 'ERP_HISTORY_INVALID' });
   const matches = result.body.filter(row => String(row.id) === String(transaction.id));
@@ -292,9 +334,18 @@ export async function recordDispatchPayloads(payloads, { idempotencyKey = random
 // Developer reference: dispatch-api.md §6.4, primary-key PATCH (never POST).
 export async function patchDispatchTransaction(id, patch, { idempotencyKey } = {}) {
   if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503 });
-  if (!/^\d+$/.test(String(id))) throw new DispatchApiError('Invalid ERP transaction ID.', { status: 400 });
-  const allowed = new Set(['invoiceNo', 'dnNo', 'linkedDnNos', 'challanStatus', 'receivedAt', 'dispatchDate', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue', 'dispatchType', 'poNo']);
+  id = positiveId(id);
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new DispatchApiError('A dispatch update object is required.', { status: 400 });
+  const identity = new Set(['challanNo', 'jobCardNo', 'jobCardId']);
+  const allowed = new Set(['invoiceNo', 'dnNo', 'linkedDnNos', 'challanStatus', 'receivedAt', 'dispatchDate', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue', 'dispatchType', 'poNo', 'isBillable', ...identity]);
   if (!Object.keys(patch).length || Object.keys(patch).some(key => !allowed.has(key))) throw new DispatchApiError('Unsupported dispatch update fields.', { status: 400 });
+  if (Object.keys(patch).some(key => identity.has(key)) && Object.keys(patch).some(key => !identity.has(key)))
+    throw new DispatchApiError('Send identity corrections separately from billing, quantity and document updates.', { status: 400 });
+  if ('isBillable' in patch && typeof patch.isBillable !== 'boolean') throw new DispatchApiError('isBillable must be a JSON boolean.', { status: 400 });
+  for (const key of ['jobCardNo', 'jobCardId']) if (key in patch && (!Number.isSafeInteger(patch[key]) || patch[key] <= 0))
+    throw new DispatchApiError(`${key} must be a positive integer.`, { status: 400 });
+  if ('challanNo' in patch && (typeof patch.challanNo !== 'string' || !patch.challanNo.trim() || patch.challanNo.length > 300))
+    throw new DispatchApiError('challanNo must be a nonempty string of at most 300 characters.', { status: 400 });
   return apiRequest(`/api/dispatch-service/transactions/${id}`, { method: 'PATCH', body: patch, idempotencyKey });
 }
 

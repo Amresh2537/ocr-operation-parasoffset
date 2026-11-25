@@ -37,10 +37,10 @@ export function buildDispatchAmendment(line, transactions, { orders, allocationR
   const transaction = candidates.length === 1 ? candidates[0] : null;
   const changes = [], patch = {};
   if (original) {
-    for (const key of ['voucherNumber', 'voucherTypeName', 'partyName', 'itemName', 'description', 'jobReference', 'challanNo', 'serialReference', 'unit']) {
+    for (const key of ['voucherNumber', 'voucherTypeName', 'partyName', 'itemName', 'description', 'jobReference', 'serialReference', 'unit']) {
       if (text(original[key]) !== text(line[key])) {
         changes.push({ field: key, label: key, before: original[key], after: line[key] });
-        reasons.push(`${key} changed; the documented ERP update API cannot safely apply this change.`);
+        reasons.push(`${key} changed; reconcile this identity separately using a fresh ERP correction preview. FMS S.No renumbering is separate from correcting a source reference.`);
       }
     }
     for (const [sourceField, [field, label]] of Object.entries(amendmentFields)) {
@@ -51,6 +51,12 @@ export function buildDispatchAmendment(line, transactions, { orders, allocationR
       if (field === 'dispatchDate' && (!/^\d{4}-\d{2}-\d{2}$/.test(after) || !Number.isFinite(Date.parse(after)) || new Date(after).toISOString().slice(0, 10) !== after)) reasons.push('Dispatch date is invalid.');
       patch[field] = after;
       changes.push({ field, label, before: transaction?.[field] ?? original[sourceField], after });
+    }
+    if (text(original.challanNo) !== text(line.challanNo)) {
+      changes.push({ field: 'challanNo', label: 'Challan number', before: transaction?.challanNo, after: text(line.challanNo) });
+      if (!text(line.challanNo) || text(line.challanNo).length > 300) reasons.push('The corrected challan must be nonempty and at most 300 characters.');
+      if (Object.keys(patch).length) reasons.push('Apply the challan identity correction separately from quantity, billing or document changes.');
+      patch.challanNo = text(line.challanNo);
     }
     if ('dispatchQty' in patch) {
       if (transaction && !amendmentEqual('dispatchQty', transaction.dispatchQty, original.quantity)) reasons.push('ERP quantity no longer agrees with the previous source; reconcile it before changing quantity.');
