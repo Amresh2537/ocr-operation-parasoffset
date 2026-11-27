@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lookupDispatchOrderForSerial } from '../src/lib/dispatch-order-lookup.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
+import { evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
 
 const input = { jobNo: '1483', serialNumber: '2850', date: '2026-11-24', partyName: 'PRACHI (INDIA) PRIVATE LIMITED(DELHI)' };
 const entry = { id: 11, jobNo: 1483, jobCardId: 100, serialNumber: 2850, date: '2026-10-28', partyName: 'PRACHI (INDIA) PRIVATE LIMITED', itemName: 'UKG SWAR GYAN BAAL GEET', qty: 10400 };
@@ -53,6 +54,37 @@ test('same-title S.No allocations retain the posting quantity guards', async () 
 test('ERP read errors propagate instead of becoming create-order advice', async () => {
   const service = api(); service.listDispatchOrders = async () => { throw Error('ERP timeout'); };
   await assert.rejects(lookupDispatchOrderForSerial(input, service), /ERP timeout/);
+});
+
+test('a Tally S.No typo suggests the matching JC/item-code record without choosing an order or changing the source', async () => {
+  const source = { jobNo: '1501', serialNumber: '2882', date: '2026-11-24', partyName: 'KRIGLER', itemCode: '12004963' };
+  const matching = { ...entry, jobNo: 1501, serialNumber: 2886, itemCode: '12004963', itemName: 'OUD RUHANI', partyName: 'KRIGLER' };
+  let orderReads = 0;
+  const service = api([matching, { ...matching, id: 12, jobNo: 1550, serialNumber: 2961 },
+    { ...matching, id: 13, itemCode: 'OTHER', serialNumber: 2999 }, { ...matching, id: 14, serialNumber: 2870, date: '2025-10-01' }]);
+  service.listDispatchOrders = async () => { orderReads++; return []; };
+  const result = await lookupDispatchOrderForSerial(source, service);
+  assert.equal(result.status, 'serial_mismatch');
+  assert.deepEqual(result.suggestedFmsItems.map(item => item.serialNumber), [2886]);
+  assert.deepEqual(result.orders, []);
+  assert.equal(result.matchedOrderId, null);
+  assert.equal(source.serialNumber, '2882');
+  assert.equal(orderReads, 0, 'A suggested typo correction cannot authorize the uncorrected order');
+});
+
+test('posting rules block an incorrect S.No even with a selected order, and accept the audited corrected reference', () => {
+  const source = { voucherTypeName: 'GST SALE', voucherNumber: '2657/2026-27', voucherDate: '2026-11-24', challanNo: '2030',
+    jobReference: '1501', serialReference: '2882', partyName: 'KRIGLER', itemName: 'MONO CARTON', description: 'OUD RUHANI', quantity: 3220 };
+  const entry = { jobNo: 1501, serialNumber: 2886, jobCardId: 100, itemName: 'OUD RUHANI', partyName: 'KRIGLER', qty: 10000 };
+  const order = { id: 99, jobCardNo: 1501, jobCardId: 100, itemName: entry.itemName, partyName: entry.partyName, orderQty: 10000, pendingQty: 10000 };
+  for (const overrides of [{}, { values: { orderId: 99 } }]) {
+    const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [entry], overrides });
+    assert.equal(result.outcome, 'REVIEW_REQUIRED');
+    assert.ok(result.flags.some(flag => flag.code === 'sno_discrepancy_doc_vs_erp' && flag.severity === 'block'));
+  }
+  const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [entry], overrides: { values: { serialReference: '2886', orderId: 99 } } });
+  assert.equal(result.outcome, 'READY_TO_POST');
+  assert.equal(source.serialReference, '2882');
 });
 
 test('JC/S.No route validates the fiscal date and returns the exact order without writes', async () => {

@@ -20,7 +20,7 @@ import { ObjectId } from "mongodb";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { appendDispatchAudit } from "./dispatch-audit";
 import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, patchDispatchTransaction, readDispatchTransactionDetails } from "./dispatch-erp-client";
-import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
+import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, recordedDispatchForSource, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
 
 const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
 const OPEN_STATES = new Set(["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"]);
@@ -202,7 +202,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       const single = await getDispatchTransaction(identity.transactionKey);
       if (single) transactions = [single];
     }
-    if (identity.invoiceNo && !invoiceFirst) {
+    if (identity.invoiceNo && !invoiceFirst && !recordedDispatchForSource(source, transactions, { recoverMissingChallan: true })) {
       const invoiceTransactions = await listDispatchTransactions({ invoiceNo: identity.invoiceNo });
       transactions = [...new Map([...transactions, ...invoiceTransactions].map(tx => [tx.id == null ? JSON.stringify(tx) : String(tx.id), tx])).values()];
     }

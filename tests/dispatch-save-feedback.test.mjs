@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dispatchSaveFeedback, dispatchOrderLookupMessage } from '../src/lib/dispatch-save-feedback.mjs';
+import { dispatchSaveFeedback, dispatchOrderLookupMessage, dispatchHasMismatch } from '../src/lib/dispatch-save-feedback.mjs';
 
 test('missing order feedback identifies the selected JOB and serial and explains manual resolution', () => {
   const feedback = dispatchSaveFeedback({ jobReference: '1483', serialReference: '2846' }, ['No unique ERP dispatch order could be resolved for this source line.']);
@@ -22,4 +22,13 @@ test('other blockers remain explicit and original source fields are not silently
   const feedback = dispatchSaveFeedback({}, ['Dispatch quantity exceeds pending quantity.', 'Dispatch quantity exceeds pending quantity.']);
   assert.deepEqual(feedback.issues, ['Dispatch quantity exceeds pending quantity.']);
   assert.match(feedback.nextStep, /a review note is optional/);
+});
+
+test('serial mismatch feedback identifies both values and directs the user to correct the entry', () => {
+  const lookup = { status: 'serial_mismatch', serialNumber: '2882', suggestedFmsItems: [{ serialNumber: 2886 }] };
+  assert.match(dispatchOrderLookupMessage(lookup), /entered S.No 2882; ERP shows 2886/);
+  assert.match(dispatchOrderLookupMessage(lookup), /Please correct it here/);
+  assert.equal(dispatchHasMismatch({}, lookup), true);
+  assert.equal(dispatchHasMismatch({ flags: [{ code: 'sno_discrepancy_doc_vs_erp', severity: 'block' }] }), true);
+  assert.equal(dispatchHasMismatch({ flags: [{ code: 'sno_discrepancy_doc_vs_erp', severity: 'visibility' }] }), false);
 });

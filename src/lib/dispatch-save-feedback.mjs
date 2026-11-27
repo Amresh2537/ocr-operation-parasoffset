@@ -6,8 +6,14 @@ export function dispatchOrderLookupMessage(lookup) {
   if (lookup.status === 'order_not_found') return `No matching dispatch order found for JC ${lookup.jobCardNo} / S.No ${lookup.serialNumber}. Please create dispatch order first in ERP, then click Check ERP.`;
   if (lookup.status === 'ambiguous_orders') return 'Multiple ERP dispatch orders match this JC and S.No. Select the correct order or confirm the allocation.';
   if (lookup.status === 'ambiguous_fms_item') return 'Multiple FMS items match this JC and S.No. Verify the item identity in ERP.';
+  if (lookup.status === 'serial_mismatch') return `Cannot post due to an S.No mismatch: entered S.No ${lookup.serialNumber}; ERP shows ${lookup.suggestedFmsItems.map(item => item.serialNumber).join(', ')} for the matching product on this JC. Please correct it here and recheck.`;
   if (lookup.status === 'fms_item_not_found') return 'No FMS item found for this JC and S.No in the voucher financial year. Check the references and date.';
   return lookup.orders?.length ? 'ERP orders found. Enter S.No to find the matching item.' : 'No orders returned for this JC. Enter S.No and check ERP to verify the item.';
+}
+
+export function dispatchHasMismatch(row, lookup) {
+  return ['serial_mismatch', 'fms_item_not_found'].includes(lookup?.status)
+    || (row?.flags || []).some(flag => flag.severity !== 'visibility' && /mismatch|discrepancy|identity_conflict|sno_reuse|missing_dispatch_order/.test(flag.code));
 }
 
 export function dispatchSaveFeedback(row, messages = [], lookup = null) {

@@ -372,6 +372,11 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     `ERP FMS confirms JOB ${scope.target.jobNo} / S.No ${scope.target.serialNumber}: order quantity ${scope.target.qty}. No dispatch order matches that allocation. Existing orders ${scope.rejected.map(order => `#${order.id} (${order.orderQty})`).join(', ') || 'none'} cannot be substituted for this S.No.`));
   const serials = sourceSerials(effective);
   const jobReference = integerReference(effective.jobCardNo || effective.jobReference);
+  const jobFmsEntries = jobReference ? jobEntries.filter(entry => Number(entry.jobNo) === jobReference) : [];
+  if (serials.length === 1 && jobFmsEntries.length && !jobFmsEntries.some(entry => Number(entry.serialNumber) === serials[0])) {
+    flags.push(makeFlag('sno_discrepancy_doc_vs_erp', 'block',
+      `Cannot post due to an S.No mismatch: JC ${jobReference} / S.No ${serials[0]} does not match the ERP FMS items for this JC. Please correct it here and recheck.`));
+  }
   const sourceQuantity = positiveNumber(effective.quantity);
   const overrideSplits = Array.isArray(overrides.quantitySplits) ? overrides.quantitySplits : [];
   let ruleResult = "unmatched";

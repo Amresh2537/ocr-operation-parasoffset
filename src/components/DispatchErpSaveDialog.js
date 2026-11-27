@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from 'react';
-import { dispatchSaveFeedback, dispatchOrderLookupMessage } from '@/lib/dispatch-save-feedback.mjs';
+import { dispatchSaveFeedback, dispatchOrderLookupMessage, dispatchHasMismatch } from '@/lib/dispatch-save-feedback.mjs';
 
 export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lookup, orders, searchJob, checkJob, busy, onRecheck, onSave }) {
   const dialog = useRef(null);
@@ -21,8 +21,15 @@ export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lo
     {row?.serialAllocation && <section className="dispatch-save-item"><h3>Verified ERP allocation</h3><p>JOB {row.serialAllocation.jobNo} / S.No {row.serialAllocation.serialNumber}: <strong>{row.serialAllocation.orderQty} ordered</strong></p><p>{row.serialAllocation.itemName}</p>{row.serialAllocation.excludedOrders?.map(order => <p key={order.id}>Order #{order.id}: {order.orderQty} ordered / {order.pendingQty} pending — excluded because it does not match this S.No allocation.</p>)}</section>}
     <section className="dispatch-save-issues" aria-live="polite"><h3>{result?.canEdit ? 'What needs fixing' : 'ERP result'}</h3><ul>{feedback.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></section>
     {editable && <form className="dispatch-save-manual" onSubmit={event => { event.preventDefault(); onRecheck(); }}>
-      <h3>Enter / correct details manually</h3><p>{feedback.nextStep}</p>
+      <h3>Correct Tally details</h3>
+      {dispatchHasMismatch(row, lookup) && <p role="alert">This entry cannot be posted because its details do not match ERP. Please correct them here and recheck.</p>}
+      <p>{feedback.nextStep}</p>
+      <p>Received from Tally: JC {row.jobReference || 'missing'} / S.No {row.serialReference || 'missing'}. Edits are saved separately with your correction history; the original Tally data is retained.</p>
       <fieldset disabled={busy}>
+        {lookup?.status === 'serial_mismatch' && <section className="dispatch-save-issues"><h3>ERP product matches with a different S.No</h3>{lookup.suggestedFmsItems.map(item => <div key={item.id ?? item.serialNumber}>
+          <p><strong>JC {item.jobNo} / S.No {item.serialNumber}</strong> · {item.itemName} · {item.itemCode} · {item.partyName}</p>
+          <button type="button" onClick={() => setFix(current => ({ ...current, serialReference: String(item.serialNumber), orderId: '' }))}>Confirm ERP S.No {item.serialNumber}</button>
+        </div>)}<p>Confirm only after checking the product and customer. The corrected S.No will be checked again before posting.</p></section>}
         <label>JOB number<div className="dispatch-save-job"><input value={fix.jobCardNo} onChange={event => searchJob(event.target.value)} inputMode="numeric" /><button type="button" disabled={!fix.jobCardNo || lookup?.loading} onClick={checkJob}>{lookup?.loading ? 'Checking...' : 'Check ERP'}</button></div></label>
         <p role="status">{dispatchOrderLookupMessage(lookup)}</p>
         <label>ERP dispatch order<select value={fix.orderId} disabled={lookup?.loading} onChange={event => setFix(current => ({ ...current, orderId: event.target.value }))}><option value="">Select a verified ERP order</option>{orders.map(order => <option key={order.id} value={String(order.id)}>#{order.id} · JOB {order.jobCardNo} · {order.itemName} · Pending {order.pendingQty}</option>)}</select></label>

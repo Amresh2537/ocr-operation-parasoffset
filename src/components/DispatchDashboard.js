@@ -25,6 +25,7 @@ import { requestJson } from "@/lib/client-request.mjs";
 import { dispatchMissingJob } from '@/lib/dispatch-missing-job.mjs';
 import { dispatchHoldReason } from '@/lib/dispatch-hold-reason.mjs';
 import { dispatchOrderOptions } from '@/lib/dispatch-order-options.mjs';
+import { dispatchHasMismatch, dispatchOrderLookupMessage } from '@/lib/dispatch-save-feedback.mjs';
 
 function HoldReasonLabel({ row }) {
   const hold = dispatchHoldReason(row);
@@ -360,6 +361,8 @@ export default function DispatchDashboard({ user, admin = false }) {
   const selectedRow = filteredRows.find((row) => row.id === selectedLineId) || null;
   const lookupDate = selectedRow?.voucherDate;
   const lookupParty = selectedRow?.partyName;
+  const lookupItemCode = selectedRow?.description?.match(/item\s*code\s*[:#\s-]*([A-Za-z0-9._/-]+)/i)?.[1] || '';
+  const lookupItemName = selectedRow?.itemName || '';
   useEffect(() => {
     if (!selectedLineId) return;
     const jobNo = fix.jobCardNo.trim(), serialNumber = (fix.serialReference || '').trim();
@@ -374,6 +377,8 @@ export default function DispatchDashboard({ user, admin = false }) {
       setJobLookup({ ...scope, jobCardNo: jobNo, serialNumber, loading: true, cards: [], orders: [] });
       const params = new URLSearchParams({ jobNo });
       if (serialNumber) { params.set('serialNumber', serialNumber); params.set('date', lookupDate || ''); params.set('partyName', lookupParty || ''); }
+      if (serialNumber && lookupItemCode) params.set('itemCode', lookupItemCode);
+      if (serialNumber && lookupItemName) params.set('itemName', lookupItemName);
       try {
         const body = await requestJson(`/api/dispatch/job-lookup?${params}`);
         if (!active) return;
@@ -389,7 +394,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       }
     }, jobLookupRequest?.immediate ? 0 : 400);
     return () => { active = false; clearTimeout(timer); };
-  }, [selectedLineId, fix.jobCardNo, fix.serialReference, lookupDate, lookupParty, jobLookupRequest]);
+  }, [selectedLineId, fix.jobCardNo, fix.serialReference, lookupDate, lookupParty, lookupItemCode, lookupItemName, jobLookupRequest]);
   const reviewFields = selectedRow ? dispatchReviewFields(selectedRow) : {};
   const orderOptions = dispatchOrderOptions(selectedRow, fix, jobLookup);
   const chooseRow = (row) => {
@@ -450,6 +455,15 @@ export default function DispatchDashboard({ user, admin = false }) {
   };
 
   const lookupJob = () => searchJob(fix.jobCardNo, true);
+
+  const openTypoEditor = () => {
+    if (!selectedRow || busyAction) return;
+    setErpSaveOutcome(null);
+    const reasons = jobLookup?.status === 'serial_mismatch' ? [dispatchOrderLookupMessage(jobLookup)]
+      : (selectedRow.flags || []).filter(flag => flag.severity !== 'visibility').map(flag => flag.reason).filter(Boolean);
+    setErpSaveResult({ title: 'Correct Tally details', row: selectedRow, voucher: selectedRow.voucherNumber, canEdit: true,
+      issues: reasons.length ? reasons : ['Correct the typo below, then save details and recheck against ERP.'] });
+  };
 
   const showErpSaveResult = result => {
     setErpSaveResult(result);
@@ -665,6 +679,11 @@ export default function DispatchDashboard({ user, admin = false }) {
               </>}
             </button>)}</section>)}</div>
             {selectedRow ? <div className="dispatch-bill-review">
+            {['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR', 'SOURCE_OPTIONAL'].includes(selectedRow.processingState) && <div className="dispatch-save-issues">
+              {dispatchHasMismatch(selectedRow, jobLookup) ? <p role="alert">This entry cannot be posted because its details do not match ERP. Please correct them here.</p>
+                : <p>Correct a Tally typo in the JC, S.No, challan, quantity or linked DN before saving.</p>}
+              <button type="button" disabled={busyAction} onClick={openTypoEditor}>Edit Tally details</button>
+            </div>}
             <header className="dispatch-selected-entry">
               <div><p className="dispatch-eyebrow">{missingJobView ? 'ASSIGN THIS JOB' : 'SELECTED ITEM'}</p><h2>{selectedRow.description || selectedRow.itemName || (selectedRow.quantityRole === "accounting_only" ? "Accounting source — item details missing" : "Voucher item")}</h2><p>{selectedRow.partyName || 'Client not supplied'} · {selectedRow.voucherTypeName} {selectedRow.voucherNumber} · {selectedRow.voucherDate || 'Date not supplied'}</p></div>
               <div className="dispatch-selected-facts"><strong>{selectedRow.quantityText || [selectedRow.quantity, selectedRow.unit].filter(value => value !== undefined && value !== null && value !== '').join(' ')}</strong><span className={`dispatch-status ${stateTone(selectedRow.processingState)}`}>{stateLabel(selectedRow.processingState)}</span><span className={`dispatch-mode-label ${selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? '' : 'live'}`}>{selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? selectedRow.reviewHold ? 'Missing source details / allocation — see reasons below' : !data.configured.writesEnabled ? 'Server ERP posting disabled' : 'Historical source · automatic matching queue' : 'Live · ERP posting enabled'}</span><button type="button" className="dispatch-save-erp" disabled={busyAction} onClick={() => lineAction("save_to_erp")}>{busyAction ? "Please wait..." : "Save in ERP"}</button></div>

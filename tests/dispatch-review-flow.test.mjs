@@ -471,6 +471,43 @@ test('job filter keeps ERP suggestions searchable and accepts JC prefixes and le
   assert.ok(!text(app.render()).includes('Item a'), 'Numeric filters match the whole job number');
 });
 
+test('the typo editor is available before posting and saves a confirmed serial correction separately for recheck', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const original = { ...row('a'), jobReference: '1501', serialReference: '2882', voucherDate: '2026-11-24', partyName: 'KRIGLER',
+    description: 'OUD RUHANI\nitem code:- 12004963', flags: [{ code: 'missing_dispatch_order', severity: 'block', reason: 'Check the serial reference.' }] };
+  const app = harness({ rowChanges: original, detail: original, lookup: async url => {
+    const params = new URL(url, 'http://local').searchParams;
+    assert.equal(params.get('itemCode'), '12004963');
+    return params.get('serialNumber') === '2882'
+      ? { status: 'serial_mismatch', orders: [], cards: [], suggestedFmsItems: [{ serialNumber: 2886 }] }
+      : { status: 'matched', orders: [{ id: 99, jobCardNo: 1501, itemName: 'OUD RUHANI' }], cards: [], matchedOrderId: 99 };
+  } });
+  await app.open();
+  app.button('Edit Tally details').props.onClick();
+  assert.match(text(app.render()), /This entry cannot be posted because its details do not match ERP/);
+  const cleanup = app.lookupEffect()(); t.mock.timers.tick(400);
+  await new Promise(resolve => setImmediate(resolve));
+  let dialog = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog');
+  assert.equal(dialog.props.lookup.status, 'serial_mismatch');
+  assert.equal(dialog.props.fix.serialReference, '2882');
+  assert.deepEqual(dialog.props.orders, []);
+  // Explicitly confirming the offered ERP serial changes only the correction draft.
+  dialog.props.setFix(current => ({ ...current, serialReference: '2886', orderId: '' }));
+  cleanup();
+  const cleanupNext = app.lookupEffect()(); t.mock.timers.tick(400);
+  await new Promise(resolve => setImmediate(resolve));
+  dialog = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog');
+  assert.equal(dialog.props.fix.orderId, '99');
+  await dialog.props.onRecheck();
+  const saved = app.requests.find(request => request.body?.action === 'override');
+  assert.equal(saved.body.values.serialReference, '2886');
+  assert.equal(saved.body.values.orderId, 99);
+  assert.equal(saved.body.processWithUpload, false);
+  assert.equal(original.serialReference, '2882');
+  assert.ok(!app.requests.some(request => ['post', 'save_to_erp'].includes(request.body?.action)));
+  cleanupNext();
+});
+
 
 test('entries, review and received history stay available if the shared connection read fails', async () => {
   for (const path of ['/dispatch/entries', '/dispatch/review-queue', '/dispatch/fetch-history']) {

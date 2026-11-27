@@ -16,6 +16,6 @@ export default function DispatchSaveOutcomeDialog({ result, busy, onFix, onClose
     <p><strong>{result?.voucher}</strong></p>
     <section id="dispatch-save-outcome-reasons" className="dispatch-save-issues" aria-live="assertive"><h3>{result?.canEdit ? 'Why it could not be saved' : 'Check the previous save result'}</h3><ul>{result?.issues?.map((issue, index) => <li key={index}>{issue}</li>)}</ul></section>
     <p>{result?.canEdit ? 'Open the entry details to correct the missing or conflicting information.' : 'Verify the existing ERP result before trying to save again.'}</p>
-    <footer><button type="button" disabled={busy} onClick={onClose}>Close</button><button type="button" disabled={busy} onClick={onFix}>{result?.canEdit ? 'Fix details' : 'View details'}</button></footer>
+    <footer><button type="button" disabled={busy} onClick={onClose}>Close</button><button type="button" disabled={busy} onClick={onFix}>{result?.canEdit ? 'Correct here' : 'View details'}</button></footer>
   </dialog>;
 }
