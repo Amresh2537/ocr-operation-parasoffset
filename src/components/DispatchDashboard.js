@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { dispatchViewPaths, dispatchViewForPath, dispatchStatusUrl } from "@/lib/dispatch-navigation.mjs";
 import DispatchErpSaveDialog from "@/components/DispatchErpSaveDialog";
+import DispatchSaveOutcomeDialog from "@/components/DispatchSaveOutcomeDialog";
 import DispatchLoading from "@/components/DispatchLoading";
 import DispatchReviewSummary from "@/components/DispatchReviewSummary";
 import DispatchRegisterAnalytics from "@/components/DispatchRegisterAnalytics";
@@ -23,6 +24,7 @@ import SidebarIcon from "@/components/SidebarIcon";
 import { requestJson } from "@/lib/client-request.mjs";
 import { dispatchMissingJob } from '@/lib/dispatch-missing-job.mjs';
 import { dispatchHoldReason } from '@/lib/dispatch-hold-reason.mjs';
+import { dispatchOrderOptions } from '@/lib/dispatch-order-options.mjs';
 
 function HoldReasonLabel({ row }) {
   const hold = dispatchHoldReason(row);
@@ -155,6 +157,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [selectedLineId, setSelectedLineId] = useState("");
   const [busyAction, setBusyAction] = useState(false);
   const [erpSaveResult, setErpSaveResult] = useState(null);
+  const [erpSaveOutcome, setErpSaveOutcome] = useState(null);
   const [saveNotification, setSaveNotification] = useState(null);
   const savedReviewDraft = useRef(null);
   const [fix, setFix] = useState({ challanNo: "", jobCardNo: "", orderId: "", confirmQuantityException: false, note: "", reason: "" });
@@ -188,21 +191,6 @@ export default function DispatchDashboard({ user, admin = false }) {
   const currentEntries = entryResult?.query === entryQuery ? entryResult : null;
   const changeEntryFilter = (setter, value) => { setter(value); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
   const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setSelectedParties([]); setAllPartiesSelected(false); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setHoldFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
-
-  useEffect(() => {
-    if (!jobLookupRequest || !selectedLineId) return;
-    const { jobNo, immediate } = jobLookupRequest;
-    let active = true;
-    const timer = setTimeout(async () => {
-      try {
-        const body = await requestJson(`/api/dispatch/job-lookup?jobNo=${encodeURIComponent(jobNo)}`);
-        if (active) setJobLookup({ ...body, jobCardNo: jobNo });
-      } catch (error) {
-        if (active) setJobLookup({ jobCardNo: jobNo, cards: [], orders: [], error: error.message });
-      }
-    }, immediate ? 0 : 400);
-    return () => { active = false; clearTimeout(timer); };
-  }, [jobLookupRequest, selectedLineId]);
 
   useEffect(() => {
     if (!['entries', 'missing-job'].includes(activeView)) return;
@@ -370,13 +358,40 @@ export default function DispatchDashboard({ user, admin = false }) {
   };
 
   const selectedRow = filteredRows.find((row) => row.id === selectedLineId) || null;
+  const lookupDate = selectedRow?.voucherDate;
+  const lookupParty = selectedRow?.partyName;
+  useEffect(() => {
+    if (!selectedLineId) return;
+    const jobNo = fix.jobCardNo.trim(), serialNumber = (fix.serialReference || '').trim();
+    const scope = { lineId: selectedLineId, voucherDate: lookupDate, partyName: lookupParty };
+    const valid = /^\d{1,10}$/.test(jobNo) && (!serialNumber || /^\d{1,10}$/.test(serialNumber));
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (!valid) {
+        setJobLookup({ ...scope, jobCardNo: jobNo, serialNumber, cards: [], orders: [], error: 'Enter numeric JC and S.No references.' });
+        return;
+      }
+      setJobLookup({ ...scope, jobCardNo: jobNo, serialNumber, loading: true, cards: [], orders: [] });
+      const params = new URLSearchParams({ jobNo });
+      if (serialNumber) { params.set('serialNumber', serialNumber); params.set('date', lookupDate || ''); params.set('partyName', lookupParty || ''); }
+      try {
+        const body = await requestJson(`/api/dispatch/job-lookup?${params}`);
+        if (!active) return;
+        setJobLookup({ ...body, ...scope, jobCardNo: jobNo, serialNumber });
+        if (serialNumber) setFix(current => {
+          if (current.jobCardNo.trim() !== jobNo || (current.serialReference || '').trim() !== serialNumber) return current;
+          const orderId = body.status === 'matched' ? String(body.matchedOrderId)
+            : body.orders.some(order => String(order.id) === String(current.orderId)) ? current.orderId : '';
+          return orderId === current.orderId ? current : { ...current, orderId };
+        });
+      } catch (error) {
+        if (active) setJobLookup({ ...scope, jobCardNo: jobNo, serialNumber, cards: [], orders: [], error: error.message });
+      }
+    }, jobLookupRequest?.immediate ? 0 : 400);
+    return () => { active = false; clearTimeout(timer); };
+  }, [selectedLineId, fix.jobCardNo, fix.serialReference, lookupDate, lookupParty, jobLookupRequest]);
   const reviewFields = selectedRow ? dispatchReviewFields(selectedRow) : {};
-  const orderOptions = (jobLookup ? jobLookup.orders : selectedRow?.candidateOrders || []).filter((order, index, rows) => {
-    if (rows.findIndex(item => String(item.id) === String(order.id)) !== index) return false;
-    const allocation = selectedRow?.serialAllocation;
-    const sameAllocation = allocation && Number(fix.jobCardNo) === Number(allocation.jobNo) && Number(fix.serialReference) === Number(allocation.serialNumber);
-    return !sameAllocation || !allocation.excludedOrders?.some(excluded => String(excluded.id) === String(order.id));
-  });
+  const orderOptions = dispatchOrderOptions(selectedRow, fix, jobLookup);
   const chooseRow = (row) => {
     setShowAllCorrections(false);
     setSelectedLineId(row.id);
@@ -436,6 +451,11 @@ export default function DispatchDashboard({ user, admin = false }) {
 
   const lookupJob = () => searchJob(fix.jobCardNo, true);
 
+  const showErpSaveResult = result => {
+    setErpSaveResult(result);
+    setErpSaveOutcome(result.success ? null : result);
+  };
+
   const lineAction = async (action, { fromDialog = false } = {}) => {
     if (!selectedRow || busyAction) return;
     setBusyAction(true);
@@ -473,16 +493,15 @@ export default function DispatchDashboard({ user, admin = false }) {
         payload.corrections = { values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, confirmSourceReview: Boolean(fix.confirmSourceReview), note: fix.note };
       }
       saveRequested = action === 'save_to_erp';
-      const response = await fetch(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      let body = await response.json();
-      if (!response.ok) throw Object.assign(new Error(body.error || "Dispatch action failed."), { issues: body.issues });
+      let body = await requestJson(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       if (action === 'save_to_erp') {
         const complete = ['POSTED', 'ALREADY_RECORDED'].includes(body.state);
         const uncertain = ['POSTING', 'VERIFICATION_REQUIRED'].includes(body.state);
         verifiedSave = complete;
         if (complete) setSaveNotification({ title: body.state === 'POSTED' ? 'Successfully saved in ERP' : 'Already saved in ERP - verified', voucher: selectedRow.voucherNumber, transactionId: body.erpTransactionId });
-        setErpSaveResult({ success: complete, title: fromDialog && body.state === 'READY_TO_POST' ? 'Details checked - ready to save' : complete ? body.state === 'POSTED' ? 'Successfully saved in ERP' : 'Already recorded in ERP' : uncertain ? 'ERP verification required' : 'Resolve these issues before saving',
-          row: { ...selectedRow, processingState: body.state }, canEdit: !complete && !uncertain, voucher: selectedRow.voucherNumber, issues: fromDialog && body.state === 'READY_TO_POST' ? ['Required checks passed. Click Save in ERP to post this selected item.'] : complete ? [`ERP transaction ${body.erpTransactionId || 'verified'}.`] : [uncertain ? 'The save result needs verification. Do not send this entry again.' : 'ERP save did not complete. Check the issues below.', ...(body.flags || []).map(flag => flag.reason)] });
+        const reasons = (body.flags || []).map(flag => flag.reason).filter(Boolean);
+        showErpSaveResult({ success: complete, title: fromDialog && body.state === 'READY_TO_POST' ? 'Details checked - ready to save' : complete ? body.state === 'POSTED' ? 'Successfully saved in ERP' : 'Already recorded in ERP' : uncertain ? 'ERP verification required' : 'Resolve these issues before saving',
+          row: { ...selectedRow, processingState: body.state }, canEdit: !complete && !uncertain, voucher: selectedRow.voucherNumber, issues: fromDialog && body.state === 'READY_TO_POST' ? ['Required checks passed. Click Save in ERP to post this selected item.'] : complete ? [`ERP transaction ${body.erpTransactionId || 'verified'}.`] : uncertain ? ['The save result needs verification. Do not send this entry again.', ...reasons] : reasons.length ? reasons : [body.message || body.reason || `The entry is ${stateLabel(body.state || 'UNPROCESSED')}. Open its details and recheck the required information and ERP connection.`] });
       }
       if (recheckOnly && uploadEnabled && body.state === "READY_TO_POST") {
         const write = await fetch(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "post", version: body.version }) });
@@ -509,8 +528,10 @@ export default function DispatchDashboard({ user, admin = false }) {
       setError(verifiedSave ? 'ERP save is verified. Refresh data to update the entry list.' : requestError.message);
       if (action === 'save_to_erp' && !verifiedSave) {
         const messages = requestError.issues?.length ? requestError.issues.map(issue => typeof issue === 'string' ? issue : issue.message || issue.reason) : [requestError.message];
-        setErpSaveResult({ title: fromDialog ? 'Details need correction' : 'Could not complete ERP save', row: selectedRow, canEdit: true, voucher: selectedRow.voucherNumber,
-          issues: [...new Set(messages.filter(Boolean).map(message => /<!doctype|<html/i.test(message) ? 'ERP returned a webpage instead of API data. Check the ERP connection and base URL.' : message))] });
+        const uncertainSave = saveRequested && (['REQUEST_TIMEOUT', 'INVALID_RESPONSE'].includes(requestError.code) || requestError.name === 'TypeError' || requestError.status >= 500);
+        const reasons = messages.filter(Boolean).map(message => /<!doctype|<html/i.test(message) ? 'ERP returned a webpage instead of API data. Check the ERP connection and base URL.' : message);
+        showErpSaveResult({ title: uncertainSave ? 'ERP verification required' : fromDialog ? 'Details need correction' : 'Could not complete ERP save', row: selectedRow, canEdit: !uncertainSave, voucher: selectedRow.voucherNumber,
+          issues: [...new Set([...(uncertainSave ? ['The save result could not be confirmed. Check the latest ERP status before sending this entry again.'] : []), ...(reasons.length ? reasons : [requestError.message || 'ERP save could not complete. Check the entry details.'])])] });
         if (saveRequested || fromDialog) {
           try {
             const latest = await requestJson(`/api/dispatch/lines/${selectedRow.id}`);
@@ -531,7 +552,8 @@ export default function DispatchDashboard({ user, admin = false }) {
 
   return <div className={`dispatch-app-shell dispatch-icon-navigation${['entries', 'missing-job'].includes(activeView) ? ' dispatch-readable' : ''}${missingJobView ? ' dispatch-missing-workspace' : ''}`}>
     {saveNotification && <div className="dispatch-save-notification" role="status" aria-live="polite"><span className="dispatch-save-notification-icon" aria-hidden="true">✓</span><div><strong>{saveNotification.title}</strong><p>{saveNotification.voucher}{saveNotification.transactionId ? ` · ERP transaction #${saveNotification.transactionId}` : ' · ERP readback verified'}</p></div><button type="button" onClick={() => setSaveNotification(null)} aria-label="Dismiss save notification">×</button></div>}
-    <DispatchErpSaveDialog result={erpSaveResult} onClose={() => setErpSaveResult(null)} fix={fix} setFix={setFix} lookup={jobLookup} orders={orderOptions} searchJob={searchJob} checkJob={lookupJob} busy={busyAction} onRecheck={() => lineAction("override", { fromDialog: true })} onSave={() => lineAction("save_to_erp")} />
+    <DispatchErpSaveDialog result={erpSaveOutcome ? null : erpSaveResult} onClose={() => setErpSaveResult(null)} fix={fix} setFix={setFix} lookup={jobLookup} orders={orderOptions} searchJob={searchJob} checkJob={lookupJob} busy={busyAction} onRecheck={() => lineAction("override", { fromDialog: true })} onSave={() => lineAction("save_to_erp")} />
+    <DispatchSaveOutcomeDialog result={erpSaveOutcome} busy={busyAction} onFix={() => setErpSaveOutcome(null)} onClose={() => { setErpSaveOutcome(null); setErpSaveResult(null); }} />
     <aside id="dispatch-navigation" className="dispatch-sidebar" aria-label="Main navigation">
       <div className="dispatch-side-brand">
         <Image src="/paras-offset-logo.png" alt="Paras Offset" width={250} height={281} priority />
@@ -634,7 +656,6 @@ export default function DispatchDashboard({ user, admin = false }) {
           </div>
           {entryLoading || (!currentEntries && !entryError) ? <DispatchLoading label="Loading dispatch entries..." compact={Boolean(currentEntries)} /> : null}
           {entryError && <p role="alert" className="dispatch-inline-error">{entryError} <button type="button" onClick={() => loadStatus({ quiet: true })}>Retry</button></p>}
-          <div className="dispatch-register-pagination"><span>{currentEntries ? `${filteredRows.length} entries on this page. Groups can continue on another page.` : entryError ? 'Full register unavailable; showing recent snapshot only.' : 'Loading matching entries…'}</span><button type="button" disabled={!currentEntries || entryPage <= 1 || busyAction} onClick={() => { setEntryPage(entryPage - 1); setSelectedLineId(''); setFocusedRow(null); }}>Previous page</button><button type="button" disabled={!currentEntries || entryPage >= currentEntries.pages || busyAction} onClick={() => { setEntryPage(entryPage + 1); setSelectedLineId(''); setFocusedRow(null); }}>Next page</button></div>
           {filteredRows.length ? <div className="dispatch-review-layout">
             <div className="dispatch-review-list" aria-label="Dispatch items"><div className="dispatch-item-list-heading"><strong>{missingJobView ? 'Waiting for assignment' : 'Choose an item'}</strong><span>{missingJobView ? `${filteredRows.filter(row => missingJobSuggestion(row)).length} with ERP suggestions · on this page` : 'Select a row to open its details.'}</span></div>{entryGroups.map(group => <section key={group.key} className="dispatch-entry-group"><header><strong>{group.title}</strong><span>{group.rows.length} items · {group.rows.filter(needsDispatchReview).length} pending on this page</span></header>{group.rows.map((row) => <button type="button" key={row.id} aria-pressed={selectedRow?.id === row.id} disabled={busyAction} className={`${selectedRow?.id === row.id ? "active" : ""}${missingJobView ? ' dispatch-missing-item' : ''}`} onClick={() => openReview(row.id, { keepView: true })}>
               {missingJobView ? <><span className="dispatch-missing-item-top"><span className={`dispatch-assignment-badge ${missingJobSuggestion(row) ? 'suggested' : 'manual'}`}>{missingJobSuggestion(row) ? 'ERP suggestion available' : 'Manual match needed'}</span><small>{row.voucherDate || 'Date missing'}</small></span><span className="dispatch-missing-item-title">{row.description?.split(/\r?\n/)[0] || row.itemName || 'Item details not supplied'}</span><span className="dispatch-missing-item-buyer">{row.partyName || 'Buyer not supplied'}</span><span className="dispatch-missing-item-facts"><span>{row.voucherNumber || 'No document number'}</span><strong>{row.quantityText || [row.quantity, row.unit].filter(value => value !== undefined && value !== null && value !== '').join(' ') || '—'}</strong></span><span className="dispatch-missing-item-next">{missingJobSuggestion(row) ? <><span>Suggested <b>{missingJobSuggestion(row)}</b> · confirm in ERP</span><b aria-hidden="true">↗</b></> : <><span>Find the correct JC <b>in ERP</b></span><b aria-hidden="true">→</b></>}</span></> : <>
@@ -702,6 +723,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             </div>
             </div> : missingJobView ? <div className="dispatch-assignment-placeholder"><span className="dispatch-assignment-placeholder-icon"><AppIcon name="review" /></span><p>ONE JOB AT A TIME</p><h3>Let’s find the right match.</h3><span>Select a card from the queue to bring its source details and ERP orders together.</span><ol><li><b>01</b><span>Check the item and buyer</span></li><li><b>02</b><span>Confirm a suggestion or look up a JC</span></li><li><b>03</b><span>Save the assignment and continue</span></li></ol><small>Suggestions stay unconfirmed until you review them.</small></div> : <EmptyState title="Select an entry" copy="Choose an entry to compare Tally data with the proposed ERP entry, resolve the issue and continue." />}
           </div> : currentEntries ? <EmptyState title={missingJobView ? "No missing JOB / JC assignments" : "Nothing matches this filter"} copy={missingJobView ? "No unresolved JC assignments match these filters. Other dispatch entries remain in Entries." : "Change or clear the filters to see other entries."} /> : null}
+          <div className="dispatch-register-pagination"><span>{currentEntries ? `${filteredRows.length} entries on this page. Groups can continue on another page.` : entryError ? 'Full register unavailable; showing recent snapshot only.' : 'Loading matching entries…'}</span><button type="button" disabled={!currentEntries || entryPage <= 1 || busyAction} onClick={() => { setEntryPage(entryPage - 1); setSelectedLineId(''); setFocusedRow(null); }}>Previous page</button><button type="button" disabled={!currentEntries || entryPage >= currentEntries.pages || busyAction} onClick={() => { setEntryPage(entryPage + 1); setSelectedLineId(''); setFocusedRow(null); }}>Next page</button></div>
         </section> : null}
 
         {activeView === "activity" ? <section className="dispatch-card dispatch-wide-card">

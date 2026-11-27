@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
-import { evaluateDispatchRules, dispatchMatchSuggestion } from '../src/lib/dispatch-rules.mjs';
+import { evaluateDispatchRules, dispatchMatchSuggestion, existingInvoiceIdentityConflict } from '../src/lib/dispatch-rules.mjs';
 import { needsDispatchReview } from '../src/lib/dispatch-pipeline.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
@@ -12,6 +12,28 @@ const transaction = { id: 44, invoiceNo: '772/2026-27', challanNo: '110', dispat
   partyName: 'SWASTIK CREATIONS', jobCardNo: 900, dispatchDate: '2026-06-25' };
 const order = { id: 12, jobCardNo: 900, itemName: 'KING QUEEN', partyName: 'SWASTIK GALLARY', pendingQty: '0', orderQty: '3120' };
 const entry = { jobNo: 900, itemName: 'KING QUEEN', serialNumber: 101 };
+
+test('invoice 1853 reports its verified existing line and actual identity differences rather than generic duplicate warnings', () => {
+  const source = { voucherTypeName: 'GST SALE', voucherNumber: '1853/2026-27', voucherDate: '2026-09-17',
+    jobReference: '800', serialReference: '1756', challanNo: '1036', quantity: 160, partyName: 'Iris Global Services Limited',
+    itemName: 'PRINTED CARD SET', description: 'HINDI VARNMALA CARDS\nGRADE (1-2)\n1CRTNX160 S.No 1756, JOB:- 800' };
+  const entry = { jobNo: 800, serialNumber: 1756, jobCardId: 860, itemName: 'HINDI VARNMALA CARDS', partyName: 'VALEUR FABTEX PVT LTD', qty: 4866 };
+  const order = { id: 1751, jobCardNo: 800, jobCardId: 860, itemName: entry.itemName, partyName: entry.partyName, orderQty: 4866, pendingQty: 1616 };
+  const transaction = { id: 3059, invoiceNo: source.voucherNumber, dnNo: 'POPL/1024/26-27', challanNo: '1853',
+    dispatchQty: '160.0000', dispatchOrderId: 1751, jobCardNo: 800, jobCardId: 860, itemName: entry.itemName, partyName: entry.partyName };
+  const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [entry], transactions: [transaction], localConflicts: [{ kind: 'SNO_REUSE' }, { kind: 'MULTI_CHALLAN_PARTIAL' }] });
+  assert.equal(result.outcome, 'REVIEW_REQUIRED');
+  assert.equal(result.duplicate, false);
+  assert.deepEqual(result.payloads, []);
+  assert.deepEqual(result.flags.map(flag => flag.code), ['existing_invoice_identity_conflict']);
+  assert.match(result.flags[0].reason, /transaction #3059 \/ DN POPL\/1024\/26-27/);
+  assert.match(result.flags[0].reason, /Source challan 1036; ERP challan 1853/);
+  assert.match(result.flags[0].reason, /Source buyer Iris Global Services Limited; ERP party VALEUR FABTEX PVT LTD/);
+  assert.equal(result.erpTransactionId, undefined, 'A conflicting record must not be marked verified');
+  for (const change of [{ dispatchQty: '161' }, { jobCardId: 999 }, { invoiceNo: '1853/2025-26' }, { itemName: 'DIFFERENT CARDS' }, { dispatchOrderId: 999 }])
+    assert.equal(existingInvoiceIdentityConflict(source, [order], [entry], [{ ...transaction, ...change }]), null);
+  assert.equal(existingInvoiceIdentityConflict(source, [order], [entry], [transaction, { ...transaction, id: 3060 }]), null);
+});
 
 test('a wrong-party existing invoice is held without creating a duplicate, even when document and quantity match', () => {
   const result = evaluateDispatchRules({ source, transactions: [transaction] });

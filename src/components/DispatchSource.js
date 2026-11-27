@@ -5,6 +5,11 @@ import PdfPageViewer from "@/components/PdfPageViewer";
 import DispatchInvoiceContext from "@/components/DispatchInvoiceContext";
 import { requestJson } from '@/lib/client-request.mjs';
 
+function addressText(value) {
+  if (Array.isArray(value)) return value.filter(part => typeof part === 'string' && part.trim()).join(', ');
+  return typeof value === 'string' ? value : '';
+}
+
 export default function DispatchSource({ lineId }) {
   const [source, setSource] = useState(null);
   const [error, setError] = useState("");
@@ -64,8 +69,8 @@ export default function DispatchSource({ lineId }) {
       {source.accountingLines?.length ? <details><summary>Original accounting ledger rows ({source.accountingLines.length})</summary><p>These are accounting amounts, not physical dispatch quantities.</p>{source.accountingLines.map(row=><p key={row.row_number}>Row {row.row_number}: {Object.entries(row.cells || {}).filter(([,cell])=>cell.value!==''&&cell.value!=null).map(([column,cell])=>`${column}: ${cell.value}`).join(' · ')}</p>)}</details> : null}
       {source.unassignedLines?.length ? <details><summary>Unallocated source text ({source.unassignedLines.length} rows)</summary>{source.unassignedLines.map(row=><p key={row.row_number}>Row {row.row_number}: {Object.values(row.cells || {}).filter(cell=>cell.value!==''&&cell.value!=null).map(cell=>String(cell.value)).join(' · ')}</p>)}</details> : null}
       {source.invoiceDetails && <details><summary>Buyer, PO, delivery &amp; tax details</summary><dl className="dispatch-source-meta">{[
-        ['Buyer', source.invoiceDetails.buyerName], ['Buyer address', source.invoiceDetails.buyerAddress?.join(', ')], ['Buyer GSTIN', source.invoiceDetails.buyerGstin],
-        ['Consignee', source.invoiceDetails.consigneeName], ['Consignee address', source.invoiceDetails.consigneeAddress?.join(', ')], ['Consignee GSTIN', source.invoiceDetails.consigneeGstin],
+        ['Buyer', source.invoiceDetails.buyerName], ['Buyer address', addressText(source.invoiceDetails.buyerAddress)], ['Buyer GSTIN', source.invoiceDetails.buyerGstin],
+        ['Consignee', source.invoiceDetails.consigneeName], ['Consignee address', addressText(source.invoiceDetails.consigneeAddress)], ['Consignee GSTIN', source.invoiceDetails.consigneeGstin],
         ['PO number', source.invoiceDetails.poNumber], ['PO date', source.invoiceDetails.poDate], ['Payment terms', source.invoiceDetails.paymentTerms],
         ['Delivery terms', source.invoiceDetails.deliveryTerms], ['Vehicle', source.invoiceDetails.vehicleNumber], ['Despatched through', source.invoiceDetails.dispatchThrough],
         ['Destination', source.invoiceDetails.destination], ['Place of supply', source.invoiceDetails.placeOfSupply], ['Delivery note date', source.invoiceDetails.deliveryNoteDate],

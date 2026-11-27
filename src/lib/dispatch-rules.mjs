@@ -164,6 +164,42 @@ function serialOrderScope(source, orders, entries) {
   return { orders: matches, target, rejected: orders.filter(order => !matches.includes(order)) };
 }
 
+// Share the posting allocation checks with the read-only JC/S.No picker.
+export function matchingDispatchOrdersForFmsEntry(target, orders, entries, partyName = '') {
+  const scope = serialOrderScope({ jobReference: target.jobNo, serialReference: target.serialNumber }, uniqueOrders(orders), entries);
+  return scope.orders.filter(order => orderMatchesFmsEntry(order, target)
+    && clientMatches(order.partyName, target.partyName)
+    && (!partyName || clientMatches(order.partyName, partyName)));
+}
+
+// Recognize an existing invoice line even when its saved challan/party differs.
+// This is conflict evidence only: it cannot authorize posting or mark it done.
+export function existingInvoiceIdentityConflict(source, orders, entries, transactions) {
+  if (!['Invoice', 'Only for Invoice'].includes(determineDispatchType(source))) return null;
+  const job = integerReference(source.jobCardNo || source.jobReference);
+  const serials = sourceSerials(source);
+  if (!job || serials.length !== 1) return null;
+  const targets = entries.filter(entry => Number(entry.jobNo) === job && Number(entry.serialNumber) === serials[0]);
+  if (targets.length !== 1) return null;
+  const target = targets[0];
+  if (target.jobCardId == null || !sourceTitleLines(source).includes(normalizeDispatchText(target.itemName))) return null;
+  const scoped = matchingDispatchOrdersForFmsEntry(target, orders, entries);
+  const identity = dispatchDocumentIdentity(source);
+  const candidates = transactions.filter(tx => tx.id != null && identity.invoiceNo
+    && normalizeDispatchText(tx.invoiceNo) === normalizeDispatchText(identity.invoiceNo)
+    && Number(tx.jobCardNo) === job && Number(tx.jobCardId) === Number(target.jobCardId)
+    && sameNumber(tx.dispatchQty, source.quantity)
+    && normalizeDispatchText(tx.itemName) === normalizeDispatchText(target.itemName)
+    && scoped.some(order => String(order.id) === String(tx.dispatchOrderId)));
+  if (candidates.length !== 1) return null;
+  const transaction = candidates[0], differences = [];
+  if (identity.explicitTransactionKey && normalizeDispatchText(identity.transactionKey) !== normalizeDispatchText(transaction.challanNo))
+    differences.push(`Source challan ${identity.transactionKey}; ERP challan ${transaction.challanNo || 'missing'}.`);
+  if (!clientMatches(source.partyName, transaction.partyName))
+    differences.push(`Source buyer ${source.partyName || 'missing'}; ERP party ${transaction.partyName || 'missing'}.`);
+  return differences.length ? { transaction, differences } : null;
+}
+
 function makeFlag(code, severity = "block", detail = "") {
   return { code, severity, reason: detail || DISPATCH_FLAG_REASONS[code] || code };
 }
@@ -324,6 +360,11 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
         effectiveQty: recorded.effectiveQty }] : [],
       matchedOrders: [], duplicate: true, existingTransaction: recorded };
   }
+  const identityConflict = existingInvoiceIdentityConflict(effective, orders, jobEntries, transactions);
+  if (identityConflict) return { outcome: 'REVIEW_REQUIRED', ruleResult: 'existing_invoice_identity_conflict',
+    flags: [makeFlag('existing_invoice_identity_conflict', 'block',
+      `Invoice ${effective.voucherNumber}, JOB ${effective.jobReference || effective.jobCardNo} / S.No ${effective.serialReference}, quantity ${effective.quantity} already has ERP transaction #${identityConflict.transaction.id}${identityConflict.transaction.dnNo ? ` / DN ${identityConflict.transaction.dnNo}` : ''}. ${identityConflict.differences.join(' ')} Verify and reconcile the existing record; do not create another physical dispatch.`)],
+    payloads: [], matchedOrders: [], duplicate: false, identityConflict };
   const flags = [];
   const scope = serialOrderScope(effective, uniqueOrders(orders), jobEntries);
   const candidates = scope.orders;

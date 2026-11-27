@@ -1,12 +1,24 @@
-export function dispatchSaveFeedback(row, messages = []) {
+export function dispatchOrderLookupMessage(lookup) {
+  if (!lookup) return 'Check ERP using the JC and S.No to find the matching dispatch order.';
+  if (lookup.loading) return 'Looking up the ERP dispatch order for this JC and S.No...';
+  if (lookup.error) return `ERP lookup failed: ${lookup.error}. Retry Check ERP before continuing.`;
+  if (lookup.status === 'matched') return `ERP dispatch order #${lookup.matchedOrderId} found for this JC and S.No.`;
+  if (lookup.status === 'order_not_found') return `No matching dispatch order found for JC ${lookup.jobCardNo} / S.No ${lookup.serialNumber}. Please create dispatch order first in ERP, then click Check ERP.`;
+  if (lookup.status === 'ambiguous_orders') return 'Multiple ERP dispatch orders match this JC and S.No. Select the correct order or confirm the allocation.';
+  if (lookup.status === 'ambiguous_fms_item') return 'Multiple FMS items match this JC and S.No. Verify the item identity in ERP.';
+  if (lookup.status === 'fms_item_not_found') return 'No FMS item found for this JC and S.No in the voucher financial year. Check the references and date.';
+  return lookup.orders?.length ? 'ERP orders found. Enter S.No to find the matching item.' : 'No orders returned for this JC. Enter S.No and check ERP to verify the item.';
+}
+
+export function dispatchSaveFeedback(row, messages = [], lookup = null) {
   const issues = [...new Set(messages.filter(Boolean))];
   const missingOrder = issues.some(message => /unique ERP dispatch order|No ERP dispatch order|missing_dispatch_order/i.test(message));
   return {
     issues: missingOrder ? issues.map(message => /unique ERP dispatch order|No ERP dispatch order|missing_dispatch_order/i.test(message)
-      ? `ERP dispatch order is missing or could not be uniquely matched for JOB ${row?.jobReference || 'not supplied'} / S.No ${row?.serialReference || 'not supplied'}.`
+      ? lookup ? dispatchOrderLookupMessage(lookup) : `Check the ERP dispatch order for JOB ${row?.jobReference || 'not supplied'} / S.No ${row?.serialReference || 'not supplied'}.`
       : message) : issues,
     nextStep: missingOrder
-      ? 'Check the JOB below and select its existing ERP dispatch order. If ERP has no order for this product, create the correct dispatch order in ERP first, then check again.'
-      : 'Correct the required references below and click Save in ERP. A quantity correction needs the original document and a review note. Buyer, date and product corrections must come from the original source document.',
+      ? `${dispatchOrderLookupMessage(lookup)}${lookup?.status === 'matched' ? ' Click Save in ERP to validate the selected order and save.' : ''}`
+      : 'Correct the required references below and click Save in ERP. Verify quantity corrections against the original document; a review note is optional. Buyer, date and product corrections must come from the original source document.',
   };
 }

@@ -42,7 +42,7 @@ try {
         read = { bundles: changed.slice(0, limit).map(key => sheetBundle(key, tables, states.get(key))),
           remaining: Math.max(0, changed.length - limit), unchanged: states.size - changed.length, scannedStateRows: states.size,
           detailRows: Object.entries(tables).filter(([name]) => name !== '_SyncState').reduce((sum, [, rows]) => sum + rows.length, 0) };
-      } else read = await readTallySheet(sheets, spreadsheetId, saved, { limit });
+      } else read = await readTallySheet(sheets, spreadsheetId, saved, { limit, isolateInvalid: true });
       for (const bundle of read.bundles) {
         if (bundle.companyKey !== company || bundle.voucherDate < '2026-04-01') throw Error('Sheet company or document period differs from configured Dispatch scope');
         bundle.spreadsheetId = spreadsheetId; bundle.readAt = new Date().toISOString();
@@ -70,17 +70,19 @@ try {
         }
       }
       remaining = read.remaining + read.bundles.length - results.length + results.filter(result => result.status === 'BUSY').length;
-      const statuses = {}; for (const result of results) statuses[result.status] = (statuses[result.status] || 0) + 1;
+      const sourceErrors = read.bundleErrors || [];
+      const statuses = {}; for (const result of [...results, ...sourceErrors]) statuses[result.status] = (statuses[result.status] || 0) + 1;
       const report = { checkedAt: new Date().toISOString(), spreadsheetId, apply, cycle: ++cycles,
         scannedStateRows: read.scannedStateRows, detailRows: read.detailRows, unchanged: read.unchanged, remaining, absentCompletedKeys: read.absentCompletedKeys || 0,
         statuses, changedRows: results.reduce((sum, row) => sum + (row.changedRows || 0), 0),
         newRows: results.reduce((sum, row) => sum + (row.newRows || 0), 0),
         conflictRows: results.reduce((sum, row) => sum + (row.conflictRows || 0), 0),
-        protectedRows: results.reduce((sum, row) => sum + (row.protectedRows || 0), 0), erpWrites: 0, results };
+        protectedRows: results.reduce((sum, row) => sum + (row.protectedRows || 0), 0), erpWrites: 0, sourceErrors, results };
       await writeFile(`${directory}/${apply ? 'last-sync' : 'read-only-plan'}.json`, JSON.stringify(report, null, 2), { mode: 0o600 });
       const { results: ignored, ...summary } = report; void ignored;
       if (apply) await db.collection('tally_sheet_sync_workers').updateOne({ _id: spreadsheetId },
-        { $set: { status: 'IDLE', pid: process.pid, heartbeatAt: new Date(), lastCompletedAt: new Date(), summary, lastError: null } });
+        { $set: { status: sourceErrors.length ? 'SOURCE_REVIEW' : 'IDLE', pid: process.pid, heartbeatAt: new Date(), lastCompletedAt: new Date(), summary,
+          lastError: sourceErrors.length ? `${sourceErrors.length} invalid source voucher(s); see summary.sourceErrors` : null } });
       log({ event: 'tally_sheet_sync', ...summary });
     } catch (error) {
       log({ event: 'tally_sheet_sync_error', name: error.name, code: error.code || error.response?.status || null,

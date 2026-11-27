@@ -194,7 +194,7 @@ test('manual save reports why cancelled, rejected and uncertain entries cannot b
   }
 });
 
-test('quantity corrections preserve original source, require a note, and revalidate the ERP payload', async () => {
+test('quantity corrections allow an omitted note, preserve original source, and revalidate the ERP payload', async () => {
   const db = setup(), selected = db.state.dispatch_lines[0];
   Object.assign(selected, { voucherNumber: '772/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-11-24',
     challanNo: '110', jobReference: '900', itemName: 'KING QUEEN', quantity: 100, reportOnly: true });
@@ -205,13 +205,13 @@ test('quantity corrections preserve original source, require a note, and revalid
   for (const quantity of [0, -1, Infinity, '90']) {
     await assert.rejects(saveDispatchOverride(db, String(selected._id), { version: 1, values: { quantity }, note: 'Checked original document' }, { type: 'user', userId: 'reviewer' }), /greater than zero/);
   }
-  await assert.rejects(saveDispatchOverride(db, String(selected._id), { version: 1, values: { quantity: 90 } }, { type: 'user', userId: 'reviewer' }), /review note/);
-  const result = await saveDispatchOverride(db, String(selected._id), { version: 1, values: { quantity: 90 }, note: 'Corrected from original signed document' }, { type: 'user', userId: 'reviewer' });
+  const result = await saveDispatchOverride(db, String(selected._id), { version: 1, values: { quantity: 90 } }, { type: 'user', userId: 'reviewer' });
   assert.equal(result.processingState, 'READY_TO_POST');
   assert.equal(selected.quantity, 100);
   assert.equal(selected.overrides.values.quantity, 90);
   assert.equal(result.proposedPayloads[0].dispatchQty, '90');
   assert.equal(selected.overrideHistory[0].values.quantity, 90);
+  assert.equal(selected.overrideHistory[0].note, '');
   assert.equal(writes, 0);
 });
 

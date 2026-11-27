@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { transactionMatchesPayload } from "./dispatch-rules.mjs";
+import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry } from "./dispatch-rules.mjs";
 import { uniqueJobCards } from "./job-card-match.mjs";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
@@ -438,6 +438,11 @@ export async function lookupCandidatesForLine(line) {
   ]);
   if (overrideOrder) add([overrideOrder]);
   add(jobOrders);
+  const serialTargets = serial ? jobEntries.filter(entry => Number(entry.serialNumber) === Number(serial) && (!job || Number(entry.jobNo) === Number(job))) : [];
+  if (serialTargets.length === 1 && serialTargets[0].jobCardId != null
+    && !matchingDispatchOrdersForFmsEntry(serialTargets[0], orders, jobEntries, line.partyName).length) {
+    add(await listDispatchOrders({ jobCardId: serialTargets[0].jobCardId }));
+  }
   if (!job) {
     const jobs = [...new Set(jobEntries.map(entry => entry.jobNo).filter(Boolean))].slice(0, 10);
     for (let offset = 0; offset < jobs.length; offset += 3) {

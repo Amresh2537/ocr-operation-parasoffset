@@ -202,7 +202,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       const single = await getDispatchTransaction(identity.transactionKey);
       if (single) transactions = [single];
     }
-    if (!transactions.length && identity.invoiceNo && !invoiceFirst) transactions = await listDispatchTransactions({ invoiceNo: identity.invoiceNo });
+    if (identity.invoiceNo && !invoiceFirst) {
+      const invoiceTransactions = await listDispatchTransactions({ invoiceNo: identity.invoiceNo });
+      transactions = [...new Map([...transactions, ...invoiceTransactions].map(tx => [tx.id == null ? JSON.stringify(tx) : String(tx.id), tx])).values()];
+    }
     if (!transactions.length && identity.delivery && identity.dnNo && (source.jobReference || source.partyName)) {
       transactions = (await listDispatchTransactions(source.jobReference ? { jobCardNo: source.jobReference } : { partyName: source.partyName }))
         .filter(tx => String(tx.dnNo || '').trim() === identity.dnNo);
@@ -253,6 +256,9 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
         catch { /* Order suggestions still work if optional FMS enrichment fails. */ }
       }
     }
+    if (evaluation.identityConflict) existingDocumentCandidates = [Object.fromEntries(
+      ['id', 'invoiceNo', 'dnNo', 'jobCardNo', 'itemName', 'dispatchQty', 'challanNo', 'dispatchDate', 'partyName']
+        .map(field => [field, evaluation.identityConflict.transaction[field]]))];
     const suggestedMatch = dispatchMatchSuggestion(source, evaluation.matchedOrders, jobEntries);
     const sourceBlock = dispatchSourcePostingBlock(line);
     if (evaluation.outcome === 'READY_TO_POST' && sourceBlock) {
@@ -692,7 +698,6 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
   if (Number(version) !== Number(line.version || 0)) throw Object.assign(new Error("This row changed in another session. Refresh before saving the override."), { status: 409 });
   if (Object.hasOwn(values, 'quantity')) {
     if (typeof values.quantity !== 'number' || !Number.isFinite(values.quantity) || values.quantity <= 0) throw Object.assign(Error('Enter a physical dispatch quantity greater than zero.'), { status: 400 });
-    if (String(note).trim().length < 10) throw Object.assign(Error('Explain the quantity correction against the original document in the review note (at least 10 characters).'), { status: 400 });
     if (line.attemptId || line.erpTransactionId) throw Object.assign(Error('Verify the existing ERP write before changing quantity. A posted quantity needs reconciliation.'), { status: 409 });
   }
   if (!Object.keys(values).length && !quantitySplits.length && !confirmQuantityException && !confirmSourceReview) throw Object.assign(new Error("Enter a field correction, quantity split, or quantity confirmation before saving an override."), { status: 400 });

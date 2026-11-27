@@ -30,7 +30,7 @@ after(() => { globalThis.fetch = originalFetch; delete globalThis.__dispatchHook
 const text = node => node == null ? "" : Array.isArray(node) ? node.map(text).join("") : typeof node !== "object" ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 const row = id => ({ id, voucherNumber: `INV/${id}`, itemName: `Item ${id}`, processingState: "READY_TO_POST", version: 2, sourceAlterId: 1, challanNo: "77", jobReference: "100", serialReference: "", linkedDnNos: "", syncMode: "LIVE", quantity: 20 });
-function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, initialPath = '/dispatch/daily-dashboard', initialLoading = false, statusFailure = false, statusResponder = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
+function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, initialPath = '/dispatch/daily-dashboard', initialLoading = false, statusFailure = false, statusResponder = null, saveResponder = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
   globalThis.__dispatchHooks.pathname = initialPath;
   globalThis.__dispatchHooks.initialLoading = initialLoading;
   const originalWindow = globalThis.window;
@@ -48,6 +48,7 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
     const body = options.body ? JSON.parse(options.body) : null;
     if (String(url).startsWith('/api/dispatch/bridge/status') && statusFailure) throw Error('Status unavailable');
     requests.push({ url, body });
+    if (body?.action === 'save_to_erp' && saveResponder) return saveResponder(url, options);
     if (String(url).startsWith('/api/dispatch/bridge/status') && statusResponder) return statusResponder(url, options);
     if (String(url).startsWith('/api/dispatch/job-lookup')) return Response.json(await lookup(url, options));
     if (String(url).startsWith('/api/dispatch/review')) return Response.json({ results: Array.from({ length: 5 }, (_, i) => ({ id: `other-${i}` })) });
@@ -79,6 +80,62 @@ test('dispatch URL selects Run history on first render and menu navigation chang
   assert.equal(text(nodes(app.render()).find(node => node.type === 'h1')), 'Run history');
   const refreshed = harness({ initialPath: globalThis.__dispatchHooks.pathname });
   assert.equal(text(nodes(refreshed.render()).find(node => node.type === 'h1')), 'Run history');
+});
+
+test('a blocked ERP save opens a separate reason popup, including each retry from the details dialog', async () => {
+  const app = harness({ saveResponder: async () => Response.json({ state: 'REVIEW_REQUIRED', flags: [
+    { code: 'missing_dispatch_order', reason: 'No dispatch order matches JC 100 / S.No 2813.' },
+    { code: 'missing_chalan', reason: 'Challan number is missing.' },
+  ] }) });
+  await app.open();
+  await app.button('Save in ERP').props.onClick();
+  const outcome = () => nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog');
+  assert.deepEqual(outcome().props.result.issues, ['No dispatch order matches JC 100 / S.No 2813.', 'Challan number is missing.']);
+  assert.equal(outcome().props.result.voucher, 'INV/a');
+  assert.equal(nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog').props.result, null);
+  outcome().props.onFix();
+  const details = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog');
+  assert.ok(details.props.result);
+  await details.props.onSave();
+  assert.ok(outcome().props.result, 'Every unsuccessful Save opens the reason popup again');
+  outcome().props.onClose();
+  assert.equal(outcome().props.result, null);
+  assert.equal(nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog').props.result, null);
+});
+
+test('server validation and local quantity errors both open the failure popup with a reason', async () => {
+  const app = harness({ detail: row('a'), saveResponder: async () => Response.json({ error: 'Required details missing', issues: [{ message: 'Supply the JOB number.' }] }, { status: 400 }) });
+  await app.open();
+  await app.button('Save in ERP').props.onClick();
+  let popup = nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog');
+  assert.deepEqual(popup.props.result.issues, ['Supply the JOB number.']);
+  assert.equal(popup.props.result.canEdit, true);
+  popup.props.onFix();
+  const details = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog');
+  details.props.setFix(current => ({ ...current, quantity: '0' }));
+  const before = app.requests.filter(request => request.body?.action === 'save_to_erp').length;
+  await nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog').props.onSave();
+  popup = nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog');
+  assert.match(popup.props.result.issues[0], /quantity greater than zero/);
+  assert.equal(app.requests.filter(request => request.body?.action === 'save_to_erp').length, before);
+});
+
+test('an uncertain save connection opens verification feedback instead of suggesting another dispatch', async () => {
+  const app = harness({ detail: row('a'), saveResponder: async () => { throw new TypeError('Failed to fetch'); } });
+  await app.open();
+  await app.button('Save in ERP').props.onClick();
+  const popup = nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog');
+  assert.equal(popup.props.result.canEdit, false);
+  assert.match(popup.props.result.issues.join(' '), /Check the latest ERP status before sending this entry again/);
+  assert.match(popup.props.result.issues.join(' '), /Failed to fetch/);
+});
+
+test('verified ERP save shows success without a failure popup', async () => {
+  const app = harness({ saveResponder: async () => Response.json({ state: 'POSTED', erpTransactionId: 3059 }) });
+  await app.open();
+  await app.button('Save in ERP').props.onClick();
+  assert.equal(nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog').props.result, null);
+  assert.match(text(app.render()), /Successfully saved in ERP/);
 });
 
 test('icon navigation stays available with accessible labels and no top Menu button', () => {
@@ -370,6 +427,37 @@ test('obsolete ERP responses cannot replace a newer job search; empty results an
   cleanupRetry();
 });
 
+
+test('opening an entry looks up JC plus S.No and automatically selects its unique order', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const app = harness({ rowChanges: { jobReference: '1483', serialReference: '2850', voucherDate: '2026-11-24', partyName: 'PRACHI', flags: [{ code: 'missing_dispatch_order', severity: 'block' }] },
+    lookup: async url => new URL(url, 'http://local').searchParams.get('serialNumber') === '2850'
+      ? { confirmed: true, status: 'matched', matchedOrderId: 99, cards: [], orders: [{ id: 99, jobCardNo: 1483, itemName: 'SWAR GYAN' }] }
+      : { confirmed: true, status: 'order_not_found', matchedOrderId: null, cards: [], orders: [] } });
+  await app.open();
+  const cleanup = app.lookupEffect()();
+  t.mock.timers.tick(400);
+  await new Promise(resolve => setImmediate(resolve));
+  const request = app.requests.find(item => item.url.includes('job-lookup'));
+  const params = new URL(request.url, 'http://local').searchParams;
+  assert.equal(params.get('jobNo'), '1483');
+  assert.equal(params.get('serialNumber'), '2850');
+  assert.equal(params.get('date'), '2026-11-24');
+  assert.equal(params.get('partyName'), 'PRACHI');
+  const dialog = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog');
+  assert.equal(dialog.props.fix.orderId, '99');
+  assert.equal(dialog.props.lookup.status, 'matched');
+  assert.ok(!app.requests.some(item => item.body?.action === 'post' || item.body?.action === 'save_to_erp'));
+  cleanup();
+  dialog.props.setFix(current => ({ ...current, serialReference: '2851' }));
+  const cleanupNext = app.lookupEffect()();
+  t.mock.timers.tick(400);
+  await new Promise(resolve => setImmediate(resolve));
+  const nextDialog = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog');
+  assert.equal(nextDialog.props.fix.orderId, '', 'A different S.No cannot retain the previous item order');
+  assert.equal(nextDialog.props.lookup.status, 'order_not_found');
+  cleanupNext();
+});
 
 test('job filter keeps ERP suggestions searchable and accepts JC prefixes and leading zeros', () => {
   const app = harness({ rowChanges: { jobReference: '', processingState: 'REVIEW_REQUIRED', suggestedMatch: { jobCardNo: 1411 } } });
