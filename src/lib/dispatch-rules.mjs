@@ -64,7 +64,7 @@ function sameNumber(left, right) {
   return a !== null && b !== null && Math.abs(a - b) < 0.000001;
 }
 
-function clientMatches(left, right) {
+export function clientMatches(left, right) {
   // A singular/plural book noun is a spelling variation in publisher names;
   // retain every brand/location word rather than doing fuzzy name matching.
   const partyText = value => normalizeDispatchText(value).split(' ').map(word => word === 'books' ? 'book' : word).join(' ');

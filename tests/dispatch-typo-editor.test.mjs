@@ -32,3 +32,18 @@ test('the correction dialog shows the mismatch and changes the draft only when t
   assert.equal(row.serialReference, '2882');
   assert.equal(saves, 0);
 });
+
+test('verified FMS can be saved with an empty optional order selection', () => {
+  let saves = 0;
+  const tree = Dialog({ result: { canEdit: true, row: { processingState: 'REVIEW_REQUIRED', jobReference: '1217', serialReference: '2511', quantity: 5600 }, issues: [] },
+    fix: { jobCardNo: '1271', serialReference: '2511', orderId: '' }, orders: [],
+    lookup: { status: 'order_not_found', confirmed: true, jobCardNo: '1271', serialNumber: '2511',
+      fmsItem: { jobNo: 1271, serialNumber: 2511, itemName: 'ELEPHANT', orderQty: 12000 } }, onSave: () => { saves++; } });
+  const select = nodes(tree).find(node => node.type === 'select');
+  assert.equal(select.props.required, undefined);
+  assert.equal(select.props.value, '');
+  assert.match(text(tree), /Automatic from JC \/ S.No/);
+  assert.match(text(tree), /You can leave the order selection blank/);
+  nodes(tree).find(node => node.type === 'button' && text(node) === 'Save in ERP').props.onClick();
+  assert.equal(saves, 1);
+});

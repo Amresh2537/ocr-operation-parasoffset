@@ -158,7 +158,7 @@ export async function getDispatchOrder(id) {
   catch (error) { if (error.status === 404) return null; throw error; }
 }
 
-// Explicit repair/admin action only. Candidate lookup never creates an order.
+// Explicit user Save or repair/admin action only. Candidate lookup never creates an order.
 export async function createDispatchOrder(payload, { idempotencyKey = randomUUID() } = {}) {
   if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503, code: 'DISPATCH_WRITES_DISABLED' });
   if (!Number.isSafeInteger(payload.jobCardNo) || payload.jobCardNo <= 0 || !payload.partyName || !payload.itemName

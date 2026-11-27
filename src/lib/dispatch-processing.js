@@ -12,6 +12,7 @@ import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
 import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { linkedDispatchConflicts } from './dispatch-linked-conflicts.mjs';
+import { ensureFmsDispatchOrder } from './dispatch-fms-order';
 import { expandDispatchSources, storeDispatchSources } from './dispatch-source-compression.mjs';
 import "server-only";
 
@@ -405,6 +406,30 @@ export async function postDispatchLine(db, id, { actor, expectedVersion, manualP
     line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false, strictDocument: manualPost });
     if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
   }
+  const blockers = (line.flags || []).filter(flag => ['block', 'technical'].includes(flag.severity));
+  const manualSource = dispatchSourceReferences(line);
+  const verifiedFmsTargets = (line.fmsEntryLookup || []).filter(entry => Number(entry.jobNo) === Number(manualSource.jobCardNo || manualSource.jobReference)
+    && Number(entry.serialNumber) === Number(manualSource.serialReference));
+  if (manualPost && line.processingState === 'REVIEW_REQUIRED' && blockers.length
+    && blockers.every(flag => flag.code === 'missing_dispatch_order') && verifiedFmsTargets.length === 1 && !manualSource.orderId) {
+    const attemptId = randomUUID();
+    const filter = { companyKey: line.companyKey, voucherGuid: line.voucherGuid };
+    const locked = await db.collection('dispatch_documents').findOneAndUpdate(
+      { ...filter, $or: [{ writeLock: { $exists: false } }, { 'writeLock.expiresAt': { $lt: new Date() } }] },
+      { $set: { writeLock: { attemptId, expiresAt: new Date(Date.now() + 5 * 60_000) } } }, { returnDocument: 'after' });
+    if (!locked) throw Object.assign(Error('Another source or ERP write is in progress. Wait for it to finish before saving.'), { status: 409 });
+    try {
+      const current = await lineRecord(db, line._id);
+      if (!current || Number(current.version || 0) !== Number(line.version || 0)
+        || (locked.documentState && locked.documentState !== 'RECEIVED')
+        || (locked.alterId !== undefined && current.sourceAlterId !== undefined && Number(locked.alterId) !== Number(current.sourceAlterId)))
+        throw Object.assign(Error('The source changed before FMS order preparation. Refresh and recheck the corrected details.'), { status: 409 });
+      await ensureFmsDispatchOrder(db, current, actor);
+    } finally {
+      await db.collection('dispatch_documents').updateOne({ ...filter, 'writeLock.attemptId': attemptId }, { $unset: { writeLock: '' } });
+    }
+    line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false, strictDocument: true });
+  }
   if (manualPost && line.processingState !== 'READY_TO_POST') {
     const issues = (line.flags || []).filter(flag => ['block', 'technical'].includes(flag.severity)).map(flag => flag.reason);
     const stateReasons = {
@@ -696,6 +721,9 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (!OPEN_STATES.has(line.processingState)) throw Object.assign(new Error("This row is locked and cannot accept a new override."), { status: 409 });
   if (Number(version) !== Number(line.version || 0)) throw Object.assign(new Error("This row changed in another session. Refresh before saving the override."), { status: 409 });
+  const activeWrite = await db.collection('dispatch_documents').findOne({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
+    'writeLock.expiresAt': { $gt: new Date() } }, { projection: { _id: 1 } });
+  if (activeWrite) throw Object.assign(Error('An ERP write is in progress for this voucher. Wait before changing its references.'), { status: 409 });
   if (Object.hasOwn(values, 'quantity')) {
     if (typeof values.quantity !== 'number' || !Number.isFinite(values.quantity) || values.quantity <= 0) throw Object.assign(Error('Enter a physical dispatch quantity greater than zero.'), { status: 400 });
     if (line.attemptId || line.erpTransactionId) throw Object.assign(Error('Verify the existing ERP write before changing quantity. A posted quantity needs reconciliation.'), { status: 409 });

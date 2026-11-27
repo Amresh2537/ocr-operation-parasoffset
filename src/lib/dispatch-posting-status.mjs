@@ -40,7 +40,7 @@ export function dispatchSourceIssues(row) {
 
 const actions = {
   missing_chalan: 'Supply the invoice or delivery-note identity required by ERP.',
-  missing_dispatch_order: 'Check the printed JOB and product. Create the missing ERP dispatch order or select the correct existing order.',
+  missing_dispatch_order: 'Correct the JC/S.No and verify the FMS product. Save in ERP resolves its order automatically; manual order selection is optional.',
   ambiguous_split: 'Allocate the physical quantity to the correct ERP product orders; the split must match the printed quantity.',
   qty_exceeds_pending: 'Reconcile existing dispatches and the ERP pending balance. Confirm a correction before sending any extra quantity.',
   qty_exceeds_order: 'Confirm the JOB, physical quantity and total ERP order quantity.',

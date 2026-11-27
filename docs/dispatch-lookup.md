@@ -1,5 +1,22 @@
 # Dispatch lookup evidence and numbering
 
+## Saving a verified FMS item without manual order selection
+
+Manual **Save in ERP** can resolve a missing dispatch-service order from one
+verified FMS JC/S.No item. The picker is optional. Lookup and **Save details &
+recheck** remain read-only against ERP. A manual save preserves the invoice buyer
+and original source, verifies the FMS product, internal job-card identity and
+full order quantity, checks duplicate/history evidence, and holds the source
+voucher lease while preparing the order. It then re-evaluates and uses the
+normal dispatch capacity, duplicate and readback guards.
+
+Preparation has a durable intent and idempotency key per company/FMS item.
+Concurrent saves cannot create two orders through this flow. An uncertain
+creation is verified against complete order reads instead of blindly resent.
+Conflicting orders, existing dispatch history, wrong buyers/products, linked
+invoices and incomplete source identities remain held. Background automation
+and MCP posting do not create orders through this manual-only path.
+
 `dispatch_lookup_erp_job` is a read-only evidence lookup. An empty result is `not_found_by_lookup`, with the searched criteria and an explicit warning that dispatch status remains unverified. It must never authorize a replacement posting or prove that goods are absent from ERP. Posting retains separate duplicate, party, allocation, quantity and write-outcome guards.
 
 ## Search and identity

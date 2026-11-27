@@ -155,6 +155,32 @@ test('manual save rechecks a previously ready item and reports missing required 
   assert.equal(writes, 0);
 });
 
+test('manual Save resolves a missing internal order from verified FMS without requiring manual selection, then verifies the dispatch', async () => {
+  const db = setup(), selected = db.state.dispatch_lines[0];
+  db.state.dispatch_lines = [selected];
+  Object.assign(selected, { voucherNumber: '772/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-11-24',
+    challanNo: '110', jobReference: '900', serialReference: '101', itemName: 'KING QUEEN', description: 'KING QUEEN', quantity: 100, reportOnly: true });
+  const order = { id: 900, jobCardNo: 900, jobCardId: 100, itemName: 'KING QUEEN', partyName: 'School', orderQty: '1000', pendingQty: '1000' };
+  let prepared = false, preparations = 0;
+  const { postDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async () => ({ orders: prepared ? [order] : [], jobCards: [],
+      jobEntries: [{ id: 1, jobNo: 900, serialNumber: 101, jobCardId: 100, itemName: 'KING QUEEN', partyName: 'School', qty: 1000 }] }),
+    ensureFmsDispatchOrder: async (_db, line) => {
+      preparations++; prepared = true;
+      assert.equal(line.overrides?.values?.orderId, undefined);
+      assert.ok(db.state.dispatch_documents[0].writeLock, 'FMS preparation must hold the source voucher lease');
+      return order;
+    },
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js', 'src/lib/dispatch-fms-order.js']));
+  const result = await postDispatchLine(db, String(selected._id), { actor: { type: 'user', userId: 'reviewer' }, expectedVersion: 1, manualPost: true });
+  assert.equal(preparations, 1);
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(result.proposedPayloads[0].dispatchOrderId, 900);
+  assert.equal(writes, 1);
+  assert.equal(db.state.dispatch_documents[0].writeLock, undefined);
+});
+
 test('manual save rechecks legacy optional Sheet delivery notes instead of treating them as optional sales drafts', async () => {
   const db = setup(), selected = db.state.dispatch_lines[0];
   Object.assign(selected, { processingState: 'SOURCE_OPTIONAL', sourceKind: 'tally-sheet',
