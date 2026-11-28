@@ -155,6 +155,24 @@ test('manual save rechecks a previously ready item and reports missing required 
   assert.equal(writes, 0);
 });
 
+test('rechecking a previously ready row holds an unapproved buyer label before any ERP write', async () => {
+  const db = setup(), selected = db.state.dispatch_lines[0];
+  db.state.dispatch_lines = [selected];
+  Object.assign(selected, { voucherNumber: '2668/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-11-24',
+    challanNo: '110', jobReference: '900', serialReference: '101', itemName: 'KING QUEEN', description: 'KING QUEEN',
+    quantity: 100, partyName: 'School (U.P)', reportOnly: true });
+  const entry = { id: 1, jobNo: 900, serialNumber: 101, jobCardId: 100, itemName: 'KING QUEEN', partyName: 'School', qty: 1000 };
+  const { postDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async () => ({ orders: await services.listDispatchOrders({ jobCardNo: 900 }), jobCards: [], jobEntries: [entry] }),
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  await assert.rejects(postDispatchLine(db, String(selected._id), { actor: { type: 'user', userId: 'reviewer' }, expectedVersion: 1, manualPost: true }),
+    /Buyer name needs checking/);
+  assert.equal(selected.processingState, 'REVIEW_REQUIRED');
+  assert.equal(selected.flags.find(flag => flag.code === 'party_name_mismatch').severity, 'block');
+  assert.equal(writes, 0);
+});
+
 test('manual Save submits verified FMS directly without selecting or creating any dispatch order', async () => {
   const db = setup(), selected = db.state.dispatch_lines[0];
   db.state.dispatch_lines = [selected];

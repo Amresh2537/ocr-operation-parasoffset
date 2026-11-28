@@ -594,11 +594,31 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
 
   const postingRuleAudit = [];
   for (const match of matchedOrders) {
+    const confirmedBuyer = effective.overrides?.buyerConfirmation;
+    if (confirmedBuyer && effective.partyName === confirmedBuyer.erpPartyName
+      && String(match.order.id) === String(confirmedBuyer.orderId)) {
+      const targets = jobEntries.filter(entry => Number(entry.jobNo) === Number(confirmedBuyer.jobNo)
+        && Number(entry.serialNumber) === Number(confirmedBuyer.serialReference)
+        && String(entry.id) === String(confirmedBuyer.fmsItemId));
+      if (match.order.itemName !== confirmedBuyer.erpItemName || String(match.order.jobCardId ?? '') !== String(confirmedBuyer.erpJobCardId ?? '')
+        || targets.length !== 1 || !matchingDispatchOrdersForFmsEntry(targets[0], [match.order], jobEntries).length) {
+        flags.push(makeFlag('buyer_confirmation_changed', 'block', 'The ERP item changed after customer confirmation. Check ERP and confirm the customer again.'));
+        continue;
+      }
+    }
     if (match.order._fmsAllocation) {
       if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice')) {
         try { postingRuleAudit.push(fmsPostingCapacity(effective, match.order._fmsAllocation, match.quantity, postingRules, transactions)); }
         catch (error) { flags.push(makeFlag('qty_exceeds_order', 'block', error.message)); }
       }
+      continue;
+    }
+    // Suggestions may accept a longer buyer label; readiness must use the
+    // same exact/approved buyer mapping enforced immediately before posting.
+    if (!postingPartyMatches(effective.partyName, match.order.partyName)) {
+      flags.push(makeFlag('party_name_mismatch', 'block',
+        `Buyer name needs checking. Tally: "${effective.partyName || 'missing'}". ERP: "${match.order.partyName || 'missing'}". Confirm the customer mapping before saving.`));
+      automaticMatch = null;
       continue;
     }
     if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice') && matchingPostingRule(postingRules, effective, match.order)) {

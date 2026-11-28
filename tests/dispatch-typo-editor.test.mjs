@@ -48,3 +48,16 @@ test('verified FMS can be saved with an empty optional order selection', () => {
   nodes(tree).find(node => node.type === 'button' && text(node) === 'Save in ERP').props.onClick();
   assert.equal(saves, 1);
 });
+
+test('same-customer confirmation is explicit and identifies the ERP buyer before saving', () => {
+  let confirmations = 0;
+  const tree = Dialog({ result: { canEdit: true, row: { processingState: 'REVIEW_REQUIRED', quantity: 100 }, issues: [] },
+    fix: { jobCardNo: '900', serialReference: '101', orderId: '1506' }, orders: [],
+    buyerConfirmation: { orderId: 1506, partyName: 'PACXGEN INTERNATIONAL' }, onConfirmSameCustomer: () => { confirmations++; } });
+  assert.match(text(tree), /Save using ERP customer: PACXGEN INTERNATIONAL/);
+  assert.equal(confirmations, 0);
+  const button = nodes(tree).find(node => node.type === 'button' && text(node) === 'Yes, same customer - save it');
+  assert.equal(button.props.disabled, undefined);
+  button.props.onClick();
+  assert.equal(confirmations, 1);
+});

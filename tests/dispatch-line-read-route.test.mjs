@@ -43,6 +43,23 @@ test('manual ERP save passes signed-in identity and current version to the guard
   assert.equal((await response.json()).erpTransactionId, 3661);
 });
 
+test('same-customer API confirmation is passed to guarded correction before posting', async () => {
+  const id = '123456789012345678901234', calls = [];
+  const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
+    canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    saveDispatchOverride: async (_db, _id, input, actor) => {
+      calls.push('confirm'); assert.equal(actor.userId, 'operator');
+      assert.deepEqual(input.sameCustomer, { orderId: 1506, partyName: 'PACXGEN INTERNATIONAL' });
+      assert.equal(input.processWithUpload, false); return { version: 6 };
+    },
+    postDispatchLine: async (_db, _id, options) => { calls.push('save'); assert.equal(options.expectedVersion, 6); return { processingState: 'POSTED', version: 7 }; },
+    errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'save_to_erp', version: 4, corrections: { values: {}, sameCustomer: { orderId: 1506, partyName: 'PACXGEN INTERNATIONAL' } } }) }), { params: Promise.resolve({ id }) });
+  assert.equal(response.status, 200); assert.deepEqual(calls, ['confirm', 'save']);
+});
+
 test('manual ERP save without a login cannot invoke the writer', async () => {
   const id = '123456789012345678901234';
   let writes = 0;

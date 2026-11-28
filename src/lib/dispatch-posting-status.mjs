@@ -43,6 +43,7 @@ const actions = {
   missing_chalan: 'Supply the invoice or delivery-note identity required by ERP.',
   missing_dispatch_order: 'Correct the JC/S.No and verify the FMS product. A dispatch order is not required for submitting a verified item.',
   existing_dispatch_billing_review: 'Open the existing ERP invoice and check its rate and amount. Do not create another dispatch.',
+  party_name_mismatch: 'Compare the Tally and ERP customer. Verify the customer mapping before saving.',
   ambiguous_split: 'Allocate the physical quantity to the correct ERP product orders; the split must match the printed quantity.',
   qty_exceeds_pending: 'Reconcile existing dispatches and the ERP pending balance. Confirm a correction before sending any extra quantity.',
   qty_exceeds_order: 'Confirm the JOB, physical quantity and total ERP order quantity.',

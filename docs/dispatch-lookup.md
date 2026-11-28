@@ -25,6 +25,20 @@ Arbitrary city/category suffixes are not removed. A name alias does not change
 JC/S.No, product, quantity, capacity or duplicate checks, and does not constitute
 an independent GSTIN verification.
 
+Order suggestions may use tolerant buyer text, but Ready to post requires the
+same exact/legal-name/approved-alias buyer check as the final capacity check.
+Unapproved suffixes such as a location label remain Review required, including
+manual order selections and billing-only invoices; a suggestion is not buyer
+verification. Previously ready rows are reevaluated on manual Save.
+
+For an unposted line with a buyer mismatch and one proposed ERP order, reviewers
+can choose **Yes, same customer - save it**. The signed-in confirmation is
+checked against fresh ERP order and FMS JC/S.No data, stored in override history,
+and used only for that source line and selected allocation. It uses the ERP
+buyer name without editing Tally or creating a global customer alias. Changes
+to source identity, JC/S.No, order, ERP product or buyer require rechecking.
+Quantity, linked DN, duplicate and fresh capacity checks still govern posting.
+
 `dispatch_lookup_erp_job` is a read-only evidence lookup. An empty result is `not_found_by_lookup`, with the searched criteria and an explicit warning that dispatch status remains unverified. It must never authorize a replacement posting or prove that goods are absent from ERP. Posting retains separate duplicate, party, allocation, quantity and write-outcome guards.
 
 ## Search and identity

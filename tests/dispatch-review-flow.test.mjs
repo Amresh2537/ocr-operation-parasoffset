@@ -82,6 +82,22 @@ test('dispatch URL selects Run history on first render and menu navigation chang
   assert.equal(text(nodes(refreshed.render()).find(node => node.type === 'h1')), 'Run history');
 });
 
+test('same-customer Save sends a scoped confirmation through the normal ERP save action', async () => {
+  let submitted;
+  const app = harness({ rowChanges: { processingState: 'REVIEW_REQUIRED', partyName: 'Pacxgen International (U.P)', serialReference: '101',
+    flags: [{ code: 'party_name_mismatch', severity: 'block' }],
+    proposedPayloads: [{ dispatchOrderId: 1506, jobCardNo: 100, partyName: 'PACXGEN INTERNATIONAL' }] },
+    saveResponder: async (_url, options) => { submitted = JSON.parse(options.body); return Response.json({ state: 'POSTED', version: 4, erpTransactionId: 91 }); } });
+  await app.open();
+  const confirm = app.button('Yes, same customer - save it');
+  assert.ok(confirm);
+  assert.equal(submitted, undefined);
+  await confirm.props.onClick();
+  assert.equal(submitted.action, 'save_to_erp');
+  assert.deepEqual(submitted.corrections.sameCustomer, { orderId: 1506, partyName: 'PACXGEN INTERNATIONAL' });
+  assert.equal(submitted.corrections.values.partyName, undefined);
+});
+
 test('a blocked ERP save opens a separate reason popup, including each retry from the details dialog', async () => {
   const app = harness({ saveResponder: async () => Response.json({ state: 'REVIEW_REQUIRED', flags: [
     { code: 'missing_dispatch_order', reason: 'No dispatch order matches JC 100 / S.No 2813.' },

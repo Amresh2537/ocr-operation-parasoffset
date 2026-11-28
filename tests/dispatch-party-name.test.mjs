@@ -35,3 +35,17 @@ test('order and FMS posting use the ERP buyer label and retain the original sour
   assert.equal(postingCapacity(source, order, 1470, []).projectedQty, 4000);
   assert.throws(() => postingCapacity(source, order, 1476, []), /requested 1476.*allowed 4000/);
 });
+
+test('an unapproved buyer suffix is review-required before Save, even with an exact JC/S.No and sufficient balance', () => {
+  const pacxgenOrder = { ...order, id: 1506, partyName: 'PACXGEN INTERNATIONAL' };
+  const pacxgenEntry = { ...entry, partyName: pacxgenOrder.partyName };
+  const pacxgenSource = { ...source, partyName: 'Pacxgen International (U.P)' };
+  for (const options of [{}, { overrides: { values: { orderId: 1506 } } },
+    { source: { ...pacxgenSource, linkedDnNos: 'POPL/1/26-27' }, linkedDnQuantityVerified: true }]) {
+    const result = evaluateDispatchRules({ source: pacxgenSource, orders: [pacxgenOrder], jobEntries: [pacxgenEntry], ...options });
+    assert.equal(result.outcome, 'REVIEW_REQUIRED');
+    assert.equal(result.automaticMatch, null);
+    assert.match(result.flags.find(flag => flag.code === 'party_name_mismatch').reason, /Tally: "Pacxgen International \(U.P\)". ERP: "PACXGEN INTERNATIONAL"/);
+  }
+  assert.throws(() => postingCapacity(pacxgenSource, pacxgenOrder, 1470, []), /Wrong party/);
+});

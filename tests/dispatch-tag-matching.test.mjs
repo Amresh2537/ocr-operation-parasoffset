@@ -20,9 +20,10 @@ test('a differently spelled ERP party remains held while preserving the existing
   assert.equal(result.payloads.length, 0, 'do not resend the existing physical dispatch');
 });
 
-test('a new tag dispatch matches the unique product within the explicit job', () => {
+test('a new tag dispatch finds the unique product but still needs its differently spelled buyer verified', () => {
   const result = evaluateDispatchRules({ source, orders: alternatives, strictDocument: true });
-  assert.equal(result.outcome, 'READY_TO_POST');
+  assert.equal(result.outcome, 'REVIEW_REQUIRED');
+  assert.ok(result.flags.some(flag => flag.code === 'party_name_mismatch' && flag.severity === 'block'));
   assert.equal(result.payloads[0].dispatchOrderId, 54);
   assert.equal(result.payloads[0].dispatchQty, '2500');
 });
@@ -38,7 +39,7 @@ test('tag plural normalization cannot waive transaction identity, product or qua
 });
 
 test('newly matched tag dispatch still holds excess pending quantity', () => {
-  const result = evaluateDispatchRules({ source, orders: alternatives.map(item => ({ ...item, pendingQty: '0' })), strictDocument: true });
+  const result = evaluateDispatchRules({ source: { ...source, partyName: order.partyName }, orders: alternatives.map(item => ({ ...item, pendingQty: '0' })), strictDocument: true });
   assert.equal(result.outcome, 'REVIEW_REQUIRED');
   assert.ok(result.flags.some(flag => flag.code === 'qty_exceeds_pending' && flag.severity === 'block'));
 });

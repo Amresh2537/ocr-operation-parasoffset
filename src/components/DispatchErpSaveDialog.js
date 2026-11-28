@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { dispatchSaveFeedback, dispatchOrderLookupMessage, dispatchHasMismatch } from '@/lib/dispatch-save-feedback.mjs';
 import { dispatchUserMessages, dispatchSaveIssueTitle } from '@/lib/dispatch-user-message.mjs';
 
-export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lookup, orders, searchJob, checkJob, busy, onRecheck, onSave }) {
+export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lookup, orders, searchJob, checkJob, busy, onRecheck, onSave, buyerConfirmation, onConfirmSameCustomer }) {
   const dialog = useRef(null);
   useEffect(() => {
     if (result && !dialog.current?.open) dialog.current?.showModal();
@@ -42,7 +42,8 @@ export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lo
         <label>Review note<textarea value={fix.note || ''} onChange={event => setFix(current => ({ ...current, note: event.target.value }))} placeholder="Explain your correction" /></label>
         {row.reviewHold && <label className="dispatch-save-confirm"><input type="checkbox" checked={Boolean(fix.confirmSourceReview)} onChange={event => setFix(current => ({ ...current, confirmSourceReview: event.target.checked }))} />I checked these details against the original source.</label>}
       </fieldset>
-      <footer><button type="submit" disabled={busy || lookup?.loading}>{busy ? 'Checking...' : 'Save details & recheck'}</button><button type="button" disabled={busy || lookup?.loading} onClick={onSave}>Save in ERP</button></footer>
+      {buyerConfirmation && <p>Save using ERP customer: <strong>{buyerConfirmation.partyName}</strong>. Original Tally name will be retained.</p>}
+      <footer>{buyerConfirmation && <button type="button" disabled={busy || lookup?.loading} onClick={onConfirmSameCustomer}>Yes, same customer - save it</button>}<button type="submit" disabled={busy || lookup?.loading}>{busy ? 'Checking...' : 'Save details & recheck'}</button><button type="button" disabled={busy || lookup?.loading} onClick={onSave}>Save in ERP</button></footer>
       <p>Save in ERP saves your corrections, checks required details and posts if all checks pass. Save details &amp; recheck is optional and only validates.</p>
     </form>}
     {!editable && <footer><button type="button" disabled={busy} onClick={onClose}>OK</button></footer>}

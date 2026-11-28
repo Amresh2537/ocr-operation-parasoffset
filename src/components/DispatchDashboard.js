@@ -27,6 +27,7 @@ import { dispatchHoldReason } from '@/lib/dispatch-hold-reason.mjs';
 import { dispatchOrderOptions } from '@/lib/dispatch-order-options.mjs';
 import { dispatchHasMismatch, dispatchOrderLookupMessage } from '@/lib/dispatch-save-feedback.mjs';
 import { dispatchUserMessage } from '@/lib/dispatch-user-message.mjs';
+import { dispatchBuyerConfirmationOption } from '@/lib/dispatch-buyer-confirmation.mjs';
 
 function HoldReasonLabel({ row }) {
   const hold = dispatchHoldReason(row);
@@ -476,7 +477,7 @@ export default function DispatchDashboard({ user, admin = false }) {
     setErpSaveOutcome(result.success ? null : result);
   };
 
-  const lineAction = async (action, { fromDialog = false } = {}) => {
+  const lineAction = async (action, { fromDialog = false, sameCustomer } = {}) => {
     if (!selectedRow || busyAction) return;
     setBusyAction(true);
     setBusyMessage(action === 'save_to_erp' ? 'Checking required data and saving the selected item in ERP…' : action === 'evaluate' ? 'Rechecking Tally data against live ERP…' : 'Saving your review and verifying the result…');
@@ -511,6 +512,10 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (action === 'save_to_erp' && draftChanged && (Object.keys(values).length || quantitySplits.length || fix.confirmQuantityException || fix.confirmSourceReview)) {
         savingCorrections = true;
         payload.corrections = { values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, confirmSourceReview: Boolean(fix.confirmSourceReview), note: fix.note };
+      }
+      if (action === 'save_to_erp' && sameCustomer) {
+        savingCorrections = true;
+        payload.corrections = { ...(payload.corrections || { values, quantitySplits, note: fix.note }), sameCustomer };
       }
       saveRequested = action === 'save_to_erp';
       let body = await requestJson(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -569,11 +574,15 @@ export default function DispatchDashboard({ user, admin = false }) {
   const setupReady = Boolean(data.configured.enabled && data.configured.token && data.configured.company);
   const title = views.find((view) => view.id === activeView)?.label || "Dispatch";
   const visibleViews = views.filter((view) => view.label.toLowerCase().includes(menuSearch.trim().toLowerCase()));
+  const buyerConfirmation = dispatchBuyerConfirmationOption(selectedRow, fix);
+  const confirmSameCustomer = () => {
+    if (buyerConfirmation) return lineAction('save_to_erp', { sameCustomer: buyerConfirmation });
+  };
 
   return <div className={`dispatch-app-shell dispatch-icon-navigation${['entries', 'missing-job'].includes(activeView) ? ' dispatch-readable' : ''}${missingJobView ? ' dispatch-missing-workspace' : ''}`}>
     {saveNotification && <div className="dispatch-save-notification" role="status" aria-live="polite"><span className="dispatch-save-notification-icon" aria-hidden="true">✓</span><div><strong>{saveNotification.title}</strong><p>{saveNotification.voucher}{saveNotification.transactionId ? ` · ERP transaction #${saveNotification.transactionId}` : ' · ERP readback verified'}</p></div><button type="button" onClick={() => setSaveNotification(null)} aria-label="Dismiss save notification">×</button></div>}
-    <DispatchErpSaveDialog result={erpSaveOutcome ? null : erpSaveResult} onClose={() => setErpSaveResult(null)} fix={fix} setFix={setFix} lookup={jobLookup} orders={orderOptions} searchJob={searchJob} checkJob={lookupJob} busy={busyAction} onRecheck={() => lineAction("override", { fromDialog: true })} onSave={() => lineAction("save_to_erp")} />
-    <DispatchSaveOutcomeDialog result={erpSaveOutcome} busy={busyAction} onFix={() => setErpSaveOutcome(null)} onClose={() => { setErpSaveOutcome(null); setErpSaveResult(null); }} />
+    <DispatchErpSaveDialog result={erpSaveOutcome ? null : erpSaveResult} onClose={() => setErpSaveResult(null)} fix={fix} setFix={setFix} lookup={jobLookup} orders={orderOptions} searchJob={searchJob} checkJob={lookupJob} busy={busyAction} onRecheck={() => lineAction("override", { fromDialog: true })} onSave={() => lineAction("save_to_erp")} buyerConfirmation={buyerConfirmation} onConfirmSameCustomer={confirmSameCustomer} />
+    <DispatchSaveOutcomeDialog result={erpSaveOutcome} buyerConfirmation={buyerConfirmation} onConfirmSameCustomer={confirmSameCustomer} busy={busyAction} onFix={() => setErpSaveOutcome(null)} onClose={() => { setErpSaveOutcome(null); setErpSaveResult(null); }} />
     <aside id="dispatch-navigation" className="dispatch-sidebar" aria-label="Main navigation">
       <div className="dispatch-side-brand">
         <Image src="/paras-offset-logo.png" alt="Paras Offset" width={250} height={281} priority />
@@ -637,7 +646,7 @@ export default function DispatchDashboard({ user, admin = false }) {
         {["entries", "missing-job"].includes(activeView) ? <section className={`dispatch-card dispatch-wide-card dispatch-entry-workspace${missingJobView ? ' dispatch-missing-desk' : ''}`}>
           <p role="status" aria-live="polite" className={`dispatch-review-busy${busyAction ? '' : ' idle'}`}><span className="dispatch-loading-dot" aria-hidden="true" />{busyAction ? busyMessage || 'Processing entry…' : autoReview || 'Checking pending entries in the background.'}</p>
           <div className="dispatch-card-head"><div><p>{missingJobView ? 'YOUR REVIEW QUEUE' : 'DISPATCH ENTRIES'}</p><h2>{missingJobView ? "Find a match. Confirm. Move on." : "Dispatch entries"}</h2></div><span>{currentEntries ? missingJobView ? `Page ${currentEntries.page} of ${currentEntries.pages}` : `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : missingJobView ? 'Loading assignment queue…' : 'Loading full register — recent snapshot shown'}</span></div>
-          {!missingJobView && <p className="dispatch-register-help">Search for an invoice, choose an item, then check its details and save any corrections.</p>}
+          {!missingJobView && <p className="dispatch-register-help">Search an invoice or item to review.</p>}
         {!missingJobView && <DispatchRegisterAnalytics analytics={currentAnalytics?.analytics} recorded={currentAnalytics?.recorded} loading={analyticsLoading || (!currentAnalytics && !analyticsError)} error={analyticsError} buyers={allPartiesSelected ? [] : selectedParties} filtered={Boolean(search || clientSearch || (!allPartiesSelected && selectedParties.length) || jobSearch || fromDate || toDate || stateFilter !== 'ALL' || holdFilter !== 'ALL')} />}
           <div className="dispatch-filterbar dispatch-register-filters">
             <div className="dispatch-search-filters">
@@ -645,7 +654,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             <DispatchPartyFilter selected={selectedParties} onChange={(value, { all = false } = {}) => { setAllPartiesSelected(all); changeEntryFilter(setSelectedParties, value); }} />
             <label className="dispatch-date-filter">Client<input value={clientSearch} onChange={(event) => changeEntryFilter(setClientSearch, event.target.value)} placeholder="Search client" aria-label="Search client" maxLength={150} /></label>
             </div>
-            <details className="dispatch-more-filters" open={!missingJobView}><summary>More filters <span>Date, status and sorting</span></summary><div className="dispatch-advanced-filters">
+            <details className="dispatch-more-filters" open={false}><summary>More filters <span>Date, status and sorting</span></summary><div className="dispatch-advanced-filters">
             <label className="dispatch-date-filter">Job card number<input value={jobSearch} onChange={(event) => changeEntryFilter(setJobSearch, event.target.value)} placeholder="e.g. 900" aria-label="Filter by job number" maxLength={150} /></label>
             <label className="dispatch-date-filter">From date<input type="date" value={fromDate} onChange={event => changeEntryFilter(setFromDate, event.target.value)} /></label>
             <label className="dispatch-date-filter">To date<input type="date" value={toDate} onChange={event => changeEntryFilter(setToDate, event.target.value)} /></label>
@@ -737,6 +746,7 @@ export default function DispatchDashboard({ user, admin = false }) {
                 {(reviewFields.dn || showAllCorrections) && <label>Against delivery note<input value={fix.linkedDnNos || ""} onChange={event => setFix(current => ({ ...current, linkedDnNos: event.target.value }))} placeholder="DN reference from invoice" /></label>}
                 {selectedRow?.flags?.some((flag) => flag.code === "ambiguous_split") && orderOptions.length ? <fieldset className="dispatch-split-fields"><legend>Quantity split by ERP order</legend>{orderOptions.map((order) => <label key={order.id}>{order.itemName} · PO {order.poNo || "—"}<input type="number" min="0" step="any" value={splits[String(order.id)] || ""} onChange={(event) => setSplits((current) => ({ ...current, [String(order.id)]: event.target.value }))} /></label>)}<p>Total {Object.values(splits).reduce((sum, value) => sum + (Number(value) || 0), 0)} / {selectedRow.quantity}</p></fieldset> : null}
                 {selectedRow?.flags?.some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code)) ? <label className="dispatch-quantity-confirm"><input type="checkbox" checked={fix.confirmQuantityException} onChange={(event) => setFix((current) => ({ ...current, confirmQuantityException: event.target.checked }))} /><span>I confirm this quantity exceeds the ERP order or pending balance. Explain the decision in the review note before upload.</span></label> : null}
+                {buyerConfirmation && <div className="dispatch-actions"><button type="button" disabled={busyAction} onClick={confirmSameCustomer}>Yes, same customer - save it</button><span>Use ERP customer: {buyerConfirmation.partyName}</span></div>}
                 {selectedRow.reviewHold && <label className="dispatch-quantity-confirm"><input type="checkbox" checked={Boolean(fix.confirmSourceReview)} onChange={event => setFix(current => ({ ...current, confirmSourceReview: event.target.checked }))} /><span>I reviewed the imported source details and corrections. Confirm source review and recheck ERP without posting.</span></label>}
                 <label>Review note (required for source review or excess quantity)<input value={fix.note} onChange={(event) => setFix((current) => ({ ...current, note: event.target.value }))} placeholder="Why this override is correct" /></label>
                 <div className="dispatch-actions"><button type="button" onClick={() => lineAction("override")} disabled={busyAction || jobLookup?.loading}>{fix.confirmSourceReview ? "Confirm source & recheck" : selectedRow?.reportOnly || selectedRow?.syncMode !== "LIVE" || !data.configured.writesEnabled ? "Save & recheck" : "Write to ERP & next"}</button><button type="button" onClick={() => lineAction("evaluate")} disabled={busyAction}>Recheck rules</button><button type="button" onClick={skipNext} disabled={busyAction || filteredRows.length < 2}>Skip for now</button></div>
