@@ -9,10 +9,10 @@ test('missing order feedback identifies the selected JOB and serial and explains
   assert.doesNotMatch(feedback.nextStep, /create dispatch order/i);
 });
 
-test('manual order selection is optional and FMS preparation is explained only after verification', () => {
+test('verified FMS submission does not require or create a dispatch order', () => {
   for (const lookup of [null, { loading: true }, { error: 'Timeout' }, { status: 'ambiguous_orders' }, { status: 'fms_item_not_found' }])
     assert.doesNotMatch(dispatchOrderLookupMessage(lookup), /Please create dispatch order first/);
-  assert.match(dispatchOrderLookupMessage({ status: 'order_not_found', jobCardNo: '1483', serialNumber: '2850' }), /Manual dispatch order selection is optional/);
+  assert.match(dispatchOrderLookupMessage({ status: 'order_not_found', jobCardNo: '1483', serialNumber: '2850' }), /A dispatch order is not required/);
   const found = dispatchSaveFeedback({}, ['No unique ERP dispatch order could be resolved for this source line.'], { status: 'matched', matchedOrderId: 99 });
   assert.match(found.issues[0], /order #99 found/);
   assert.doesNotMatch(found.nextStep, /create dispatch order/i);

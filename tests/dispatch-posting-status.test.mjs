@@ -11,6 +11,13 @@ const source = () => ({ _id: new ObjectId(), companyKey: 'paras', voucherGuid: '
   quantityRole: 'physical_item', sourcePresent: true, attemptId: null, version: 1, processingState: 'REVIEW_REQUIRED',
   reviewHold: { importId: 'source-review' }, detailedSalesImportId: 'source-review', flags: [] });
 
+test('no-order lookup evidence does not replace the verified-item blocker with a false order prerequisite', () => {
+  const status = dispatchPostingStatus({ ...source(), jobReference: '757', erpOrderEvidence: { jobReference: '757', orders: [] },
+    flags: [{ code: 'missing_dispatch_order', severity: 'block', reason: 'Verify the FMS item; a dispatch order is not required.' }] });
+  assert.match(status.reason, /a dispatch order is not required/);
+  assert.doesNotMatch(status.reason, /No ERP dispatch order exists/);
+});
+
 test('accounting records name every missing physical field and explain the correction', () => {
   const row = { ...source(), quantityRole: 'accounting_only', quantity: null, unit: '', challanNo: '' };
   const status = dispatchPostingStatus(row);

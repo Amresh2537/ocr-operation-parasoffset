@@ -9,10 +9,33 @@ const { transform, loadBindings } = require('next/dist/build/swc');
 await loadBindings();
 const source = await readFile(new URL('../src/components/DispatchErpPreview.js', import.meta.url), 'utf8');
 const compiled = await transform(source, { filename: 'DispatchErpPreview.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
-const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
+const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href))
+  .replaceAll('../lib/dispatch-party-name.mjs', new URL('../src/lib/dispatch-party-name.mjs', import.meta.url).href);
 const Preview = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join(' ') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+
+test('ERP preview excludes other customers and jobs while handling the legal buyer abbreviation', () => {
+  const row = { jobReference: '757', partyName: 'Roli Books Private Limited', candidateOrders: [
+    { id: 1, jobCardNo: 1545, partyName: 'VEE PEE CREATIONS PVT LTD', itemName: 'Unrelated VPKO' },
+    { id: 2, jobCardNo: 757, partyName: 'Another Buyer', itemName: 'Wrong buyer item' },
+    { id: 3, jobCardNo: 757, partyName: 'ROLI BOOKS (P)LTD.', itemName: 'INDIA FIVE SENSES' },
+  ] };
+  const result = text(Preview({ row }));
+  assert.match(result, /INDIA FIVE SENSES/);
+  assert.doesNotMatch(result, /Unrelated VPKO|Wrong buyer item/);
+});
+
+test('verified FMS item stays visible without an order while an existing invoice conflict holds posting', () => {
+  const row = { jobReference: '757', serialReference: '1694', partyName: 'Roli Books Private Limited', processingState: 'REVIEW_REQUIRED',
+    erpOrderEvidence: { fmsItem: { jobNo: 757, serialNumber: 1694, partyName: 'ROLI BOOKS (P)LTD.', itemName: 'INDIA FIVE SENSES', orderQty: 1500 } } };
+  const result = text(Preview({ row }));
+  assert.match(result, /Verified FMS: JC  757/);
+  assert.match(result, /1500/);
+  assert.match(result, /duplicate checks to pass/);
+  assert.doesNotMatch(result, /No verified ERP item is stored/);
+  assert.doesNotMatch(text(Preview({ row: { ...row, overrides: { values: { serialReference: '1695' } } } })), /Verified FMS/);
+});
 
 test('ERP step shows verified challan 110 from existing transactions even without proposed payloads', () => {
   const result = Preview({ row: { processingState: 'ALREADY_RECORDED', existingDispatch: { id: 44, invoiceNo: '772/2026-27', challanNo: '110', jobCardNo: 900, dispatchQty: 3120, itemName: 'KING QUEEN' } } });
@@ -46,5 +69,5 @@ test('a found job card remains visible when ERP has no dispatch orders', () => {
   assert.match(text(result), /Job 1411/);
   assert.match(text(result), /Buyer/);
   assert.match(text(result), /Correct item/);
-  assert.match(text(result), /an ERP dispatch order is required before posting/);
+  assert.match(text(result), /A dispatch order is not required/);
 });

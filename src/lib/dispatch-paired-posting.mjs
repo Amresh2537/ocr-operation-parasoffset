@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
 import { allocatePairedInvoiceValues } from './dispatch-invoice-billing.mjs';
+import { dispatchPartyKey } from './dispatch-party-name.mjs';
 
 const done = row => ['POSTED', 'ALREADY_RECORDED'].includes(row.processingState);
 const fail = message => Object.assign(new Error(message), { status: 409, code: 'DISPATCH_REVIEW_HOLD' });
@@ -50,12 +51,12 @@ export async function postPairedInvoice(db, rows, options, io) {
   // Resolve every value before creating an unrecorded DN.
   const values = allocatePairedInvoiceValues(evaluated, { charges: rows.filter(row => row.quantityRole === 'charge_only') });
   const expectedInvoice = [...evaluated, ...rows.filter(row => row.quantityRole === 'charge_only')];
-  if (evaluated.some(row => row.proposedPayloads.some(payload => normal(payload.partyName) !== normal(row.partyName))))
+  if (evaluated.some(row => row.proposedPayloads.some(payload => dispatchPartyKey(payload.partyName) !== dispatchPartyKey(row.partyName))))
     throw fail('Invoice and ERP order parties differ. A quantity rule cannot authorize a wrong-party match.');
   const dnPayloads = dnRows.filter(row => row.quantityRole !== 'charge_only').flatMap(row => row.proposedPayloads || []);
   const sameItem = (a, b) => String(a.dispatchOrderId) === String(b.dispatchOrderId)
     && String(a.jobCardNo) === String(b.jobCardNo) && normal(a.itemName) === normal(b.itemName)
-    && normal(a.partyName) === normal(b.partyName) && Number(a.dispatchQty) === Number(b.dispatchQty);
+    && dispatchPartyKey(a.partyName) === dispatchPartyKey(b.partyName) && Number(a.dispatchQty) === Number(b.dispatchQty);
   const used = new Set();
   const allocations = invoicePayloads.map(payload => {
     const matches = dnPayloads.map((dn, index) => ({ dn, index })).filter(({ dn, index }) => !used.has(index) && sameItem(payload, dn));

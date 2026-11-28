@@ -8,7 +8,8 @@ const { transform, loadBindings } = require('next/dist/build/swc');
 await loadBindings();
 let source = await readFile(new URL('../src/components/DispatchErpSaveDialog.js', import.meta.url), 'utf8');
 source = source.replace("import { useEffect, useRef } from 'react';", 'const useEffect = () => {}; const useRef = () => ({ current: null });')
-  .replace("'@/lib/dispatch-save-feedback.mjs'", JSON.stringify(new URL('../src/lib/dispatch-save-feedback.mjs', import.meta.url).href));
+  .replace("'@/lib/dispatch-save-feedback.mjs'", JSON.stringify(new URL('../src/lib/dispatch-save-feedback.mjs', import.meta.url).href))
+  .replace("'@/lib/dispatch-user-message.mjs'", JSON.stringify(new URL('../src/lib/dispatch-user-message.mjs', import.meta.url).href));
 const compiled = await transform(source, { filename: 'DispatchErpSaveDialog.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
 const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
 const Dialog = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;

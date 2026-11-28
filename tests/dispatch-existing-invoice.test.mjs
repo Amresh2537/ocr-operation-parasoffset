@@ -13,6 +13,48 @@ const transaction = { id: 44, invoiceNo: '772/2026-27', challanNo: '110', dispat
 const order = { id: 12, jobCardNo: 900, itemName: 'KING QUEEN', partyName: 'SWASTIK GALLARY', pendingQty: '0', orderQty: '3120' };
 const entry = { jobNo: 900, itemName: 'KING QUEEN', serialNumber: 101 };
 
+const penguinSource = { voucherTypeName: 'GST SALE', voucherNumber: '1862/2026-27', voucherDate: '2026-09-18',
+  challanNo: '1149', jobReference: '921', serialReference: '1956', quantity: 250, rate: 100, amount: 25000,
+  partyName: 'Penguin Random House India Pvt. Ltd.', itemName: 'PRINTED BOOKS', description: 'Dreamers Series: THE BOYS WHO CREATED MALGUDI' };
+const penguinEntry = { jobNo: 921, serialNumber: 1956, jobCardId: 1001, date: '01/09/2026',
+  itemName: 'THE BOYS WHO CREATED MALGUDI', partyName: 'PENGUIN RANDOM HOUSE INDIA PVT. LTD.', qty: 750 };
+const penguinOrder = { id: 1766, jobCardNo: 921, jobCardId: 1001, partyName: penguinEntry.partyName, itemName: penguinEntry.itemName, orderQty: 750, pendingQty: 0 };
+const penguinTx = { id: 3075, invoiceNo: '1862/2026-27', dnNo: 'POPL/1032/26-27', challanNo: '2',
+  jobCardNo: 921, jobCardId: 1001, dispatchOrderId: 1766, dispatchDate: '2026-09-18',
+  partyName: penguinEntry.partyName, itemName: penguinEntry.itemName, dispatchQty: 250, effectiveQty: 250, dispatchType: 'Invoice', rate: 100, jobValue: 25000 };
+const penguinEvaluation = (tx = penguinTx, changes = {}) => evaluateDispatchRules({
+  source: { ...penguinSource, ...changes }, orders: [penguinOrder], jobEntries: [penguinEntry], transactions: [tx], localConflicts: [{ kind: 'SNO_REUSE' }],
+});
+
+test('a uniquely verified invoice with matching billing is completed despite a different ERP challan number', () => {
+  const result = penguinEvaluation();
+  assert.equal(result.outcome, 'ALREADY_RECORDED');
+  assert.equal(result.existingTransaction.id, 3075);
+  assert.equal(result.duplicate, true);
+  assert.deepEqual(result.payloads, []);
+  assert.ok(result.flags.every(flag => flag.severity === 'visibility'));
+});
+
+test('an existing dispatch with missing or different billing stays visible with a clear billing-only message', () => {
+  for (const changes of [{ rate: 0, jobValue: 0 }, { rate: 99 }, { jobValue: 24999 }]) {
+    const result = penguinEvaluation({ ...penguinTx, ...changes });
+    assert.equal(result.outcome, 'REVIEW_REQUIRED');
+    assert.equal(result.ruleResult, 'existing_dispatch_billing_review');
+    assert.match(result.flags[0].reason, /Dispatch already saved.*Check billing on the existing entry; do not dispatch again/);
+    assert.deepEqual(result.payloads, []);
+  }
+});
+
+test('a challan difference never hides wrong product, party, date, internal card, order, serial or DN', () => {
+  for (const changes of [{ itemName: 'ANOTHER BOOK' }, { partyName: 'ANOTHER BUYER' }, { dispatchDate: '2026-06-08' },
+    { jobCardId: 999 }, { dispatchOrderId: 999 }, { invoiceNo: '1862/2025-26' }, { dispatchQty: 251 }])
+    assert.notEqual(penguinEvaluation({ ...penguinTx, ...changes }).outcome, 'ALREADY_RECORDED', JSON.stringify(changes));
+  assert.notEqual(penguinEvaluation(penguinTx, { serialReference: '1944' }).outcome, 'ALREADY_RECORDED');
+  assert.notEqual(penguinEvaluation(penguinTx, { linkedDnNos: 'POPL/OTHER/26-27' }).outcome, 'ALREADY_RECORDED');
+  assert.equal(evaluateDispatchRules({ source: penguinSource, orders: [penguinOrder], jobEntries: [penguinEntry],
+    transactions: [penguinTx, { ...penguinTx, id: 3076 }] }).outcome, 'REVIEW_REQUIRED');
+});
+
 test('invoice 1853 reports its verified existing line and actual identity differences rather than generic duplicate warnings', () => {
   const source = { voucherTypeName: 'GST SALE', voucherNumber: '1853/2026-27', voucherDate: '2026-09-17',
     jobReference: '800', serialReference: '1756', challanNo: '1036', quantity: 160, partyName: 'Iris Global Services Limited',
@@ -90,6 +132,21 @@ test('existing dispatch bypasses slow order/FMS lookups and cannot post again', 
   assert.equal(result.erpTransactionId, 44);
   assert.equal(current.processingState, 'REVIEW_REQUIRED');
   assert.equal(lookups, 0); assert.equal(fmsReads, 0); assert.equal(writes, 0);
+});
+
+test('fresh FMS and invoice verification moves an already-saved entry out of review without any ERP write', async () => {
+  const db = reset(); Object.assign(current, penguinSource);
+  const { evaluateDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', { ...services,
+    listDispatchTransactions: async () => [penguinTx],
+    lookupCandidatesForLine: async () => ({ orders: [penguinOrder], jobCards: [], jobEntries: [penguinEntry] }),
+  }, overrides);
+  const result = await evaluateDispatchLine(db, current._id, { autoPost: true });
+  assert.equal(result.processingState, 'ALREADY_RECORDED');
+  assert.equal(result.erpTransactionId, 3075);
+  assert.equal(needsDispatchReview(result), false);
+  assert.equal(current.challanNo, '1149');
+  assert.equal(current.existingDispatch.challanNo, '2');
+  assert.equal(writes, 0);
 });
 
 test('new invoice persists a suggestion using only its uniquely matched job FMS read', async () => {

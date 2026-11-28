@@ -3,7 +3,7 @@ export function dispatchOrderLookupMessage(lookup) {
   if (lookup.loading) return 'Looking up the ERP dispatch order for this JC and S.No...';
   if (lookup.error) return `ERP lookup failed: ${lookup.error}. Retry Check ERP before continuing.`;
   if (lookup.status === 'matched') return `ERP dispatch order #${lookup.matchedOrderId} found for this JC and S.No.`;
-  if (lookup.status === 'order_not_found') return `FMS item verified for JC ${lookup.jobCardNo} / S.No ${lookup.serialNumber}. Manual dispatch order selection is optional. Save in ERP will prepare the required internal order from the verified FMS item and recheck before posting.`;
+  if (lookup.status === 'order_not_found') return `FMS item verified for JC ${lookup.jobCardNo} / S.No ${lookup.serialNumber}. A dispatch order is not required. Save in ERP will submit against the verified FMS item without creating a dispatch order.`;
   if (lookup.status === 'ambiguous_orders') return 'Multiple ERP dispatch orders match this JC and S.No. Select the correct order or confirm the allocation.';
   if (lookup.status === 'ambiguous_fms_item') return 'Multiple FMS items match this JC and S.No. Verify the item identity in ERP.';
   if (lookup.status === 'serial_mismatch') return `Cannot post due to an S.No mismatch: entered S.No ${lookup.serialNumber}; ERP shows ${lookup.suggestedFmsItems.map(item => item.serialNumber).join(', ')} for the matching product on this JC. Please correct it here and recheck.`;

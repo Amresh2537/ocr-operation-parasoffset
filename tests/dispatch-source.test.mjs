@@ -6,17 +6,19 @@ import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { expandDispatchSources, compressDispatchSources } from '../src/lib/dispatch-source-compression.mjs';
 import { relatedReviewInvoices } from '../src/lib/dispatch-review-context.mjs';
+import { effectiveDispatchSource } from '../src/lib/dispatch-effective-source.mjs';
 
 const source = (await readFile(new URL("../src/app/api/dispatch/lines/[id]/source/route.js", import.meta.url), "utf8"))
   .replace(/\r\n/g, "\n").replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 const lineId = new ObjectId();
 const documentId = new ObjectId();
-function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false, recovered = false, invoiceSource = {}, invoiceContext = null } = {}) {
+function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = false, recovered = false, invoiceSource = {}, invoiceContext = null, lineFields = {}, documentFields = {} } = {}) {
   const uploads = [], lookups = [];
   const line = { _id: lineId, companyKey: "paras", voucherGuid: "voucher-a", sourceAlterId: 7, lineIdentity: "item-2", ...(recovered ? { processingState: "ALREADY_RECORDED", existingDispatch: { challanNo: "110" } } : {}) };
   const document = { _id: documentId, alterId: currentAlterId, voucherNumber: "INV/7", voucherTypeName: "Sales", reference: "PO/7", challanNo: recovered ? "" : "77", linkedDnNos: "DN/7", partyName: "Buyer", voucherDate: "2026-10-26", lines: [{ lineIdentity: "item-1" }, { lineIdentity: "item-2" }] };
   document.source = invoiceSource;
   document.invoiceContext = invoiceContext;
+  Object.assign(line, lineFields); Object.assign(document, documentFields);
   const db = { collection(name) { return { async findOne(filter) {
     lookups.push({ name, filter });
     if (name === "dispatch_lines") return line;
@@ -32,10 +34,19 @@ function harness({ allowed = true, currentAlterId = 7, pdfAlterId = 7, hasPdf = 
     }
     openDownloadStream() { return Readable.from([Buffer.from("%PDF-test")]); }
   }
-  const deps = { expandDispatchSources, relatedReviewInvoices, GridFSBucket, ObjectId, Readable, pipeline, database: async () => db, canAccessDispatch: async () => allowed, erpSession: async () => ({ user: { userId: "reviewer" } }), errorResponse: error => Response.json({ error: error.message }, { status: error.status || 500 }) };
+  const deps = { effectiveDispatchSource, expandDispatchSources, relatedReviewInvoices, GridFSBucket, ObjectId, Readable, pipeline, database: async () => db, canAccessDispatch: async () => allowed, erpSession: async () => ({ user: { userId: "reviewer" } }), errorResponse: error => Response.json({ error: error.message }, { status: error.status || 500 }) };
   return { ...new Function(...Object.keys(deps), `${source}\nreturn { GET, POST };`)(...Object.values(deps)), uploads, lookups };
 }
 const params = { params: Promise.resolve({ id: String(lineId) }) };
+
+test('source header uses selected original line references, never reviewer edits or another version', async () => {
+  const options = { documentFields: { challanNo: '', linkedDnNos: '' }, lineFields: { challanNo: '1137', linkedDnNos: 'POPL/1015/26-27',
+    overrides: { values: { challanNo: 'edited', linkedDnNos: 'edited DN' } } } };
+  const current = await (await harness(options).GET(new Request('http://localhost/source'), params)).json();
+  assert.equal(current.challanNo, '1137'); assert.equal(current.linkedDnNos, 'POPL/1015/26-27');
+  const stale = await (await harness({ ...options, currentAlterId: 8 }).GET(new Request('http://localhost/source'), params)).json();
+  assert.equal(stale.challanNo, ''); assert.equal(stale.linkedDnNos, '');
+});
 
 test('Tally download expands stored compressed XML back to the exact original evidence', async () => {
   const xml = `<VOUCHER>${'<TEXT>Original हिन्दी</TEXT>'.repeat(200)}</VOUCHER>`;

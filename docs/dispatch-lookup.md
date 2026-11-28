@@ -2,24 +2,40 @@
 
 ## Saving a verified FMS item without manual order selection
 
-Manual **Save in ERP** can resolve a missing dispatch-service order from one
-verified FMS JC/S.No item. The picker is optional. Lookup and **Save details &
-recheck** remain read-only against ERP. A manual save preserves the invoice buyer
-and original source, verifies the FMS product, internal job-card identity and
-full order quantity, checks duplicate/history evidence, and holds the source
-voucher lease while preparing the order. It then re-evaluates and uses the
-normal dispatch capacity, duplicate and readback guards.
+Dispatch orders are optional. A unique, verified FMS JC/S.No, product and buyer
+can produce a dispatch payload without `dispatchOrderId`. Save does not create
+an order first. This follows the native ERP dispatch form's
+`POST /api/dispatch/record` contract, which sends the job-card identity and FMS
+product fields without a dispatch-order ID.
 
-Preparation has a durable intent and idempotency key per company/FMS item.
-Concurrent saves cannot create two orders through this flow. An uncertain
-creation is verified against complete order reads instead of blindly resent.
-Conflicting orders, existing dispatch history, wrong buyers/products, linked
-invoices and incomplete source identities remain held. Background automation
-and MCP posting do not create orders through this manual-only path.
+The original source and invoice buyer are preserved. Source-voucher leases,
+FMS/product capacity locks, fresh fiscal-year FMS reads, cumulative effective
+quantities, duplicate checks and transaction readback remain required. Private
+FMS allocation evidence is retained in the posting intent and stripped from the
+ERP request. Existing order-backed matches retain their normal checks; a
+conflicting order allocation cannot be bypassed by switching to an FMS payload.
+Ambiguous identities, changed FMS quantities and unresolved linked invoices
+remain held. A lookup or **Save details & recheck** never writes to ERP.
+
+ERP requests use the matched ERP buyer name for equivalent legal names and
+explicit buyer aliases; the original Tally party remains in source evidence.
+Exact aliases are maintained in `src/config/dispatch-party-aliases.mjs`.
+The confirmed Dreamland `DELHI Board BooK` label maps to `DREAMLAND PUBLICATIONS`.
+Arbitrary city/category suffixes are not removed. A name alias does not change
+JC/S.No, product, quantity, capacity or duplicate checks, and does not constitute
+an independent GSTIN verification.
 
 `dispatch_lookup_erp_job` is a read-only evidence lookup. An empty result is `not_found_by_lookup`, with the searched criteria and an explicit warning that dispatch status remains unverified. It must never authorize a replacement posting or prove that goods are absent from ERP. Posting retains separate duplicate, party, allocation, quantity and write-outcome guards.
 
 ## Search and identity
+
+An exact existing invoice line can be marked already recorded when the unique
+fiscal-year JC/S.No, internal job card, ERP order, buyer, product, quantity, date,
+linked DN (if supplied), and known source billing values agree. A differing
+numeric ERP challan alone does not require another dispatch. Missing/different
+invoice billing stays in review with a billing-only message. No ERP write is
+sent in either recognition path. Entries opens with the Pending filter;
+verified completed entries remain available under Completed / already in ERP.
 
 Accept printed `job`, item `serialNumber` (team job number/S.No), `challanNo`, `dnNo` or `invoiceNo`. A serial search requires a valid `YYYY-MM-DD` date to identify its financial year. Date scopes FMS items only; order and transaction searches cover all dates.
 

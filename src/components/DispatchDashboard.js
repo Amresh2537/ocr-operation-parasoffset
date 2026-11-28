@@ -26,6 +26,7 @@ import { dispatchMissingJob } from '@/lib/dispatch-missing-job.mjs';
 import { dispatchHoldReason } from '@/lib/dispatch-hold-reason.mjs';
 import { dispatchOrderOptions } from '@/lib/dispatch-order-options.mjs';
 import { dispatchHasMismatch, dispatchOrderLookupMessage } from '@/lib/dispatch-save-feedback.mjs';
+import { dispatchUserMessage } from '@/lib/dispatch-user-message.mjs';
 
 function HoldReasonLabel({ row }) {
   const hold = dispatchHoldReason(row);
@@ -153,13 +154,18 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [dateSort, setDateSort] = useState("desc");
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
-  const [stateFilter, setStateFilter] = useState("ALL");
+  const [stateFilter, setStateFilter] = useState("PENDING");
   const [holdFilter, setHoldFilter] = useState('ALL');
   const [selectedLineId, setSelectedLineId] = useState("");
   const [busyAction, setBusyAction] = useState(false);
   const [erpSaveResult, setErpSaveResult] = useState(null);
   const [erpSaveOutcome, setErpSaveOutcome] = useState(null);
   const [saveNotification, setSaveNotification] = useState(null);
+  useEffect(() => {
+    if (!saveNotification) return;
+    const timer = setTimeout(() => setSaveNotification(null), 3000);
+    return () => clearTimeout(timer);
+  }, [saveNotification]);
   const savedReviewDraft = useRef(null);
   const [fix, setFix] = useState({ challanNo: "", jobCardNo: "", orderId: "", confirmQuantityException: false, note: "", reason: "" });
   const [jobLookup, setJobLookup] = useState(null);
@@ -460,7 +466,7 @@ export default function DispatchDashboard({ user, admin = false }) {
     if (!selectedRow || busyAction) return;
     setErpSaveOutcome(null);
     const reasons = jobLookup?.status === 'serial_mismatch' ? [dispatchOrderLookupMessage(jobLookup)]
-      : (selectedRow.flags || []).filter(flag => flag.severity !== 'visibility').map(flag => flag.reason).filter(Boolean);
+      : (selectedRow.flags || []).filter(flag => flag.severity !== 'visibility').map(flag => dispatchUserMessage(flag.reason)).filter(Boolean);
     setErpSaveResult({ title: 'Correct Tally details', row: selectedRow, voucher: selectedRow.voucherNumber, canEdit: true,
       issues: reasons.length ? reasons : ['Correct the typo below, then save details and recheck against ERP.'] });
   };
@@ -513,7 +519,7 @@ export default function DispatchDashboard({ user, admin = false }) {
         const uncertain = ['POSTING', 'VERIFICATION_REQUIRED'].includes(body.state);
         verifiedSave = complete;
         if (complete) setSaveNotification({ title: body.state === 'POSTED' ? 'Successfully saved in ERP' : 'Already saved in ERP - verified', voucher: selectedRow.voucherNumber, transactionId: body.erpTransactionId });
-        const reasons = (body.flags || []).map(flag => flag.reason).filter(Boolean);
+        const reasons = (body.flags || []).map(flag => dispatchUserMessage(flag.reason)).filter(Boolean);
         showErpSaveResult({ success: complete, title: fromDialog && body.state === 'READY_TO_POST' ? 'Details checked - ready to save' : complete ? body.state === 'POSTED' ? 'Successfully saved in ERP' : 'Already recorded in ERP' : uncertain ? 'ERP verification required' : 'Resolve these issues before saving',
           row: { ...selectedRow, processingState: body.state }, canEdit: !complete && !uncertain, voucher: selectedRow.voucherNumber, issues: fromDialog && body.state === 'READY_TO_POST' ? ['Required checks passed. Click Save in ERP to post this selected item.'] : complete ? [`ERP transaction ${body.erpTransactionId || 'verified'}.`] : uncertain ? ['The save result needs verification. Do not send this entry again.', ...reasons] : reasons.length ? reasons : [body.message || body.reason || `The entry is ${stateLabel(body.state || 'UNPROCESSED')}. Open its details and recheck the required information and ERP connection.`] });
       }
@@ -717,7 +723,7 @@ export default function DispatchDashboard({ user, admin = false }) {
                 <div><dt>Rule</dt><dd>{selectedRow?.ruleResult || "Not evaluated"}</dd></div>
               </dl>
               </details>
-              {selectedRow?.flags?.some(flag => flag.severity !== 'visibility') ? <section className="dispatch-attention"><h4>What needs your attention</h4><ul className="dispatch-flags">{selectedRow.flags.filter(flag => flag.severity !== 'visibility').map((flag, index) => <li key={`${flag.code}-${index}`}>{flag.reason}</li>)}</ul></section> : null}
+              {selectedRow?.flags?.some(flag => flag.severity !== 'visibility') ? <section className="dispatch-attention"><h4>What needs your attention</h4><ul className="dispatch-flags">{selectedRow.flags.filter(flag => flag.severity !== 'visibility').map((flag, index) => <li key={`${flag.code}-${index}`}>{dispatchUserMessage(flag.reason)}</li>)}</ul></section> : null}
               {selectedRow?.flags?.some(flag => flag.severity === 'visibility') ? <details><summary>Matching notes</summary><ul>{selectedRow.flags.filter(flag => flag.severity === 'visibility').map((flag, index) => <li key={index}>{flag.reason}</li>)}</ul></details> : null}
               {selectedRow?.lastTechnicalError ? <p className="dispatch-inline-error">{selectedRow.lastTechnicalError}</p> : null}
               {["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"].includes(selectedRow?.processingState) ? <div className="dispatch-fix-form">
@@ -726,7 +732,7 @@ export default function DispatchDashboard({ user, admin = false }) {
                 {selectedRow.suggestedMatch && !selectedRow.automaticMatch && <p role="status">Suggested from ERP: Job {selectedRow.suggestedMatch.jobCardNo}{selectedRow.suggestedMatch.serialReference ? ` / S.No. ${selectedRow.suggestedMatch.serialReference}` : ""}. Confirm the suggested match before saving.</p>}
                 {(reviewFields.job || missingJobView || showAllCorrections) && <label>Job card number<span className="dispatch-inline-field"><input value={fix.jobCardNo} onChange={(event) => searchJob(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); lookupJob(); } }} placeholder="JOB number" /><button type="button" onClick={lookupJob} disabled={busyAction || !fix.jobCardNo}>Check ERP</button></span></label>}
                 {jobLookup ? <p role="status">{jobLookup.loading ? `Searching ERP for Job ${jobLookup.jobCardNo}…` : jobLookup.error ? jobLookup.error : jobLookup.confirmed ? `Confirmed in ERP: ${[...new Set([...jobLookup.orders.map((order) => order.itemName), ...jobLookup.cards.flatMap((card) => card.jobNames || []).map((name) => typeof name === "string" ? name : name?.itemName || name?.name)].filter(Boolean))].slice(0, 5).join(", ") || `${jobLookup.orders.length} dispatch order(s)`}.` : `No exact job card found in ERP for ${jobLookup.jobCardNo || "this number"}.`}</p> : null}
-                {(reviewFields.job || missingJobView || showAllCorrections) && (orderOptions.length ? <fieldset className="dispatch-candidates" disabled={busyAction}><legend>Dispatch against - choose an ERP order</legend>{orderOptions.map(order => <label key={order.id} className={fix.orderId === String(order.id) ? "selected" : ""}><input type="radio" name="dispatch-order" checked={fix.orderId === String(order.id)} onChange={() => setFix(current => ({ ...current, orderId: String(order.id) }))} /><span><b>{order.itemName}</b><small>Job {order.jobCardNo || "-"} / PO {order.poNo || "-"}</small><small>Ordered {order.orderQty ?? "-"} / Pending {order.pendingQty ?? "-"}</small></span></label>)}<label><input type="radio" name="dispatch-order" checked={!fix.orderId} onChange={() => setFix(current => ({ ...current, orderId: "" }))} /><span>Use validated rule match</span></label></fieldset> : <p>{jobLookup?.loading ? "Loading dispatch orders…" : jobLookup ? `No dispatch orders found for Job ${jobLookup.jobCardNo || "number entered"}.` : "No ERP order matched. Check the job card to load dispatch orders."}</p>)}
+                {(reviewFields.job || missingJobView || showAllCorrections) && (orderOptions.length ? <fieldset className="dispatch-candidates" disabled={busyAction}><legend>Dispatch against - choose an ERP order</legend>{orderOptions.map(order => <label key={order.id} className={fix.orderId === String(order.id) ? "selected" : ""}><input type="radio" name="dispatch-order" checked={fix.orderId === String(order.id)} onChange={() => setFix(current => ({ ...current, orderId: String(order.id) }))} /><span><b>{order.itemName}</b><small>Job {order.jobCardNo || "-"} / PO {order.poNo || "-"}</small><small>Ordered {order.orderQty ?? "-"} / Pending {order.pendingQty ?? "-"}</small></span></label>)}<label><input type="radio" name="dispatch-order" checked={!fix.orderId} onChange={() => setFix(current => ({ ...current, orderId: "" }))} /><span>Use validated rule match</span></label></fieldset> : <p>{jobLookup?.loading ? "Checking ERP item..." : jobLookup?.fmsItem || selectedRow.erpOrderEvidence?.fmsItem ? "FMS item found. Dispatch order is optional; resolve the listed quantity, DN or duplicate conflicts before posting." : jobLookup ? `No verified allocation loaded for Job ${jobLookup.jobCardNo || "number entered"}. Check JC, S.No and buyer.` : "Check ERP to verify the JC, S.No, buyer and product. A dispatch order is optional."}</p>)}
                 {(reviewFields.serial || showAllCorrections) && <label>Serial / S.No <span className="dispatch-field-tag">{!fix.serialReference ? "Missing" : fix.serialReference !== selectedRow.serialReference ? "Entered" : "From document"}</span><input value={fix.serialReference || ""} onChange={event => setFix(current => ({ ...current, serialReference: event.target.value }))} /></label>}
                 {(reviewFields.dn || showAllCorrections) && <label>Against delivery note<input value={fix.linkedDnNos || ""} onChange={event => setFix(current => ({ ...current, linkedDnNos: event.target.value }))} placeholder="DN reference from invoice" /></label>}
                 {selectedRow?.flags?.some((flag) => flag.code === "ambiguous_split") && orderOptions.length ? <fieldset className="dispatch-split-fields"><legend>Quantity split by ERP order</legend>{orderOptions.map((order) => <label key={order.id}>{order.itemName} · PO {order.poNo || "—"}<input type="number" min="0" step="any" value={splits[String(order.id)] || ""} onChange={(event) => setSplits((current) => ({ ...current, [String(order.id)]: event.target.value }))} /></label>)}<p>Total {Object.values(splits).reduce((sum, value) => sum + (Number(value) || 0), 0)} / {selectedRow.quantity}</p></fieldset> : null}

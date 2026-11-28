@@ -158,7 +158,7 @@ export async function getDispatchOrder(id) {
   catch (error) { if (error.status === 404) return null; throw error; }
 }
 
-// Explicit user Save or repair/admin action only. Candidate lookup never creates an order.
+// Explicit repair/admin action only. Normal dispatch submission never creates an order.
 export async function createDispatchOrder(payload, { idempotencyKey = randomUUID() } = {}) {
   if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503, code: 'DISPATCH_WRITES_DISABLED' });
   if (!Number.isSafeInteger(payload.jobCardNo) || payload.jobCardNo <= 0 || !payload.partyName || !payload.itemName
@@ -354,7 +354,7 @@ export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) 
 }
 
 function cleanPayload(payload) {
-  return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined && value !== null));
+  return Object.fromEntries(Object.entries(payload).filter(([key, value]) => key !== '_fmsAllocation' && value !== undefined && value !== null));
 }
 
 export function dispatchWritesEnabled() {

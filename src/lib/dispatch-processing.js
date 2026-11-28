@@ -1,5 +1,5 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
-import { listPostingRules, postingCapacity, withPostingOrderLocks } from './dispatch-posting-rules.mjs';
+import { listPostingRules, postingCapacity, withPostingOrderLocks, postingAllocationKey, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
 import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
 import { postPairedInvoice, verifyPairedInvoice } from './dispatch-paired-posting.mjs';
 import { previewDispatchAmendment, approveDispatchAmendment, verifyDispatchAmendment } from './dispatch-amendment-service';
@@ -12,7 +12,6 @@ import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
 import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { linkedDispatchConflicts } from './dispatch-linked-conflicts.mjs';
-import { ensureFmsDispatchOrder } from './dispatch-fms-order';
 import { expandDispatchSources, storeDispatchSources } from './dispatch-source-compression.mjs';
 import "server-only";
 
@@ -21,7 +20,7 @@ import { ObjectId } from "mongodb";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { appendDispatchAudit } from "./dispatch-audit";
 import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, patchDispatchTransaction, readDispatchTransactionDetails } from "./dispatch-erp-client";
-import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, recordedDispatchForSource, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
+import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, recordedDispatchForSource, fmsDispatchAllocation, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
 
 const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
 const OPEN_STATES = new Set(["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"]);
@@ -288,6 +287,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       }
     }
     const now = new Date();
+    const verifiedFms = fmsDispatchAllocation(source, jobEntries, []);
     const evaluationChanged = !line.evaluatedAt || line.processingState !== evaluation.outcome
       || line.ruleResult !== evaluation.ruleResult || Boolean(line.lastTechnicalError)
       || Object.keys(recoveredFields).length > 0
@@ -299,7 +299,9 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       appliedLearningRules: learning.applied,
       postingRuleAudit: evaluation.postingRuleAudit || [],
       serialAllocation: evaluation.serialAllocation || null,
-      erpOrderEvidence: { at: now, jobReference: source.jobReference || '', orders: orders.filter(order => Number(order.jobCardNo) === Number(source.jobReference)).slice(0, 10)
+      erpOrderEvidence: { at: now, jobReference: source.jobReference || '',
+        fmsItem: verifiedFms ? { ...verifiedFms._fmsAllocation, orderQty: verifiedFms.orderQty } : null,
+        orders: orders.filter(order => Number(order.jobCardNo) === Number(source.jobReference)).slice(0, 10)
         .map(order => Object.fromEntries(['id', 'itemName', 'jobCardNo', 'partyName', 'pendingQty', 'orderQty'].map(key => [key, order[key]]))) },
       ...recoveredFields,
       processingState: evaluation.outcome,
@@ -406,30 +408,6 @@ export async function postDispatchLine(db, id, { actor, expectedVersion, manualP
     line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false, strictDocument: manualPost });
     if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
   }
-  const blockers = (line.flags || []).filter(flag => ['block', 'technical'].includes(flag.severity));
-  const manualSource = dispatchSourceReferences(line);
-  const verifiedFmsTargets = (line.fmsEntryLookup || []).filter(entry => Number(entry.jobNo) === Number(manualSource.jobCardNo || manualSource.jobReference)
-    && Number(entry.serialNumber) === Number(manualSource.serialReference));
-  if (manualPost && line.processingState === 'REVIEW_REQUIRED' && blockers.length
-    && blockers.every(flag => flag.code === 'missing_dispatch_order') && verifiedFmsTargets.length === 1 && !manualSource.orderId) {
-    const attemptId = randomUUID();
-    const filter = { companyKey: line.companyKey, voucherGuid: line.voucherGuid };
-    const locked = await db.collection('dispatch_documents').findOneAndUpdate(
-      { ...filter, $or: [{ writeLock: { $exists: false } }, { 'writeLock.expiresAt': { $lt: new Date() } }] },
-      { $set: { writeLock: { attemptId, expiresAt: new Date(Date.now() + 5 * 60_000) } } }, { returnDocument: 'after' });
-    if (!locked) throw Object.assign(Error('Another source or ERP write is in progress. Wait for it to finish before saving.'), { status: 409 });
-    try {
-      const current = await lineRecord(db, line._id);
-      if (!current || Number(current.version || 0) !== Number(line.version || 0)
-        || (locked.documentState && locked.documentState !== 'RECEIVED')
-        || (locked.alterId !== undefined && current.sourceAlterId !== undefined && Number(locked.alterId) !== Number(current.sourceAlterId)))
-        throw Object.assign(Error('The source changed before FMS order preparation. Refresh and recheck the corrected details.'), { status: 409 });
-      await ensureFmsDispatchOrder(db, current, actor);
-    } finally {
-      await db.collection('dispatch_documents').updateOne({ ...filter, 'writeLock.attemptId': attemptId }, { $unset: { writeLock: '' } });
-    }
-    line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false, strictDocument: true });
-  }
   if (manualPost && line.processingState !== 'READY_TO_POST') {
     const issues = (line.flags || []).filter(flag => ['block', 'technical'].includes(flag.severity)).map(flag => flag.reason);
     const stateReasons = {
@@ -489,7 +467,7 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, options =
     ...(options.manualPost && options.expectedLineId ? { _id: options.expectedLineId } : {}) }).toArray();
   return withPostingOrderLocks(db, companyKey, rows.flatMap(row => row.proposedPayloads || []),
     () => postDispatchVoucherLocked(db, companyKey, voucherGuid, { ...options,
-      capacityOrderIds: rows.flatMap(row => row.proposedPayloads || []).filter(p => p.dispatchType !== 'Only for Invoice').map(p => String(p.dispatchOrderId)) }));
+      capacityAllocationKeys: rows.flatMap(row => row.proposedPayloads || []).filter(p => p.dispatchType !== 'Only for Invoice').map(postingAllocationKey) }));
 }
 
 async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
@@ -497,7 +475,7 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
   const groups = new Map();
   for (const line of lines) for (const payload of line.proposedPayloads || []) {
     if (payload.dispatchType === 'Only for Invoice') continue;
-    const key = String(payload.dispatchOrderId);
+    const key = postingAllocationKey(payload);
     if (!groups.has(key)) groups.set(key, { payload, source: effectiveSource(line), quantity: 0, lines: new Set() });
     const group = groups.get(key);
     if (group.payload.partyName !== payload.partyName) throw Object.assign(Error('Conflicting parties share an ERP order.'), { status: 409 });
@@ -508,21 +486,32 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
   const uncertain = await db.collection('dispatch_lines').find({ companyKey, processingState: { $in: ['POSTING', 'VERIFICATION_REQUIRED'] } }).toArray();
   for (const row of uncertain) {
     if (row.attemptId === attemptId) continue;
-    if ((row.writePayloads || row.proposedPayloads || []).some(payload => groups.has(String(payload.dispatchOrderId))))
+    if ((row.writePayloads || row.proposedPayloads || []).some(payload => [...groups.values()].some(group =>
+      (payload.dispatchOrderId && String(payload.dispatchOrderId) === String(group.payload.dispatchOrderId))
+      || (Number(payload.jobCardNo) === Number(group.payload.jobCardNo) && String(payload.itemName).trim() === String(group.payload.itemName).trim()))))
       throw Object.assign(Error('An earlier dispatch on this order needs ERP verification before posting more quantity.'), { status: 409 });
   }
   for (const [key, group] of groups) {
-    const [orders, transactions] = await Promise.all([
+    const [orders, transactions, entries] = await Promise.all([
       listDispatchOrders({ jobCardNo: group.payload.jobCardNo }), listDispatchTransactions({ jobCardNo: group.payload.jobCardNo }),
+      group.payload._fmsAllocation ? findFmsEntries({ jobNo: String(group.payload.jobCardNo), serialNumber: String(group.payload._fmsAllocation.serialNumber), voucherDate: group.source.voucherDate }) : [],
     ]);
-    const order = orders.find(order => String(order.id) === key);
-    if (!order) throw Object.assign(Error(`ERP order ${key} no longer exists. Recheck this dispatch.`), { status: 409 });
-    if (String(order.jobCardNo) !== String(group.payload.jobCardNo) || String(order.itemName).trim() !== String(group.payload.itemName).trim())
-      throw Object.assign(Error(`ERP order ${key} product or JOB changed. Recheck this dispatch.`), { status: 409 });
-    const audit = postingCapacity(group.source, order, group.quantity, rules, transactions);
+    let audit;
+    if (group.payload._fmsAllocation) {
+      const fresh = fmsDispatchAllocation(group.source, entries, orders)?._fmsAllocation;
+      if (!fresh || JSON.stringify(fresh) !== JSON.stringify(group.payload._fmsAllocation))
+        throw Object.assign(Error('The verified FMS allocation changed. Recheck this entry before posting.'), { status: 409 });
+      audit = fmsPostingCapacity(group.source, fresh, group.quantity, rules, transactions);
+    } else {
+      const order = orders.find(order => String(order.id) === key);
+      if (!order) throw Object.assign(Error(`ERP order ${key} no longer exists. Recheck this dispatch.`), { status: 409 });
+      if (String(order.jobCardNo) !== String(group.payload.jobCardNo) || String(order.itemName).trim() !== String(group.payload.itemName).trim())
+        throw Object.assign(Error(`ERP order ${key} product or JOB changed. Recheck this dispatch.`), { status: 409 });
+      audit = postingCapacity(group.source, order, group.quantity, rules, transactions);
+    }
     for (const line of group.lines) {
-      line.postingRuleAudit = [...(line.postingRuleAudit || []).filter(a => String(a.orderId) !== key), audit];
-      line.proposedPayloads = line.proposedPayloads.map(payload => String(payload.dispatchOrderId) === key ? { ...payload, isAdhoc: audit.isAdhoc } : payload);
+      line.postingRuleAudit = [...(line.postingRuleAudit || []).filter(a => String(a.allocationKey || a.orderId) !== key), audit];
+      line.proposedPayloads = line.proposedPayloads.map(payload => payload.dispatchType !== 'Only for Invoice' && postingAllocationKey(payload) === key ? { ...payload, isAdhoc: audit.isAdhoc } : payload);
       const persisted = await db.collection('dispatch_lines').updateOne({ _id: line._id, attemptId, processingState: 'POSTING' },
         { $set: { postingRuleAudit: line.postingRuleAudit, proposedPayloads: line.proposedPayloads, writePayloads: line.proposedPayloads } });
       if (persisted.matchedCount !== 1) throw Object.assign(Error('The posting intent changed before its rule evidence was saved. No ERP request was sent.'), { status: 409 });
@@ -530,7 +519,7 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
   }
 }
 
-async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, expectedLineId, expectedVersion, receivedPushRunId, receivedPushKey = 'received-push', verifiedLinkedDnPayloads = [], capacityOrderIds = [], pairedBilling, manualPost = false } = {}) {
+async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, expectedLineId, expectedVersion, receivedPushRunId, receivedPushKey = 'received-push', verifiedLinkedDnPayloads = [], capacityAllocationKeys = [], pairedBilling, manualPost = false } = {}) {
   let receivedPushAuthorized = false;
   let automaticRun;
   if (receivedPushRunId) {
@@ -567,7 +556,7 @@ async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, e
   if (!dispatchWritesEnabled()) throw Object.assign(new Error("Dispatch writes are disabled on the hosted server."), { status: 503 });
   await assertDispatchLearningCurrent(db, readyLines);
   const payloads = readyLines.flatMap((line) => line.proposedPayloads || []);
-  if (payloads.some(p => p.dispatchType !== 'Only for Invoice' && !capacityOrderIds.includes(String(p.dispatchOrderId))))
+  if (payloads.some(p => p.dispatchType !== 'Only for Invoice' && !capacityAllocationKeys.includes(postingAllocationKey(p))))
     throw Object.assign(Error('The ERP order allocation changed while acquiring posting locks. Recheck before posting.'), { status: 409 });
   if (receivedPushAuthorized) {
     const keys = payloads.map(payload => JSON.stringify([payload.challanNo, payload.invoiceNo, payload.dnNo, payload.jobCardNo, payload.itemName, payload.dispatchQty]));
