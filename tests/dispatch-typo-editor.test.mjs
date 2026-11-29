@@ -45,7 +45,9 @@ test('verified FMS can be saved with an empty optional order selection', () => {
   assert.equal(select.props.value, '');
   assert.match(text(tree), /Automatic from JC \/ S.No/);
   assert.match(text(tree), /You can leave the order selection blank/);
-  nodes(tree).find(node => node.type === 'button' && text(node) === 'Save in ERP').props.onClick();
+  const savesOnScreen = nodes(tree).filter(node => node.type === 'button' && text(node) === 'Save & check');
+  assert.equal(savesOnScreen.length, 1);
+  nodes(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.equal(saves, 1);
 });
 

@@ -9,7 +9,7 @@ await loadBindings();
 let active;
 globalThis.__dispatchLifecycle = Object.fromEntries(['useState', 'useEffect', 'useRef'].map(name => [name, (...args) => active[name](...args)]));
 globalThis.__dispatchLifecycle.request = (...args) => active.request(...args);
-async function component(file) {
+async function component(file, exported = 'default') {
   let source = await readFile(new URL(`../src/components/${file}.js`, import.meta.url), 'utf8');
   source = source
     .replace(/import \{ ([^}]+) \} from ['"]react['"];/, 'const { $1 } = globalThis.__dispatchLifecycle;')
@@ -18,11 +18,13 @@ async function component(file) {
     .replace(/['"]@\/lib\/([^'"\n]+\.mjs)['"]/g, (_all, name) => JSON.stringify(new URL(`../src/lib/${name}`, import.meta.url).href));
   const compiled = await transform(source, { filename: `${file}.jsx`, jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
   const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
-  return (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;
+  return (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`))[exported];
 }
 const Pipeline = await component('DispatchPipeline');
 const ReceivedPush = await component('DispatchReceivedPush');
 const Source = await component('DispatchSource');
+const SourceDetails = await component('DispatchSourceDialog', 'DispatchSourceDetails');
+const SourceDialog = await component('DispatchSourceDialog');
 after(() => { delete globalThis.__dispatchLifecycle; });
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
@@ -52,7 +54,7 @@ test('source references display the selected item challan without borrowing a si
       lines: [{ itemName: 'Alphabet', challanNo: '2103' }, { itemName: 'Art & Craft', challanNo: '2104' }],
     }));
     const cleanup = h.effects()[0](); await flush();
-    const metadata = nodes(h.render()).find(node => node.props?.className === 'dispatch-source-references');
+    const metadata = nodes(h.render()).find(node => node.props?.['aria-label'] === 'References received from Tally');
     assert.match(text(metadata), selectedLineIndex === 0 ? /2103/ : /2104/);
     assert.doesNotMatch(text(metadata), selectedLineIndex === 0 ? /2104/ : /2103/);
     cleanup();
@@ -92,6 +94,85 @@ test('IQRA source shows the selected quantity and missing references at a glance
   assert.ok(siblings);
   assert.equal(siblings.props.open, undefined);
   assert.equal(nodes(siblings).filter(node => node.type === 'tbody')[0].props.children.length, 5);
+});
+
+test('source buttons open the selected voucher in a viewer and close without downloading or changing data', async () => {
+  const source = { voucherNumber: 'POPL/1441/26-27', alterId: 1, currentAlterId: 1, lines: [] };
+  let requests = 0;
+  const h = harness(Source, { lineId: 'selected-line' }, async () => { requests++; return source; });
+  h.effects()[0](); await flush();
+  for (const mode of ['tally', 'review']) {
+    const button = nodes(h.render()).find(node => node.type === 'button' && text(node) === (mode === 'tally' ? 'View Tally data' : 'View review details'));
+    assert.ok(button);
+    button.props.onClick();
+    const viewer = nodes(h.render()).find(node => node.type === 'DispatchSourceDialog');
+    assert.equal(viewer.props.mode, mode);
+    assert.equal(viewer.props.lineId, 'selected-line');
+    assert.equal(viewer.props.source, source);
+    viewer.props.onClose();
+    assert.equal(nodes(h.render()).some(node => node.type === 'DispatchSourceDialog'), false);
+  }
+  assert.equal(requests, 1);
+  assert.equal(nodes(h.render()).some(node => node.type === 'a' && /format=(tally|review)/.test(node.props.href)), false);
+});
+
+test('data popup requests the complete correct export and releases its native modal on cleanup', async () => {
+  for (const mode of ['tally', 'review']) {
+    const calls = [];
+    let opened = 0, closed = 0, dismissed = 0;
+    const data = { voucherNumber: 'V/1', source: { rawXml: '<VOUCHER>Full source</VOUCHER>' }, lines: [{ description: 'First', quantity: 0 }, { description: 'Second', quantity: 12 }] };
+    const h = harness(SourceDialog, { lineId: 'selected-line', mode, source: { voucherNumber: 'V/1' }, onClose: () => { dismissed++; } }, async (url, options) => { calls.push({ url, options }); return data; });
+    const element = nodes(h.render()).find(node => node.type === 'dialog');
+    element.props.ref.current = { open: false, showModal() { opened++; }, close() { closed++; } };
+    const effects = h.effects();
+    const close = effects[0]();
+    const retire = effects[1]();
+    assert.match(text(h.render()), /Loading complete/);
+    await flush();
+    assert.equal(calls[0].url, `/api/dispatch/lines/selected-line/source?format=${mode}`);
+    assert.equal(calls[0].options, undefined, 'Viewing data uses a read-only GET');
+    const details = nodes(h.render()).find(node => typeof node.type === 'function' && node.type.name === 'DispatchSourceDetails');
+    assert.equal(details.props.data, data, 'Full data including every line and original source reaches the viewer');
+    assert.equal(opened, 1);
+    nodes(h.render()).find(node => node.type === 'dialog').props.onCancel({ preventDefault() {} });
+    assert.equal(dismissed, 1);
+    retire(); close();
+    assert.equal(closed, 1);
+  }
+});
+
+test('complete data view renders all voucher items and preserves the selected identity and zero values', () => {
+  const lines = [
+    { lineIdentity: 'first', itemName: 'BOX', description: 'PUMA', quantity: 0, unit: 'pcs', rate: 0, amount: 0, jobReference: '1483' },
+    { lineIdentity: 'second', itemName: 'BOX', description: 'ADIDAS', quantity: 576, unit: 'pcs', serialReference: '2850' },
+  ];
+  const data = { voucherNumber: 'V/1', source: { rawXml: '<VOUCHER>Retained</VOUCHER>' }, lines };
+  const tree = SourceDetails({ data, selectedSource: { selectedLineIdentity: 'second', selectedLineIndex: 0 } });
+  const items = nodes(tree).filter(node => node.type === 'article');
+  assert.equal(items.length, 2);
+  assert.match(text(items[0]), /PUMA/);
+  assert.match(text(items[0]), /0 pcs/);
+  assert.match(text(items[1]), /ADIDAS/);
+  assert.match(items[1].props.className, /selected/);
+  assert.doesNotMatch(items[0].props.className, /selected/);
+  const fields = nodes(tree).filter(node => typeof node.type === 'function' && node.type.name === 'SourceDataFields');
+  assert.equal(fields[0].props.value.source, data.source);
+  assert.equal(fields[1].props.value.jobReference, '1483');
+  assert.equal(fields[2].props.value.serialReference, '2850');
+});
+
+test('data popup shows failures, retries and ignores late responses after it is closed', async () => {
+  const h = harness(SourceDialog, { lineId: 'selected-line', mode: 'tally', source: {}, onClose() {} }, async () => { throw Error('Source could not be loaded'); });
+  h.effects()[1](); await flush();
+  assert.match(text(h.render()), /Source could not be loaded/);
+  const retry = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Retry loading data');
+  assert.ok(retry); retry.props.onClick();
+  assert.match(text(h.render()), /Loading complete/);
+  let resolve;
+  h.request(() => new Promise(done => { resolve = done; }));
+  const cleanup = h.effects()[1]();
+  cleanup(); resolve({ voucherNumber: 'late' }); await flush();
+  assert.match(text(h.render()), /Loading complete/);
 });
 
 test('completed daily report is not aborted by cleanup; real timeouts remain visible', async () => {

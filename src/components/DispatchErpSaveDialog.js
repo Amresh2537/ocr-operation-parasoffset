@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { dispatchSaveFeedback, dispatchOrderLookupMessage, dispatchHasMismatch } from '@/lib/dispatch-save-feedback.mjs';
 import { dispatchUserMessages, dispatchSaveIssueTitle } from '@/lib/dispatch-user-message.mjs';
 
-export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lookup, orders, searchJob, checkJob, busy, onRecheck, onSave, buyerConfirmation, onConfirmSameCustomer }) {
+export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lookup, orders, searchJob, checkJob, busy, onSave, postingEnabled = true, buyerConfirmation, onConfirmSameCustomer }) {
   const dialog = useRef(null);
   useEffect(() => {
     if (result && !dialog.current?.open) dialog.current?.showModal();
@@ -21,7 +21,7 @@ export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lo
     </section>
     {row?.serialAllocation && <section className="dispatch-save-item"><h3>Verified ERP allocation</h3><p>JOB {row.serialAllocation.jobNo} / S.No {row.serialAllocation.serialNumber}: <strong>{row.serialAllocation.orderQty} ordered</strong></p><p>{row.serialAllocation.itemName}</p>{row.serialAllocation.excludedOrders?.map(order => <p key={order.id}>Order #{order.id}: {order.orderQty} ordered / {order.pendingQty} pending — excluded because it does not match this S.No allocation.</p>)}</section>}
     <section className="dispatch-save-issues" aria-live="polite"><h3>{result?.canEdit ? 'What needs fixing' : 'ERP result'}</h3><ul>{dispatchUserMessages(feedback.issues).map((issue, index) => <li key={index}>{issue}</li>)}</ul></section>
-    {editable && <form className="dispatch-save-manual" onSubmit={event => { event.preventDefault(); onRecheck(); }}>
+    {editable && <form className="dispatch-save-manual" onSubmit={event => { event.preventDefault(); onSave(); }}>
       <h3>Correct Tally details</h3>
       {dispatchHasMismatch(row, lookup) && <p role="alert">This entry cannot be posted because its details do not match ERP. Please correct them here and recheck.</p>}
       <p>{feedback.nextStep}</p>
@@ -34,7 +34,7 @@ export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lo
         <label>JOB number<div className="dispatch-save-job"><input value={fix.jobCardNo} onChange={event => searchJob(event.target.value)} inputMode="numeric" /><button type="button" disabled={!fix.jobCardNo || lookup?.loading} onClick={checkJob}>{lookup?.loading ? 'Checking...' : 'Check ERP'}</button></div></label>
         <p role="status">{dispatchOrderLookupMessage(lookup)}</p>
         <label>ERP dispatch order (optional)<select value={fix.orderId} disabled={lookup?.loading} onChange={event => setFix(current => ({ ...current, orderId: event.target.value }))}><option value="">Automatic from JC / S.No</option>{orders.map(order => <option key={order.id} value={String(order.id)}>#{order.id} · JOB {order.jobCardNo} · {order.itemName} · Pending {order.pendingQty}</option>)}</select></label>
-        {lookup?.fmsItem && !orders.length && <p>Verified FMS product: <strong>{lookup.fmsItem.itemName}</strong> · Order quantity {lookup.fmsItem.orderQty}. You can leave the order selection blank and click Save in ERP. No dispatch order will be created.</p>}
+        {lookup?.fmsItem && !orders.length && <p>Verified FMS product: <strong>{lookup.fmsItem.itemName}</strong> · Order quantity {lookup.fmsItem.orderQty}. You can leave the order selection blank and click Save &amp; check. No dispatch order will be created.</p>}
         <label>Physical dispatch quantity<input type="number" min="0" step="any" value={fix.quantity ?? String(row.quantity ?? '')} onChange={event => setFix(current => ({ ...current, quantity: event.target.value }))} /></label>
         <p>Source quantity: {row.originalQuantity ?? row.quantity} {row.unit}. Correct only a document/extraction mistake. A review note is optional for quantity corrections. The original source is retained. Changing quantity cannot override another S.No or an exhausted ERP balance.</p>
         <div className="dispatch-save-fields"><label>S.No<input value={fix.serialReference || ''} onChange={event => setFix(current => ({ ...current, serialReference: event.target.value, orderId: '' }))} /></label><label>Challan number<input value={fix.challanNo || ''} onChange={event => setFix(current => ({ ...current, challanNo: event.target.value }))} /></label></div>
@@ -42,9 +42,8 @@ export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lo
         <label>Review note<textarea value={fix.note || ''} onChange={event => setFix(current => ({ ...current, note: event.target.value }))} placeholder="Explain your correction" /></label>
         {row.reviewHold && <label className="dispatch-save-confirm"><input type="checkbox" checked={Boolean(fix.confirmSourceReview)} onChange={event => setFix(current => ({ ...current, confirmSourceReview: event.target.checked }))} />I checked these details against the original source.</label>}
       </fieldset>
-      {buyerConfirmation && <p>Save using ERP customer: <strong>{buyerConfirmation.partyName}</strong>. Original Tally name will be retained.</p>}
-      <footer>{buyerConfirmation && <button type="button" disabled={busy || lookup?.loading} onClick={onConfirmSameCustomer}>Yes, same customer - save it</button>}<button type="submit" disabled={busy || lookup?.loading}>{busy ? 'Checking...' : 'Save details & recheck'}</button><button type="button" disabled={busy || lookup?.loading} onClick={onSave}>Save in ERP</button></footer>
-      <p>Save in ERP saves your corrections, checks required details and posts if all checks pass. Save details &amp; recheck is optional and only validates.</p>
+      {buyerConfirmation && <div><p>Save using ERP customer: <strong>{buyerConfirmation.partyName}</strong>. Original Tally name will be retained.</p><button type="button" disabled={busy || lookup?.loading} onClick={onConfirmSameCustomer}>Yes, same customer - save it</button></div>}
+      <footer><div><strong>{postingEnabled ? 'Save & check' : 'Review only'}</strong><p>{postingEnabled ? 'Saves corrections and posts only after ERP checks pass.' : 'Saves corrections and rechecks. This step does not post.'}</p></div><button type="submit" disabled={busy || lookup?.loading}>{busy ? 'Checking…' : 'Save & check'}</button></footer>
     </form>}
     {!editable && <footer><button type="button" disabled={busy} onClick={onClose}>OK</button></footer>}
   </dialog>;

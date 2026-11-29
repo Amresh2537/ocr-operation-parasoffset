@@ -30,7 +30,7 @@ after(() => { globalThis.fetch = originalFetch; delete globalThis.__dispatchHook
 const text = node => node == null ? "" : Array.isArray(node) ? node.map(text).join("") : typeof node !== "object" ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 const row = id => ({ id, voucherNumber: `INV/${id}`, itemName: `Item ${id}`, processingState: "READY_TO_POST", version: 2, sourceAlterId: 1, challanNo: "77", jobReference: "100", serialReference: "", linkedDnNos: "", syncMode: "LIVE", quantity: 20 });
-function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, initialPath = '/dispatch/daily-dashboard', initialLoading = false, statusFailure = false, statusResponder = null, actionResponder = null, saveResponder = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
+function harness({ reportOnly = false, writesEnabled = !reportOnly, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, initialPath = '/dispatch/daily-dashboard', initialLoading = false, statusFailure = false, statusResponder = null, actionResponder = null, saveResponder = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
   globalThis.__dispatchHooks.pathname = initialPath;
   globalThis.__dispatchHooks.initialLoading = initialLoading;
   const originalWindow = globalThis.window;
@@ -38,7 +38,7 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
   let index = 0;
   const state = [], requests = [], effects = [];
   globalThis.__dispatchHooks.initialEntryResult = registerRows ? { query: 'view=entries&search=&client=&job=&from=&to=&state=ALL&hold=ALL&direction=desc&page=1', revision: {}, rows: registerRows, total: 450, page: 1, pages: 18, states: { REVIEW_REQUIRED: 450 } } : null;
-  let data = { configured: { writesEnabled: true }, stats: { states: {} }, connections: [], runs: [], commands: [], auditRows: [], reviewRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })), entryRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })) };
+  let data = { configured: { writesEnabled }, stats: { states: {} }, connections: [], runs: [], commands: [], auditRows: [], reviewRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })), entryRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })) };
   const context = { useEffect(effect, deps) { effects.push({ effect, deps }); }, useState(initial) {
     const key = index++;
     if (!(key in state)) state[key] = initial?.reviewRows ? data : typeof initial === "function" ? initial() : initial;
@@ -53,9 +53,9 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
     if (String(url).startsWith('/api/dispatch/bridge/status') && statusResponder) return statusResponder(url, options);
     if (String(url).startsWith('/api/dispatch/job-lookup')) return Response.json(await lookup(url, options));
     if (String(url).startsWith('/api/dispatch/review')) return Response.json({ results: Array.from({ length: 5 }, (_, i) => ({ id: `other-${i}` })) });
-    if (body?.action === "post") data = { ...data, reviewRows: [{ ...data.reviewRows[0], processingState: outcome }, data.reviewRows[1]] };
+    if (["post", "save_to_erp"].includes(body?.action)) data = { ...data, reviewRows: [{ ...data.reviewRows[0], processingState: outcome }, data.reviewRows[1]] };
     if (!body && /^\/api\/dispatch\/lines\//.test(url) && detail) return Response.json(detail);
-    return Response.json(body ? { state: body.action === "post" ? outcome : "READY_TO_POST", version: 3 } : data);
+    return Response.json(body ? { state: ["post", "save_to_erp"].includes(body.action) ? outcome : "READY_TO_POST", version: 3 } : data);
   };
   const render = () => { active = context; index = 0; effects.length = 0; return Dashboard({ user: {}, admin }); };
   const button = name => nodes(render()).find(node => node.type === "button" && text(node) === name);
@@ -105,7 +105,7 @@ test('a blocked ERP save opens a separate reason popup, including each retry fro
     { code: 'missing_chalan', reason: 'Challan number is missing.' },
   ] }) });
   await app.open();
-  await app.button('Save in ERP').props.onClick();
+  await app.button('Save & check').props.onClick();
   const outcome = () => nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog');
   assert.deepEqual(outcome().props.result.issues, ['No dispatch order matches JC 100 / S.No 2813.', 'Challan number is missing.']);
   assert.equal(outcome().props.result.voucher, 'INV/a');
@@ -123,7 +123,7 @@ test('a blocked ERP save opens a separate reason popup, including each retry fro
 test('server validation and local quantity errors both open the failure popup with a reason', async () => {
   const app = harness({ detail: row('a'), saveResponder: async () => Response.json({ error: 'Required details missing', issues: [{ message: 'Supply the JOB number.' }] }, { status: 400 }) });
   await app.open();
-  await app.button('Save in ERP').props.onClick();
+  await app.button('Save & check').props.onClick();
   let popup = nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog');
   assert.deepEqual(popup.props.result.issues, ['Supply the JOB number.']);
   assert.equal(popup.props.result.canEdit, true);
@@ -140,7 +140,7 @@ test('server validation and local quantity errors both open the failure popup wi
 test('an uncertain save connection opens verification feedback instead of suggesting another dispatch', async () => {
   const app = harness({ detail: row('a'), saveResponder: async () => { throw new TypeError('Failed to fetch'); } });
   await app.open();
-  await app.button('Save in ERP').props.onClick();
+  await app.button('Save & check').props.onClick();
   const popup = nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog');
   assert.equal(popup.props.result.canEdit, false);
   assert.match(popup.props.result.issues.join(' '), /Check the latest ERP status before sending this entry again/);
@@ -150,7 +150,7 @@ test('an uncertain save connection opens verification feedback instead of sugges
 test('verified ERP save shows success without a failure popup', async () => {
   const app = harness({ saveResponder: async () => Response.json({ state: 'POSTED', erpTransactionId: 3059 }) });
   await app.open();
-  await app.button('Save in ERP').props.onClick();
+  await app.button('Save & check').props.onClick();
   assert.equal(nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog').props.result, null);
   assert.match(text(app.render()), /Successfully saved in ERP/);
 });
@@ -262,22 +262,22 @@ test('background review checks other entries without reloading the open editor o
 
 test("write and next advances only after the server confirms a completed ERP outcome", async () => {
   const app = harness(); await app.open();
-  await app.button("Write to ERP & next").props.onClick();
-  assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ["evaluate", "post"]);
+  await app.button("Save & check").props.onClick();
+  assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ["save_to_erp"]);
   assert.equal(nodes(app.render()).find(node => node.type === "DispatchSource").props.lineId, "b");
-  assert.ok(text(app.render()).includes("Dispatch verified in ERP"));
+  assert.ok(text(app.render()).includes("Successfully saved in ERP"));
 });
 
 test("an uncertain write remains selected for verification rather than being marked done", async () => {
   const app = harness({ outcome: "VERIFICATION_REQUIRED" }); await app.open();
-  await app.button("Write to ERP & next").props.onClick();
+  await app.button("Save & check").props.onClick();
   assert.equal(nodes(app.render()).find(node => node.type === "DispatchSource").props.lineId, "a");
   assert.ok(app.button("Verify ERP outcome"));
 });
 
-test("report-only review never requests an ERP post and skip keeps the row pending", async () => {
+test("posting-disabled review never requests an ERP post and skip keeps the row pending", async () => {
   const app = harness({ reportOnly: true }); await app.open();
-  await app.button("Save & recheck").props.onClick();
+  await app.button("Save & check").props.onClick();
   assert.ok(app.requests.every(item => item.body?.action !== "post"));
   const before = app.requests.length;
   app.button("Skip for now").props.onClick();
@@ -301,10 +301,10 @@ test('a stalled recheck ends its busy state, shows a local error and never posts
   const timeout = globalThis.setTimeout;
   t.mock.method(globalThis, 'setTimeout', (callback, ms, ...args) => timeout(callback, ms === 90_000 ? 10 : ms, ...args));
   app.requests.length = 0;
-  await app.button('Save & recheck').props.onClick();
+  await app.button('Save & check').props.onClick();
   const panel = nodes(app.render()).find(node => node.props?.className?.includes('dispatch-resolution-panel'));
   assert.match(text(panel), /Request timed out/);
-  assert.equal(app.button('Save & recheck').props.disabled, undefined);
+  assert.equal(app.button('Save & check').props.disabled, undefined);
   assert.equal(nodes(app.render()).find(node => node.type === 'DispatchSource').props.lineId, 'a');
   assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['evaluate']);
 });
@@ -314,7 +314,7 @@ test('recheck explains the remaining blocker beside the save controls instead of
   const app = harness({ reportOnly: true, actionResponder: body => rechecking && body.action === 'evaluate'
     ? Response.json({ state: 'REVIEW_REQUIRED', version: 3, flags: [{ severity: 'block', reason: 'ERP dispatch order is missing for JOB 1552.' }] }) : null });
   await app.open(); rechecking = true;
-  await app.button('Save & recheck').props.onClick();
+  await app.button('Save & check').props.onClick();
   const panel = nodes(app.render()).find(node => node.props?.className?.includes('dispatch-resolution-panel'));
   const popup = nodes(app.render()).find(node => node.type === 'dialog');
   assert.ok(popup);
@@ -336,7 +336,7 @@ test('source review requires explicit confirmation and sends a read-only save ev
   assert.ok(confirmation);
   assert.equal(confirmation.props.checked, false);
   confirmation.props.onChange({ target: { checked: true } });
-  await app.button('Confirm source & recheck').props.onClick();
+  await app.button('Confirm source & check').props.onClick();
   const payload = app.requests.find(request => request.body?.action === 'override')?.body;
   assert.equal(payload.confirmSourceReview, true);
   assert.equal(payload.processWithUpload, false);
@@ -423,7 +423,7 @@ test('review edits prefilled references in one panel and keeps repeated source e
   assert.equal(app.button('Recheck rules'), undefined, 'unchanged Save already rechecks the entry');
   inputs.find(node => node.props.value === '2103').props.onChange({ target: { value: '2104' } });
   nodes(app.render()).find(node => node.type === 'input' && node.props.value === '2965').props.onChange({ target: { value: '2966' } });
-  await app.button('Save & recheck').props.onClick();
+  await app.button('Save & check').props.onClick();
   const saved = app.requests.find(request => request.body?.action === 'override');
   assert.deepEqual(saved.body.values, { challanNo: '2104', serialReference: '2966' });
   assert.equal(saved.body.processWithUpload, false);
@@ -433,8 +433,8 @@ test('review edits prefilled references in one panel and keeps repeated source e
 test('automatically resolved job can post without a redundant manual ERP lookup or override', async () => {
   const app = harness({ rowChanges: { jobReference: '', automaticMatch: { jobCardNo: 900, orderId: 12 }, suggestedMatch: { jobCardNo: 900, orderId: 12, serialReference: '101' }, candidateOrders: [{ id: 12, jobCardNo: 900, itemName: 'Item a' }] } });
   await app.open();
-  await app.button('Write to ERP & next').props.onClick();
-  assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['evaluate', 'post']);
+  await app.button('Save & check').props.onClick();
+  assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['save_to_erp']);
   assert.ok(!app.requests.some(request => request.url.includes('job-lookup')));
 });
 
@@ -560,7 +560,7 @@ test('the typo editor is available before posting and saves a confirmed serial c
       : { status: 'matched', orders: [{ id: 99, jobCardNo: 1501, itemName: 'OUD RUHANI' }], cards: [], matchedOrderId: 99 };
   } });
   await app.open();
-  app.button('Edit Tally details').props.onClick();
+  app.button('Edit quantity or other details').props.onClick();
   assert.match(text(app.render()), /This entry cannot be posted because its details do not match ERP/);
   const cleanup = app.lookupEffect()(); t.mock.timers.tick(400);
   await new Promise(resolve => setImmediate(resolve));
@@ -614,4 +614,30 @@ test('a superseded status failure cannot replace a successful manual refresh', a
   assert.doesNotMatch(text(app.render()), /obsolete request timed out/);
   assert.match(text(app.render()), /No runs received yet/);
   cleanup();
+});
+
+
+test('one save action lives in the review footer and explains whether it posts', async () => {
+  const app = harness(); await app.open();
+  const tree = nodes(app.render());
+  const footer = tree.find(node => node.type === 'footer' && node.props.className === 'dispatch-review-actionbar');
+  assert.ok(footer);
+  assert.match(text(footer), /posts this item when all checks pass/);
+  assert.equal(tree.filter(node => node.type === 'button' && text(node) === 'Save & check').length, 1);
+  assert.equal(nodes(footer).filter(node => node.type === 'button' && text(node) === 'Save & check').length, 1);
+  assert.doesNotMatch(text(tree.find(node => node.type === 'header' && node.props.className === 'dispatch-selected-entry')), /Save in ERP|Save & check/);
+});
+
+test('explicit save on historical source uses guarded ERP save when posting is enabled', async () => {
+  const app = harness({ reportOnly: true, writesEnabled: true }); await app.open();
+  await app.button('Save & check').props.onClick();
+  assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['save_to_erp']);
+});
+
+test('posting disabled on a live source saves the review without an ERP write', async () => {
+  const app = harness({ writesEnabled: false }); await app.open();
+  const footer = nodes(app.render()).find(node => node.type === 'footer');
+  assert.match(text(footer), /Posting is disabled/);
+  await app.button('Save & check').props.onClick();
+  assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['evaluate']);
 });

@@ -368,7 +368,35 @@ test('JC desk opens a focused assignment form with the suggestion, lookup and op
   assert.match(text(render()), /Which JC does this item belong to/);
   assert.ok(nodes(render()).some(node => node.type === 'input' && node.props.placeholder === 'JOB number' && node.props.value === '1118'));
   assert.ok(button('Check ERP'));
-  assert.ok(button('Save & recheck'));
+  assert.ok(button('Save & check'));
   assert.ok(nodes(render()).some(node => node.type === 'details' && node.props.className?.includes('dispatch-missing-evidence')));
   assert.equal(nodes(render()).filter(node => node.type === 'DispatchReviewSummary').length, 1);
+});
+
+
+test('queue pagination shows page size and total pages, requests the next page and stops at the last page', async () => {
+  setup();
+  const requested = [];
+  request = async url => {
+    const page = Number(new URL(url, 'http://local').searchParams.get('page'));
+    requested.push(page);
+    return { rows: [{ id: `page-${page}`, itemName: `Page ${page} item`, processingState: 'REVIEW_REQUIRED' }], page, pages: 2, total: 26, states: {} };
+  };
+  await loadEntries();
+  const queue = () => nodes(render()).find(node => node.props?.className === 'dispatch-item-queue');
+  assert.match(text(queue()), /1 entries on this page/);
+  assert.match(text(queue()), /26 entries in total/);
+  assert.match(text(queue()), /Page 1 of 2/);
+  assert.equal(button('Previous page').props.disabled, true);
+  assert.equal(button('Next page').props.disabled, false);
+  button('Next page').props.onClick();
+  assert.equal(button('Next page').props.disabled, true, 'Repeated navigation is disabled while the next query has no result');
+  await loadEntries();
+  assert.deepEqual(requested, [1, 2]);
+  assert.match(text(queue()), /Page 2 of 2/);
+  assert.equal(button('Next page').props.disabled, true);
+  assert.equal(button('Previous page').props.disabled, false);
+  button('Previous page').props.onClick();
+  await loadEntries();
+  assert.deepEqual(requested, [1, 2, 1]);
 });
