@@ -6,6 +6,11 @@ import DispatchInvoiceContext from "@/components/DispatchInvoiceContext";
 import { requestJson } from '@/lib/client-request.mjs';
 import { dispatchSourceView, sourceNumber, sourceQuantity } from '@/lib/dispatch-source-view.mjs';
 
+function addressText(value) {
+  if (Array.isArray(value)) return value.filter(part => typeof part === 'string' && part.trim()).join(', ');
+  return typeof value === 'string' ? value : '';
+}
+
 export default function DispatchSource({ lineId, itemHeading }) {
   const [source, setSource] = useState(null);
   const [error, setError] = useState("");
@@ -41,8 +46,8 @@ export default function DispatchSource({ lineId, itemHeading }) {
   const otherItems = (source?.lines || []).filter((_line, index) => index !== view.index);
   const details = source?.invoiceDetails || {};
   const invoiceFields = [
-    ['Buyer', details.buyerName], ['Buyer address', details.buyerAddress?.join(', ')], ['Buyer GSTIN', details.buyerGstin],
-    ['Consignee', details.consigneeName], ['Consignee address', details.consigneeAddress?.join(', ')], ['Consignee GSTIN', details.consigneeGstin],
+    ['Buyer', details.buyerName], ['Buyer address', addressText(details.buyerAddress)], ['Buyer GSTIN', details.buyerGstin],
+    ['Consignee', details.consigneeName], ['Consignee address', addressText(details.consigneeAddress)], ['Consignee GSTIN', details.consigneeGstin],
     ['PO number', details.poNumber], ['PO date', details.poDate], ['Payment terms', details.paymentTerms],
     ['Delivery terms', details.deliveryTerms], ['Vehicle', details.vehicleNumber], ['Despatched through', details.dispatchThrough],
     ['Destination', details.destination], ['Place of supply', details.placeOfSupply], ['Delivery note date', details.deliveryNoteDate],

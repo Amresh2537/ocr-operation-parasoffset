@@ -44,8 +44,8 @@ test('Tally invoice descriptions retain every line and isolate sibling JOB evide
   assert.equal(second.serialReference, '1712');
   assert.equal(second.challanNo, '440');
   assert.equal(batch.documents[1].lines[1].jobReference, '');
-  const order = { id: 10, jobCardNo: 773, itemName: 'My First Library (Set of 10 Books) PACK 1', orderQty: 2000, pendingQty: 2000 };
-  const result = evaluateDispatchRules({ source: { ...second, voucherNumber: '2416/2026-27', voucherTypeName: 'Sales', voucherDate: '2026-11-02' }, orders: [order], jobEntries: [{ jobNo: 773, serialNumber: 1712, itemName: order.itemName }] });
+  const order = { id: 10, jobCardNo: 773, partyName: 'Publisher', itemName: 'My First Library (Set of 10 Books) PACK 1', orderQty: 2000, pendingQty: 2000 };
+  const result = evaluateDispatchRules({ source: { ...second, partyName: 'Publisher', voucherNumber: '2416/2026-27', voucherTypeName: 'Sales', voucherDate: '2026-11-02' }, orders: [order], jobEntries: [{ jobNo: 773, serialNumber: 1712, itemName: order.itemName }] });
   assert.equal(result.ruleResult, 'exact_sno_and_job');
   assert.equal(result.outcome, 'READY_TO_POST');
   assert.equal(result.payloads[0].jobCardNo, 773);

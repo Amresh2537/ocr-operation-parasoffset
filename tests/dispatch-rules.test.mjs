@@ -10,6 +10,40 @@ const source = {
 };
 const order = { id: 47, jobCardNo: 525, jobCardId: 781, partyName: "VEE PEE CREATIONS", itemName: "Printed Sheets 5912", itemCode: "5912", poNo: "", orderQty: "10000", pendingQty: "7000", unit: "Nos" };
 const fmsEntry = { serialNumber: 1255, jobNo: 525, itemName: "Printed Sheets 5912", poNumber: "" };
+
+const kriglerSource = { voucherNumber: '1372/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-08-07',
+  jobReference: '558', serialReference: '1339', challanNo: '571', partyName: 'KRIGLER', itemName: 'MONO CARTON',
+  description: 'CEO MAN INTENSE USA 100ML ITEM CODE 1011087 S.No 1339 JOB 558', quantity: 9180 };
+const kriglerEntries = [1338, 1339].map((serialNumber, index) => ({ serialNumber, jobNo: 558, jobCardId: 587,
+  itemName: 'PM BOX CEO MAN INTENSE PERFUME (100ML) USA', qty: index ? '28000' : '3000', poNumber: '507/26/PO-527, 507/26/PO-585' }));
+const kriglerOrders = [3000, 28000].map((quantity, index) => ({ id: 1468 + index, jobCardNo: 558, jobCardId: 587,
+  itemName: kriglerEntries[0].itemName, partyName: 'KRIGLER', poNo: index ? '507/26/PO-585' : '507/26/PO-527',
+  orderQty: String(quantity), pendingQty: index ? '28000' : '0' }));
+
+test('same-title FMS serials resolve their own allocation instead of a completed sibling order', () => {
+  const result = evaluateDispatchRules({ source: kriglerSource, orders: kriglerOrders, jobEntries: kriglerEntries });
+  assert.equal(result.outcome, 'READY_TO_POST');
+  assert.equal(result.payloads[0].dispatchOrderId, 1469);
+  assert.equal(result.payloads[0].dispatchQty, '9180');
+});
+
+test('a missing 28000 allocation never falls back to the 3000 sibling or a manual wrong-order override', () => {
+  for (const overrides of [{}, { values: { orderId: 1468 } }]) {
+    const result = evaluateDispatchRules({ source: kriglerSource, orders: [kriglerOrders[0]], jobEntries: kriglerEntries, overrides });
+    assert.equal(result.outcome, 'REVIEW_REQUIRED');
+    assert.equal(result.payloads.length, 0);
+    assert.ok(result.flags.some(flag => /S.No 1339.*28000/.test(flag.reason)));
+    assert.equal(result.flags.some(flag => flag.code === 'qty_exceeds_pending'), false);
+  }
+});
+
+test('a corrected dispatch quantity uses the audited override and still cannot exceed the actual order balance', () => {
+  const result = evaluateDispatchRules({ source: kriglerSource, orders: kriglerOrders, jobEntries: kriglerEntries, overrides: { values: { quantity: 9000 } } });
+  assert.equal(result.payloads[0].dispatchQty, '9000');
+  assert.equal(kriglerSource.quantity, 9180);
+  const blocked = evaluateDispatchRules({ source: kriglerSource, orders: kriglerOrders, jobEntries: kriglerEntries, overrides: { values: { quantity: 29000 } } });
+  assert.equal(blocked.outcome, 'REVIEW_REQUIRED');
+});
 test('physical deliveries send counted quantity explicitly and zero-effect readback cannot be marked verified', () => {
   const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [fmsEntry] });
   const payload = result.payloads[0];

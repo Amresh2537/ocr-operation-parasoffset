@@ -1,5 +1,5 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
-import { listPostingRules, postingCapacity, withPostingOrderLocks } from './dispatch-posting-rules.mjs';
+import { listPostingRules, postingCapacity, withPostingOrderLocks, postingAllocationKey, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
 import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
 import { postPairedInvoice, verifyPairedInvoice } from './dispatch-paired-posting.mjs';
 import { previewDispatchAmendment, approveDispatchAmendment, verifyDispatchAmendment } from './dispatch-amendment-service';
@@ -20,7 +20,7 @@ import { ObjectId } from "mongodb";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { appendDispatchAudit } from "./dispatch-audit";
 import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, patchDispatchTransaction, readDispatchTransactionDetails } from "./dispatch-erp-client";
-import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
+import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, recordedDispatchForSource, fmsDispatchAllocation, matchingDispatchOrdersForFmsEntry, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
 
 const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
 const OPEN_STATES = new Set(["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"]);
@@ -202,7 +202,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       const single = await getDispatchTransaction(identity.transactionKey);
       if (single) transactions = [single];
     }
-    if (!transactions.length && identity.invoiceNo && !invoiceFirst) transactions = await listDispatchTransactions({ invoiceNo: identity.invoiceNo });
+    if (identity.invoiceNo && !invoiceFirst && !recordedDispatchForSource(source, transactions, { recoverMissingChallan: true })) {
+      const invoiceTransactions = await listDispatchTransactions({ invoiceNo: identity.invoiceNo });
+      transactions = [...new Map([...transactions, ...invoiceTransactions].map(tx => [tx.id == null ? JSON.stringify(tx) : String(tx.id), tx])).values()];
+    }
     if (!transactions.length && identity.delivery && identity.dnNo && (source.jobReference || source.partyName)) {
       transactions = (await listDispatchTransactions(source.jobReference ? { jobCardNo: source.jobReference } : { partyName: source.partyName }))
         .filter(tx => String(tx.dnNo || '').trim() === identity.dnNo);
@@ -253,6 +256,9 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
         catch { /* Order suggestions still work if optional FMS enrichment fails. */ }
       }
     }
+    if (evaluation.identityConflict) existingDocumentCandidates = [Object.fromEntries(
+      ['id', 'invoiceNo', 'dnNo', 'jobCardNo', 'itemName', 'dispatchQty', 'challanNo', 'dispatchDate', 'partyName']
+        .map(field => [field, evaluation.identityConflict.transaction[field]]))];
     const suggestedMatch = dispatchMatchSuggestion(source, evaluation.matchedOrders, jobEntries);
     const sourceBlock = dispatchSourcePostingBlock(line);
     if (evaluation.outcome === 'READY_TO_POST' && sourceBlock) {
@@ -281,6 +287,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       }
     }
     const now = new Date();
+    const verifiedFms = fmsDispatchAllocation(source, jobEntries, []);
     const evaluationChanged = !line.evaluatedAt || line.processingState !== evaluation.outcome
       || line.ruleResult !== evaluation.ruleResult || Boolean(line.lastTechnicalError)
       || Object.keys(recoveredFields).length > 0
@@ -291,7 +298,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       existingDocumentCandidates,
       appliedLearningRules: learning.applied,
       postingRuleAudit: evaluation.postingRuleAudit || [],
-      erpOrderEvidence: { at: now, jobReference: source.jobReference || '', orders: orders.filter(order => Number(order.jobCardNo) === Number(source.jobReference)).slice(0, 10)
+      serialAllocation: evaluation.serialAllocation || null,
+      erpOrderEvidence: { at: now, jobReference: source.jobReference || '',
+        fmsItem: verifiedFms ? { ...verifiedFms._fmsAllocation, orderQty: verifiedFms.orderQty } : null,
+        orders: orders.filter(order => Number(order.jobCardNo) === Number(source.jobReference)).slice(0, 10)
         .map(order => Object.fromEntries(['id', 'itemName', 'jobCardNo', 'partyName', 'pendingQty', 'orderQty'].map(key => [key, order[key]]))) },
       ...recoveredFields,
       processingState: evaluation.outcome,
@@ -381,11 +391,12 @@ async function duplicateBeforeWrite(payloads, knownSiblingPayloads = [], options
   return { duplicate: false, conflict: false, verification };
 }
 
-export async function postDispatchLine(db, id, { actor, expectedVersion } = {}) {
+export async function postDispatchLine(db, id, { actor, expectedVersion, manualPost = false } = {}) {
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (expectedVersion !== undefined && Number(line.version || 0) !== Number(expectedVersion)) throw Object.assign(Error('This dispatch row changed. Refresh before posting.'), { status: 409 });
   if (["POSTED", "ALREADY_RECORDED"].includes(line.processingState)) return line;
+  if (manualPost && (actor?.type !== 'user' || !actor.userId)) throw Object.assign(Error('Sign in to save this entry in ERP.'), { status: 403 });
   if (line.processingState === 'SOURCE_CHANGED_AFTER_POST' && actor?.type === 'mcp') {
     if (line.amendment?.status === 'VERIFICATION_REQUIRED') return verifyDispatchAmendment(db, line._id, { version: line.version }, actor);
     const preview = await previewDispatchAmendment(db, line._id);
@@ -393,22 +404,36 @@ export async function postDispatchLine(db, id, { actor, expectedVersion } = {}) 
     return approveDispatchAmendment(db, line._id, { version: line.version, token: preview.token, approved: true,
       note: 'Explicit MCP posting action reconciled the revised original document on its existing ERP transaction.' }, actor);
   }
-  if (OPEN_STATES.has(line.processingState) && line.processingState !== 'READY_TO_POST') {
-    line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false });
+  if (OPEN_STATES.has(line.processingState) && (manualPost || line.processingState !== 'READY_TO_POST')) {
+    line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false, strictDocument: manualPost });
     if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
+  }
+  if (manualPost && line.processingState !== 'READY_TO_POST') {
+    const issues = (line.flags || []).filter(flag => ['block', 'technical'].includes(flag.severity)).map(flag => flag.reason);
+    const stateReasons = {
+      SOURCE_OPTIONAL: 'This source is an optional accounting voucher and cannot be dispatched. Review the original document and its voucher type.',
+      SOURCE_CANCELLED: 'This source voucher was cancelled. Cancelled entries cannot be saved in ERP.',
+      SOURCE_REMOVED: 'This item is no longer present in the source. Refresh the source before reviewing it.',
+      REJECTED: 'This source line was rejected. Review its rejection in the entry log.',
+      SOURCE_CHANGED_AFTER_POST: 'This entry was already posted and its source changed. Reconcile the existing ERP transaction instead of creating another one.',
+      POSTING: 'An ERP save is already in progress. Wait for verification before attempting another save.',
+      VERIFICATION_REQUIRED: 'A previous ERP save needs verification. Verify the existing attempt; do not send it again.',
+    };
+    if (stateReasons[line.processingState]) issues.unshift(stateReasons[line.processingState]);
+    throw Object.assign(Error(issues.join('\n') || 'This entry is not ready. Resolve its source details or verify any previous ERP write first.'), { status: 409, issues });
   }
   // All writes use the voucher lease, even if the source currently has only
   // one item. A concurrent source upload can change its item count or fields.
   const results = await postDispatchVoucher(db, line.companyKey, line.voucherGuid, {
-    actor, expectedLineId: line._id, expectedVersion: Number(line.version || 0),
+    actor, expectedLineId: line._id, expectedVersion: Number(line.version || 0), manualPost,
   });
   return results.find(item => String(item._id) === String(line._id)) || results[0];
 }
 
-function pairedIo(db, actor) {
+function pairedIo(db, actor, manualPost = false) {
   return {
     evaluate: id => evaluateDispatchLine(db, id, { actor, autoPost: false, strictDocument: true }),
-    postDelivery: (note, pairedBilling) => postDispatchVoucher(db, note.companyKey, note.voucherGuid, { actor, pairedBilling }),
+    postDelivery: (note, pairedBilling) => postDispatchVoucher(db, note.companyKey, note.voucherGuid, { actor, pairedBilling, manualPost }),
     list: listDispatchTransactions, patch: patchDispatchTransaction, details: readDispatchTransactionDetails,
     save: (row, fields) => transition(db, row, fields),
     audit: (row, event) => appendDispatchAudit(db, row, { actor: actorValue(actor), ...event }),
@@ -416,6 +441,7 @@ function pairedIo(db, actor) {
 }
 
 export async function postDispatchVoucher(db, companyKey, voucherGuid, options = {}) {
+  if (options.manualPost && (options.actor?.type !== 'user' || !options.actor.userId)) throw Object.assign(Error('Sign in to save this entry in ERP.'), { status: 403 });
   const all = await db.collection('dispatch_lines').find({ companyKey, voucherGuid, sourcePresent: true }).toArray();
   const selected = options.expectedLineId && all.find(row => String(row._id) === String(options.expectedLineId));
   if (options.expectedLineId && (!selected || Number(selected.version || 0) !== Number(options.expectedVersion)))
@@ -423,6 +449,8 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, options =
   if (!dispatchWritesEnabled()) throw Object.assign(Error('Dispatch writes are disabled on the hosted server.'), { status: 503 });
   const linkedInvoice = all.some(row => !/delivery|^dn$/i.test(row.voucherTypeName || '') && effectiveSource(row).linkedDnNos);
   if (linkedInvoice) {
+    if (options.manualPost && all.filter(row => !['POSTED', 'ALREADY_RECORDED'].includes(row.processingState) && row.quantityRole !== 'charge_only').length > 1)
+      throw Object.assign(Error('This linked invoice has multiple unresolved items. Review the full invoice allocation and use the voucher posting queue.'), { status: 409 });
     if (all.some(row => row.voucherDate < dispatchProgressFrom)) throw Object.assign(Error('Dispatch posting is limited to document dates from 1 April 2026 onwards.'), { status: 409 });
     if (await conflictingVoucherNumber(db, all[0])) throw Object.assign(Error('Repeated invoice source identity requires reconciliation.'), { status: 409 });
     if (options.receivedPushRunId) {
@@ -430,15 +458,16 @@ export async function postDispatchVoucher(db, companyKey, voucherGuid, options =
       const target = run?.queue?.[run.cursor];
       if (target?.companyKey !== companyKey || target?.voucherGuid !== voucherGuid || (run.actor?.type === 'automatic-received' && !(await receivedAutomationAllowed(db, run))))
         throw Object.assign(Error('This voucher is not authorized by the active received-data push run.'), { status: 409 });
-    } else if (options.actor?.type !== 'mcp' && all.some(row => row.reportOnly || row.syncMode !== 'LIVE'))
+    } else if (!options.manualPost && options.actor?.type !== 'mcp' && all.some(row => row.reportOnly || row.syncMode !== 'LIVE'))
       throw Object.assign(Error('Report-only vouchers need an explicit authorized posting action.'), { status: 409 });
-    const paired = await postPairedInvoice(db, all, options, pairedIo(db, options.actor));
+    const paired = await postPairedInvoice(db, all, options, pairedIo(db, options.actor, options.manualPost));
     if (paired) return paired;
   }
-  const rows = await db.collection('dispatch_lines').find({ companyKey, voucherGuid, sourcePresent: true, processingState: 'READY_TO_POST' }).toArray();
+  const rows = await db.collection('dispatch_lines').find({ companyKey, voucherGuid, sourcePresent: true, processingState: 'READY_TO_POST',
+    ...(options.manualPost && options.expectedLineId ? { _id: options.expectedLineId } : {}) }).toArray();
   return withPostingOrderLocks(db, companyKey, rows.flatMap(row => row.proposedPayloads || []),
     () => postDispatchVoucherLocked(db, companyKey, voucherGuid, { ...options,
-      capacityOrderIds: rows.flatMap(row => row.proposedPayloads || []).filter(p => p.dispatchType !== 'Only for Invoice').map(p => String(p.dispatchOrderId)) }));
+      capacityAllocationKeys: rows.flatMap(row => row.proposedPayloads || []).filter(p => p.dispatchType !== 'Only for Invoice').map(postingAllocationKey) }));
 }
 
 async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
@@ -446,7 +475,7 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
   const groups = new Map();
   for (const line of lines) for (const payload of line.proposedPayloads || []) {
     if (payload.dispatchType === 'Only for Invoice') continue;
-    const key = String(payload.dispatchOrderId);
+    const key = postingAllocationKey(payload);
     if (!groups.has(key)) groups.set(key, { payload, source: effectiveSource(line), quantity: 0, lines: new Set() });
     const group = groups.get(key);
     if (group.payload.partyName !== payload.partyName) throw Object.assign(Error('Conflicting parties share an ERP order.'), { status: 409 });
@@ -457,21 +486,32 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
   const uncertain = await db.collection('dispatch_lines').find({ companyKey, processingState: { $in: ['POSTING', 'VERIFICATION_REQUIRED'] } }).toArray();
   for (const row of uncertain) {
     if (row.attemptId === attemptId) continue;
-    if ((row.writePayloads || row.proposedPayloads || []).some(payload => groups.has(String(payload.dispatchOrderId))))
+    if ((row.writePayloads || row.proposedPayloads || []).some(payload => [...groups.values()].some(group =>
+      (payload.dispatchOrderId && String(payload.dispatchOrderId) === String(group.payload.dispatchOrderId))
+      || (Number(payload.jobCardNo) === Number(group.payload.jobCardNo) && String(payload.itemName).trim() === String(group.payload.itemName).trim()))))
       throw Object.assign(Error('An earlier dispatch on this order needs ERP verification before posting more quantity.'), { status: 409 });
   }
   for (const [key, group] of groups) {
-    const [orders, transactions] = await Promise.all([
+    const [orders, transactions, entries] = await Promise.all([
       listDispatchOrders({ jobCardNo: group.payload.jobCardNo }), listDispatchTransactions({ jobCardNo: group.payload.jobCardNo }),
+      group.payload._fmsAllocation ? findFmsEntries({ jobNo: String(group.payload.jobCardNo), serialNumber: String(group.payload._fmsAllocation.serialNumber), voucherDate: group.source.voucherDate }) : [],
     ]);
-    const order = orders.find(order => String(order.id) === key);
-    if (!order) throw Object.assign(Error(`ERP order ${key} no longer exists. Recheck this dispatch.`), { status: 409 });
-    if (String(order.jobCardNo) !== String(group.payload.jobCardNo) || String(order.itemName).trim() !== String(group.payload.itemName).trim())
-      throw Object.assign(Error(`ERP order ${key} product or JOB changed. Recheck this dispatch.`), { status: 409 });
-    const audit = postingCapacity(group.source, order, group.quantity, rules, transactions);
+    let audit;
+    if (group.payload._fmsAllocation) {
+      const fresh = fmsDispatchAllocation(group.source, entries, orders)?._fmsAllocation;
+      if (!fresh || JSON.stringify(fresh) !== JSON.stringify(group.payload._fmsAllocation))
+        throw Object.assign(Error('The verified FMS allocation changed. Recheck this entry before posting.'), { status: 409 });
+      audit = fmsPostingCapacity(group.source, fresh, group.quantity, rules, transactions);
+    } else {
+      const order = orders.find(order => String(order.id) === key);
+      if (!order) throw Object.assign(Error(`ERP order ${key} no longer exists. Recheck this dispatch.`), { status: 409 });
+      if (String(order.jobCardNo) !== String(group.payload.jobCardNo) || String(order.itemName).trim() !== String(group.payload.itemName).trim())
+        throw Object.assign(Error(`ERP order ${key} product or JOB changed. Recheck this dispatch.`), { status: 409 });
+      audit = postingCapacity(group.source, order, group.quantity, rules, transactions);
+    }
     for (const line of group.lines) {
-      line.postingRuleAudit = [...(line.postingRuleAudit || []).filter(a => String(a.orderId) !== key), audit];
-      line.proposedPayloads = line.proposedPayloads.map(payload => String(payload.dispatchOrderId) === key ? { ...payload, isAdhoc: audit.isAdhoc } : payload);
+      line.postingRuleAudit = [...(line.postingRuleAudit || []).filter(a => String(a.allocationKey || a.orderId) !== key), audit];
+      line.proposedPayloads = line.proposedPayloads.map(payload => payload.dispatchType !== 'Only for Invoice' && postingAllocationKey(payload) === key ? { ...payload, isAdhoc: audit.isAdhoc } : payload);
       const persisted = await db.collection('dispatch_lines').updateOne({ _id: line._id, attemptId, processingState: 'POSTING' },
         { $set: { postingRuleAudit: line.postingRuleAudit, proposedPayloads: line.proposedPayloads, writePayloads: line.proposedPayloads } });
       if (persisted.matchedCount !== 1) throw Object.assign(Error('The posting intent changed before its rule evidence was saved. No ERP request was sent.'), { status: 409 });
@@ -479,7 +519,7 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
   }
 }
 
-async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, expectedLineId, expectedVersion, receivedPushRunId, receivedPushKey = 'received-push', verifiedLinkedDnPayloads = [], capacityOrderIds = [], pairedBilling } = {}) {
+async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, expectedLineId, expectedVersion, receivedPushRunId, receivedPushKey = 'received-push', verifiedLinkedDnPayloads = [], capacityAllocationKeys = [], pairedBilling, manualPost = false } = {}) {
   let receivedPushAuthorized = false;
   let automaticRun;
   if (receivedPushRunId) {
@@ -492,7 +532,7 @@ async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, e
     receivedPushAuthorized = selected?.companyKey === companyKey && selected?.voucherGuid === voucherGuid;
     if (!receivedPushAuthorized) throw Object.assign(new Error('This voucher is not authorized by the active received-data push run.'), { status: 409 });
   }
-  const verificationOptions = { strictDocument: receivedPushAuthorized };
+  const verificationOptions = { strictDocument: receivedPushAuthorized || manualPost };
   const lines = await db.collection("dispatch_lines").find({ companyKey, voucherGuid, sourcePresent: true, processingState: { $nin: ["SOURCE_REMOVED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL"] } }).sort({ sourceLineIndex: 1 }).toArray();
   if (!lines.length) throw Object.assign(new Error("No dispatch lines exist for this voucher."), { status: 404 });
   if (await conflictingVoucherNumber(db, lines[0])) throw Object.assign(new Error('This voucher number already exists under another source identity. Reconcile the original voucher; a second ERP entry is blocked.'), { status: 409 });
@@ -501,22 +541,22 @@ async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, e
   }
   const selected = expectedLineId && lines.find((line) => String(line._id) === String(expectedLineId));
   if (expectedLineId && (!selected || Number(selected.version || 0) !== Number(expectedVersion))) throw Object.assign(new Error("This dispatch row changed. Refresh before posting."), { status: 409 });
-  const reviewBlock = lines.filter(line => line.processingState === 'READY_TO_POST' || String(line._id) === String(expectedLineId)).map(dispatchSourcePostingBlock).find(Boolean);
+  const reviewBlock = lines.filter(line => manualPost && expectedLineId ? String(line._id) === String(expectedLineId) : line.processingState === 'READY_TO_POST' || String(line._id) === String(expectedLineId)).map(dispatchSourcePostingBlock).find(Boolean);
   if (reviewBlock) throw Object.assign(new Error(reviewBlock), { status: 409 });
   if (lines.some(line => dispatchSourcePostingBlock(line) && !TERMINAL_STATES.has(line.processingState) && line.quantityRole !== 'charge_only')
     && !/delivery|^dn$/i.test(lines[0].voucherTypeName || '')
     && lines.some(line => dispatchSourceReferences(line).linkedDnNos)) {
     throw Object.assign(new Error('A linked invoice cannot post while a source item still awaits allocation or approval.'), { status: 409 });
   }
-  const readyLines = lines.filter((line) => line.processingState === "READY_TO_POST");
+  const readyLines = lines.filter((line) => line.processingState === "READY_TO_POST" && (!manualPost || !expectedLineId || String(line._id) === String(expectedLineId)));
   if (!readyLines.length || (selected && selected.processingState !== "READY_TO_POST")) throw Object.assign(new Error("No selected voucher line is ready to post."), { status: 409 });
   if (lines.some((line) => line.processingState === "SOURCE_CHANGED_AFTER_POST")) throw Object.assign(new Error("A previously posted source line changed in Tally. Reconcile that ERP entry before posting this voucher."), { status: 409 });
   if (lines.some((line) => ["POSTING", "VERIFICATION_REQUIRED"].includes(line.processingState))) throw Object.assign(new Error("Verify the previous ERP write outcome for every voucher line before attempting another write."), { status: 409 });
-  if (!receivedPushAuthorized && actor?.type !== 'mcp' && readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
+  if (!receivedPushAuthorized && !manualPost && actor?.type !== 'mcp' && readyLines.some((line) => line.reportOnly || line.syncMode !== "LIVE")) throw Object.assign(new Error("Report-only or backfill vouchers cannot post to ERP."), { status: 409 });
   if (!dispatchWritesEnabled()) throw Object.assign(new Error("Dispatch writes are disabled on the hosted server."), { status: 503 });
   await assertDispatchLearningCurrent(db, readyLines);
   const payloads = readyLines.flatMap((line) => line.proposedPayloads || []);
-  if (payloads.some(p => p.dispatchType !== 'Only for Invoice' && !capacityOrderIds.includes(String(p.dispatchOrderId))))
+  if (payloads.some(p => p.dispatchType !== 'Only for Invoice' && !capacityAllocationKeys.includes(postingAllocationKey(p))))
     throw Object.assign(Error('The ERP order allocation changed while acquiring posting locks. Recheck before posting.'), { status: 409 });
   if (receivedPushAuthorized) {
     const keys = payloads.map(payload => JSON.stringify([payload.challanNo, payload.invoiceNo, payload.dnNo, payload.jobCardNo, payload.itemName, payload.dispatchQty]));
@@ -665,12 +705,20 @@ export async function verifyDispatchLine(db, id, { actor } = {}) {
   return line;
 }
 
-export async function saveDispatchOverride(db, id, { version, values = {}, quantitySplits = [], confirmQuantityException = false, confirmSourceReview = false, note = "", processWithUpload = false }, actor) {
+export async function saveDispatchOverride(db, id, { version, values = {}, quantitySplits = [], confirmQuantityException = false, confirmSourceReview = false, sameCustomer, note = "", processWithUpload = false }, actor) {
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (!OPEN_STATES.has(line.processingState)) throw Object.assign(new Error("This row is locked and cannot accept a new override."), { status: 409 });
   if (Number(version) !== Number(line.version || 0)) throw Object.assign(new Error("This row changed in another session. Refresh before saving the override."), { status: 409 });
-  if (!Object.keys(values).length && !quantitySplits.length && !confirmQuantityException && !confirmSourceReview) throw Object.assign(new Error("Enter a field correction, quantity split, or quantity confirmation before saving an override."), { status: 400 });
+  const activeWrite = await db.collection('dispatch_documents').findOne({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
+    'writeLock.expiresAt': { $gt: new Date() } }, { projection: { _id: 1 } });
+  if (activeWrite) throw Object.assign(Error('An ERP write is in progress for this voucher. Wait before changing its references.'), { status: 409 });
+  if (Object.hasOwn(values, 'quantity')) {
+    if (typeof values.quantity !== 'number' || !Number.isFinite(values.quantity) || values.quantity <= 0) throw Object.assign(Error('Enter a physical dispatch quantity greater than zero.'), { status: 400 });
+    if (line.attemptId || line.erpTransactionId) throw Object.assign(Error('Verify the existing ERP write before changing quantity. A posted quantity needs reconciliation.'), { status: 409 });
+  }
+  if (Object.hasOwn(values, 'partyName')) throw Object.assign(Error('Use the same-customer confirmation to select an ERP buyer.'), { status: 400 });
+  if (!Object.keys(values).length && !quantitySplits.length && !confirmQuantityException && !confirmSourceReview && !sameCustomer) throw Object.assign(new Error("Enter a field correction, quantity split, or quantity confirmation before saving an override."), { status: 400 });
   if (confirmQuantityException) {
     if (!(line.flags || []).some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code))) throw Object.assign(new Error("This row has no quantity exception to confirm."), { status: 400 });
     if (String(note).trim().length < 10) throw Object.assign(new Error("Explain the quantity exception in the review note (at least 10 characters)."), { status: 400 });
@@ -684,6 +732,31 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
     if (!confirmed) throw Object.assign(new Error("The job card number was not confirmed by the live ERP."), { status: 409 });
   }
   const override = { values: { ...(line.overrides?.values || {}), ...values }, quantitySplits, confirmQuantityException, note: String(note || "").slice(0, 1000), by: actorValue(actor), at: new Date() };
+  if (line.overrides?.buyerConfirmation) override.buyerConfirmation = line.overrides.buyerConfirmation;
+  if (sameCustomer) {
+    if (actor?.type !== 'user' || !actor.userId || line.attemptId || line.erpTransactionId || quantitySplits.length)
+      throw Object.assign(Error('Confirm the customer on an unposted, individual entry while signed in.'), { status: 409 });
+    const source = effectiveSource({ ...line, overrides: { ...override, buyerConfirmation: undefined } });
+    if (!/^\d+$/.test(String(source.jobReference || '')) || !/^\d+$/.test(String(source.serialReference || '')))
+      throw Object.assign(Error('Check the JC and S.No before confirming the customer.'), { status: 409 });
+    const [orders, entries] = await Promise.all([
+      listDispatchOrders({ jobCardNo: source.jobReference }),
+      findFmsEntries({ jobNo: source.jobReference, serialNumber: source.serialReference, voucherDate: source.voucherDate }),
+    ]);
+    const order = orders.find(item => Number(item.id) === Number(sameCustomer.orderId)
+      && Number(item.jobCardNo) === Number(source.jobReference) && item.partyName?.trim() === sameCustomer.partyName?.trim());
+    const targets = entries.filter(item => Number(item.jobNo) === Number(source.jobReference) && Number(item.serialNumber) === Number(source.serialReference));
+    if (!order || targets.length !== 1 || !matchingDispatchOrdersForFmsEntry(targets[0], [order], entries).length)
+      throw Object.assign(Error('The ERP customer or JC/S.No allocation changed. Click Check ERP and confirm again.'), { status: 409 });
+    override.values.orderId = Number(order.id);
+    override.values.jobCardNo = String(source.jobReference);
+    override.values.serialReference = String(source.serialReference);
+    override.buyerConfirmation = { lineId: String(line._id), companyKey: line.companyKey, voucherGuid: line.voucherGuid,
+      sourceAlterId: line.sourceAlterId, sourceFingerprint: line.sourceFingerprint, sourcePartyName: line.partyName,
+      erpPartyName: order.partyName.trim(), orderId: Number(order.id), jobNo: String(source.jobReference),
+      erpItemName: order.itemName, erpJobCardId: order.jobCardId, fmsItemId: targets[0].id,
+      serialReference: String(source.serialReference), by: actorValue(actor), at: new Date() };
+  }
   let sourceReviewApproval;
   if (confirmSourceReview) {
     if (actor?.type !== 'user' || !line.reviewHold) throw Object.assign(new Error('Source review confirmation requires an interactive reviewer and an active source hold.'), { status: 409 });
@@ -702,7 +775,9 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
   );
   if (!result.modifiedCount) throw Object.assign(new Error("This row changed in another session. Refresh before saving the override."), { status: 409 });
   line = { ...line, overrides: override, processingState: "UNPROCESSED", version: nextVersion, ...(sourceReviewApproval ? { sourceReviewApproval, reviewHold: undefined } : {}) };
-  await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: "UNPROCESSED", message: sourceReviewApproval ? "Reviewer confirmed source details and saved corrections for read-only ERP recheck. No posting authorization was granted." : "Human override saved separately from immutable source fields.", resolved: false });
+  await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: "UNPROCESSED", message: sameCustomer
+    ? `Reviewer confirmed the same customer: ${override.buyerConfirmation.sourcePartyName} -> ${override.buyerConfirmation.erpPartyName}, ERP order ${override.buyerConfirmation.orderId}. Original Tally buyer retained.`
+    : sourceReviewApproval ? "Reviewer confirmed source details and saved corrections for read-only ERP recheck. No posting authorization was granted." : "Human override saved separately from immutable source fields.", resolved: false });
   line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false });
   if (processWithUpload && !confirmSourceReview && line.processingState === "READY_TO_POST") return postDispatchLine(db, line._id, { actor, expectedVersion: line.version });
   return line;

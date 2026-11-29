@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const require = createRequire(import.meta.url);
+const { transform, loadBindings } = require('next/dist/build/swc');
+await loadBindings();
+let source = await readFile(new URL('../src/components/DispatchErpSaveDialog.js', import.meta.url), 'utf8');
+source = source.replace("import { useEffect, useRef } from 'react';", 'const useEffect = () => {}; const useRef = () => ({ current: null });')
+  .replace("'@/lib/dispatch-save-feedback.mjs'", JSON.stringify(new URL('../src/lib/dispatch-save-feedback.mjs', import.meta.url).href))
+  .replace("'@/lib/dispatch-user-message.mjs'", JSON.stringify(new URL('../src/lib/dispatch-user-message.mjs', import.meta.url).href));
+const compiled = await transform(source, { filename: 'DispatchErpSaveDialog.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
+const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
+const Dialog = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;
+const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
+const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+
+test('the correction dialog shows the mismatch and changes the draft only when the ERP serial is explicitly confirmed', () => {
+  const row = { processingState: 'REVIEW_REQUIRED', voucherNumber: '2657/2026-27', jobReference: '1501', serialReference: '2882', quantity: 3220 };
+  let fix = { jobCardNo: '1501', serialReference: '2882', orderId: 'old-order' }, saves = 0;
+  const tree = Dialog({ result: { row, canEdit: true, issues: [] }, fix, setFix: update => { fix = update(fix); }, orders: [],
+    lookup: { status: 'serial_mismatch', serialNumber: '2882', suggestedFmsItems: [{ id: 1, jobNo: 1501, serialNumber: 2886, itemCode: '12004963', itemName: 'OUD RUHANI', partyName: 'KRIGLER' }] },
+    onSave: () => { saves++; }, onRecheck: () => { saves++; } });
+  assert.match(text(tree), /cannot be posted because its details do not match ERP/);
+  assert.match(text(tree), /Received from Tally: JC 1501 \/ S.No 2882/);
+  assert.match(text(tree), /ERP shows 2886/);
+  assert.equal(fix.serialReference, '2882');
+  const confirm = nodes(tree).find(node => node.type === 'button' && text(node) === 'Confirm ERP S.No 2886');
+  confirm.props.onClick();
+  assert.equal(fix.serialReference, '2886');
+  assert.equal(fix.orderId, '');
+  assert.equal(row.serialReference, '2882');
+  assert.equal(saves, 0);
+});
+
+test('verified FMS can be saved with an empty optional order selection', () => {
+  let saves = 0;
+  const tree = Dialog({ result: { canEdit: true, row: { processingState: 'REVIEW_REQUIRED', jobReference: '1217', serialReference: '2511', quantity: 5600 }, issues: [] },
+    fix: { jobCardNo: '1271', serialReference: '2511', orderId: '' }, orders: [],
+    lookup: { status: 'order_not_found', confirmed: true, jobCardNo: '1271', serialNumber: '2511',
+      fmsItem: { jobNo: 1271, serialNumber: 2511, itemName: 'ELEPHANT', orderQty: 12000 } }, onSave: () => { saves++; } });
+  const select = nodes(tree).find(node => node.type === 'select');
+  assert.equal(select.props.required, undefined);
+  assert.equal(select.props.value, '');
+  assert.match(text(tree), /Automatic from JC \/ S.No/);
+  assert.match(text(tree), /You can leave the order selection blank/);
+  nodes(tree).find(node => node.type === 'button' && text(node) === 'Save in ERP').props.onClick();
+  assert.equal(saves, 1);
+});
+
+test('same-customer confirmation is explicit and identifies the ERP buyer before saving', () => {
+  let confirmations = 0;
+  const tree = Dialog({ result: { canEdit: true, row: { processingState: 'REVIEW_REQUIRED', quantity: 100 }, issues: [] },
+    fix: { jobCardNo: '900', serialReference: '101', orderId: '1506' }, orders: [],
+    buyerConfirmation: { orderId: 1506, partyName: 'PACXGEN INTERNATIONAL' }, onConfirmSameCustomer: () => { confirmations++; } });
+  assert.match(text(tree), /Save using ERP customer: PACXGEN INTERNATIONAL/);
+  assert.equal(confirmations, 0);
+  const button = nodes(tree).find(node => node.type === 'button' && text(node) === 'Yes, same customer - save it');
+  assert.equal(button.props.disabled, undefined);
+  button.props.onClick();
+  assert.equal(confirmations, 1);
+});

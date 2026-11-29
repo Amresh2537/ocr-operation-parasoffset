@@ -1,5 +1,6 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
+import { dispatchUserMessage } from './dispatch-user-message.mjs';
 const present = value => value != null && String(value).trim() !== '';
 const blocking = flag => ['block', 'technical'].includes(flag.severity);
 const done = new Set(['POSTED', 'ALREADY_RECORDED']);
@@ -40,7 +41,9 @@ export function dispatchSourceIssues(row) {
 
 const actions = {
   missing_chalan: 'Supply the invoice or delivery-note identity required by ERP.',
-  missing_dispatch_order: 'Check the printed JOB and product. Create the missing ERP dispatch order or select the correct existing order.',
+  missing_dispatch_order: 'Correct the JC/S.No and verify the FMS product. A dispatch order is not required for submitting a verified item.',
+  existing_dispatch_billing_review: 'Open the existing ERP invoice and check its rate and amount. Do not create another dispatch.',
+  party_name_mismatch: 'Compare the Tally and ERP customer. Verify the customer mapping before saving.',
   ambiguous_split: 'Allocate the physical quantity to the correct ERP product orders; the split must match the printed quantity.',
   qty_exceeds_pending: 'Reconcile existing dispatches and the ERP pending balance. Confirm a correction before sending any extra quantity.',
   qty_exceeds_order: 'Confirm the JOB, physical quantity and total ERP order quantity.',
@@ -74,16 +77,15 @@ export function dispatchPostingStatus(row) {
     let reason = flag.reason || flag.code;
     const evidence = row.erpOrderEvidence;
     const job = row.overrides?.values?.jobCardNo || row.jobReference;
-    if (flag.code === 'missing_dispatch_order' && evidence && String(evidence.jobReference) === String(job) && job) {
-      reason = evidence.orders.length ? `JOB ${job} has ERP orders for ${evidence.orders.slice(0, 4).map(order => `${order.itemName} (order ${order.id}, pending ${order.pendingQty})`).join('; ')}, but the printed product / S.No does not resolve to one order.`
-        : `No ERP dispatch order exists for printed JOB ${job}. Source product: ${row.itemName || 'missing'}; buyer: ${row.partyName || 'missing'}.`;
+    if (flag.code === 'missing_dispatch_order' && evidence?.orders?.length && String(evidence.jobReference) === String(job) && job) {
+      reason = `JOB ${job} has ERP orders for ${evidence.orders.slice(0, 4).map(order => `${order.itemName} (order ${order.id}, pending ${order.pendingQty})`).join('; ')}, but the printed product / S.No does not resolve to a verified allocation. Verify the FMS item; a dispatch order is not required.`;
     }
-    blockers.push({ code: flag.code, reason, action: actions[flag.code] || 'Correct the stated source / ERP conflict, then the worker will recheck the entry.' });
+    blockers.push({ code: flag.code, reason: dispatchUserMessage(reason), action: actions[flag.code] || 'Correct the stated source / ERP conflict, then the worker will recheck the entry.' });
   }
   if (row.lastTechnicalError && !blockers.some(item => item.reason === row.lastTechnicalError)) blockers.push({
     code: 'erp_technical_error', reason: row.lastTechnicalError, action: 'Restore the ERP connection. The worker retries without blindly resending a previous write.' });
   const candidates = row.existingDocumentCandidates || [];
-  if (blockers.length && candidates.length) blockers.unshift({ code: 'existing_document_conflict',
+  if (blockers.length && candidates.length && !blockers.some(item => ['existing_dispatch_billing_review', 'existing_invoice_identity_conflict'].includes(item.code))) blockers.unshift({ code: 'existing_document_conflict',
     reason: `ERP already has this invoice / DN: ${candidates.slice(0, 4).map(tx => `transaction ${tx.id}, JOB ${tx.jobCardNo}, ${tx.itemName}, qty ${tx.dispatchQty}, challan ${tx.challanNo}`).join('; ')}. Source: JOB ${row.jobReference || 'missing'}, qty ${row.quantity ?? 'missing'}.`,
     action: 'Confirm the differing JOB, product, quantity or allocation. Existing document evidence prevents a duplicate dispatch.' });
   const unique = [...new Map(blockers.map(item => [item.reason, item])).values()];

@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { dispatchPartyKey } from './dispatch-party-name.mjs';
 
 const fail = message => Object.assign(new Error(message), { status: 409, code: 'POSTING_RULE_BLOCKED' });
-const partyKey = value => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\b(private|pvt|limited|ltd)\b/g, '').replace(/\s+/g, ' ').trim();
+const partyKey = dispatchPartyKey;
 export const postingPartyMatches = (left, right) => Boolean(partyKey(left)) && partyKey(left) === partyKey(right);
 const textKey = value => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const itemKey = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 const number = value => value === null || value === undefined || String(value).trim() === '' ? NaN : Number(String(value).replaceAll(',', ''));
 export const postingRuleId = rule => createHash('sha256').update(JSON.stringify([rule.companyKey, partyKey(rule.partyName), textKey(rule.itemName), String(rule.jobCardNo || '')])).digest('hex');
 function defaults(companyKey) {
@@ -59,7 +61,7 @@ export function matchingPostingRule(rules, source, order) {
   return matches[0] || null;
 }
 export function postingCapacity(source, order, requestedQty, rules, transactions = []) {
-  if (!postingPartyMatches(source.partyName, order.partyName)) throw fail(`Wrong party for ERP order ${order.id}; a posting rule cannot lift this check.`);
+  if (!postingPartyMatches(source.partyName, order.partyName)) throw fail(`Wrong party for ERP order ${order.id}: source buyer "${source.partyName || 'missing'}"; ERP buyer "${order.partyName || 'missing'}". Verify the buyer mapping; a posting rule cannot lift this check.`);
   const orderQty = number(order.orderQty), pending = number(order.pendingQty);
   if (!(orderQty > 0) || !Number.isFinite(pending) || !(requestedQty > 0)) throw fail(`ERP order ${order.id} quantity or pending balance cannot be verified.`);
   const ledger = transactions.filter(tx => tx.dispatchType !== 'Only for Invoice' && (tx.dispatchOrderId != null
@@ -84,11 +86,47 @@ export function postingCapacity(source, order, requestedQty, rules, transactions
     isAdhoc: projectedQty > orderQty + 0.000001, checkedAt: new Date() };
 }
 
+export function postingAllocationKey(payload) {
+  if (payload.dispatchOrderId) return String(payload.dispatchOrderId);
+  const fms = payload._fmsAllocation;
+  if (!Number.isSafeInteger(fms?.id) || fms.id <= 0 || !(Number(payload.jobCardId) > 0)
+    || Number(fms.jobCardId) !== Number(payload.jobCardId) || Number(fms.jobNo) !== Number(payload.jobCardNo)
+    || !fms.serialNumber || itemKey(fms.itemName) !== itemKey(payload.itemName))
+    throw fail('A verified FMS item or ERP order is required to identify this dispatch.');
+  return `fms:${fms.id}`;
+}
+
+export function fmsPostingCapacity(source, fms, requestedQty, rules, transactions = []) {
+  const orderQty = number(fms.qty);
+  if (!(orderQty > 0) || !(requestedQty > 0)) throw fail('FMS quantity cannot be verified.');
+  const ledger = transactions.filter(tx => tx.dispatchType !== 'Only for Invoice'
+    && (tx.jobCardId != null ? Number(tx.jobCardId) === Number(fms.jobCardId) : Number(tx.jobCardNo) === Number(fms.jobNo))
+    && itemKey(tx.itemName) === itemKey(fms.itemName)
+    && (postingPartyMatches(tx.partyName, fms.partyName) || postingPartyMatches(tx.partyName, source.partyName))
+    && (!tx.serialNumber || Number(tx.serialNumber) === Number(fms.serialNumber)));
+  const seen = new Set();
+  const dispatchedQty = ledger.reduce((sum, tx) => {
+    if (tx.id == null || seen.has(String(tx.id))) throw fail('FMS dispatch history has missing or repeated transaction identities.');
+    seen.add(String(tx.id));
+    if (fms.sharedProduct && !tx.serialNumber) throw fail('Existing ERP history cannot be allocated to this FMS S.No. Verify the repeated product allocations before posting.');
+    const qty = number(tx.effectiveQty ?? tx.dispatchQty);
+    if (!Number.isFinite(qty)) throw fail('FMS cumulative dispatch quantity cannot be verified.');
+    return sum + qty;
+  }, 0);
+  const rule = matchingPostingRule(rules, source, { partyName: source.partyName, itemName: fms.itemName, jobCardNo: fms.jobNo });
+  const limitQty = orderQty * (1 + (rule?.tolerancePercent || 0) / 100), projectedQty = dispatchedQty + requestedQty;
+  if (projectedQty > limitQty + 0.000001) throw fail(`FMS JC ${fms.jobNo} / S.No ${fms.serialNumber}: ordered ${orderQty}, dispatched ${dispatchedQty}, requested ${requestedQty}, projected ${projectedQty}; allowed ${limitQty}.`);
+  return { allocationKey: `fms:${fms.id}`, fmsItemId: fms.id, orderQty, dispatchedQty, requestedQty, projectedQty, limitQty,
+    ruleId: rule?._id || null, ruleVersion: rule?.version || null, tolerancePercent: rule?.tolerancePercent || 0,
+    isAdhoc: projectedQty > orderQty + 0.000001, checkedAt: new Date() };
+}
+
 // Serialize capacity checks and ERP writes across vouchers sharing an order.
 export async function withPostingOrderLocks(db, companyKey, payloads, work) {
-  const keys = [...new Set(payloads.filter(p => p.dispatchType !== 'Only for Invoice').map(p => {
-    if (!p.dispatchOrderId) throw fail('An exact ERP dispatch order is required for a physical write.');
-    return `${companyKey}:${p.dispatchOrderId}`;
+  const keys = [...new Set(payloads.filter(p => p.dispatchType !== 'Only for Invoice').flatMap(p => {
+    const allocation = `${companyKey}:${postingAllocationKey(p)}`;
+    // The same FMS product can also have an order-backed posting elsewhere.
+    return p.jobCardNo && p.itemName ? [allocation, `${companyKey}:item:${Number(p.jobCardNo)}:${itemKey(p.itemName)}`] : [allocation];
   }))].sort();
   const token = randomUUID(), held = [];
   try {

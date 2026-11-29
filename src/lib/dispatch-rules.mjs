@@ -1,5 +1,7 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
-import { matchingPostingRule, postingCapacity, postingPartyMatches } from './dispatch-posting-rules.mjs';
+import { dispatchPartyKey } from './dispatch-party-name.mjs';
+import { matchingPostingRule, postingCapacity, postingPartyMatches, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
+import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
 const STOP_WORDS = new Set(["the", "and", "for", "with", "pvt", "ltd", "private", "limited", "printed", "sheets", "sheet", "nos", "pcs", "piece", "pieces"]);
 
 export const DISPATCH_FLAG_REASONS = Object.freeze({
@@ -14,7 +16,7 @@ export const DISPATCH_FLAG_REASONS = Object.freeze({
   sno_reuse_different_dn: "The same S.No, job and quantity appear on another delivery document.",
   dn_invoice_qty_mismatch: "The invoice quantity differs from its linked delivery-note quantity.",
   chalan_date_mismatch: "The same challan appears with a materially different dispatch date.",
-  missing_dispatch_order: "No unique ERP dispatch order could be resolved for this source line.",
+  missing_dispatch_order: "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required.",
   item_written_under_different_dn: "The same physical item appears to have been written under another delivery note.",
   dn_referenced_never_written: "The invoice references a delivery note that is not present in the ERP dispatch ledger.",
   write_409_unclassified: "The ERP rejected the write as a conflict, but no matching transaction could be verified.",
@@ -64,10 +66,10 @@ function sameNumber(left, right) {
   return a !== null && b !== null && Math.abs(a - b) < 0.000001;
 }
 
-function clientMatches(left, right) {
+export function clientMatches(left, right) {
   // A singular/plural book noun is a spelling variation in publisher names;
   // retain every brand/location word rather than doing fuzzy name matching.
-  const partyText = value => normalizeDispatchText(value).split(' ').map(word => word === 'books' ? 'book' : word).join(' ');
+  const partyText = value => normalizeDispatchText(dispatchPartyKey(value)).split(' ').map(word => word === 'books' ? 'book' : word).join(' ');
   const a = partyText(left);
   const b = partyText(right);
   if (!a || !b) return false;
@@ -141,9 +143,113 @@ function sourceSerials(source) {
 function orderMatchesFmsEntry(order, entry) {
   if (Number(order.jobCardNo) !== Number(entry.jobNo)) return false;
   if (normalizeDispatchText(order.itemName) !== normalizeDispatchText(entry.itemName)) return false;
-  const leftPo = normalizeDispatchText(order.poNo);
-  const rightPo = normalizeDispatchText(entry.poNumber);
-  return !leftPo || !rightPo || leftPo === rightPo;
+  if (order.jobCardId != null && entry.jobCardId != null && Number(order.jobCardId) !== Number(entry.jobCardId)) return false;
+  const leftPo = String(order.poNo || '').split(/[,;]/).map(normalizeDispatchText).filter(Boolean);
+  const rightPo = String(entry.poNumber || '').split(/[,;]/).map(normalizeDispatchText).filter(Boolean);
+  return !leftPo.length || !rightPo.length || leftPo.some(po => rightPo.includes(po));
+}
+
+function serialOrderScope(source, orders, entries) {
+  const serial = sourceSerials(source)[0] || integerReference(source.serialReference);
+  const job = integerReference(source.jobCardNo || source.jobReference);
+  const selected = serial && entries.filter(entry => Number(entry.serialNumber) === serial && (!job || Number(entry.jobNo) === job));
+  if (!selected || selected.length !== 1) return { orders };
+  const target = selected[0];
+  const siblings = entries.filter(entry => Number(entry.jobNo) === Number(target.jobNo)
+    && normalizeDispatchText(entry.itemName) === normalizeDispatchText(target.itemName)
+    && (entry.jobCardId == null || target.jobCardId == null || Number(entry.jobCardId) === Number(target.jobCardId)));
+  const quantities = new Set(siblings.map(entry => positiveNumber(entry.qty)).filter(Boolean));
+  if (quantities.size < 2 || !positiveNumber(target.qty)) return { orders };
+  // Equal product names on one JC can represent different S.No/PO allocations.
+  // Neither a JOB-only fallback nor a manual order choice may select a sibling.
+  const matches = orders.filter(order => orderMatchesFmsEntry(order, target) && sameNumber(order.orderQty, target.qty));
+  return { orders: matches, target, rejected: orders.filter(order => !matches.includes(order)) };
+}
+
+// Share the posting allocation checks with the read-only JC/S.No picker.
+export function matchingDispatchOrdersForFmsEntry(target, orders, entries, partyName = '') {
+  const scope = serialOrderScope({ jobReference: target.jobNo, serialReference: target.serialNumber }, uniqueOrders(orders), entries);
+  return scope.orders.filter(order => orderMatchesFmsEntry(order, target)
+    && clientMatches(order.partyName, target.partyName)
+    && (!partyName || clientMatches(order.partyName, partyName)));
+}
+
+export function fmsDispatchAllocation(source, entries, orders = []) {
+  const job = integerReference(source.jobCardNo || source.jobReference), serials = sourceSerials(source);
+  if (!job || serials.length !== 1 || !positiveNumber(source.quantity) || determineDispatchType(source) === 'Material Return') return null;
+  entries = fmsEntriesForVoucherYear(entries, source.voucherDate);
+  const targets = entries.filter(entry => Number(entry.jobNo) === job && Number(entry.serialNumber) === serials[0]);
+  if (targets.length !== 1) return null;
+  const target = targets[0], title = normalizeDispatchText(target.itemName);
+  const evidence = normalizeDispatchText([source.itemName, source.description, source.learnedProductName].filter(Boolean).join(' '));
+  const code = String(source.itemCode || String(source.description || '').match(/item\s*code\s*[:#\s-]*([A-Za-z0-9._/-]+)/i)?.[1] || '').trim().toUpperCase();
+  const targetCode = String(target.itemCode || '').trim().toUpperCase();
+  const codeMatch = code && targetCode && code === targetCode;
+  const orderQty = Number(String(target.qty ?? '').replaceAll(',', ''));
+  if (!Number.isSafeInteger(Number(target.id)) || Number(target.id) <= 0 || !Number.isSafeInteger(Number(target.jobCardId)) || Number(target.jobCardId) <= 0
+    || !Number.isFinite(orderQty) || orderQty <= 0 || !title || (code && targetCode && !codeMatch)
+    || (!codeMatch && !` ${evidence} `.includes(` ${title} `)) || !clientMatches(source.partyName, target.partyName)) return null;
+  // An existing order for this exact allocation retains its normal checks.
+  if (orders.some(order => Number(order.jobCardNo) === job && normalizeDispatchText(order.itemName) === title
+    && clientMatches(order.partyName, target.partyName)
+    && (order.jobCardId == null || Number(order.jobCardId) === Number(target.jobCardId)))) return null;
+  const sharedProduct = entries.filter(entry => Number(entry.jobCardId) === Number(target.jobCardId)
+    && normalizeDispatchText(entry.itemName) === title).length > 1;
+  const allocation = { id: Number(target.id), jobNo: job, jobCardId: Number(target.jobCardId), serialNumber: serials[0],
+    itemName: target.itemName, partyName: target.partyName, qty: orderQty, sharedProduct };
+  return { jobCardNo: job, jobCardId: Number(target.jobCardId), itemName: target.itemName,
+    partyName: postingPartyMatches(source.partyName, target.partyName) ? target.partyName : source.partyName,
+    poNo: target.poNumber || source.poNumber || '', itemCode: target.itemCode || '', unit: source.unit || '',
+    orderQty: allocation.qty, pendingQty: allocation.qty, _fmsAllocation: allocation };
+}
+
+// Recognize an existing invoice line even when its saved challan/party differs.
+// This is conflict evidence only: it cannot authorize posting or mark it done.
+export function existingInvoiceIdentityConflict(source, orders, entries, transactions) {
+  if (!['Invoice', 'Only for Invoice'].includes(determineDispatchType(source))) return null;
+  entries = fmsEntriesForVoucherYear(entries, source.voucherDate);
+  const job = integerReference(source.jobCardNo || source.jobReference);
+  const serials = sourceSerials(source);
+  if (!job || serials.length !== 1) return null;
+  const targets = entries.filter(entry => Number(entry.jobNo) === job && Number(entry.serialNumber) === serials[0]);
+  if (targets.length !== 1) return null;
+  const target = targets[0];
+  const title = normalizeDispatchText(target.itemName);
+  if (target.jobCardId == null || !title || !sourceTitleLines(source).some(line => ` ${line} `.includes(` ${title} `))) return null;
+  const scoped = matchingDispatchOrdersForFmsEntry(target, orders, entries);
+  const identity = dispatchDocumentIdentity(source);
+  // An invoice number may contain multiple products. Report a conflicting
+  // line only when its exact invoice, JC, buyer and quantity identify one
+  // candidate and no correctly allocated line exists for this FMS item.
+  const invoiceLines = transactions.filter(tx => tx.id != null && identity.invoiceNo
+    && normalizeDispatchText(tx.invoiceNo) === normalizeDispatchText(identity.invoiceNo)
+    && Number(tx.jobCardNo) === job && sameNumber(tx.dispatchQty, source.quantity)
+    && postingPartyMatches(source.partyName, tx.partyName));
+  const sameItem = tx => normalizeDispatchText(tx.itemName) === normalizeDispatchText(target.itemName)
+    && Number(tx.jobCardId) === Number(target.jobCardId);
+  if (invoiceLines.length === 1 && !invoiceLines.some(sameItem)) {
+    const transaction = invoiceLines[0];
+    return { transaction, differences: [
+      `Source product ${target.itemName}; ERP product ${transaction.itemName || 'missing'}.`,
+      `Verified FMS job card ID ${target.jobCardId}; ERP job card ID ${transaction.jobCardId ?? 'missing'}.`,
+      `Source date ${source.voucherDate}; ERP date ${transaction.dispatchDate || 'missing'}.`,
+      `Source challan ${identity.transactionKey}; ERP challan ${transaction.challanNo || 'missing'}.`,
+    ] };
+  }
+  const candidates = transactions.filter(tx => tx.id != null && identity.invoiceNo
+    && normalizeDispatchText(tx.invoiceNo) === normalizeDispatchText(identity.invoiceNo)
+    && Number(tx.jobCardNo) === job && Number(tx.jobCardId) === Number(target.jobCardId)
+    && sameNumber(tx.dispatchQty, source.quantity)
+    && normalizeDispatchText(tx.itemName) === normalizeDispatchText(target.itemName)
+    && scoped.some(order => String(order.id) === String(tx.dispatchOrderId)));
+  if (candidates.length !== 1) return null;
+  const transaction = candidates[0], differences = [];
+  if (identity.explicitTransactionKey && normalizeDispatchText(identity.transactionKey) !== normalizeDispatchText(transaction.challanNo))
+    differences.push(`Source challan ${identity.transactionKey}; ERP challan ${transaction.challanNo || 'missing'}.`);
+  if (!clientMatches(source.partyName, transaction.partyName))
+    differences.push(`Source buyer ${source.partyName || 'missing'}; ERP party ${transaction.partyName || 'missing'}.`);
+  return differences.length ? { transaction, differences,
+    sameAllocation: postingPartyMatches(source.partyName, target.partyName) && postingPartyMatches(transaction.partyName, target.partyName) } : null;
 }
 
 function makeFlag(code, severity = "block", detail = "") {
@@ -274,6 +380,7 @@ function buildPayload(source, order, quantity) {
     jobCardNo: Number(order.jobCardNo),
     jobCardId: order.jobCardId == null ? undefined : Number(order.jobCardId),
     dispatchOrderId: order.id == null ? undefined : Number(order.id),
+    ...(order._fmsAllocation ? { _fmsAllocation: order._fmsAllocation } : {}),
     invoiceNo: dispatchType === "Invoice" || dispatchType === "Only for Invoice" ? identity.invoiceNo : "",
     dnNo: dispatchType === "Delivery Note" ? identity.dnNo : "",
     linkedDnNos: dispatchType === "Only for Invoice" ? String(source.linkedDnNos || "").trim() : "",
@@ -306,10 +413,50 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
         effectiveQty: recorded.effectiveQty }] : [],
       matchedOrders: [], duplicate: true, existingTransaction: recorded };
   }
-  const candidates = uniqueOrders(orders);
+  const identityConflict = existingInvoiceIdentityConflict(effective, orders, jobEntries, transactions);
+  if (identityConflict?.sameAllocation && !overrides.quantitySplits?.length
+    && (!effective.orderId || String(effective.orderId) === String(identityConflict.transaction.dispatchOrderId))
+    && postingPartyMatches(effective.partyName, identityConflict.transaction.partyName)) {
+    const tx = identityConflict.transaction;
+    const expectedRate = positiveNumber(effective.rate);
+    const expectedValue = positiveNumber(effective.invoiceBilling?.jobValue ?? effective.amount);
+    const rate = positiveNumber(tx.rate), value = positiveNumber(tx.jobValue);
+    const billingMissing = (!rate && !value) || (expectedRate && (!rate || Math.abs(expectedRate - rate) > 0.0001))
+      || (expectedValue && (!value || Math.abs(expectedValue - value) > 0.01));
+    const references = splitChallanNumbers(effective.linkedDnNos).map(normalizeDispatchText);
+    const correctDn = !references.length || (references.length === 1 && references[0] === normalizeDispatchText(tx.dnNo));
+    const correctDate = String(tx.dispatchDate || '').slice(0, 10) === String(effective.voucherDate || '').slice(0, 10);
+    const invoiceType = determineDispatchType(effective) === 'Only for Invoice'
+      ? ['Invoice', 'Only for Invoice'].includes(tx.dispatchType)
+      : tx.dispatchType === 'Invoice' && sameNumber(tx.effectiveQty ?? tx.dispatchQty, effective.quantity);
+    if (correctDate && correctDn && invoiceType) {
+      if (billingMissing) return { outcome: 'REVIEW_REQUIRED', ruleResult: 'existing_dispatch_billing_review',
+        flags: [makeFlag('existing_dispatch_billing_review', 'block',
+          `Dispatch already saved in ERP: ${effective.quantity} units, invoice ${effective.voucherNumber}${tx.dnNo ? `, DN ${tx.dnNo}` : ''}. The invoice rate or amount is missing or different in ERP. Check billing on the existing entry; do not dispatch again.`)],
+        payloads: [], matchedOrders: [], duplicate: false, identityConflict };
+      return { outcome: 'ALREADY_RECORDED', ruleResult: 'existing_verified_fms_invoice',
+        flags: [makeFlag('existing_challan_number_difference', 'visibility',
+          `Already saved in ERP. Invoice, buyer, product, quantity and billing match. Tally challan ${effective.challanNo}; ERP challan ${tx.challanNo}. No new dispatch was sent.`)],
+        payloads: [], matchedOrders: [], duplicate: true, existingTransaction: tx };
+    }
+  }
+  if (identityConflict) return { outcome: 'REVIEW_REQUIRED', ruleResult: 'existing_invoice_identity_conflict',
+    flags: [makeFlag('existing_invoice_identity_conflict', 'block',
+      `Invoice ${effective.voucherNumber}, JOB ${effective.jobReference || effective.jobCardNo} / S.No ${effective.serialReference}, quantity ${effective.quantity} already has ERP transaction #${identityConflict.transaction.id}${identityConflict.transaction.dnNo ? ` / DN ${identityConflict.transaction.dnNo}` : ''}. ${identityConflict.differences.join(' ')} Verify and reconcile the existing record; do not create another physical dispatch.`)],
+    payloads: [], matchedOrders: [], duplicate: false, identityConflict };
   const flags = [];
+  const scope = serialOrderScope(effective, uniqueOrders(orders), jobEntries);
+  const candidates = scope.orders;
+  const fmsAllocation = !overrides.values?.orderId && !overrides.quantitySplits?.length ? fmsDispatchAllocation(effective, jobEntries, orders) : null;
+  if (scope.target && !candidates.length && !fmsAllocation) flags.push(makeFlag('missing_dispatch_order', 'block',
+    `ERP FMS confirms JOB ${scope.target.jobNo} / S.No ${scope.target.serialNumber}: order quantity ${scope.target.qty}. No dispatch order matches that allocation. Existing orders ${scope.rejected.map(order => `#${order.id} (${order.orderQty})`).join(', ') || 'none'} cannot be substituted for this S.No.`));
   const serials = sourceSerials(effective);
   const jobReference = integerReference(effective.jobCardNo || effective.jobReference);
+  const jobFmsEntries = jobReference ? jobEntries.filter(entry => Number(entry.jobNo) === jobReference) : [];
+  if (serials.length === 1 && jobFmsEntries.length && !jobFmsEntries.some(entry => Number(entry.serialNumber) === serials[0])) {
+    flags.push(makeFlag('sno_discrepancy_doc_vs_erp', 'block',
+      `Cannot post due to an S.No mismatch: JC ${jobReference} / S.No ${serials[0]} does not match the ERP FMS items for this JC. Please correct it here and recheck.`));
+  }
   const sourceQuantity = positiveNumber(effective.quantity);
   const overrideSplits = Array.isArray(overrides.quantitySplits) ? overrides.quantitySplits : [];
   let ruleResult = "unmatched";
@@ -345,12 +492,19 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
       ruleResult = "human_order_override";
     } else flags.push(makeFlag("missing_dispatch_order", "block", "The selected ERP order no longer exists."));
   } else {
+    if (fmsAllocation && sourceQuantity) {
+      matchedOrders = [{ order: fmsAllocation, quantity: sourceQuantity }];
+      ruleResult = 'verified_fms_without_dispatch_order';
+      automaticMatch = { jobCardNo: fmsAllocation.jobCardNo, fmsItemId: fmsAllocation._fmsAllocation.id,
+        serialNumber: fmsAllocation._fmsAllocation.serialNumber, itemName: fmsAllocation.itemName, orderQty: fmsAllocation.orderQty,
+        reason: 'Verified FMS JC/S.No and product. A dispatch order is not required.' };
+    }
     const serial = serials[0] || integerReference(effective.serialReference);
     const serialEntries = serial ? jobEntries.filter((entry) => Number(entry.serialNumber) === serial) : [];
     const bySerial = candidates.filter((order) => serialEntries.some((entry) => orderMatchesFmsEntry(order, entry)));
     const byJob = jobReference ? candidates.filter((order) => Number(order.jobCardNo) === jobReference) : [];
 
-    if (serial && jobReference) {
+    if (serial && jobReference && !matchedOrders.length) {
       const exact = bySerial.filter((order) => Number(order.jobCardNo) === jobReference);
       if (exact.length === 1) {
         matchedOrders = [{ order: exact[0], quantity: sourceQuantity }];
@@ -440,6 +594,33 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
 
   const postingRuleAudit = [];
   for (const match of matchedOrders) {
+    const confirmedBuyer = effective.overrides?.buyerConfirmation;
+    if (confirmedBuyer && effective.partyName === confirmedBuyer.erpPartyName
+      && String(match.order.id) === String(confirmedBuyer.orderId)) {
+      const targets = jobEntries.filter(entry => Number(entry.jobNo) === Number(confirmedBuyer.jobNo)
+        && Number(entry.serialNumber) === Number(confirmedBuyer.serialReference)
+        && String(entry.id) === String(confirmedBuyer.fmsItemId));
+      if (match.order.itemName !== confirmedBuyer.erpItemName || String(match.order.jobCardId ?? '') !== String(confirmedBuyer.erpJobCardId ?? '')
+        || targets.length !== 1 || !matchingDispatchOrdersForFmsEntry(targets[0], [match.order], jobEntries).length) {
+        flags.push(makeFlag('buyer_confirmation_changed', 'block', 'The ERP item changed after customer confirmation. Check ERP and confirm the customer again.'));
+        continue;
+      }
+    }
+    if (match.order._fmsAllocation) {
+      if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice')) {
+        try { postingRuleAudit.push(fmsPostingCapacity(effective, match.order._fmsAllocation, match.quantity, postingRules, transactions)); }
+        catch (error) { flags.push(makeFlag('qty_exceeds_order', 'block', error.message)); }
+      }
+      continue;
+    }
+    // Suggestions may accept a longer buyer label; readiness must use the
+    // same exact/approved buyer mapping enforced immediately before posting.
+    if (!postingPartyMatches(effective.partyName, match.order.partyName)) {
+      flags.push(makeFlag('party_name_mismatch', 'block',
+        `Buyer name needs checking. Tally: "${effective.partyName || 'missing'}". ERP: "${match.order.partyName || 'missing'}". Confirm the customer mapping before saving.`));
+      automaticMatch = null;
+      continue;
+    }
     if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice') && matchingPostingRule(postingRules, effective, match.order)) {
       try { postingRuleAudit.push(postingCapacity(effective, match.order, match.quantity, postingRules, transactions)); }
       catch (error) { flags.push(makeFlag('qty_exceeds_order', 'block', error.message)); }
@@ -466,7 +647,12 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   if (localConflicts.some((conflict) => conflict.kind === "MULTI_CHALLAN_PARTIAL")) flags.push(makeFlag("multi_chalan_dedup_gap"));
 
   const payloads = matchedOrders.filter((match) => match.order && match.quantity).map((match) => buildPayload(effective, match.order, match.quantity));
-  for (const payload of payloads) payload.isAdhoc = postingRuleAudit.some(audit => String(audit.orderId) === String(payload.dispatchOrderId) && audit.isAdhoc);
+  const mappedParties = [...new Set(payloads.filter(payload => payload.partyName !== effective.partyName
+    && postingPartyMatches(payload.partyName, effective.partyName)).map(payload => payload.partyName))];
+  if (mappedParties.length) flags.push(makeFlag('erp_party_name_mapped', 'visibility',
+    `Buyer name mapped to ERP: ${effective.partyName} -> ${mappedParties.join('; ')}. Original Tally buyer retained.`));
+  for (const payload of payloads) payload.isAdhoc = postingRuleAudit.some(audit => (payload._fmsAllocation
+    ? audit.fmsItemId === payload._fmsAllocation.id : String(audit.orderId) === String(payload.dispatchOrderId)) && audit.isAdhoc);
   const usedTransactions = new Set();
   const duplicate = payloads.length && payloads.every(payload => {
     const index = transactions.findIndex((transaction, index) => {
@@ -491,6 +677,9 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     duplicate: false,
     automaticMatch,
     postingRuleAudit,
+    serialAllocation: scope.target ? { jobNo: scope.target.jobNo, serialNumber: scope.target.serialNumber,
+      fmsId: scope.target.id, orderQty: scope.target.qty, itemName: scope.target.itemName,
+      excludedOrders: scope.rejected.map(order => ({ id: order.id, orderQty: order.orderQty, pendingQty: order.pendingQty })) } : null,
   };
 }
 

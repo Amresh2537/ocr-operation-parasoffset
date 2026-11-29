@@ -7,6 +7,7 @@ import { erpSession } from "@/lib/erp";
 import { errorResponse } from "@/lib/http";
 import { expandDispatchSources } from '@/lib/dispatch-source-compression.mjs';
 import { relatedReviewInvoices } from '@/lib/dispatch-review-context.mjs';
+import { effectiveDispatchSource } from '@/lib/dispatch-effective-source.mjs';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +42,7 @@ export async function GET(request, { params }) {
       }, { headers: { 'Content-Disposition': 'attachment; filename="tally-invoice.json"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
     }
     const current = document.alterId === line.sourceAlterId;
+    const originalLine = effectiveDispatchSource({ ...line, overrides: undefined });
     if (!current && new URL(request.url).searchParams.get('format') === 'review') throw fail('This entry refers to an older Tally version. Reconcile before downloading review details.', 409);
     let relatedInvoices = { applicable: false, invoices: [], hasMore: false };
     if (current) {
@@ -50,9 +52,9 @@ export async function GET(request, { params }) {
     return Response.json({
       voucherNumber: document.voucherNumber, voucherTypeName: document.voucherTypeName,
       partyName: document.partyName, voucherDate: document.voucherDate,
-      reference: document.reference, challanNo: document.challanNo,
+      reference: document.reference, challanNo: document.challanNo || (current ? originalLine.challanNo : '') || '',
       erpChallanNo: document.alterId === line.sourceAlterId && line.processingState === 'ALREADY_RECORDED' ? line.existingDispatch?.challanNo || '' : '',
-      linkedDnNos: document.linkedDnNos,
+      linkedDnNos: document.linkedDnNos || (current ? originalLine.linkedDnNos : '') || '',
       invoiceDetails: document.alterId === line.sourceAlterId ? document.source?.invoice || null : null,
       invoiceContext: current ? document.invoiceContext || null : null,
       accountingLines: current ? document.source?.detailedJson?.accountingLines || [] : [],

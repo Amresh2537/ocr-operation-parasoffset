@@ -22,7 +22,8 @@ test('review checks show each blocker once without repeating Tally fields or qua
     flags: [{ code: 'missing_dispatch_order', severity: 'block', reason }, { code: 'missing_dispatch_order', severity: 'block', reason }],
   }, writesEnabled: true });
   assert.equal(text(result).split(reason).length - 1, 1);
-  assert.match(text(result), /Create the missing ERP dispatch order/);
+  assert.match(text(result), /Correct the JC\/S.No and verify the FMS product/);
+  assert.match(text(result), /A dispatch order is not required/);
   assert.doesNotMatch(text(result), /10477|2103|RECEIVED FROM TALLY|Product description/);
 });
 

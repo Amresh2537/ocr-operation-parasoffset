@@ -114,14 +114,20 @@ test('repeated stock names cannot be remapped by row position after an ambiguous
   assert.equal(planSheetVoucher(bundle, documents, rows).status, 'ITEM_REVIEW');
 });
 
-function sheetsDouble({ moved = false, changed = false } = {}) {
+function sheetsDouble({ moved = false, changed = false, duplicate = false } = {}) {
   const { tables } = fixture(); tables._SyncState = [state];
+  if (duplicate) {
+    const otherKey = JSON.stringify(['company-1', 'voucher-2']);
+    tables.Vouchers.push({ ...tables.Vouchers[0] }, { ...tables.Vouchers[0], Key: otherKey, VoucherGUID: 'voucher-2', Number: '2/26' });
+    tables.Items.push({ ...tables.Items[0], Key: otherKey, VoucherNumber: '2/26' });
+    tables._SyncState.push({ ...state, Key: otherKey });
+  }
   const requests = [], reads = new Map();
   const names = Object.keys(SHEET_TABLES);
   const cells = Object.fromEntries(names.map(name => [name, [SHEET_TABLES[name], ...tables[name].map(record => SHEET_TABLES[name].map(field => record[field] || ''))]]));
   const number = value => [...value].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
   return { requests, spreadsheets: {
-    get: async () => ({ data: { sheets: names.map(title => ({ properties: { title, gridProperties: { rowCount: 2 } } })) } }),
+    get: async () => ({ data: { sheets: names.map(title => ({ properties: { title, gridProperties: { rowCount: Math.max(2, cells[title].length) } } })) } }),
     values: { batchGet: async ({ ranges }) => ({ data: { valueRanges: ranges.map(range => {
       requests.push(range); reads.set(range, (reads.get(range) || 0) + 1);
       const [, name, fromCol, from, toCol, to] = /^'([^']+)'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(range);
@@ -144,4 +150,17 @@ test('live reader fetches detail only for changed keys and checks row positions 
 test('live reader refuses shifted rows and in-progress voucher updates without acknowledging them', async () => {
   await assert.rejects(readTallySheet(sheetsDouble({ moved: true }), 'sheet'), /moved/);
   await assert.rejects(readTallySheet(sheetsDouble({ changed: true }), 'sheet'), /changed|incomplete/);
+});
+
+test('invalid voucher isolation keeps duplicate headers unaccepted while allowing independent valid vouchers', async () => {
+  await assert.rejects(readTallySheet(sheetsDouble({ duplicate: true }), 'sheet'), /exactly one header/);
+  const read = await readTallySheet(sheetsDouble({ duplicate: true }), 'sheet', new Map(), { isolateInvalid: true });
+  assert.equal(read.bundles.length, 1);
+  assert.equal(read.bundles[0].voucher.Number, '2/26');
+  assert.deepEqual(read.bundleErrors, [{ key, status: 'SOURCE_INVALID', reason: 'A completed Sheet voucher must have exactly one header', voucherNumbers: ['1/26'] }]);
+  assert.equal(read.remaining, 0);
+  // The failed key remains changed until its source is repaired; no checkpoint is invented.
+  assert.deepEqual(changedSheetKeys(read.states, new Map([[read.bundles[0].key, { sha256: hash, alterId: 10 }]])), [key]);
+  await assert.rejects(readTallySheet(sheetsDouble({ moved: true }), 'sheet', new Map(), { isolateInvalid: true }), /moved/);
+  await assert.rejects(readTallySheet(sheetsDouble({ changed: true }), 'sheet', new Map(), { isolateInvalid: true }), /changed|incomplete/);
 });

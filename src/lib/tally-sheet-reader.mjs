@@ -21,7 +21,7 @@ function blocks(indices) {
   }
   return ranges;
 }
-export async function readTallySheet(sheets, spreadsheetId, saved = new Map(), { limit = 20 } = {}) {
+export async function readTallySheet(sheets, spreadsheetId, saved = new Map(), { limit = 20, isolateInvalid = false } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw Error('Invalid Sheet sync batch size');
   const { data } = await sheets.spreadsheets.get({ spreadsheetId, fields: 'spreadsheetId,sheets(properties)' }, requests);
   const metadata = new Map(data.sheets.map(sheet => [sheet.properties.title, sheet.properties]));
@@ -55,7 +55,15 @@ export async function readTallySheet(sheets, spreadsheetId, saved = new Map(), {
   for (const key of keys) if (JSON.stringify(states.get(key)) !== JSON.stringify(after.get(key))) throw Error('Sheet voucher changed or is incomplete; retry without saving a checkpoint');
   const tables = Object.fromEntries(names.map(name => [name, []]));
   parts.forEach((part, index) => tables[part.name].push(...tableRecords(part.name, SHEET_TABLES[part.name], detail[index].map((row, i) => ({ _row: part.start + i, values: row })))));
-  const bundles = [...keys].map(key => sheetBundle(key, tables, states.get(key)));
-  return { bundles, states, unchanged: states.size - changed.length, remaining: changed.length - keys.size,
+  const bundles = [], bundleErrors = [];
+  for (const key of keys) {
+    try { bundles.push(sheetBundle(key, tables, states.get(key))); }
+    catch (error) {
+      if (!isolateInvalid) throw error;
+      bundleErrors.push({ key, status: 'SOURCE_INVALID', reason: error.message,
+        voucherNumbers: [...new Set(tables.Vouchers.filter(row => row.Key === key).map(row => row.Number))] });
+    }
+  }
+  return { bundles, bundleErrors, states, unchanged: states.size - changed.length, remaining: changed.length - keys.size,
     scannedStateRows: states.size, detailRows: Object.values(tables).reduce((sum, rows) => sum + rows.length, 0), absentCompletedKeys };
 }

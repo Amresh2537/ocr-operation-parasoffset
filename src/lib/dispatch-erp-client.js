@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { transactionMatchesPayload } from "./dispatch-rules.mjs";
+import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry } from "./dispatch-rules.mjs";
 import { uniqueJobCards } from "./job-card-match.mjs";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
@@ -158,7 +158,7 @@ export async function getDispatchOrder(id) {
   catch (error) { if (error.status === 404) return null; throw error; }
 }
 
-// Explicit repair/admin action only. Candidate lookup never creates an order.
+// Explicit repair/admin action only. Normal dispatch submission never creates an order.
 export async function createDispatchOrder(payload, { idempotencyKey = randomUUID() } = {}) {
   if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503, code: 'DISPATCH_WRITES_DISABLED' });
   if (!Number.isSafeInteger(payload.jobCardNo) || payload.jobCardNo <= 0 || !payload.partyName || !payload.itemName
@@ -269,6 +269,53 @@ export async function findErpJobCards(search, options = {}) {
   }));
 }
 
+// FMS sorts equal dates unstably, so changing the offset/page size cannot
+// always recover a year. Date filters are inclusive. Bisect into disjoint
+// ranges until every range fits in one response, then prove year completeness.
+async function completeFmsYearByDate(fyYear) {
+  const from = `${fyYear}-04-01`, to = `${fyYear + 1}-03-31`;
+  let requests = 0;
+  const incomplete = message => new DispatchApiError(message, { code: 'ERP_LIST_INCOMPLETE' });
+  async function read(start, end, pageSize = 500) {
+    if (++requests > 64) throw incomplete('FMS date recovery exceeded its bounded read budget. No partial year was accepted.');
+    const { body } = await apiRequest(`/api/fms-service/entries${queryString({ fyStart: start, fyEnd: end, page: 1, pageSize })}`);
+    if (!Array.isArray(body?.data) || !['number', 'string'].includes(typeof body.total)
+      || !/^\d+$/.test(String(body.total)) || !Number.isSafeInteger(Number(body.total))
+      || Number(body.total) > 10000 || (body.page != null && Number(body.page) !== 1))
+      throw incomplete('FMS date recovery requires a valid complete-list total and first-page response.');
+    if (body.data.length > Math.min(pageSize, Number(body.total))) throw incomplete('FMS date response exceeds its reported count.');
+    const ids = body.data.map(row => row && typeof row === 'object' && !Array.isArray(row) && row.id != null ? String(row.id) : null);
+    if (ids.includes(null) || new Set(ids).size !== ids.length) throw incomplete('FMS date response has missing or repeated record IDs.');
+    return { rows: body.data, total: Number(body.total) };
+  }
+  async function scan(start, end, page) {
+    if (page.total <= 500) {
+      if (page.rows.length !== page.total) throw incomplete('FMS date range is incomplete; no partial year was accepted.');
+      return page.rows;
+    }
+    if (start === end) throw incomplete('More than 500 FMS records share one date. A stable ERP pagination contract is required.');
+    const first = Date.parse(start), last = Date.parse(end);
+    const mid = first + Math.floor((last - first) / 86400000 / 2) * 86400000;
+    const leftEnd = new Date(mid).toISOString().slice(0, 10);
+    const rightStart = new Date(mid + 86400000).toISOString().slice(0, 10);
+    const parts = await Promise.allSettled([
+      read(start, leftEnd).then(page => scan(start, leftEnd, page)),
+      read(rightStart, end).then(page => scan(rightStart, end, page)),
+    ]);
+    const failed = parts.find(part => part.status === 'rejected');
+    if (failed) throw failed.reason;
+    const [left, right] = parts.map(part => part.value);
+    if (left.length + right.length !== page.total) throw incomplete('FMS date-range totals changed or filters overlap; no partial year was accepted.');
+    return [...left, ...right];
+  }
+  const initial = await read(from, to);
+  const rows = await scan(from, to, initial);
+  const final = await read(from, to, 1);
+  if (final.total !== initial.total || rows.length !== initial.total || new Set(rows.map(row => String(row.id))).size !== rows.length)
+    throw incomplete('FMS year changed or repeated IDs across date ranges; no partial year was accepted.');
+  return rows;
+}
+
 export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) {
   if (jobNo && /^\d+$/.test(String(jobNo))) {
     const result = await apiRequest(`/api/fms-service/entries/${encodeURIComponent(String(jobNo))}`);
@@ -285,10 +332,9 @@ export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) 
   let cached = cache.get(cacheKey);
   if (!cached || Date.now() - cached.at > 60_000) {
     let entries, failure;
-    // Some FMS installations sort tied dates unstably at a page boundary.
-    // Retry only reads with a different bounded page size; accept a scan only
-    // when its total and unique records prove complete. Never cache a partial.
-    for (const pageSize of [500, 499, 497]) {
+    // Keep the ordinary scan for older APIs without totals. Once offsets prove
+    // unstable, recover by date instead of repeatedly shifting page boundaries.
+    for (const pageSize of [500]) {
       try {
         entries = await pagedDispatchList('/api/fms-service/entries', { fyStart: `${fyYear}-04-01`, fyEnd: `${fyYear + 1}-03-31`, pageSize });
         break;
@@ -297,7 +343,10 @@ export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) 
         failure = error;
       }
     }
-    if (!entries) throw failure;
+    if (!entries) {
+      if (!failure) throw new DispatchApiError('FMS year scan did not complete.', { code: 'ERP_LIST_INCOMPLETE' });
+      entries = await completeFmsYearByDate(fyYear);
+    }
     cached = { at: Date.now(), entries };
     cache.set(cacheKey, cached);
   }
@@ -305,7 +354,7 @@ export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) 
 }
 
 function cleanPayload(payload) {
-  return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined && value !== null));
+  return Object.fromEntries(Object.entries(payload).filter(([key, value]) => key !== '_fmsAllocation' && value !== undefined && value !== null));
 }
 
 export function dispatchWritesEnabled() {
@@ -389,6 +438,11 @@ export async function lookupCandidatesForLine(line) {
   ]);
   if (overrideOrder) add([overrideOrder]);
   add(jobOrders);
+  const serialTargets = serial ? jobEntries.filter(entry => Number(entry.serialNumber) === Number(serial) && (!job || Number(entry.jobNo) === Number(job))) : [];
+  if (serialTargets.length === 1 && serialTargets[0].jobCardId != null
+    && !matchingDispatchOrdersForFmsEntry(serialTargets[0], orders, jobEntries, line.partyName).length) {
+    add(await listDispatchOrders({ jobCardId: serialTargets[0].jobCardId }));
+  }
   if (!job) {
     const jobs = [...new Set(jobEntries.map(entry => entry.jobNo).filter(Boolean))].slice(0, 10);
     for (let offset = 0; offset < jobs.length; offset += 3) {

@@ -150,6 +150,7 @@ test('Clear filters resets text, dates, state, date order, grouping and paginati
 
 test('newest/oldest and per-page voucher/job grouping render actual row order', async () => {
   setup();
+  change('Filter by state', 'ALL');
   const rows = [
     { id: 'b', voucherGuid: 'v2', voucherNumber: '2', voucherTypeName: 'Sales', voucherDate: '2026-04-02', itemName: 'NEWER', jobReference: '10', processingState: 'ALREADY_RECORDED' },
     { id: 'a', voucherGuid: 'v1', voucherNumber: '1', voucherTypeName: 'Sales', voucherDate: '2026-04-01', itemName: 'OLDER', jobReference: '2', processingState: 'POSTED' },
@@ -166,21 +167,27 @@ test('newest/oldest and per-page voucher/job grouping render actual row order', 
   assert.equal(button('Next page').props.disabled, true); assert.equal(button('Previous page').props.disabled, true);
 });
 
-test('one Entries screen shows pending and completed rows together and retains review controls', async () => {
+test('Entries defaults to pending and shows completed history when All is selected', async () => {
   setup();
   assert.ok(button('Entries'));
   assert.equal(button('Review queue'), undefined);
   request = async url => {
     const params = new URL(url, 'http://local').searchParams;
     assert.equal(params.get('view'), 'entries');
-    assert.equal(params.get('state'), 'ALL');
+    assert.equal(params.get('state'), control('Filter by state').props.value);
     return { rows: [
       { id: 'pending', voucherGuid: 'p', itemName: 'PENDING PRODUCT', processingState: 'REVIEW_REQUIRED' },
       { id: 'posted', voucherGuid: 'r', itemName: 'POSTED PRODUCT', processingState: 'POSTED' },
     ], page: 1, pages: 1, total: 2, states: { REVIEW_REQUIRED: 1, POSTED: 1 } };
   };
   await loadEntries();
-  const items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
+  let items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
+  assert.match(items, /PENDING PRODUCT/);
+  assert.doesNotMatch(items, /POSTED PRODUCT/);
+  assert.equal(control('Filter by state').props.value, 'PENDING');
+  change('Filter by state', 'ALL');
+  await loadEntries();
+  items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
   assert.match(items, /PENDING PRODUCT/);
   assert.match(items, /POSTED PRODUCT/);
   assert.match(text(control('Filter by state')), /All pending work/);

@@ -1,8 +1,24 @@
+// A reviewer confirmation belongs to one source line and one selected ERP
+// allocation. Editing its identity retires the confirmation automatically.
+export function confirmedDispatchBuyer(row) {
+  const proof = row.overrides?.buyerConfirmation, values = row.overrides?.values || {};
+  if (!proof?.by?.userId || proof.by.type !== 'user' || !proof.erpPartyName) return null;
+  const same = (a, b) => String(a ?? '').trim() === String(b ?? '').trim();
+  if (!same(proof.lineId, row._id || row.id) || !same(proof.companyKey, row.companyKey)
+    || !same(proof.voucherGuid, row.voucherGuid) || !same(proof.sourceAlterId, row.sourceAlterId)
+    || !same(proof.sourceFingerprint, row.sourceFingerprint) || !same(proof.sourcePartyName, row.partyName)
+    || !same(proof.jobNo, values.jobCardNo ?? row.jobReference)
+    || !same(proof.serialReference, values.serialReference ?? row.serialReference)
+    || !same(proof.orderId, values.orderId)) return null;
+  return proof.erpPartyName;
+}
+
 export function effectiveDispatchSource(row) {
   const dispatchDocumentNumber = String(row.dispatchDocumentNumber || row.invoiceContext?.dispatchDocumentNumber
     || row.source?.invoice?.dispatchDocumentNumber || row.sourceOriginal?.dispatchDocumentNumber || '').trim();
   const values = row.overrides?.values || {};
   return { ...row, dispatchDocumentNumber, challanNo: row.challanNo || dispatchDocumentNumber, ...values,
+    ...(confirmedDispatchBuyer(row) ? { partyName: confirmedDispatchBuyer(row) } : {}),
     ...(values.jobCardNo !== undefined ? { jobReference: String(values.jobCardNo) } : {}) };
 }
 
