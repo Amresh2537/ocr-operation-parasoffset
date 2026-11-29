@@ -13,7 +13,11 @@ async function connectedClient({ interactive = false } = {}) {
     // Keep small interactive reads out of the pool used by extraction, full
     // history transfers and index setup. Otherwise the first group request can
     // spend its entire deadline waiting behind unrelated background work.
-    const client = new MongoClient(uri, { maxPoolSize: interactive ? 6 : 10, maxConnecting: interactive ? 4 : 2, waitQueueTimeoutMS: 10_000, serverSelectionTimeoutMS: 10_000, connectTimeoutMS: 10_000 });
+    const client = new MongoClient(uri, { maxPoolSize: interactive ? 6 : 10, maxConnecting: interactive ? 4 : 2, waitQueueTimeoutMS: 10_000, serverSelectionTimeoutMS: 10_000, connectTimeoutMS: 10_000,
+      // maxTimeMS only bounds server execution. A dropped connection after
+      // selection must also release interactive reads and their pool slots.
+      ...(interactive ? { socketTimeoutMS: 15_000 } : {}),
+    });
     globalForMongo[key] = client.connect().catch(async (error) => {
       globalForMongo[key] = null;
       await client.close().catch(() => {});

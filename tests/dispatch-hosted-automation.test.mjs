@@ -27,6 +27,36 @@ function setup(t) {
   t.after(() => { if (previous === undefined) delete process.env.TALLY_COMPANY_NAME; else process.env.TALLY_COMPANY_NAME = previous; });
 }
 
+test('all automation status reads share a bounded request cancellation signal', async t => {
+  setup(t);
+  const optionsSeen = [];
+  db = { collection() { return { async findOne(_query, options) {
+    optionsSeen.push(options);
+    options.signal.throwIfAborted();
+    return null;
+  } }; } };
+  const controller = new AbortController();
+  assert.equal((await GET(new Request('http://local/api/dispatch/automation', { signal: controller.signal }))).status, 200);
+  assert.equal(optionsSeen.length, 4, 'Policy, heartbeat and both run summaries have limits');
+  assert.ok(optionsSeen.every(options => options.maxTimeMS === 8000 && options.signal === optionsSeen[0].signal));
+  controller.abort();
+  assert.equal(optionsSeen[0].signal.aborted, true);
+  assert.equal((await GET(new Request('http://local/api/dispatch/automation', { signal: controller.signal }))).status, 400);
+});
+
+test('dashboard reads return structured errors when workspace authorization cannot reach MongoDB', async () => {
+  for (const name of ['progress', 'pipeline', 'automation']) {
+    const route = await applicationModule(`src/app/api/dispatch/${name}/route.js`, {
+      ...services,
+      canAccessDispatch: async () => { throw Object.assign(new Error('Database temporarily unavailable.'), { status: 503 }); },
+    }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/erp.js', 'src/lib/dispatch-bridge.js',
+      'src/lib/dispatch-erp-client.js', 'src/lib/dispatch-received-push.js', 'src/lib/dispatch-hosted-worker.js', 'src/lib/http.js']));
+    const response = await route.GET(new Request(`http://local/api/dispatch/${name}`));
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'Database temporarily unavailable.' });
+  }
+});
+
 test('only dispatch administrators can inspect or enable hosted automatic writes', async t => {
   setup(t);
   for (const role of [{ allowed: false, admin: true }, { allowed: true, admin: false }]) {

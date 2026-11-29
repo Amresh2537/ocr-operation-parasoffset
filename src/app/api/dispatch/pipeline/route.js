@@ -9,8 +9,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
-  if (!(await canAccessDispatch())) return Response.json({ error: "Dispatch access required." }, { status: 403 });
   try {
+    if (!(await canAccessDispatch())) return Response.json({ error: "Dispatch access required." }, { status: 403 });
     const params = new URL(request.url).searchParams;
     const date = params.get("date") || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) return Response.json({ error: "Enter a valid date." }, { status: 400 });

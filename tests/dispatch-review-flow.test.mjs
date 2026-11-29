@@ -30,7 +30,7 @@ after(() => { globalThis.fetch = originalFetch; delete globalThis.__dispatchHook
 const text = node => node == null ? "" : Array.isArray(node) ? node.map(text).join("") : typeof node !== "object" ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 const row = id => ({ id, voucherNumber: `INV/${id}`, itemName: `Item ${id}`, processingState: "READY_TO_POST", version: 2, sourceAlterId: 1, challanNo: "77", jobReference: "100", serialReference: "", linkedDnNos: "", syncMode: "LIVE", quantity: 20 });
-function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, initialPath = '/dispatch/daily-dashboard', initialLoading = false, statusFailure = false, statusResponder = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
+function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, detail = null, admin = false, registerRows = null, initialPath = '/dispatch/daily-dashboard', initialLoading = false, statusFailure = false, statusResponder = null, actionResponder = null, lookup = async () => ({ confirmed: false, cards: [], orders: [] }) } = {}) {
   globalThis.__dispatchHooks.pathname = initialPath;
   globalThis.__dispatchHooks.initialLoading = initialLoading;
   const originalWindow = globalThis.window;
@@ -48,6 +48,7 @@ function harness({ reportOnly = false, outcome = "POSTED", rowChanges = {}, deta
     const body = options.body ? JSON.parse(options.body) : null;
     if (String(url).startsWith('/api/dispatch/bridge/status') && statusFailure) throw Error('Status unavailable');
     requests.push({ url, body });
+    if (body && actionResponder) { const result = await actionResponder(body, options); if (result) return result; }
     if (String(url).startsWith('/api/dispatch/bridge/status') && statusResponder) return statusResponder(url, options);
     if (String(url).startsWith('/api/dispatch/job-lookup')) return Response.json(await lookup(url, options));
     if (String(url).startsWith('/api/dispatch/review')) return Response.json({ results: Array.from({ length: 5 }, (_, i) => ({ id: `other-${i}` })) });
@@ -212,6 +213,48 @@ test("report-only review never requests an ERP post and skip keeps the row pendi
   assert.ok(text(app.render()).includes("This entry remains in Entries for review"));
 });
 
+test('the video books have distinct titles and serials even when both stock items are PRINTED BOOKS', async () => {
+  const app = harness({ rowChanges: { itemName: 'PRINTED BOOKS', description: 'NURSERY MY FIRST BOOK OF ALPHABET\nISBN: 9788197584381', serialReference: '2965' } });
+  await app.open();
+  const list = nodes(app.render()).find(node => node.props?.['aria-label'] === 'Dispatch items');
+  assert.match(text(list), /NURSERY MY FIRST BOOK OF ALPHABET/);
+  assert.match(text(list), /S.No 2965/);
+});
+
+test('a stalled recheck ends its busy state, shows a local error and never posts or advances', async t => {
+  let stalled = false;
+  const app = harness({ reportOnly: true, actionResponder: body => stalled && body.action === 'evaluate' ? new Promise(() => {}) : null });
+  await app.open(); stalled = true;
+  const timeout = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', (callback, ms, ...args) => timeout(callback, ms === 90_000 ? 10 : ms, ...args));
+  app.requests.length = 0;
+  await app.button('Save & recheck').props.onClick();
+  const panel = nodes(app.render()).find(node => node.props?.className?.includes('dispatch-resolution-panel'));
+  assert.match(text(panel), /Request timed out/);
+  assert.equal(app.button('Save & recheck').props.disabled, undefined);
+  assert.equal(nodes(app.render()).find(node => node.type === 'DispatchSource').props.lineId, 'a');
+  assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['evaluate']);
+});
+
+test('recheck explains the remaining blocker beside the save controls instead of implying completion', async () => {
+  let rechecking = false;
+  const app = harness({ reportOnly: true, actionResponder: body => rechecking && body.action === 'evaluate'
+    ? Response.json({ state: 'REVIEW_REQUIRED', version: 3, flags: [{ severity: 'block', reason: 'ERP dispatch order is missing for JOB 1552.' }] }) : null });
+  await app.open(); rechecking = true;
+  await app.button('Save & recheck').props.onClick();
+  const panel = nodes(app.render()).find(node => node.props?.className?.includes('dispatch-resolution-panel'));
+  const popup = nodes(app.render()).find(node => node.type === 'dialog');
+  assert.ok(popup);
+  assert.equal(popup.props['aria-modal'], 'true');
+  assert.match(text(popup), /Review still required/);
+  assert.match(text(popup), /ERP dispatch order is missing for JOB 1552/);
+  assert.doesNotMatch(text(panel), /Saved result:|Still held:/);
+  assert.equal(nodes(app.render()).some(node => node.props?.className === 'dispatch-result-message'), false);
+  app.button('Continue reviewing').props.onClick();
+  assert.equal(nodes(app.render()).some(node => node.type === 'dialog'), false);
+  assert.equal(nodes(app.render()).find(node => node.type === 'DispatchSource').props.lineId, 'a');
+});
+
 test('source review requires explicit confirmation and sends a read-only save even on a live entry', async () => {
   const app = harness({ rowChanges: { reviewHold: { manualApprovalRequired: true } } });
   await app.open();
@@ -282,18 +325,36 @@ test('register exposes job, date and status filters, grouping and a clear pendin
   assert.equal(field('Filter by job number').props.value, '');
 });
 
-test('review presents Tally then ERP then unresolved details and hides optional missing fields', async () => {
-  const app = harness({ rowChanges: { automaticMatch: { jobCardNo: 100, orderId: 12 }, suggestedMatch: { jobCardNo: 100, orderId: 12 }, candidateOrders: [{ id: 12, jobCardNo: 100, itemName: 'Item a' }] } });
+test('review edits prefilled references in one panel and keeps repeated source evidence collapsed', async () => {
+  const app = harness({ reportOnly: true, rowChanges: { challanNo: '2103', jobReference: '1552', serialReference: '2965',
+    description: 'NURSERY MY FIRST BOOK OF ALPHABET\nS.No 2965, JOB 1552',
+    automaticMatch: { jobCardNo: 1552, orderId: 12 }, suggestedMatch: { jobCardNo: 1552, orderId: 12 },
+    candidateOrders: [{ id: 12, jobCardNo: 1552, itemName: 'Alphabet' }] } });
   await app.open();
-  const tree = nodes(app.render());
-  assert.ok(tree.findIndex(node => node.type === 'DispatchSource') < tree.findIndex(node => node.type === 'DispatchErpPreview'));
-  assert.ok(tree.findIndex(node => node.type === 'DispatchErpPreview') < tree.findIndex(node => node.type === 'p' && text(node).includes('3 · MISSING')));
-  const labels = nodes(tree.find(node => node.props?.className === 'dispatch-fix-form')).filter(node => node.type === 'label').map(text);
-  assert.ok(!labels.some(label => label.startsWith('Job card number')));
-  assert.ok(!labels.some(label => label.startsWith('Serial / S.No')));
-  assert.ok(!labels.some(label => label.startsWith('Against delivery note')));
-  app.button('Edit other fields').props.onClick();
-  assert.ok(nodes(app.render()).some(node => node.type === 'label' && text(node).startsWith('Job card number')));
+  let tree = nodes(app.render());
+  const panels = tree.filter(node => node.props?.className?.includes('dispatch-resolution-panel'));
+  assert.equal(panels.length, 1);
+  const header = tree.find(node => node.props?.className === 'dispatch-selected-entry');
+  assert.equal(text(nodes(header).find(node => node.type === 'h2')), 'NURSERY MY FIRST BOOK OF ALPHABET');
+  assert.doesNotMatch(text(header), /S.No 2965|JOB 1552/);
+  const form = nodes(panels[0]).find(node => node.props?.className === 'dispatch-fix-form');
+  const inputs = nodes(form).filter(node => node.type === 'input');
+  assert.equal(inputs.filter(node => node.props.value === '2103').length, 1);
+  assert.equal(inputs.filter(node => node.props.value === '1552').length, 1);
+  assert.equal(inputs.filter(node => node.props.value === '2965').length, 1);
+  const evidence = tree.filter(node => node.type === 'details' && node.props.className?.includes('dispatch-review-evidence'));
+  assert.equal(evidence.length, 1);
+  assert.ok(tree.findIndex(node => node.type === 'DispatchSource') < tree.findIndex(node => node.props?.className?.includes('dispatch-resolution-panel')), 'Tally evidence and corrections are available together');
+  assert.ok(evidence.every(node => !node.props.open));
+  assert.doesNotMatch(text(app.render()), /Source field summary|Edit other fields|3 · MISSING/);
+  assert.equal(app.button('Recheck rules'), undefined, 'unchanged Save already rechecks the entry');
+  inputs.find(node => node.props.value === '2103').props.onChange({ target: { value: '2104' } });
+  nodes(app.render()).find(node => node.type === 'input' && node.props.value === '2965').props.onChange({ target: { value: '2966' } });
+  await app.button('Save & recheck').props.onClick();
+  const saved = app.requests.find(request => request.body?.action === 'override');
+  assert.deepEqual(saved.body.values, { challanNo: '2104', serialReference: '2966' });
+  assert.equal(saved.body.processWithUpload, false);
+  assert.ok(!app.requests.some(request => request.body?.action === 'post'));
 });
 
 test('automatically resolved job can post without a redundant manual ERP lookup or override', async () => {

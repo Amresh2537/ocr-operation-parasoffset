@@ -15,6 +15,11 @@ export function dispatchStateMatches(row, state) {
 }
 const natural = new Intl.Collator('en-IN', { numeric: true, sensitivity: 'base' });
 
+export function dispatchItemTitle(row) {
+  return String(row.description || '').split(/\r?\n/).map(value => value.trim()).find(Boolean)
+    || row.itemName || (row.quantityRole === 'accounting_only' ? 'Item details not supplied' : 'Unnamed line');
+}
+
 export function dispatchJobs(row) {
   const confirmed = row.overrides?.values?.jobCardNo || row.automaticMatch?.jobCardNo;
   const values = confirmed ? [confirmed] : row.proposedPayloads?.length ? row.proposedPayloads.map(item => item.jobCardNo)

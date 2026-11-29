@@ -20,12 +20,16 @@ async function adminSession() {
   return session && await isErpAdminSession(session) ? session : null;
 }
 
-export async function GET() {
-  if (!(await adminSession())) return Response.json({ error: 'Dispatch administrator access required.' }, { status: 403 });
+export async function GET(request) {
   try {
+    if (!(await adminSession())) return Response.json({ error: 'Dispatch administrator access required.' }, { status: 403 });
+    const signal = AbortSignal.any([...(request?.signal ? [request.signal] : []), AbortSignal.timeout(15000)]);
+    const readOptions = { maxTimeMS: 8000, signal };
     const db = await database({ ensureIndexes: false, interactive: true });
-    const policy = await receivedAutomationPolicy(db);
-    const worker = await db.collection('dispatch_settings').findOne({ _id: 'automatic-worker' }, { projection: { heartbeatAt: 1, lastCompletedAt: 1, status: 1, companyKey: 1, lastError: 1, startedAt: 1, intervalMs: 1 } });
+    const [policy, worker] = await Promise.all([
+      receivedAutomationPolicy(db, readOptions),
+      db.collection('dispatch_settings').findOne({ _id: 'automatic-worker' }, { ...readOptions, projection: { heartbeatAt: 1, lastCompletedAt: 1, status: 1, companyKey: 1, lastError: 1, startedAt: 1, intervalMs: 1 } }),
+    ]);
     const company = companyKey(process.env.TALLY_COMPANY_NAME);
     const lanes = ['CURRENT', 'HISTORY'];
     // The dashboard polls this endpoint frequently. Compute the two queue
@@ -34,7 +38,7 @@ export async function GET() {
       'actor.userId': 1, queueLength: { $size: { $ifNull: ['$queue', []] } },
       nextType: { $arrayElemAt: ['$queue.voucherTypeName', '$cursor'] } };
     const runs = company ? await Promise.all(lanes.map(lane => db.collection('dispatch_push_runs').findOne(
-      { _id: `automatic-received:${company}:${lane}` }, { projection, maxTimeMS: 8000 },
+      { _id: `automatic-received:${company}:${lane}` }, { ...readOptions, projection },
     ))) : [];
     return Response.json({ enabled: Boolean(policy?.enabled && policy.companyKey === company),
       writesEnabled: dispatchWritesEnabled(), companyConfigured: Boolean(company),

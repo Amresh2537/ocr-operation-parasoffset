@@ -43,3 +43,38 @@ test('leading zeros in a typed job number do not hide an existing job or dispatc
   assert.equal(result.orders[0].id, 7);
   assert.deepEqual(queries, ['900', '900']);
 });
+
+test('job lookup recovers immutable-ID orders and rejects unrelated rows from an ignored ERP filter', async () => {
+  const reads = [];
+  const route = await applicationModule('src/app/api/dispatch/job-lookup/route.js', {
+    canAccessDispatch: async () => true,
+    findErpJobCards: async () => [{ id: 1653, jobCardNumber: 1552 }],
+    listDispatchOrders: async (filter, options) => {
+      reads.push({ filter, options });
+      return filter.jobCardNo ? [] : [
+        { id: 1, jobCardId: 1714, jobCardNo: 1613, itemName: 'Wrong job' },
+        { id: 2, jobCardId: 1653, jobCardNo: null, itemName: 'Alphabet' },
+      ];
+    },
+  }, new Set(['src/lib/mode.js', 'src/lib/dispatch-erp-client.js']));
+  const controller = new AbortController();
+  const body = await (await route.GET(new Request('http://local/api/dispatch/job-lookup?jobNo=1552', { signal: controller.signal }))).json();
+  assert.deepEqual(reads.map(read => read.filter), [{ jobCardNo: '1552' }, { jobCardId: 1653 }]);
+  assert.deepEqual(body.orders.map(order => order.id), [2]);
+  assert.equal(body.orderStatus, 'found');
+  assert.ok(reads.every(read => read.options.signal === reads[0].options.signal));
+  controller.abort();
+  assert.equal(reads[0].options.signal.aborted, true);
+});
+
+test('a confirmed job with no matching dispatch orders reports missing instead of offering unrelated orders', async () => {
+  const route = await applicationModule('src/app/api/dispatch/job-lookup/route.js', {
+    canAccessDispatch: async () => true,
+    findErpJobCards: async () => [{ id: 1653, jobCardNumber: 1552 }],
+    listDispatchOrders: async () => [{ id: 1, jobCardId: 1714, jobCardNo: 1613 }],
+  }, new Set(['src/lib/mode.js', 'src/lib/dispatch-erp-client.js']));
+  const body = await (await route.GET(new Request('http://local/api/dispatch/job-lookup?jobNo=1552'))).json();
+  assert.equal(body.confirmed, true);
+  assert.equal(body.orderStatus, 'missing');
+  assert.deepEqual(body.orders, []);
+});

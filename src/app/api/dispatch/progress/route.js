@@ -8,8 +8,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
-  if (!(await canAccessDispatch())) return Response.json({ error: 'Dispatch access required.' }, { status: 403 });
   try {
+    if (!(await canAccessDispatch())) return Response.json({ error: 'Dispatch access required.' }, { status: 403 });
     const checkedAt = new Date().toISOString();
     const to = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
     const scope = { voucherDate: { $gte: dispatchProgressFrom, $lte: to } };

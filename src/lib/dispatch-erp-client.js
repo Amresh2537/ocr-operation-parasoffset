@@ -147,8 +147,8 @@ async function pagedDispatchList(resource, filters = {}, options = {}) {
   throw new DispatchApiError('ERP list exceeds the safe pagination limit; the partial result cannot be used for matching or duplicate checks.', { status: 503, code: 'ERP_LIST_LIMIT' });
 }
 
-export async function listDispatchOrders(filters = {}) {
-  return pagedDispatchList("/api/dispatch-service/orders", filters);
+export async function listDispatchOrders(filters = {}, options = {}) {
+  return pagedDispatchList("/api/dispatch-service/orders", filters, options);
 }
 
 export async function getDispatchOrder(id) {
@@ -251,11 +251,11 @@ export async function checkDispatchDuplicate(values = {}) {
   }
 }
 
-export async function findErpJobCards(search) {
+export async function findErpJobCards(search, options = {}) {
   const term = String(search || "").trim();
   if (!term) return [];
   const read = async path => {
-    const result = await apiRequest(path, { auth: "service" });
+    const result = await apiRequest(path, { ...options, auth: "service" });
     if (!Array.isArray(result.body)) throw new DispatchApiError("ERP job lookup returned an invalid response.");
     return result.body;
   };

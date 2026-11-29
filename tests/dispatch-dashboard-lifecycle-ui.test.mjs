@@ -22,6 +22,7 @@ async function component(file) {
 }
 const Pipeline = await component('DispatchPipeline');
 const ReceivedPush = await component('DispatchReceivedPush');
+const Source = await component('DispatchSource');
 after(() => { delete globalThis.__dispatchLifecycle; });
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
@@ -43,6 +44,56 @@ function harness(Component, props, request) {
 }
 const props = { view: 'daily', revision: 0, onReview() {}, onSync() {}, admin: true };
 
+test('source references display the selected item challan without borrowing a sibling item reference', async () => {
+  for (const selectedLineIndex of [0, 1]) {
+    const h = harness(Source, { lineId: 'video-line' }, async () => ({
+      voucherNumber: 'POPL/1443/26-27', challanNo: '', selectedLineIndex,
+      alterId: 1, currentAlterId: 1,
+      lines: [{ itemName: 'Alphabet', challanNo: '2103' }, { itemName: 'Art & Craft', challanNo: '2104' }],
+    }));
+    const cleanup = h.effects()[0](); await flush();
+    const metadata = nodes(h.render()).find(node => node.props?.className === 'dispatch-source-references');
+    assert.match(text(metadata), selectedLineIndex === 0 ? /2103/ : /2104/);
+    assert.doesNotMatch(text(metadata), selectedLineIndex === 0 ? /2104/ : /2103/);
+    cleanup();
+  }
+});
+
+test('source failure ends loading and offers a retry that restores the source panel', async () => {
+  const h = harness(Source, { lineId: 'video-line' }, async () => { throw new Error('Request timed out.'); });
+  const cleanup = h.effects()[0](); await flush();
+  assert.doesNotMatch(text(h.render()), /Loading source/);
+  const retry = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Retry source');
+  assert.ok(retry); retry.props.onClick(); cleanup();
+  h.request(async () => ({ voucherNumber: 'POPL/1443/26-27', lines: [], alterId: 1, currentAlterId: 1 }));
+  h.effects()[0](); await flush();
+  assert.match(text(h.render()), /POPL\/1443\/26-27/);
+  assert.doesNotMatch(text(h.render()), /Request timed out/);
+});
+
+test('IQRA source shows the selected quantity and missing references at a glance, with sibling items collapsed', async () => {
+  const h = harness(Source, { lineId: 'iqra-line', itemHeading: 'PUMA 7BX30 + 15BX24' }, async () => ({
+    voucherNumber: 'POPL/1441/26-27', voucherTypeName: 'Delivery Challan', partyName: 'IQRA ENTERPRISES',
+    voucherDate: '2026-11-26', selectedLineIndex: 0, alterId: 1, currentAlterId: 1,
+    lines: [570, 630, 540, 576, 750, 510].map((quantity, index) => ({ itemName: 'PRINTED BOX',
+      description: index === 0 ? 'PUMA 7BX30 + 15BX24' : `Other product ${index}`, quantity,
+      quantityText: `${quantity}.0000 pcs`, unit: 'pcs', rate: 4, amount: quantity * 4, challanNo: '2101' })),
+  }));
+  h.effects()[0](); await flush();
+  const tree = h.render();
+  const metrics = nodes(tree).find(node => node.props?.className === 'dispatch-source-metrics');
+  assert.match(text(metrics), /570 pcs/);
+  assert.doesNotMatch(text(metrics), /570\.0000/);
+  const missing = nodes(tree).find(node => node.props?.className === 'dispatch-source-absent');
+  assert.match(text(missing), /JOB/);
+  assert.match(text(missing), /S.No/);
+  assert.doesNotMatch(text(tree), /Not received/);
+  const siblings = nodes(tree).find(node => node.type === 'details' && text(node.props.children[0]).includes('Other voucher items'));
+  assert.ok(siblings);
+  assert.equal(siblings.props.open, undefined);
+  assert.equal(nodes(siblings).filter(node => node.type === 'tbody')[0].props.children.length, 5);
+});
+
 test('completed daily report is not aborted by cleanup; real timeouts remain visible', async () => {
   let signal;
   const h = harness(Pipeline, props, async (_url, options) => { signal = options?.signal; return { rows: [], states: {} }; });
@@ -53,6 +104,13 @@ test('completed daily report is not aborted by cleanup; real timeouts remain vis
   h.request(async () => { throw Object.assign(new Error('Request timed out. Refresh to check the latest status.'), { code: 'REQUEST_TIMEOUT' }); });
   h.effects()[0](); await flush();
   assert.match(text(h.render()), /Request timed out/);
+  const retry = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Retry report');
+  assert.ok(retry, 'A failed report can be retried without reloading the workspace');
+  retry.props.onClick();
+  h.request(async () => ({ rows: [], states: {} }));
+  h.effects()[0](); await flush();
+  assert.doesNotMatch(text(h.render()), /Request timed out/);
+  assert.match(text(h.render()), /No dispatch data received/);
 });
 
 test('pending daily report cleanup catches cancellation and ignores late old data', async () => {

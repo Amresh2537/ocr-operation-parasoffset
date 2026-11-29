@@ -362,6 +362,6 @@ test('JC desk opens a focused assignment form with the suggestion, lookup and op
   assert.ok(nodes(render()).some(node => node.type === 'input' && node.props.placeholder === 'JOB number' && node.props.value === '1118'));
   assert.ok(button('Check ERP'));
   assert.ok(button('Save & recheck'));
-  assert.ok(nodes(render()).some(node => node.type === 'details' && node.props.className === 'dispatch-missing-evidence'));
-  assert.equal(nodes(render()).some(node => node.type === 'DispatchReviewSummary'), false);
+  assert.ok(nodes(render()).some(node => node.type === 'details' && node.props.className?.includes('dispatch-missing-evidence')));
+  assert.equal(nodes(render()).filter(node => node.type === 'DispatchReviewSummary').length, 1);
 });

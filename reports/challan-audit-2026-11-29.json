@@ -1,0 +1,114 @@
+{
+  "checkedAt": "2026-11-29T06:32:34.221Z",
+  "readOnly": true,
+  "transactions": [
+    {
+      "id": 3305,
+      "challanNo": "1559",
+      "dnNo": "POPL/1205/26-27",
+      "invoiceNo": "",
+      "partyName": "VEE PEE CREATIONS PVT LTD",
+      "itemName": "1. VPKO8701 , VPKO8702 , VPKO8703",
+      "dispatchDate": "2026-10-13",
+      "dispatchType": "Delivery Note",
+      "dispatchQty": "6050",
+      "effectiveQty": "6050",
+      "linkedDnNos": "",
+      "createdAt": "2026-11-10T11:13:25.672Z",
+      "createdBy": "api",
+      "createdAtIST": "2026-11-10T16:43:25.672000+05:30",
+      "applicationPostingAudit": null
+    },
+    {
+      "id": 3418,
+      "challanNo": "POPL/1205/26-27",
+      "dnNo": "",
+      "invoiceNo": "2177/2026-27",
+      "partyName": "VEE PEE CREATIONS PVT LTD",
+      "itemName": "1. VPKO8701 , VPKO8702 , VPKO8703",
+      "dispatchDate": "2026-10-13",
+      "dispatchType": "Only for Invoice",
+      "dispatchQty": "6050",
+      "effectiveQty": "0",
+      "linkedDnNos": "POPL/1205/26-27",
+      "createdAt": "2026-11-19T06:54:44.759Z",
+      "createdBy": "",
+      "createdAtIST": "2026-11-19T12:24:44.759000+05:30",
+      "applicationPostingAudit": {
+        "timestamp": "2026-11-19T06:54:45.617Z",
+        "docNo": "2177/2026-27",
+        "outcome": "POSTED",
+        "transactionId": 3418,
+        "attemptId": "831d1400-5da9-466d-8993-17e41ee114d1",
+        "actorType": "received-push",
+        "runId": "122b649c-b3fe-4644-a90d-bc65a015586a"
+      }
+    },
+    {
+      "id": 3522,
+      "challanNo": "1205",
+      "dnNo": "",
+      "invoiceNo": "1921/2026-27",
+      "partyName": "KRIGLER FRAGRANCE PVT LIMITED",
+      "itemName": "PM KPB HONEY OUD INTENSE OL EXP U1 100ML (HONEY OUD INTENSE 100ML NPD)",
+      "dispatchDate": "2026-09-22",
+      "dispatchType": "Invoice",
+      "dispatchQty": "7992",
+      "effectiveQty": "0",
+      "linkedDnNos": "",
+      "createdAt": "2026-11-19T16:37:15.831Z",
+      "createdBy": "",
+      "createdAtIST": "2026-11-19T22:07:15.831000+05:30",
+      "applicationPostingAudit": {
+        "timestamp": "2026-11-19T16:37:16.316Z",
+        "docNo": "1921/2026-27",
+        "outcome": "POSTED",
+        "transactionId": 3522,
+        "attemptId": "e15fade6-d88b-4e6d-9d78-d8eb621bcfe7",
+        "actorType": "received-push",
+        "runId": "21e5f83b-a6c5-430d-a412-81a0e1de333f"
+      }
+    },
+    {
+      "id": 3500,
+      "challanNo": "1608",
+      "dnNo": "",
+      "invoiceNo": "2261/2026-27",
+      "partyName": "KRIGLER FRAGRANCE PVT LIMITED",
+      "itemName": "PM KPB HONEY OUD INTENSE OL EXP U1 100ML (HONEY OUD INTENSE 100ML NPD)",
+      "dispatchDate": "2026-10-21",
+      "dispatchType": "Invoice",
+      "dispatchQty": "13230",
+      "effectiveQty": "0",
+      "linkedDnNos": "",
+      "createdAt": "2026-11-19T11:38:07.511Z",
+      "createdBy": "",
+      "createdAtIST": "2026-11-19T17:08:07.511000+05:30",
+      "applicationPostingAudit": {
+        "timestamp": "2026-11-19T11:38:08.396Z",
+        "docNo": "2261/2026-27",
+        "outcome": "POSTED",
+        "transactionId": 3500,
+        "attemptId": "53456ff3-06c9-4403-bd29-41d2e94fc987",
+        "actorType": "received-push",
+        "runId": "38795fdd-b2e3-44e5-83fe-2c04cb80f44d"
+      }
+    }
+  ],
+  "order1877": {
+    "id": 1877,
+    "jobCardNo": 1135,
+    "itemName": "1. VPKO8701 , VPKO8702 , VPKO8703",
+    "orderQty": "6050",
+    "dispatchQty": "6050",
+    "pendingQty": "0",
+    "status": "Completed"
+  },
+  "pair3305And3418": {
+    "grossDocumentQuantitySum": 12100.0,
+    "physicalEffectiveQuantitySum": 6050.0
+  },
+  "limitations": [
+    "This verifies current ERP records and retained application write audits. An external report that sums gross document quantities was not supplied."
+  ]
+}

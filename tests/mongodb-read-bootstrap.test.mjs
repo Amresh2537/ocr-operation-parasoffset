@@ -34,6 +34,8 @@ test('read-only connections skip cold index setup while default write connection
     assert.equal(await database({ ensureIndexes: false, interactive: true }), interactiveDb, 'Interactive requests have a separate pool from background work');
     assert.equal(await database({ ensureIndexes: false, interactive: true }), interactiveDb, 'The interactive pool is reused');
     assert.deepEqual(optionsSeen.map(options => options.maxPoolSize), [10, 6]);
+    assert.equal(optionsSeen[1].socketTimeoutMS, 15_000, 'A stalled interactive socket must release its pool slot');
+    assert.equal(optionsSeen[0].socketTimeoutMS, undefined, 'Background transfers retain their existing socket budget');
     release();
     assert.equal(await write, db);
     await database();

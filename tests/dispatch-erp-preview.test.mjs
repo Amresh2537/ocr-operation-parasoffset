@@ -48,3 +48,21 @@ test('a found job card remains visible when ERP has no dispatch orders', () => {
   assert.match(text(result), /Correct item/);
   assert.match(text(result), /an ERP dispatch order is required before posting/);
 });
+
+test('failed ERP lookup does not claim dispatch orders are absent', () => {
+  const result = Preview({ row: {}, lookup: { jobCardNo: '1552', orders: [], error: 'ERP lookup timed out.' } });
+  assert.match(text(result), /ERP lookup timed out/);
+  assert.doesNotMatch(text(result), /No dispatch orders|Create the required/);
+  assert.ok(nodes(result).some(node => node.props?.role === 'alert'));
+});
+
+test('invoice 2177 displays document quantity separately from its zero physical dispatch contribution', () => {
+  const result = Preview({ row: { processingState: 'POSTED', existingDispatch: {
+    id: 3418, invoiceNo: '2177/2026-27', dispatchQty: '6050', effectiveQty: '0',
+    dispatchType: 'Only for Invoice', linkedDnNos: 'POPL/1205/26-27',
+  } } });
+  const physical = nodes(result).find(node => node.type === 'div' && node.props?.children?.[0]?.props?.children === 'Physical quantity counted');
+  assert.equal(physical.props.children[1].props.children, '0');
+  assert.match(text(result), /Document quantity 6050/);
+  assert.match(text(result), /no additional physical dispatch quantity/);
+});

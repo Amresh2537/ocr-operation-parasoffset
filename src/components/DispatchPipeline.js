@@ -17,9 +17,11 @@ export default function DispatchPipeline({ view, revision, onReview, onSync, syn
   const [year, setYear] = useState(() => Number(today().slice(0, 4)) - (Number(today().slice(5, 7)) < 4 ? 1 : 0));
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
+  const [reportRefresh, setReportRefresh] = useState(0);
   useEffect(() => {
     let active = true;
     async function loadReport() {
+      setError("");
       try {
         const body = await requestJson(`/api/dispatch/pipeline?view=${view}&date=${date}&year=${year}`);
         if (!active) return;
@@ -32,7 +34,7 @@ export default function DispatchPipeline({ view, revision, onReview, onSync, syn
     return () => {
       active = false;
     };
-  }, [view, date, year, revision, pushRevision]);
+  }, [view, date, year, revision, pushRevision, reportRefresh]);
   const current = report?.key === `${view}:${date}:${year}` ? report : null;
   const moveDay = amount => { const next = new Date(`${date}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + amount); setDate(next.toISOString().slice(0, 10)); };
   const groups = new Map();
@@ -50,7 +52,7 @@ export default function DispatchPipeline({ view, revision, onReview, onSync, syn
     {view !== 'gaps' && <DispatchProgress revision={`${revision}:${pushRevision}`} onReview={() => onReview()} />}
     {view !== 'gaps' && admin && <DispatchReceivedPush onProgress={() => setPushRevision(value => value + 1)} />}
     {view !== 'gaps' && !admin && <section className="dispatch-card"><div className="dispatch-card-head"><h2>Automatic clean writes</h2></div><p>A dispatch administrator must sign in to view or change automatic ERP posting settings.</p></section>}
-    {error ? <p role="alert" className="dispatch-error">{error}</p> : !current ? <DispatchLoading label={view === 'gaps' ? 'Loading sequential gaps…' : 'Loading daily dispatch report…'} /> : view === "gaps" ? <>
+    {error ? <p role="alert" className="dispatch-error">{error} <button type="button" onClick={() => setReportRefresh(value => value + 1)}>Retry report</button></p> : !current ? <DispatchLoading label={view === 'gaps' ? 'Loading sequential gaps…' : 'Loading daily dispatch report…'} /> : view === "gaps" ? <>
       <div className="dispatch-contract-note"><b>Observed sequence only</b><span>This checks received vouchers within each company, voucher type and numbering series. It cannot establish missing vouchers before the first or after the last received number. Cancelled vouchers remain part of the sequence.</span></div>
       {current.truncated && <p role="status">Showing gaps within the first 20,000 received vouchers. This financial year report is incomplete.</p>}
       {current.series?.length ? current.series.map((series, index) => <section className="dispatch-card" key={index}><div className="dispatch-card-head"><div><p>{series.company}</p><h2>{series.type} · {series.prefix || "Invoice "}{series.suffix}</h2></div><span>{series.missing} missing · {series.first} to {series.last}</span></div><div className="dispatch-pipeline-table"><table><thead><tr><th>Missing numbers</th><th>Between vouchers</th><th>Likely date window</th></tr></thead><tbody>{series.gaps.length ? series.gaps.map(gap => <tr key={gap.from}><td><span className="dispatch-status danger">{series.prefix}{gap.from}{gap.from !== gap.to ? ` – ${series.prefix}${gap.to}` : ""}{series.suffix}</span></td><td>{gap.between}</td><td>{gap.startDate} – {gap.endDate}</td></tr>) : <tr><td colSpan="3">No internal gaps in this received series.</td></tr>}</tbody></table></div></section>) : <div className="dispatch-pipeline-empty">No vouchers received for this financial year.</div>}

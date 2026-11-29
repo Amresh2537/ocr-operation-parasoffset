@@ -1,7 +1,7 @@
 export const receivedAutomationId = 'received-automation';
 
-export async function receivedAutomationPolicy(db) {
-  return db.collection('dispatch_settings').findOne({ _id: receivedAutomationId });
+export async function receivedAutomationPolicy(db, options = {}) {
+  return db.collection('dispatch_settings').findOne({ _id: receivedAutomationId }, options);
 }
 
 // This is separate administrator authorization to push stored source records.
