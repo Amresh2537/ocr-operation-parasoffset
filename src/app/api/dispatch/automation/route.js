@@ -61,6 +61,7 @@ export async function POST(request) {
     const db = await database();
     await db.collection('dispatch_settings').updateOne({ _id: receivedAutomationId }, {
       $set: { enabled, sourceReviewAuthorized: enabled, companyKey: company, generation: randomUUID(), enabledBy: String(session.user.userId), updatedAt: new Date() },
+      $inc: { version: 1 },
     }, { upsert: true });
     if (enabled) scheduleReceivedProcessing(db);
     return Response.json({ enabled }, { headers: { 'Cache-Control': 'no-store' } });

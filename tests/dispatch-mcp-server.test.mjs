@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
+import { memorySaveDb } from './helpers/memory-save-db.mjs';
 
 const row = { _id: '123456789012345678901234', voucherNumber: '2409/2026-27', partyName: 'RAMSONS INDUSTRIES', itemName: 'PRINTED BOX', description: 'PREMIUM BOTTLE BOX', quantity: 2640, amount: 44880, version: 3, processingState: 'REVIEW_REQUIRED', source: { rawXmlUrl: 'private-raw-source-url' }, sourceOriginal: { secret: 'must-not-leave-server' }, events: [{ secret: 'internal-audit' }] };
 let writes = 0;
@@ -16,8 +17,8 @@ const db = { collection: () => ({ findOne: async () => row, insertOne: async () 
   find: () => ({ sort() { return this; }, skip() { return this; }, limit() { return this; }, toArray: async () => [row] }),
 }) };
 const grant = scopes => ({ _id: 'connection', name: 'Claude', owner: { userId: '7' }, scopes });
-async function rpc(method, params, scopes = ['dispatch:read']) {
-  const response = await handleDispatchMcp(new Request('https://example.com/api/dispatch/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), { db, grant: grant(scopes) });
+async function rpc(method, params, scopes = ['dispatch:read'], context = {}) {
+  const response = await handleDispatchMcp(new Request('https://example.com/api/dispatch/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), { db, grant: grant(scopes), ...context });
   assert.equal(response.status, 200);
   return response.json();
 }
@@ -26,6 +27,9 @@ test('official MCP transport initializes and advertises only granted tools', asy
   assert.equal(init.result.serverInfo.name, 'paras-dispatch');
   const read = (await rpc('tools/list', {})).result.tools.map(tool => tool.name);
   assert.ok(read.includes('dispatch_get_entry'));
+  assert.ok(read.includes('dispatch_automation_status'));
+  assert.ok(!read.includes('dispatch_set_automation'));
+  assert.ok(!read.includes('dispatch_process_pending'));
   assert.ok(read.includes('dispatch_posting_summary'));
   assert.ok(read.includes('dispatch_list_learning_rules'));
   assert.ok(read.includes('dispatch_preview_learning'));
@@ -46,9 +50,50 @@ test('official MCP transport initializes and advertises only granted tools', asy
   assert.ok(edit.includes('dispatch_teach_learning_rule'));
   assert.ok(edit.includes('dispatch_set_learning_rule'));
   assert.ok(!edit.includes('dispatch_post_entry'));
+  assert.ok(!edit.includes('dispatch_set_automation'));
+  assert.ok(!edit.includes('dispatch_process_pending'));
+  const full = (await rpc('tools/list', {}, ['dispatch:read', 'dispatch:edit', 'dispatch:post'])).result.tools.map(tool => tool.name);
+  assert.ok(full.includes('dispatch_set_automation'));
+  assert.ok(full.includes('dispatch_process_pending'));
+  const postOnly = (await rpc('tools/list', {}, ['dispatch:read', 'dispatch:post'])).result.tools.map(tool => tool.name);
+  assert.ok(!postOnly.includes('dispatch_set_automation'));
+  assert.ok(!postOnly.includes('dispatch_process_pending'));
   assert.ok(!edit.includes('dispatch_apply_erp_correction'));
   assert.ok((await rpc('tools/list', {}, ['dispatch:read', 'dispatch:post'])).result.tools.some(tool => tool.name === 'dispatch_post_entry'));
   assert.ok((await rpc('tools/list', {}, ['dispatch:read', 'dispatch:post'])).result.tools.some(tool => tool.name === 'dispatch_apply_erp_correction'));
+});
+
+test('cloud tools schedule explicitly enabled automation and process a customer without changing the policy', async t => {
+  const previous = { company: process.env.TALLY_COMPANY_NAME, writes: process.env.DISPATCH_WRITE_ENABLED };
+  process.env.TALLY_COMPANY_NAME = 'PARAS'; process.env.DISPATCH_WRITE_ENABLED = 'true';
+  t.after(() => {
+    for (const [key, value] of [['TALLY_COMPANY_NAME', previous.company], ['DISPATCH_WRITE_ENABLED', previous.writes]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  const saved = memorySaveDb();
+  let scheduled = 0, stepped = 0;
+  const context = { db: saved, scheduleProcessing: () => { scheduled++; }, pendingServices: {
+    startReceivedPush: async () => ({ runId: 'customer', status: 'RUNNING' }),
+    stepReceivedPush: async () => { stepped++; return { status: 'COMPLETED', totals: { posted: 1, held: 2 } }; },
+  } };
+  const scopes = ['dispatch:read', 'dispatch:edit', 'dispatch:post'];
+  const args = { companyKey: 'paras', enabled: true, version: 0, note: 'Explicit company-wide authorization' };
+  const response = await rpc('tools/call', { name: 'dispatch_set_automation', arguments: args }, scopes, context);
+  assert.ok(!response.result.isError);
+  assert.equal(response.result.structuredContent.processingScheduled, true);
+  assert.equal(response.result.structuredContent.completed, false);
+  assert.equal(scheduled, 1);
+  const stale = await rpc('tools/call', { name: 'dispatch_set_automation', arguments: args }, scopes, context);
+  assert.equal(stale.result.isError, true);
+  assert.equal(scheduled, 1);
+  const processed = await rpc('tools/call', { name: 'dispatch_process_pending', arguments: { companyKey: 'paras', buyer: 'SURBHI AGENCIES' } }, scopes, context);
+  assert.equal(processed.result.structuredContent.run.totals.held, 2);
+  assert.equal(processed.result.structuredContent.morePending, false);
+  assert.equal(stepped, 1);
+  const denied = await rpc('tools/call', { name: 'dispatch_process_pending', arguments: { companyKey: 'paras', buyer: 'SURBHI AGENCIES' } }, ['dispatch:read', 'dispatch:edit'], context);
+  assert.ok(denied.error || denied.result?.isError);
+  assert.equal(stepped, 1);
 });
 
 test('get, search and correction responses expose effective challan/S.No/DN links while retaining source evidence privately', async () => {

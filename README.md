@@ -195,6 +195,14 @@ Local and resident Node servers (`npm run dev` / `npm start`) also start a worke
 
 This worker processes data already received. It does not fetch Tally directly, and cannot add current-source/backfill concurrency to an older installed bridge. Those source-side changes require a separate bridge update.
 
+### Cloud MCP dispatch commands
+
+An authorized MCP assistant can save client quantity tolerances and supported standing conditions, then call `dispatch_process_pending` with the exact saved buyer name and configured company key. This processes a bounded, resumable customer voucher queue even while company-wide automation is paused. Delivery notes precede invoices; existing source review, party, cumulative quantity, duplicate, linked-DN and ERP readback checks still apply. The response reports verified results and `morePending`; the assistant should continue that queue and report remaining holds rather than claim every blocked entry was approved. Customer-only work does not authorize future entries or other customers.
+
+`dispatch_automation_status` reports the general queue authorization, policy version, server write switch and worker health. For an explicit company-wide instruction, `dispatch_set_automation` saves a version-checked enable/pause decision and schedules hosted processing when enabled. Both processing tools require the connector's Edit and ERP Post permissions. Continuing unattended automation requires a working background worker or authenticated scheduler; enabling a policy does not itself prove that the worker is running. `DISPATCH_WRITE_ENABLED=false` remains a server-level stop.
+
+For example: “For SURBHI AGENCIES, allow up to 20% extra cumulative quantity, save that rule, then recheck and process its pending DNs and invoices. Report any remaining blockers.” A maximum extra tolerance is different from an exact 10–20% band. Unsupported prose can be saved as assistant guidance, but is not automatically enforced by the backend. Deploy this code and refresh the connector's tool list before using the new controls.
+
 ### Google Drive access
 
 For public single-file links, no Google credential is required; the file must be shared as “Anyone with the link”. For folders and private files, configure either a service account or Google OAuth.

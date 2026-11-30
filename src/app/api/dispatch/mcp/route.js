@@ -2,6 +2,8 @@ import { database } from '@/lib/mongodb';
 import { authenticateMcpToken, mcpOrigin } from '@/lib/dispatch-mcp-auth.mjs';
 import { dispatchMcpOwnerAllowed } from '@/lib/dispatch-mcp-admin';
 import { handleDispatchMcp } from '@/lib/dispatch-mcp-server';
+import { scheduleReceivedProcessing } from '@/lib/dispatch-hosted-worker';
+import { startReceivedPush, stepReceivedPush } from '@/lib/dispatch-received-push';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +21,8 @@ async function handle(request) {
     const grant = await authenticateMcpToken(db, request, `${origin}/api/dispatch/mcp`, owner => dispatchMcpOwnerAllowed(owner, db));
     const rate = await db.collection('dispatch_mcp_limits').findOneAndUpdate({ _id: `rpc:${grant._id}:${Math.floor(Date.now() / 60000)}` }, { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(Date.now() + 120000) } }, { upsert: true, returnDocument: 'after' });
     if (rate.count > 120) return Response.json({ error: 'Connector request limit reached.' }, { status: 429, headers: { 'Retry-After': '60' } });
-    const response = await handleDispatchMcp(request, { db, grant });
+    const response = await handleDispatchMcp(request, { db, grant, scheduleProcessing: scheduleReceivedProcessing,
+      pendingServices: { startReceivedPush, stepReceivedPush } });
     response.headers.set('Cache-Control', 'no-store');
     return response;
   } catch (error) {
