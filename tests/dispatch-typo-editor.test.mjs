@@ -9,12 +9,38 @@ await loadBindings();
 let source = await readFile(new URL('../src/components/DispatchErpSaveDialog.js', import.meta.url), 'utf8');
 source = source.replace("import { useEffect, useRef } from 'react';", 'const useEffect = () => {}; const useRef = () => ({ current: null });')
   .replace("'@/lib/dispatch-save-feedback.mjs'", JSON.stringify(new URL('../src/lib/dispatch-save-feedback.mjs', import.meta.url).href))
-  .replace("'@/lib/dispatch-user-message.mjs'", JSON.stringify(new URL('../src/lib/dispatch-user-message.mjs', import.meta.url).href));
+  .replace("'@/lib/dispatch-user-message.mjs'", JSON.stringify(new URL('../src/lib/dispatch-user-message.mjs', import.meta.url).href))
+  .replace("'@/lib/dispatch-document-identity.mjs'", JSON.stringify(new URL('../src/lib/dispatch-document-identity.mjs', import.meta.url).href));
 const compiled = await transform(source, { filename: 'DispatchErpSaveDialog.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
 const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
 const Dialog = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+
+test('Keebo delivery displays its captured number instead of asking for a prerequisite DN', () => {
+  const row = { processingState: 'REVIEW_REQUIRED', voucherTypeName: 'Delivery Challan', voucherNumber: 'POPL/1442/26-27', quantity: 3043 };
+  const tree = Dialog({ result: { row, canEdit: true, issues: [] }, fix: {}, orders: [] });
+  const label = nodes(tree).find(node => node.type === 'label' && text(node).includes('Delivery note number'));
+  const input = nodes(label).find(node => node.type === 'input');
+  assert.equal(input.props.value, 'POPL/1442/26-27');
+  assert.equal(input.props.readOnly, true);
+  assert.ok(!nodes(tree).some(node => node.type === 'label' && text(node).includes('Linked DN references')));
+});
+
+test('invoice 2654 correction dialog exposes an explicit excess approval without reducing its quantity', () => {
+  const row = { processingState: 'REVIEW_REQUIRED', voucherNumber: '2654/2026-27', quantity: 26400,
+    flags: [{ code: 'qty_exceeds_pending', severity: 'block' }] };
+  let fix = { quantity: '26400', confirmQuantityException: false };
+  const tree = Dialog({ result: { row, canEdit: true, issues: [] }, fix, orders: [], setFix: update => { fix = update(fix); } });
+  const label = nodes(tree).find(node => node.type === 'label' && text(node).includes('approve this dispatch quantity'));
+  assert.ok(label);
+  const checkbox = nodes(label).find(node => node.type === 'input');
+  assert.equal(checkbox.props.checked, false);
+  checkbox.props.onChange({ target: { checked: true } });
+  assert.equal(fix.confirmQuantityException, true);
+  assert.equal(fix.quantity, '26400');
+  assert.equal(row.quantity, 26400);
+});
 
 test('the correction dialog shows the mismatch and changes the draft only when the ERP serial is explicitly confirmed', () => {
   const row = { processingState: 'REVIEW_REQUIRED', voucherNumber: '2657/2026-27', jobReference: '1501', serialReference: '2882', quantity: 3220 };

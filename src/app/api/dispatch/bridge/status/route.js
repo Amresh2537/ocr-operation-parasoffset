@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 const serialize = ({ _id, ...row }) => ({ id: String(_id), ...expandDispatchSources(row) });
 const runProjection = Object.fromEntries(['syncId', 'bridgeId', 'company', 'status', 'syncMode', 'reportOnly', 'startedAt', 'completedAt', 'maxAlterId', 'documentsRecorded', 'linesRecorded', 'alreadyKnownDocuments', 'staleDocuments', 'error'].map(key => [key, 1]));
-const auditProjection = Object.fromEntries(['timestamp', 'lineId', 'syncId', 'sourceDoc', 'docType', 'docNo', 'date', 'client', 'lineItemRef', 'extractedFields', 'ruleResult', 'flags', 'overrideApplied', 'overrideField', 'overrideValue', 'overriddenBy', 'overrideAt', 'apiCall', 'apiResponse', 'outcome', 'transactionId', 'resolved', 'message'].map(key => [key, 1]));
+const auditProjection = Object.fromEntries(['timestamp', 'lineId', 'syncId', 'sourceDoc', 'docType', 'docNo', 'date', 'client', 'lineItemRef', 'extractedFields', 'ruleResult', 'flags', 'overrideApplied', 'overrideField', 'overrideValue', 'overriddenBy', 'overrideAt', 'apiCall', 'apiResponse', 'outcome', 'transactionId', 'resolved', 'message', 'actor', 'postingProvenance'].map(key => [key, 1]));
 
 export async function GET(request) {
   if (!(await canAccessDispatch())) return Response.json({ error: 'Dispatch access required.' }, { status: 403 });

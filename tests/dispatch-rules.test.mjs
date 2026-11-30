@@ -49,6 +49,7 @@ test('physical deliveries send counted quantity explicitly and zero-effect readb
   const payload = result.payloads[0];
   assert.equal(payload.effectiveQty, '6050');
   assert.equal(transactionMatchesPayload({ ...payload, id: 1, effectiveQty: '0' }, payload, { strictDocument: true }), false);
+  assert.equal(transactionMatchesPayload({ ...payload, id: 1, effectiveQty: '0' }, payload, { strictDocument: false }), false);
   assert.equal(transactionMatchesPayload({ ...payload, id: 1 }, payload, { strictDocument: true }), true);
 });
 
@@ -78,7 +79,7 @@ test("a recorded human quantity confirmation changes the rule block to a visible
 });
 
 test("a complete physical transaction is already recorded per line", () => {
-  const transaction = { dnNo: source.voucherNumber, challanNo: "543", jobCardNo: 525, itemName: order.itemName, dispatchQty: "6050", id: 2502 };
+  const transaction = { dnNo: source.voucherNumber, challanNo: "543", jobCardNo: 525, itemName: order.itemName, dispatchQty: "6050", effectiveQty: '6050', id: 2502 };
   const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [fmsEntry], transactions: [transaction] });
   assert.equal(result.outcome, "ALREADY_RECORDED");
 });

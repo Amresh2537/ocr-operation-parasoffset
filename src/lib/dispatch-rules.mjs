@@ -1,4 +1,6 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
+import { applyDispatchValuePolicy, equalDispatchSnapshotNumber } from './dispatch-value-policy.mjs';
+import { allocatePairedInvoiceValues } from './dispatch-invoice-billing.mjs';
 import { dispatchPartyKey } from './dispatch-party-name.mjs';
 import { matchingPostingRule, postingCapacity, postingPartyMatches, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
 import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
@@ -369,7 +371,7 @@ function buildPayload(source, order, quantity) {
   const dispatchType = determineDispatchType(source);
   const voucherNumber = String(source.voucherNumber || "").trim();
   const identity = dispatchDocumentIdentity(source);
-  return {
+  return applyDispatchValuePolicy({
     challanNo: identity.transactionKey,
     dispatchDate: source.voucherDate,
     dispatchQty: String(quantity),
@@ -388,13 +390,13 @@ function buildPayload(source, order, quantity) {
     itemCode: String(order.itemCode || "").trim(),
     unit: String(order.unit || source.unit || "").trim(),
     orderQty: String(order.orderQty || ""),
-    rate: String(source.rate || "").split('/')[0].trim(),
+    rate: String(source.rate ?? "").split('/')[0].trim(),
     ...(dispatchType === 'Only for Invoice' ? {
       ...(source.invoiceBilling?.jobValue ? { jobValue: String(source.invoiceBilling.jobValue) } : {}) } : {}),
     remarks: `Tally ${source.voucherTypeName || "voucher"} ${voucherNumber}; source line ${Number(source.sourceLineIndex || 0) + 1}`,
     isAdhoc: false,
     isBillable: dispatchType !== "Delivery Note",
-  };
+  });
 }
 
 export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review", linkedDnQuantityVerified = false, strictDocument = false, siblingSources = null, postingRules = [] }) {
@@ -608,7 +610,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     }
     if (match.order._fmsAllocation) {
       if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice')) {
-        try { postingRuleAudit.push(fmsPostingCapacity(effective, match.order._fmsAllocation, match.quantity, postingRules, transactions)); }
+        try { postingRuleAudit.push(fmsPostingCapacity(effective, match.order._fmsAllocation, match.quantity, postingRules, transactions, overrides)); }
         catch (error) { flags.push(makeFlag('qty_exceeds_order', 'block', error.message)); }
       }
       continue;
@@ -621,10 +623,10 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
       automaticMatch = null;
       continue;
     }
-    if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice') && matchingPostingRule(postingRules, effective, match.order)) {
-      try { postingRuleAudit.push(postingCapacity(effective, match.order, match.quantity, postingRules, transactions)); }
+    if (!(linkedDnQuantityVerified && determineDispatchType(effective) === 'Only for Invoice') && (overrides.confirmQuantityException || matchingPostingRule(postingRules, effective, match.order))) {
+      try { postingRuleAudit.push(postingCapacity(effective, match.order, match.quantity, postingRules, transactions, overrides)); }
       catch (error) { flags.push(makeFlag('qty_exceeds_order', 'block', error.message)); }
-      continue;
+      if (!overrides.confirmQuantityException) continue;
     }
     const pendingValue = String(match.order.pendingQty ?? '').replaceAll(',', '').trim();
     const pending = pendingValue !== '' && Number.isFinite(Number(pendingValue)) && Number(pendingValue) >= 0 ? Number(pendingValue) : positiveNumber(match.order.pendingQty);
@@ -647,6 +649,16 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   if (localConflicts.some((conflict) => conflict.kind === "MULTI_CHALLAN_PARTIAL")) flags.push(makeFlag("multi_chalan_dedup_gap"));
 
   const payloads = matchedOrders.filter((match) => match.order && match.quantity).map((match) => buildPayload(effective, match.order, match.quantity));
+  const invoicePayloads = payloads.filter(payload => ['Invoice', 'Only for Invoice'].includes(payload.dispatchType));
+  const hasInvoiceAmount = effective.amount != null && String(effective.amount).trim() !== '';
+  if (invoicePayloads.length && (hasInvoiceAmount || effective.invoiceBilling?.jobValue != null
+    || invoicePayloads.some(payload => String(payload.rate || '').trim()))) {
+    try {
+      const charges = effective.invoiceBilling?.packingValue != null ? [{ amount: effective.invoiceBilling.packingValue }] : [];
+      const values = allocatePairedInvoiceValues([{ ...effective, amount: hasInvoiceAmount ? effective.amount : undefined, proposedPayloads: invoicePayloads }], { charges });
+      for (const payload of invoicePayloads) payload.jobValue = values.get(payload);
+    } catch (error) { flags.push(makeFlag('invoice_value_mismatch', 'block', error.message)); }
+  }
   const mappedParties = [...new Set(payloads.filter(payload => payload.partyName !== effective.partyName
     && postingPartyMatches(payload.partyName, effective.partyName)).map(payload => payload.partyName))];
   if (mappedParties.length) flags.push(makeFlag('erp_party_name_mapped', 'visibility',
@@ -685,8 +697,10 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
 
 export function transactionMatchesPayload(transaction, payload, { strictDocument = false } = {}) {
   if (!exactTransactionMatch(transaction, payload)) return false;
+  if (payload.effectiveQty != null && !equalDispatchSnapshotNumber('effectiveQty', transaction.effectiveQty, payload.effectiveQty)) return false;
+  if (payload.jobValue != null && !equalDispatchSnapshotNumber('jobValue', transaction.jobValue, payload.jobValue)) return false;
+  if (payload.rate != null && String(payload.rate).trim() !== '' && !equalDispatchSnapshotNumber('rate', transaction.rate, payload.rate)) return false;
   if (!strictDocument) return true;
-  if (payload.effectiveQty != null && Number(transaction.effectiveQty) !== Number(payload.effectiveQty)) return false;
   if (payload.dispatchType === 'Only for Invoice' && (transaction.dispatchType !== 'Only for Invoice'
     || Number(transaction.effectiveQty) !== 0
     || (payload.jobValue != null && Number(transaction.jobValue) !== Number(payload.jobValue)))) return false;

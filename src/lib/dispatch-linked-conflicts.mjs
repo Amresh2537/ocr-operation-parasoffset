@@ -2,7 +2,10 @@ import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { normalizeDispatchText } from './dispatch-rules.mjs';
 
 export async function linkedDispatchConflicts(db, line, source, { listTransactions, getTransaction }) {
-  const refs = [...new Set(String(source.linkedDnNos || '').split(/[\s,]+/).map(value => value.trim()).filter(Boolean))];
+  const identity = dispatchDocumentIdentity(source);
+  // A delivery's own number is its identity, never a prerequisite ERP delivery.
+  const refs = [...new Set(String(source.linkedDnNos || '').split(/[\s,]+/).map(value => value.trim()).filter(value => value
+    && !(identity.delivery && normalizeDispatchText(value) === normalizeDispatchText(identity.dnNo))))];
   const conflicts = [];
   for (const reference of refs.slice(0, 20)) {
     const localDn = await db.collection('dispatch_documents').findOne({ companyKey: line.companyKey, voucherNumber: reference }, { projection: { challanNo: 1 } });

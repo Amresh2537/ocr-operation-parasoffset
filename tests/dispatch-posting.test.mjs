@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
+import { saveStandingInstruction } from '../src/lib/dispatch-standing-instructions.mjs';
+import { dispatchAiSourceSignature } from '../src/lib/dispatch-ai-policy.mjs';
+import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
 
 let writes = 0, verificationReads = 0, pauseAudit, beforeVerification, enabled = true, verificationOptions = [];
 const payload = { challanNo: '110', invoiceNo: '772/2026-27', jobCardNo: 900,
@@ -49,6 +52,130 @@ test('voucher lock remains held until every line outcome and audit is persisted'
   } finally { release(); await posting; }
   assert.equal(db.state.dispatch_documents[0].writeLock, undefined);
   assert.ok(db.state.dispatch_lines.every(line => line.processingState === 'POSTED'));
+  assert.equal(writes, 1);
+});
+
+test('final ERP write honors the selected row quantity approval and sends the full physical quantity as adhoc', async () => {
+  const db = setup();
+  db.state.dispatch_lines = [db.state.dispatch_lines[0]];
+  const selected = db.state.dispatch_lines[0];
+  selected.overrides = { confirmQuantityException: true, note: 'User reviewed invoice 2654 and confirmed the actual dispatch.' };
+  selected.proposedPayloads[0].dispatchQty = '26400';
+  selected.proposedPayloads[0].effectiveQty = '26400';
+  let sent;
+  const { postDispatchVoucher: post } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services,
+    listDispatchOrders: async () => [{ id: 900, jobCardNo: 900, itemName: 'KING QUEEN', partyName: 'School', orderQty: '30000', pendingQty: '23704' }],
+    recordDispatchPayloads: async payloads => { sent = payloads; writes++; return { status: 200 }; },
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  await post(db, 'paras', '772');
+  assert.equal(sent[0].dispatchQty, '26400');
+  assert.equal(sent[0].effectiveQty, '26400');
+  assert.equal(sent[0].isAdhoc, true);
+  assert.equal(selected.postingRuleAudit[0].manualQuantityException, true);
+  assert.equal(selected.processingState, 'POSTED');
+});
+
+test('a quantity approval on one row cannot waive capacity for an unapproved sibling allocation', async () => {
+  const db = setup();
+  db.state.dispatch_lines[0].overrides = { confirmQuantityException: true };
+  for (const line of db.state.dispatch_lines) line.proposedPayloads = [{ ...payload, dispatchQty: '600', effectiveQty: '600' }];
+  await postDispatchVoucher(db, 'paras', '772');
+  assert.equal(writes, 0);
+  assert.ok(db.state.dispatch_lines.every(line => line.processingState !== 'POSTED'));
+});
+
+test('a new standing instruction blocks a cached ready write immediately and disabling it permits the next attempt', async () => {
+  const db = setup();
+  db.state.dispatch_lines = [db.state.dispatch_lines[0]];
+  const selected = db.state.dispatch_lines[0];
+  const input = { companyKey: 'paras', ruleId: 'require-client-po', version: 0, active: true, mode: 'enforced',
+    instruction: 'Require a PO for this client.', conditions: [{ field: 'partyName', operator: 'equals', value: 'School' }],
+    actions: [{ kind: 'require_fields', target: 'source', fields: ['poNumber'], message: 'Client PO required.' }], note: 'User taught this rule' };
+  await saveStandingInstruction(db, input, { type: 'mcp', userId: 'owner' });
+  await postDispatchVoucher(db, 'paras', '772');
+  assert.equal(writes, 0);
+  assert.equal(selected.processingState, 'REVIEW_REQUIRED');
+  assert.match(selected.flags[0].reason, /Client PO required/);
+  assert.equal(selected.attemptId, null);
+  await saveStandingInstruction(db, { ...input, version: 1, active: false }, { type: 'mcp', userId: 'owner' });
+  selected.processingState = 'READY_TO_POST';
+  await postDispatchVoucher(db, 'paras', '772');
+  assert.equal(writes, 1);
+  assert.equal(selected.processingState, 'POSTED');
+});
+
+test('final write enforces optional-field omissions and records the exact instruction version', async () => {
+  const db = setup();
+  db.state.dispatch_lines = [db.state.dispatch_lines[0]];
+  const selected = db.state.dispatch_lines[0];
+  selected.proposedPayloads[0].poNo = 'PRIVATE-PO';
+  await saveStandingInstruction(db, { companyKey: 'paras', ruleId: 'withhold-po', version: 0, active: true, mode: 'enforced',
+    instruction: 'Do not send the PO to ERP for this customer.', conditions: [],
+    actions: [{ kind: 'omit_fields', fields: ['poNo'] }], note: 'Explicit user instruction' }, { type: 'mcp', userId: 'owner' });
+  await postDispatchVoucher(db, 'paras', '772');
+  assert.equal(writes, 1);
+  assert.equal(selected.proposedPayloads[0].poNo, undefined);
+  assert.deepEqual(selected.appliedStandingInstructions, [{ ruleId: 'withhold-po', version: 1, companyKey: 'paras' }]);
+});
+
+function authorizeAi(db, row) {
+  db.state.dispatch_settings = [{ _id: 'ai-fallback', enabled: true, autoPost: true, companyKey: 'paras', generation: 'ai-generation' }];
+  db.state.dispatch_ai_reviews = [{ _id: 'ai-review', status: 'READY_TO_POST', companyKey: 'paras', lineId: row._id,
+    generation: 'ai-generation', approvedSourceSignature: dispatchAiSourceSignature(row), authorizedUntil: new Date(Date.now() + 60000) }];
+  return { actor: { type: 'automatic-ai-review', userId: 'owner', reviewId: 'ai-review', generation: 'ai-generation' }, expectedLineId: row._id, expectedVersion: row.version };
+}
+
+test('AI authorization posts only its own reviewed item with strict verification while the general queue stays off', async () => {
+  const db = setup(), selected = db.state.dispatch_lines[0];
+  selected.reportOnly = true;
+  const options = authorizeAi(db, selected);
+  await postDispatchVoucher(db, 'paras', '772', options);
+  assert.equal(writes, 1);
+  assert.equal(selected.processingState, 'POSTED');
+  assert.equal(db.state.dispatch_lines[1].processingState, 'READY_TO_POST');
+  assert.ok(verificationOptions.every(value => value.strictDocument));
+});
+
+test('forged, stale, expired and disabled AI authorizations cannot permit ERP writes', async () => {
+  for (const change of [db => { db.state.dispatch_ai_reviews = []; }, db => { db.state.dispatch_settings[0].enabled = false; },
+    db => { db.state.dispatch_ai_reviews[0].authorizedUntil = new Date(0); }, db => { db.state.dispatch_lines[0].quantity = 999; }]) {
+    const db = setup(), options = authorizeAi(db, db.state.dispatch_lines[0]);
+    change(db);
+    await assert.rejects(postDispatchVoucher(db, 'paras', '772', options), /authorization/);
+    assert.equal(writes, 0);
+  }
+});
+
+test('turning AI fallback off during fresh duplicate reads prevents the ERP request and releases the intent', async () => {
+  const db = setup(), options = authorizeAi(db, db.state.dispatch_lines[0]);
+  beforeVerification = async () => { db.state.dispatch_settings[0].enabled = false; };
+  await postDispatchVoucher(db, 'paras', '772', options);
+  assert.equal(writes, 0);
+  assert.equal(db.state.dispatch_lines[0].attemptId, null);
+  assert.equal(db.state.dispatch_lines[0].processingState, 'REVIEW_REQUIRED');
+});
+
+test('an ERP zero-value invoice response stays unverified and is never reposted to fix its amount', async () => {
+  const db = setup();
+  db.state.dispatch_lines = [db.state.dispatch_lines[0]];
+  const selected = db.state.dispatch_lines[0];
+  selected.proposedPayloads[0] = { ...selected.proposedPayloads[0], effectiveQty: '100', dispatchType: 'Invoice', rate: '48', jobValue: '4800.00', orderQty: '1000' };
+  const ledger = [];
+  const { postDispatchVoucher: post } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services,
+    recordDispatchPayloads: async payloads => { writes++; ledger.push(...payloads.map(payload => ({ ...payload, id: 1, jobValue: '0' }))); return { status: 200 }; },
+    verifyDispatchPayloads: async (payloads, options) => ({ complete: payloads.every(payload => ledger.some(tx => transactionMatchesPayload(tx, payload, options))),
+      verified: ledger.filter(tx => payloads.some(payload => transactionMatchesPayload(tx, payload, options))), missing: payloads }),
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  await post(db, 'paras', '772', { actor: { type: 'user', userId: 'reviewer', displayName: 'Reviewer A' } });
+  assert.equal(writes, 1);
+  assert.equal(selected.processingState, 'VERIFICATION_REQUIRED');
+  assert.equal(selected.writePayloads[0].orderQty, undefined);
+  assert.equal(selected.writePayloads[0].createdBy, 'OCR manual | Reviewer A');
+  assert.match(selected.writePayloads[0].remarks, /OCR attempt=/);
+  assert.equal(selected.postingProvenance.actorId, 'reviewer');
+  await assert.rejects(post(db, 'paras', '772'), /verif|progress/i);
   assert.equal(writes, 1);
 });
 

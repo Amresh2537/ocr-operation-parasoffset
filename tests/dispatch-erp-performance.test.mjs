@@ -255,7 +255,7 @@ test('post-write verification cannot share an unfinished pre-write read', async 
     return Response.json({ data: read === 1 ? [] : [{ id: 1 }] });
   });
   const old = listDispatchTransactions({ challanNo: 'epoch' });
-  await recordDispatchPayloads([{ challanNo: 'epoch' }]);
+  await recordDispatchPayloads([{ challanNo: 'epoch', dispatchQty: '1', effectiveQty: '1' }]);
   const fresh = listDispatchTransactions({ challanNo: 'epoch' });
   try {
     assert.equal(reads, 2);

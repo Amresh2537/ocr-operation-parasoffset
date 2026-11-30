@@ -32,7 +32,7 @@ test('dispatch deadlines cover stalled response bodies and preserve unknown writ
   });
   try {
     await assert.rejects(getDispatchOrder(1), error => error.code === 'DISPATCH_TIMEOUT' && error.unknownOutcome === false && !/write outcome/.test(error.message));
-    await assert.rejects(recordDispatchPayloads([{ orderId: 1, quantity: 1 }]), error => error.code === 'DISPATCH_TIMEOUT' && error.unknownOutcome === true);
+    await assert.rejects(recordDispatchPayloads([{ challanNo: 'deadline-test', dispatchQty: '1', effectiveQty: '1' }]), error => error.code === 'DISPATCH_TIMEOUT' && error.unknownOutcome === true);
     assert.equal(calls, 2, 'No ERP read/write was automatically replayed');
   } finally {
     ['ERP_AUTH_SERVICE_KEY', 'DISPATCH_WRITE_ENABLED', 'ERP_DISPATCH_WRITE_MODE'].forEach((key, index) => { if (before[index] === undefined) delete process.env[key]; else process.env[key] = before[index]; });

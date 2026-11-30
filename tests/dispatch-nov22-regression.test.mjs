@@ -6,6 +6,7 @@ import { memorySaveDb, matches } from './helpers/memory-save-db.mjs';
 import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
 import { effectiveDispatchSource, dispatchSourceState } from '../src/lib/dispatch-effective-source.mjs';
 import { setPostingRule } from '../src/lib/dispatch-posting-rules.mjs';
+import { saveStandingInstruction } from '../src/lib/dispatch-standing-instructions.mjs';
 
 const party = 'Penguin Random House India Pvt. Ltd.';
 const order = { id: 42, jobCardNo: 1310, partyName: party, itemName: 'Penguin Printed Book', orderQty: '3000', pendingQty: '3000', poNo: '4500049929' };
@@ -72,7 +73,8 @@ test('Penguin invoice-first posts one 3005 dispatch with challan 1971 and both d
   assert.equal(f.ledger()[0].challanNo, '1971');
   assert.equal(f.ledger()[0].effectiveQty, '3005');
   assert.equal(f.calls[0].payloads[0].isBillable, true);
-  assert.equal(f.calls[0].payloads[0].jobValue, '0');
+  assert.equal(f.calls[0].payloads[0].jobValue, undefined);
+  assert.equal(f.calls[0].payloads[0].rate, undefined);
   assert.equal(f.calls.find(call => call.method === 'PATCH').patch.isBillable, true);
   assert.equal(f.calls[0].payloads[0].isAdhoc, true);
   assert.ok(f.audits.some(a => a.row.postingRuleAudit?.some(rule => rule.tolerancePercent === 5 && rule.orderQty === 3000 && rule.requestedQty === 3005)));
@@ -86,6 +88,16 @@ test('an already-posted DN accepts invoice linking without any additional quanti
   assert.equal(result.processingState, 'POSTED');
   assert.equal(f.calls.filter(call => call.method === 'POST').length, 0);
   assert.equal(f.ledger().reduce((sum, tx) => sum + Number(tx.effectiveQty), 0), 3005);
+});
+
+test('standing instructions apply to linked invoice attachment before any physical or billing write', async () => {
+  const f = await fixture({ postedDn: true });
+  await saveStandingInstruction(f.db, { companyKey: 'paras', ruleId: 'invoice-po-required', version: 0, active: true, mode: 'enforced',
+    instruction: 'Require an invoice PO before billing a delivery.', conditions: [{ target: 'payload', field: 'dispatchType', operator: 'equals', value: 'Only for Invoice' }],
+    actions: [{ kind: 'require_fields', fields: ['poNumber'], message: 'Invoice PO required before linking.' }], note: 'User standing instruction' },
+  { type: 'mcp', userId: 'owner' });
+  await assert.rejects(f.api.postDispatchLine(f.db, f.invoice._id, { actor: { type: 'mcp' }, expectedVersion: 1 }), /unresolved|Invoice PO/);
+  assert.equal(f.calls.length, 0);
 });
 test('unknown invoice-link outcome remains verification-required and a second post never resends PATCH or creates quantity', async () => {
   const f = await fixture({ timeout: true });

@@ -7,6 +7,14 @@ export const postingPartyMatches = (left, right) => Boolean(partyKey(left)) && p
 const textKey = value => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const itemKey = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 const number = value => value === null || value === undefined || String(value).trim() === '' ? NaN : Number(String(value).replaceAll(',', ''));
+function physicalLedgerQuantity(transaction) {
+  const quantity = number(transaction.dispatchQty);
+  const effective = number(transaction.effectiveQty);
+  if (['Invoice', 'Delivery Note'].includes(transaction.dispatchType)
+    && (!(quantity > 0) || !Number.isFinite(effective) || effective !== quantity))
+    throw fail(`ERP transaction ${transaction.id}: physical dispatch quantity ${transaction.dispatchQty} and effective quantity ${transaction.effectiveQty ?? 'unavailable'} do not reconcile. Correct the existing ERP entry before posting more on this order; do not dispatch it again.`);
+  return number(transaction.effectiveQty ?? transaction.dispatchQty);
+}
 export const postingRuleId = rule => createHash('sha256').update(JSON.stringify([rule.companyKey, partyKey(rule.partyName), textKey(rule.itemName), String(rule.jobCardNo || '')])).digest('hex');
 function defaults(companyKey) {
   return [['Penguin Random House India Pvt. Ltd.', 5], ['Surbhi Agencies', 10]].map(([partyName, tolerancePercent]) => {
@@ -60,7 +68,7 @@ export function matchingPostingRule(rules, source, order) {
   }
   return matches[0] || null;
 }
-export function postingCapacity(source, order, requestedQty, rules, transactions = []) {
+export function postingCapacity(source, order, requestedQty, rules, transactions = [], overrides = {}) {
   if (!postingPartyMatches(source.partyName, order.partyName)) throw fail(`Wrong party for ERP order ${order.id}: source buyer "${source.partyName || 'missing'}"; ERP buyer "${order.partyName || 'missing'}". Verify the buyer mapping; a posting rule cannot lift this check.`);
   const orderQty = number(order.orderQty), pending = number(order.pendingQty);
   if (!(orderQty > 0) || !Number.isFinite(pending) || !(requestedQty > 0)) throw fail(`ERP order ${order.id} quantity or pending balance cannot be verified.`);
@@ -72,7 +80,7 @@ export function postingCapacity(source, order, requestedQty, rules, transactions
   const ledgerQty = ledger.reduce((sum, tx) => {
     if (tx.id == null || seen.has(String(tx.id))) throw fail('ERP cumulative dispatch identity is missing or repeated.');
     seen.add(String(tx.id));
-    const qty = number(tx.effectiveQty ?? tx.dispatchQty);
+    const qty = physicalLedgerQuantity(tx);
     if (!Number.isFinite(qty)) throw fail('ERP cumulative dispatch quantity cannot be verified.');
     return sum + qty;
   }, 0);
@@ -80,10 +88,11 @@ export function postingCapacity(source, order, requestedQty, rules, transactions
   const rule = matchingPostingRule(rules, source, order);
   const limitQty = orderQty * (1 + (rule?.tolerancePercent || 0) / 100);
   const projectedQty = dispatchedQty + requestedQty;
-  if (projectedQty > limitQty + 0.000001) throw fail(`ERP order ${order.id}: ordered ${orderQty}, dispatched ${dispatchedQty}, requested ${requestedQty}, projected ${projectedQty}; allowed ${limitQty} (${rule?.tolerancePercent || 0}% tolerance).`);
+  const manualQuantityException = overrides.confirmQuantityException === true;
+  if (!manualQuantityException && projectedQty > limitQty + 0.000001) throw fail(`ERP order ${order.id}: ordered ${orderQty}, dispatched ${dispatchedQty}, requested ${requestedQty}, projected ${projectedQty}; allowed ${limitQty} (${rule?.tolerancePercent || 0}% tolerance).`);
   return { orderId: order.id, orderQty, dispatchedQty, requestedQty, projectedQty, limitQty,
     ruleId: rule?._id || null, ruleVersion: rule?.version || null, tolerancePercent: rule?.tolerancePercent || 0,
-    isAdhoc: projectedQty > orderQty + 0.000001, checkedAt: new Date() };
+    manualQuantityException, isAdhoc: projectedQty > orderQty + 0.000001, checkedAt: new Date() };
 }
 
 export function postingAllocationKey(payload) {
@@ -96,7 +105,7 @@ export function postingAllocationKey(payload) {
   return `fms:${fms.id}`;
 }
 
-export function fmsPostingCapacity(source, fms, requestedQty, rules, transactions = []) {
+export function fmsPostingCapacity(source, fms, requestedQty, rules, transactions = [], overrides = {}) {
   const orderQty = number(fms.qty);
   if (!(orderQty > 0) || !(requestedQty > 0)) throw fail('FMS quantity cannot be verified.');
   const ledger = transactions.filter(tx => tx.dispatchType !== 'Only for Invoice'
@@ -109,16 +118,17 @@ export function fmsPostingCapacity(source, fms, requestedQty, rules, transaction
     if (tx.id == null || seen.has(String(tx.id))) throw fail('FMS dispatch history has missing or repeated transaction identities.');
     seen.add(String(tx.id));
     if (fms.sharedProduct && !tx.serialNumber) throw fail('Existing ERP history cannot be allocated to this FMS S.No. Verify the repeated product allocations before posting.');
-    const qty = number(tx.effectiveQty ?? tx.dispatchQty);
+    const qty = physicalLedgerQuantity(tx);
     if (!Number.isFinite(qty)) throw fail('FMS cumulative dispatch quantity cannot be verified.');
     return sum + qty;
   }, 0);
   const rule = matchingPostingRule(rules, source, { partyName: source.partyName, itemName: fms.itemName, jobCardNo: fms.jobNo });
   const limitQty = orderQty * (1 + (rule?.tolerancePercent || 0) / 100), projectedQty = dispatchedQty + requestedQty;
-  if (projectedQty > limitQty + 0.000001) throw fail(`FMS JC ${fms.jobNo} / S.No ${fms.serialNumber}: ordered ${orderQty}, dispatched ${dispatchedQty}, requested ${requestedQty}, projected ${projectedQty}; allowed ${limitQty}.`);
+  const manualQuantityException = overrides.confirmQuantityException === true;
+  if (!manualQuantityException && projectedQty > limitQty + 0.000001) throw fail(`FMS JC ${fms.jobNo} / S.No ${fms.serialNumber}: ordered ${orderQty}, dispatched ${dispatchedQty}, requested ${requestedQty}, projected ${projectedQty}; allowed ${limitQty}.`);
   return { allocationKey: `fms:${fms.id}`, fmsItemId: fms.id, orderQty, dispatchedQty, requestedQty, projectedQty, limitQty,
     ruleId: rule?._id || null, ruleVersion: rule?.version || null, tolerancePercent: rule?.tolerancePercent || 0,
-    isAdhoc: projectedQty > orderQty + 0.000001, checkedAt: new Date() };
+    manualQuantityException, isAdhoc: projectedQty > orderQty + 0.000001, checkedAt: new Date() };
 }
 
 // Serialize capacity checks and ERP writes across vouchers sharing an order.

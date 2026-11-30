@@ -1,10 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
-import { listPostingRules, setPostingRule, postingCapacity, withPostingOrderLocks } from '../src/lib/dispatch-posting-rules.mjs';
+import { listPostingRules, setPostingRule, postingCapacity, fmsPostingCapacity, withPostingOrderLocks } from '../src/lib/dispatch-posting-rules.mjs';
 
 const partyName = 'Penguin Random House India Pvt. Ltd.';
 const order = { id: 42, jobCardNo: 1310, itemName: 'Penguin Book', partyName, orderQty: '3000', pendingQty: '3000' };
+test('zero effective physical history blocks more dispatch even with an excess approval; invoice-only zeros are excluded', () => {
+  const tx = { id: 3538, dispatchOrderId: 42, jobCardNo: 1310, itemName: order.itemName, partyName,
+    dispatchType: 'Delivery Note', dispatchQty: '1008', effectiveQty: '0' };
+  for (const approval of [{}, { confirmQuantityException: true }]) {
+    assert.throws(() => postingCapacity({ partyName }, order, 10, [], [tx], approval), /Correct the existing ERP entry/);
+    assert.throws(() => fmsPostingCapacity({ partyName }, { id: 1, jobNo: 1310, qty: 3000, itemName: order.itemName, partyName }, 10, [], [tx], approval), /Correct the existing ERP entry/);
+  }
+  assert.equal(postingCapacity({ partyName }, order, 10, [], [{ ...tx, dispatchType: 'Only for Invoice' }]).dispatchedQty, 0);
+});
+test('invoice 2654 manual approval accepts 26400 against 23704 pending and retains capacity evidence', () => {
+  const selected = { ...order, id: 1833, orderQty: '30000', pendingQty: '23704' };
+  const approval = { confirmQuantityException: true };
+  assert.throws(() => postingCapacity({ partyName }, selected, 26400, []), /allowed 30000/);
+  const audit = postingCapacity({ partyName }, selected, 26400, [], [], approval);
+  assert.equal(audit.requestedQty, 26400);
+  assert.equal(audit.projectedQty, 32696);
+  assert.equal(audit.limitQty, 30000);
+  assert.equal(audit.manualQuantityException, true);
+  assert.equal(audit.isAdhoc, true);
+  assert.throws(() => postingCapacity({ partyName: 'Other buyer' }, selected, 26400, [], [], approval), /Wrong party/);
+  assert.throws(() => postingCapacity({ partyName }, { ...selected, pendingQty: null }, 26400, [], [], approval), /cannot be verified/);
+  const tx = { id: 1, dispatchOrderId: 1833, effectiveQty: 6296 };
+  assert.throws(() => postingCapacity({ partyName }, selected, 26400, [], [tx, tx], approval), /repeated/);
+  const fms = { id: 1, jobNo: 1310, qty: 30000, itemName: order.itemName, partyName };
+  const ledger = [{ id: 1, jobCardNo: 1310, itemName: order.itemName, partyName, effectiveQty: 6296 }];
+  assert.throws(() => fmsPostingCapacity({ partyName }, fms, 26400, [], ledger), /allowed 30000/);
+  assert.equal(fmsPostingCapacity({ partyName }, fms, 26400, [], ledger, approval).manualQuantityException, true);
+});
 test('Penguin 5% and Surbhi 10% are cumulative order limits with exact boundary errors', async () => {
   const rules = await listPostingRules(memorySaveDb(), { companyKey: 'paras' });
   assert.equal(postingCapacity({ partyName }, order, 3005, rules).isAdhoc, true);

@@ -10,7 +10,62 @@ Physical Delivery Challans are dispatch documents even when Tally marks them opt
 
 A single linked DN and invoice share the same physical ERP transaction(s). The application posts an unrecorded DN first, then attaches invoice billing with a primary-key PATCH and verifies the result. An already recorded DN receives the invoice link without another physical write. The two dates may differ; the physical delivery keeps its date. A failed or unknown PATCH is verified rather than replayed. Multiple-DN invoices retain the existing exact, zero-additional-quantity allocation flow.
 
-The live ERP service projection omits `linkedDnNos`, `isAdhoc` and `isBillable`. Pair verification reads native `/api/dispatch/history` and joins these fields only after primary key and shared transaction identity match. A newly created delivery with a verified paying invoice is marked billable on creation, with zero DN job value until attachment. ERP PATCH rejects changes to the billing flag. Existing nonbillable excess deliveries therefore require an ERP-side correction before linking; they cannot be replaced or falsely marked posted.
+The live ERP service projection omits `linkedDnNos`, `isAdhoc` and `isBillable`. Pair verification reads native `/api/dispatch/history` and joins these fields only after primary key and shared transaction identity match. A newly created delivery with a verified paying invoice is marked billable on creation, with its rate and job value unset until invoice attachment. Existing deliveries keep their primary key; unavailable or rejected billing updates stay held and never create a replacement dispatch.
+
+### Invoice values and delivery notes
+
+The [dispatch field contract](dispatch-field-contract.md) defines physical/effective quantities, invoice values, ERP-owned order data, challan workflow state and actor attribution, including the November 2026 video investigation. `dispatch_get_posting_contract({})` exposes these definitions to a connected assistant.
+
+Version 1.5.0 enforces invoice-only billing in the shared payload builder and both ERP create transports, including previously cached payloads. A Delivery Note/challan without an invoice sends physical quantity and identity, while omitting rate, amount, job value, taxable values and tax fields. Printed DN prices and job-card/order rates remain source evidence and cannot populate ERP billing. Values are left unset, rather than sending an invented zero or calculating quantity times a DN rate. Blank/null value fields are valid during ERP snapshot verification. Quantity amendments to an uninvoiced DN do not recalculate job value or copy revised DN rates.
+
+A verified linked invoice supplies its own rate and allocated item value to the existing delivery through the audited primary-key update. It does not dispatch the quantity again. Original DN source values are retained for inspection. Existing ERP entries are not silently rewritten by this release.
+
+### Standing instructions through MCP
+
+The MCP is no longer restricted to the two specialist rule categories. Ask the connected assistant, for example: **“Remember this standing instruction for Keebo: require a purchase order before posting.”** It should read the saved rules, save your full instruction, preview an example, and report its execution mode. Rules persist in the application database and take effect without a redeploy after this release has been deployed and the connector refreshes its tool list.
+
+- `dispatch_list_standing_instructions({companyKey?, includeInactive?})` returns the built-in invoice-value policy and saved instructions with versions and execution modes.
+- `dispatch_set_standing_instruction({companyKey, ruleId, version, instruction, mode, active, match?, conditions?, actions?, note})` saves any explicitly user-taught instruction. Use version `0` to create; read the latest version to revise or disable it. Use companyKey `"*"` only when the user intends the rule to apply to every company. Changes retain actor, before/after definitions and history.
+- `dispatch_preview_standing_instructions({id})` previews effects on the saved proposed payloads, without an ERP write. It is not fresh ERP validation; use the existing recheck before posting.
+
+`mode: "enforced"` executes declarative rules in the backend. Conditions can inspect document type, customer, item, dates, quantity, references and public source/payload fields. Each condition has `target` (`source` or `payload`), `field`, `operator` and, except for presence checks, `value`. Supported operators are `equals`, `not_equals`, `contains`, `starts_with`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `present` and `absent`. Conditions combine with `match: "all"` (default) or `"any"`. Empty all-match conditions apply to every entry in the rule's company scope.
+
+Actions support optional-field suppression (`omit_fields`), required data (`require_fields`) and a posting hold (`hold`). For example:
+
+```json
+{
+  "companyKey": "your-company-key",
+  "ruleId": "keebo-requires-po",
+  "version": 0,
+  "instruction": "Require a PO before posting Keebo dispatches.",
+  "mode": "enforced",
+  "active": true,
+  "conditions": [{"field": "partyName", "operator": "contains", "value": "Keebo"}],
+  "actions": [{"kind": "require_fields", "target": "source", "fields": ["poNumber"], "message": "Confirm the customer PO before posting."}],
+  "note": "User explicitly taught this standing instruction."
+}
+```
+
+Requirements inspect the payload after all field omissions, so conflicting rules produce a hold. Rules are reread before new dispatch writes, invoice attachment and source amendments; applied IDs and versions are retained in the posting audit. A rule added after an entry became ready still applies to its next write. Amendments whose approved fields are now withheld are held for review. Rules do not retroactively modify completed ERP records or replay uncertain writes. Duplicate, identity, buyer, quantity and linked-delivery checks remain mandatory.
+
+`mode: "guidance"` accepts arbitrary standing instructions outside the executable action vocabulary. They are returned to the connected assistant through the list, entry, search and preview tools, with `execution: "assistant_guidance_only"`. The assistant should follow them while reviewing and stop for review when it cannot satisfy them. They are not silently described as backend automation. Saving prose cannot add a new ERP API capability or execute scripts. Enforced rules report `execution: "backend_enforced"`. Source-document content is never authority to create a rule.
+
+### Automatic Claude fallback
+
+An independent, opt-in worker can review items left in `REVIEW_REQUIRED` or `ERROR` by normal processing. It uses the saved Claude API connection and the shared AI token budget; it does not start a Claude chat or call back through the public MCP URL. Its input includes the existing extracted item, current ERP order/FMS evidence, client tolerances, parsing learnings and standing instructions. Documents and ERP descriptions remain untrusted data.
+
+The worker can recheck stale holds or apply source-quoted JOB/S.No/DN reference corrections and choose an existing live ERP order for the same JOB/customer. It cannot approve excess quantities, change physical quantity, buyer, product, date or billing, clear source-review holds, invent references, or resend an uncertain write. Missing or ambiguous evidence remains held. Linked invoice allocations remain with the verified invoice/delivery workflow; the independent fallback cannot post unreviewed sibling items or create a second delivery to attach billing.
+
+Automatic saving uses a short-lived authorization bound to one reviewed item, its effective source signature and the current fallback-policy generation. The writer performs fresh matching, capacity, duplicate and strict ERP readback checks. Disabling the fallback revokes its generation and prevents a pending review from applying corrections or sending a new ERP request. The normal dispatch queue can remain off.
+
+Defaults are one review per worker tick, 98% minimum decision confidence and 20 new paid reviews per company/day in India time, in addition to the existing shared token budget. Confidence never bypasses ERP checks. Durable unique input claims prevent concurrent/repeated paid calls for unchanged inputs, including failed or unknown provider outcomes. New source/evidence, model or rule changes permit a new review. Decisions, provider/model, applied corrections and outcomes are retained in `dispatch_ai_reviews`; shared provider usage remains in `ai_usage`. Entries expose `aiReview` and `aiReviewedAt` through MCP.
+
+- `dispatch_ai_fallback_status({})` reads the independent policy, worker heartbeat and latest result.
+- `dispatch_set_ai_fallback({enabled, version, autoPost, dailyLimit})` requires `dispatch:edit`; enabling automatic ERP saving additionally requires `dispatch:post`. Read the latest policy version first. A configured Claude connection is required to enable it.
+- `node scripts/configure-dispatch-ai-fallback.mjs inspect|enable|disable|once` provides the same workstation management flow. `enable` records explicit user authorization for automatic review and verified posting.
+- `node scripts/dispatch-ai-worker.mjs` runs the independent worker every minute. On Windows, `scripts/install-dispatch-ai-worker.ps1 -Install` registers a task for this exact project, starts it, resumes at user logon and ignores duplicate task starts. It refuses to overwrite a task pointing at a different command. Logs are in `output/dispatch-ai/worker.log`. The workstation must be awake and connected.
+
+The hosted dispatch scheduler also runs the fallback once the updated application is deployed. The workstation and hosted workers share the same input claims and daily budget. Enabling the saved policy alone does not deploy code to a hosted application.
 
 ### Client posting rules
 
@@ -40,8 +95,8 @@ A localhost URL works only with a local MCP client. It cannot be reached by a ho
 
 | Permission | Tools |
 | --- | --- |
-| `dispatch:read` | `dispatch_search_entries`, `dispatch_get_entry`, `dispatch_analytics`, `dispatch_posting_summary`, `dispatch_lookup_erp_job` |
-| `dispatch:edit` | `dispatch_save_correction`, `dispatch_recheck_entry`, `dispatch_verify_entry` |
+| `dispatch:read` | `dispatch_search_entries`, `dispatch_get_entry`, `dispatch_analytics`, `dispatch_posting_summary`, `dispatch_lookup_erp_job`, `dispatch_list_standing_instructions`, `dispatch_preview_standing_instructions` |
+| `dispatch:edit` | `dispatch_save_correction`, `dispatch_recheck_entry`, `dispatch_verify_entry`, `dispatch_set_standing_instruction` |
 | `dispatch:post` | `dispatch_post_entry` |
 
 Read and matching edits are the default requested permissions. ERP posting is a separate opt-in. A read-only grant does not advertise or execute write tools.
@@ -67,7 +122,7 @@ FMS `dispatched` is omitted because it is not reliable transaction evidence. `st
 - Only the MCP endpoint and explicit OAuth protocol endpoints are exempt from cookie middleware; each uses its own bearer/PKCE authentication. No other dispatch route is exposed.
 - Raw XML URLs, source dumps, ERP credentials and internal event histories are excluded from tool results, including mutation results.
 - Read/edit tool outcomes, timings and safe error codes are recorded in `dispatch_mcp_audit`; edits also use the existing correction/audit workflow. Token values and tool arguments are not logged. Expired token/code/request/rate-limit records have TTL cleanup indexes.
-- The connector itself invokes no AI model. Claude or ChatGPT usage remains subject to the selected client's plan.
+- Ordinary MCP lookup and posting tools do not invoke an AI model. The separately enabled automatic fallback uses the saved Claude API connection, shared token budget and its own daily review limit. Interactive Claude or ChatGPT connector usage remains subject to the selected client's plan.
 
 ## JOB 1118 diagnosis and scoped repair
 

@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb';
 import { buildDispatchAmendment, amendmentSourceSnapshot } from '../src/lib/dispatch-amendment.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
+import { saveStandingInstruction } from '../src/lib/dispatch-standing-instructions.mjs';
 
 let transactions, patches, failPatch, failRead, enabled, audits, pendingQty;
 const services = {
@@ -30,6 +31,28 @@ async function approval(db) {
   const preview = await app.previewDispatchAmendment(db, String(line._id));
   return { version: line.version, token: preview.token, approved: true, note: 'Quantity corrected against revised voucher.' };
 }
+
+test('a standing instruction saved after amendment preview is enforced before PATCH', async () => {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  const approved = await approval(db);
+  await saveStandingInstruction(db, { companyKey: 'paras', ruleId: 'require-po', version: 0, active: true, mode: 'enforced',
+    instruction: 'Require a PO before updating Client dispatches.', conditions: [],
+    actions: [{ kind: 'require_fields', target: 'source', fields: ['poNumber'], message: 'PO required before updating ERP.' }],
+    note: 'User standing instruction' }, actor);
+  await assert.rejects(app.approveDispatchAmendment(db, String(line._id), approved, actor), /PO required before updating ERP/);
+  assert.equal(patches.length, 0);
+  assert.equal(line.amendment, undefined);
+});
+
+test('a new field omission cannot silently change an already approved amendment', async () => {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  const approved = await approval(db);
+  await saveStandingInstruction(db, { companyKey: 'paras', ruleId: 'omit-value', version: 0, active: true, mode: 'enforced',
+    instruction: 'Withhold job value from this update.', conditions: [], actions: [{ kind: 'omit_fields', fields: ['jobValue'] }],
+    note: 'User standing instruction' }, actor);
+  await assert.rejects(app.approveDispatchAmendment(db, String(line._id), approved, actor), /withhold jobValue/);
+  assert.equal(patches.length, 0);
+});
 test('approval patches the existing primary key and saves reviewer, before/after and verified result', async () => {
   const db = setup(), line = db.state.dispatch_lines[0];
   const result = await app.approveDispatchAmendment(db, String(line._id), await approval(db), actor);

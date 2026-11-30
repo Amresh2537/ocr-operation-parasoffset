@@ -13,6 +13,7 @@ import { prepareAutomaticInvoiceBilling } from './dispatch-invoice-billing';
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
 import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
 import { reconcileAutomaticDispatchAmendments } from './dispatch-amendment-service';
+import { runDispatchAiFallback } from './dispatch-ai-fallback';
 
 const OPEN = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR'];
 const DONE = ['POSTED', 'ALREADY_RECORDED'];
@@ -283,7 +284,10 @@ export async function runHostedDispatchWorkers(db) {
   const approved = await runApprovedPeriodPush(db).catch(error => ({ deferred: true, errorType: error.name, code: error.code || null }));
   const lanes = ['CURRENT', 'HISTORY'];
   const outcomes = await Promise.allSettled(lanes.map(lane => runHostedReceivedPush(db, { lane })));
-  return { AMENDMENTS: amendments, APPROVED: approved, ...Object.fromEntries(outcomes.map((outcome, index) => {
+  // Normal reconciliation gets the first chance to resolve stale holds without a paid AI call.
+  const aiReview = await runDispatchAiFallback(db)
+    .catch(error => ({ deferred: true, errorType: error.name, code: error.code || null }));
+  return { AI_REVIEW: aiReview, AMENDMENTS: amendments, APPROVED: approved, ...Object.fromEntries(outcomes.map((outcome, index) => {
     if (outcome.status === 'fulfilled') return [lanes[index], outcome.value];
     const error = { deferred: true, errorType: outcome.reason.name, code: outcome.reason.code || null };
     console.error(JSON.stringify({ event: 'dispatch_received_lane_deferred', lane: lanes[index], ...error }));

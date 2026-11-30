@@ -43,7 +43,7 @@ export async function POST(request, { params }) {
     const input = schema.parse(await request.json());
     const session = await erpSession();
     if (!session?.user?.userId) return Response.json({ error: "ERP login required." }, { status: 401 });
-    const actor = { type: "user", userId: session?.user?.userId, phone: session?.user?.phone };
+    const actor = { type: "user", userId: session?.user?.userId, phone: session?.user?.phone, ...(session?.user?.displayName ? { displayName: session.user.displayName } : {}) };
     const db = await database();
     let line;
     if (input.action === "override") line = await saveDispatchOverride(db, id, input, actor);

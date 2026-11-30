@@ -30,6 +30,9 @@ test('official MCP transport initializes and advertises only granted tools', asy
   assert.ok(read.includes('dispatch_list_learning_rules'));
   assert.ok(read.includes('dispatch_preview_learning'));
   assert.ok(read.includes('dispatch_list_posting_rules'));
+  assert.ok(read.includes('dispatch_list_standing_instructions'));
+  assert.ok(read.includes('dispatch_preview_standing_instructions'));
+  assert.ok(!read.includes('dispatch_set_standing_instruction'));
   assert.ok(!read.includes('dispatch_set_posting_rule'));
   assert.ok(!read.includes('dispatch_teach_learning_rule'));
   assert.ok(!read.includes('dispatch_set_learning_rule'));
@@ -39,6 +42,7 @@ test('official MCP transport initializes and advertises only granted tools', asy
   const edit = (await rpc('tools/list', {}, ['dispatch:read', 'dispatch:edit'])).result.tools.map(tool => tool.name);
   assert.ok(edit.includes('dispatch_save_correction'));
   assert.ok(edit.includes('dispatch_set_posting_rule'));
+  assert.ok(edit.includes('dispatch_set_standing_instruction'));
   assert.ok(edit.includes('dispatch_teach_learning_rule'));
   assert.ok(edit.includes('dispatch_set_learning_rule'));
   assert.ok(!edit.includes('dispatch_post_entry'));

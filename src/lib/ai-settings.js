@@ -18,9 +18,9 @@ export async function getAiPublicState({ queueOnly = false, signal } = {}) {
   const tokenBudget = process.env.MONGODB_URI ? await getTokenBudget(await database({ ensureIndexes: false, interactive: true })) : { limit: null, usedTokens: 0, reservedTokens: 0, remainingTokens: null, startedAt: null };
   return { activeProvider: provider, enabled: connections[provider].enabled, model: connections[provider].model, connections, tokenBudget };
 }
-export async function requireAiConnection() {
+export async function requireAiConnection({ provider: requestedProvider } = {}) {
   const settings = await getAiSettings();
-  const provider = assertProvider(settings.activeProvider || process.env.AI_PROVIDER || 'openai');
+  const provider = assertProvider(requestedProvider || settings.activeProvider || process.env.AI_PROVIDER || 'openai');
   const connection = resolveAiConnection(settings, provider, process.env, sessionSecret());
   if (!connection.enabled) throw new Error('AI extraction is disconnected. Connect a provider in Connections, or use extracted JSON.');
   if (!connection.model) throw new Error('Select an extraction model in Connections.');

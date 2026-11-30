@@ -43,7 +43,8 @@ export async function postPairedInvoice(db, rows, options, io) {
   for (const row of items) evaluated.push(await io.evaluate(row._id));
   const allowed = new Set(['dn_referenced_never_written', 'qty_exceeds_pending', 'qty_exceeds_order', 'multi_chalan_dedup_gap']);
   if (evaluated.some(row => !row.proposedPayloads?.length || row.flags?.some(flag => ['block', 'technical'].includes(flag.severity) && !allowed.has(flag.code))))
-    throw fail('Invoice source or ERP item matching is unresolved; no delivery was posted.');
+    throw fail(`Invoice source or ERP item matching is unresolved; no delivery was posted. ${evaluated.flatMap(row => (row.flags || [])
+      .filter(flag => ['block', 'technical'].includes(flag.severity) && !allowed.has(flag.code)).map(flag => flag.reason)).join(' ')}`);
   for (const [index, row] of dnRows.entries()) if (!done(row)) dnRows[index] = await io.evaluate(row._id);
   const invoicePayloads = evaluated.flatMap(row => row.proposedPayloads || []);
   if (rows.some(row => row.quantityRole === 'charge_only' && Number(row.amount) !== 0)
@@ -99,9 +100,17 @@ export async function postPairedInvoice(db, rows, options, io) {
       if (io.details) tx = await io.details(tx);
       if (typeof tx.isBillable !== 'boolean') throw fail('ERP billing eligibility is unavailable; refresh the existing delivery before invoice linking.');
       targets.add(String(tx.id));
-      planned.push({ transactionId: tx.id, baseline: tx, patch: { invoiceNo: rows[0].voucherNumber,
+      let patch = { invoiceNo: rows[0].voucherNumber,
         dnNo: reference, linkedDnNos: reference, dispatchType: 'Invoice', rate: String(invoice.rate || '0'),
-        jobValue: values.get(invoice), isBillable: true } });
+        jobValue: values.get(invoice), isBillable: true };
+      let instructionAudit = [];
+      if (io.instructions) {
+        const owner = evaluated.find(row => row.proposedPayloads.includes(invoice));
+        const policy = await io.instructions(dispatchSourceReferences(owner), [{ ...tx, ...patch }]);
+        patch = Object.fromEntries(Object.keys(patch).filter(key => Object.hasOwn(policy.payloads[0], key)).map(key => [key, policy.payloads[0][key]]));
+        instructionAudit = policy.applied;
+      }
+      planned.push({ transactionId: tx.id, baseline: tx, patch, instructionAudit });
     }
     // Document-number collisions are checked independently of quantity rules.
     const existingInvoice = await io.list({ invoiceNo: rows[0].voucherNumber });

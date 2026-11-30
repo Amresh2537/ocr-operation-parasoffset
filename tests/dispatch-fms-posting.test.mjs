@@ -84,7 +84,7 @@ test('FMS capacity counts physical history, excludes billing-only quantities and
     { ...tx, id: 3, jobCardId: 999, effectiveQty: 10000 }, { ...tx, id: 4, partyName: 'ANOTHER BUYER' }]);
   assert.equal(audit.dispatchedQty, 4000);
   assert.equal(audit.projectedQty, 9600);
-  assert.throws(() => fmsPostingCapacity(source, fms, 5600, [], [{ ...tx, effectiveQty: 7000 }]), /projected 12600/);
+  assert.throws(() => fmsPostingCapacity(source, fms, 5600, [], [{ ...tx, dispatchQty: 7000, effectiveQty: 7000 }]), /projected 12600/);
   assert.throws(() => fmsPostingCapacity(source, { ...fms, sharedProduct: true }, 5600, [], [tx]), /cannot be allocated/);
 });
 

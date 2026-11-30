@@ -5,12 +5,12 @@ import { requireAiConnection } from './ai-settings';
 import { normalizeAiUsage, claudeRequest, parseClaudeResponse, claudeHttpError, decodeAiJsonContainers } from './ai-provider.mjs';
 import { getTokenBudget, reserveTokens, settleTokens } from './ai-token-budget.mjs';
 
-export async function generateExtractionJson({ connection, context = {}, stage, schema, instructions, content, maxTokens, validate, recover }) {
-  const current = await requireAiConnection();
+export async function generateExtractionJson({ connection, context = {}, stage, schema, instructions, content, maxTokens, validate, recover, providerOverride, timeoutMs = 240000 }) {
+  const current = await requireAiConnection(providerOverride ? { provider: providerOverride } : undefined);
   if (current.provider !== connection.provider || current.model !== connection.model || current.key !== connection.key) throw new Error('AI configuration changed. Extraction stopped before the next call.');
   const { provider, model, key, metadata } = connection;
   const db = await database();
-  const client = provider === 'openai' ? new OpenAI({ apiKey: key, maxRetries: 0, timeout: 240000 }) : null;
+  const client = provider === 'openai' ? new OpenAI({ apiKey: key, maxRetries: 0, timeout: timeoutMs }) : null;
   const headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' };
   const payload = provider === 'openai'
     ? { model, instructions, input: [{ role: 'user', content }], text: { format: { type: 'json_schema', name: stage, strict: true, schema } } }
@@ -55,7 +55,7 @@ export async function generateExtractionJson({ connection, context = {}, stage, 
       try { result = JSON.parse(response.output_text); } catch (error) { if (!recover) throw error; result = recover(rawOutput); }
     } else {
       sent = true;
-      const http = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(240000),
+      const http = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
         headers, body: JSON.stringify({ ...payload, max_tokens: reservation.outputTokens }) });
       if (!http.ok) throw await claudeHttpError(http, key);
       response = await http.json();

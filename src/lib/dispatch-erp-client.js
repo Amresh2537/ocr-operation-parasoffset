@@ -1,4 +1,6 @@
 import "server-only";
+import { equalDispatchSnapshotNumber } from './dispatch-value-policy.mjs';
+import { dispatchWirePayload } from './dispatch-payload-contract.mjs';
 
 import { randomUUID } from "node:crypto";
 import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry } from "./dispatch-rules.mjs";
@@ -214,7 +216,7 @@ export async function readDispatchTransactionDetails(transaction) {
     const fields = ['challanNo', 'dispatchDate', 'jobCardNo', 'partyName', 'itemName', 'poNo', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue', 'dispatchType', 'invoiceNo', 'dnNo',
       ...['jobCardId', 'dispatchOrderId'].filter(key => transaction[key] != null)];
     if (fields.some(key => numeric.has(key)
-      ? saved[key] == null || transaction[key] == null || !Number.isFinite(Number(saved[key])) || Number(saved[key]) !== Number(transaction[key])
+      ? !equalDispatchSnapshotNumber(key, saved[key], transaction[key])
       : String(saved[key] ?? '') !== String(transaction[key] ?? '')))
       throw new DispatchApiError('ERP list and primary-key snapshots differ; refresh before verification.', { status: 409, code: 'ERP_HISTORY_CHANGED' });
     if (typeof saved.isBillable === 'boolean' && typeof saved.isAdhoc === 'boolean' && typeof saved.linkedDnNos === 'string') return saved;
@@ -229,7 +231,7 @@ export async function readDispatchTransactionDetails(transaction) {
     jobValue: 'job_value', dispatchType: 'dispatch_type', invoiceNo: 'invoice_no', dnNo: 'dn_no' };
   const numbers = new Set(['jobCardNo', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue']);
   if (Object.entries(fields).some(([key, native]) => numbers.has(key)
-    ? transaction[key] == null || row[native] == null || !Number.isFinite(Number(row[native])) || Number(transaction[key]) !== Number(row[native])
+    ? !equalDispatchSnapshotNumber(key, transaction[key], row[native])
     : String(transaction[key] ?? '') !== String(row[native] ?? ''))
     || typeof row.is_billable !== 'boolean' || typeof row.is_adhoc !== 'boolean'
     || (row.linked_dn_nos != null && typeof row.linked_dn_nos !== 'string'))
@@ -354,7 +356,7 @@ export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) 
 }
 
 function cleanPayload(payload) {
-  return Object.fromEntries(Object.entries(payload).filter(([key, value]) => key !== '_fmsAllocation' && value !== undefined && value !== null));
+  return dispatchWirePayload(payload);
 }
 
 export function dispatchWritesEnabled() {

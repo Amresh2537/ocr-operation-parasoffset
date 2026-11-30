@@ -86,6 +86,7 @@ export function memorySaveDb(state = {}) {
       async deleteOne(query) { const index = rows().findIndex(row => matches(row, query)); if (index < 0) return { deletedCount: 0 }; rows().splice(index, 1); return { deletedCount: 1 }; },
       async deleteMany(query) { const selected = rows().filter(row => matches(row, query)); state[name] = rows().filter(row => !selected.includes(row)); return { deletedCount: selected.length }; },
       async findOne(query, options = {}) { const row = rows().find(row => matches(row, query)); return row ? project(row, options.projection) : null; },
+      async countDocuments(query = {}) { return rows().filter(row => matches(row, query)).length; },
       find(query, options = {}) {
         let selected = rows().filter(row => matches(row, query));
         return { sort(order) { selected.sort((a, b) => { for (const [key, direction] of Object.entries(order)) { if (valueAt(a, key) > valueAt(b, key)) return direction; if (valueAt(a, key) < valueAt(b, key)) return -direction; } return 0; }); return this; }, limit(count) { selected = selected.slice(0, count); return this; }, async toArray() { return selected.map(row => project(row, options.projection)); } };

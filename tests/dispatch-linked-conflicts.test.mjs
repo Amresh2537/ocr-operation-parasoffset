@@ -8,6 +8,20 @@ const premium = { id: 3524, dnNo: reference, challanNo: '1535', dispatchType: 'D
 const economy = { id: 3525, dnNo: reference, challanNo: '1535', dispatchType: 'Delivery Note', jobCardNo: 1118, itemName: 'ECONOMY BOTTTLE BOX', dispatchQty: '3305' };
 const localRows = [{ voucherTypeName: 'Delivery Challan', voucherNumber: reference, jobReference: '1118', serialReference: '2293', proposedPayloads: [premium] }, { voucherTypeName: 'Delivery Challan', voucherNumber: reference, jobReference: '1118', serialReference: '2292', proposedPayloads: [economy] }];
 const db = { collection: name => name === 'dispatch_documents' ? { findOne: async () => ({ challanNo: '' }) } : { find: () => ({ toArray: async () => localRows }) } };
+
+test('Keebo delivery 1442 cannot wait for itself to be recorded in ERP', async () => {
+  const delivery = { ...source, voucherTypeName: 'Delivery Challan', voucherNumber: 'POPL/1442/26-27',
+    linkedDnNos: 'POPL/1442/26-27', jobReference: '1457', serialReference: '2798', quantity: 3043 };
+  const unexpected = async () => assert.fail('A delivery self-reference must not perform a prerequisite lookup');
+  const result = await linkedDispatchConflicts({ collection: unexpected }, {}, delivery, { listTransactions: unexpected, getTransaction: unexpected });
+  assert.deepEqual(result, { conflicts: [], linkedChallans: [] });
+});
+
+test('an invoice with the same reference still requires a verified physical delivery', async () => {
+  const result = await linkedDispatchConflicts(db, { companyKey: 'paras' }, { ...source, voucherTypeName: 'GST SALE', voucherNumber: reference },
+    { listTransactions: async () => [], getTransaction: async () => null });
+  assert.deepEqual(result.conflicts, [{ kind: 'DN_PENDING', reference }]);
+});
 test('posted DN with a separate ERP challan key is found; item quantity mismatch replaces false unverified status', async () => {
   const result = await linkedDispatchConflicts(db, { companyKey: 'paras' }, source, { listTransactions: async filter => filter.challanNo === '1535' ? [premium, economy] : [], getTransaction: async () => null });
   assert.deepEqual(result.linkedChallans, [reference], 'Keep the business DN reference, not the ERP transaction key');

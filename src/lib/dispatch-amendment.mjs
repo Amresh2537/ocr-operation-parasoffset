@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { uninvoicedDelivery } from './dispatch-value-policy.mjs';
 
 export const amendmentFields = {
   voucherDate: ['dispatchDate', 'Dispatch date'], quantity: ['dispatchQty', 'Quantity'],
@@ -44,6 +45,7 @@ export function buildDispatchAmendment(line, transactions, { orders, allocationR
       }
     }
     for (const [sourceField, [field, label]] of Object.entries(amendmentFields)) {
+      if (sourceField === 'rate' && uninvoicedDelivery(transaction || {})) continue;
       if (amendmentEqual(field, original[sourceField], line[sourceField])) continue;
       const after = text(line[sourceField]);
       if (field === 'dispatchQty' && (!(Number(after) > 0) || !Number.isFinite(Number(after)))) reasons.push('Quantity must be a positive number.');
@@ -64,7 +66,7 @@ export function buildDispatchAmendment(line, transactions, { orders, allocationR
       patch.effectiveQty = transaction?.dispatchType === 'Only for Invoice' ? '0' : patch.dispatchQty;
       changes.push({ field: 'effectiveQty', label: 'Effective quantity', before: transaction?.effectiveQty ?? '', after: patch.effectiveQty });
     }
-    if (('rate' in patch || 'dispatchQty' in patch) && transaction) {
+    if (('rate' in patch || 'dispatchQty' in patch) && transaction && !uninvoicedDelivery(transaction)) {
       const rate = 'rate' in patch ? patch.rate : transaction.rate;
       const quantity = 'dispatchQty' in patch ? patch.dispatchQty : transaction.dispatchQty;
       if ('rate' in patch && (transaction.isBillable === false || transaction.dispatchType === 'Delivery Note') && Number(patch.rate) !== 0) reasons.push('A nonbillable transaction cannot receive a nonzero rate. Reconcile the billing settings first.');

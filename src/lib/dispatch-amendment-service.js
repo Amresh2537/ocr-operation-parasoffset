@@ -6,6 +6,8 @@ import { listDispatchTransactions, listDispatchOrders, patchDispatchTransaction,
 import { appendDispatchAudit } from './dispatch-audit';
 import { verifyLinkedNotes } from './dispatch-linked-notes';
 import { listPostingRules, postingCapacity, withPostingOrderLocks } from './dispatch-posting-rules.mjs';
+import { applyStandingInstructions, listStandingInstructions } from './dispatch-standing-instructions.mjs';
+import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
 
 const fail = message => Object.assign(new Error(message), { status: 409 });
 async function readLine(db, id) {
@@ -129,8 +131,13 @@ export async function approveDispatchAmendment(db, id, input, actor, { automatic
       if (!policy?.enabled || policy.companyKey !== line.companyKey || policy.companyKey !== automaticPolicy.companyKey || policy.generation !== automaticPolicy.generation)
         throw fail('Automatic source reconciliation has been disabled or its authorization changed.');
     }
+    const instructions = applyStandingInstructions(effectiveDispatchSource(line), [{ ...preview.baseline, ...preview.patch }],
+      await listStandingInstructions(db, { companyKey: line.companyKey }));
+    if (instructions.flags.length) throw fail(instructions.flags.map(flag => flag.reason).join(' '));
+    const withheld = Object.keys(preview.patch).filter(field => !Object.hasOwn(instructions.payloads[0], field));
+    if (withheld.length) throw fail(`Current standing instructions withhold ${withheld.join(', ')}. Review this amendment before updating ERP.`);
     // Persist exact approved values and the reviewer before any ERP request.
-    let current = await save(db, line, { ...(postingRuleAudit.length ? { postingRuleAudit } : {}), amendment: { ...preview, sourceFingerprint: line.sourceFingerprint, approvedSource: amendmentSourceSnapshot(line), status: 'VERIFICATION_REQUIRED', attemptId, approvedBy: actor, approvedAt: new Date(), note: input.note }, lastTechnicalError: '' });
+    let current = await save(db, line, { appliedStandingInstructions: instructions.applied, ...(postingRuleAudit.length ? { postingRuleAudit } : {}), amendment: { ...preview, sourceFingerprint: line.sourceFingerprint, approvedSource: amendmentSourceSnapshot(line), status: 'VERIFICATION_REQUIRED', attemptId, approvedBy: actor, approvedAt: new Date(), note: input.note }, lastTechnicalError: '' });
     await appendDispatchAudit(db, current, { actor, outcome: 'AMENDMENT_APPROVED', attemptId,
       apiCall: { endpoint: `/api/dispatch-service/transactions/${preview.transactionId}`, method: 'PATCH', previous: preview.baseline, patch: preview.patch, note: input.note }, message: 'User approved changes to the existing ERP entry.', resolved: false });
     try {
