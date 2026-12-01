@@ -415,7 +415,9 @@ export async function approveAndSubmitDispatchLine(db, id, { version, correction
   if (!OPEN_STATES.has(line.processingState) || line.attemptId || line.erpTransactionId)
     throw Object.assign(Error('Review the source or verify its existing ERP attempt before approving.'), { status: 409 });
   if (!dispatchWritesEnabled()) throw Object.assign(Error('ERP posting is disabled on this server.'), { status: 503 });
-  const note = String(corrections.note || '').trim() || 'Reviewer manually approved the displayed source details, dispatch quantity and matching ERP customer for this item.';
+  const reviewerNote = String(corrections.note || '').trim();
+  const approvalNote = 'Reviewer manually approved the displayed source details, dispatch quantity and matching ERP customer for this item.';
+  const note = reviewerNote.length >= 10 ? reviewerNote : [reviewerNote, approvalNote].filter(Boolean).join('. ');
   await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: 'MANUAL_REVIEW_APPROVED',
     message: note, flags: line.flags || [], resolved: false });
   const changed = Object.keys(corrections.values || {}).length || corrections.quantitySplits?.length

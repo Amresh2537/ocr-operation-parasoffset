@@ -518,7 +518,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       }
       if (fix.challanNo.trim() && fix.challanNo.trim() !== (selectedRow.challanNo || "")) values.challanNo = fix.challanNo.trim();
       if ((action !== "save_to_erp" || draftChanged) && fix.jobCardNo.trim() && fix.jobCardNo.trim() !== String(selectedRow.overrides?.values?.jobCardNo || selectedRow.jobReference || selectedRow.automaticMatch?.jobCardNo || "")) {
-        if (!jobLookup?.confirmed || jobLookup.jobCardNo !== fix.jobCardNo.trim()) throw new Error("Confirm the job card with the live ERP lookup first.");
+        if (!manualApproval && (!jobLookup?.confirmed || jobLookup.jobCardNo !== fix.jobCardNo.trim())) throw new Error("Confirm the job card with the live ERP lookup first.");
         values.jobCardNo = fix.jobCardNo.trim();
       }
       for (const field of ["serialReference", "linkedDnNos"]) {

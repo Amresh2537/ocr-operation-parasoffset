@@ -78,6 +78,14 @@ test('manual approval rejects automated actors, stale reviews and unresolved ERP
   assert.equal(h.writes(), 0);
 });
 
+test('a manually corrected JOB still requires live ERP confirmation before posting', async () => {
+  const h = await harness();
+  await assert.rejects(h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), {
+    version: 1, corrections: { values: { jobCardNo: '9999' }, note: 'OK' },
+  }, actor), /job card number was not confirmed by the live ERP/i);
+  assert.equal(h.writes(), 0);
+});
+
 test('one manual approval completes source review before resolving buyer and quantity exceptions', async () => {
   const h = await harness();
   h.row.quantity = 1001;
@@ -88,6 +96,18 @@ test('one manual approval completes source review before resolving buyer and qua
   assert.equal(h.row.sourceReviewApproval.actor.userId, actor.userId);
   assert.equal(h.row.overrides.confirmQuantityException, true);
   assert.equal(h.writes(), 1);
+});
+
+test('a brief OK note still records a complete manual quantity approval and submits the item', async () => {
+  const h = await harness();
+  h.row.quantity = 1001;
+  const posted = await h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), {
+    version: 1, corrections: { note: 'OK' },
+  }, actor);
+  assert.equal(posted.processingState, 'POSTED');
+  assert.equal(h.writes(), 1);
+  assert.match(h.row.overrides.note, /OK/);
+  assert.ok(h.row.overrides.note.length >= 10);
 });
 
 test('confirmation expires when source identity or selected allocation changes', async () => {
