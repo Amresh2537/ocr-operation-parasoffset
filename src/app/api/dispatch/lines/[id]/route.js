@@ -6,7 +6,7 @@ import { database } from "@/lib/mongodb";
 import { canAccessDispatch } from "@/lib/mode";
 import { erpSession } from "@/lib/erp";
 import { errorResponse } from "@/lib/http";
-import { evaluateDispatchLine, postDispatchLine, rejectDispatchLine, saveDispatchOverride, verifyDispatchLine } from "@/lib/dispatch-processing";
+import { approveAndSubmitDispatchLine, evaluateDispatchLine, postDispatchLine, rejectDispatchLine, saveDispatchOverride, verifyDispatchLine } from "@/lib/dispatch-processing";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -29,7 +29,7 @@ const overrideSchema = z.object({ action: z.literal("override"), version: z.numb
 const schema = z.discriminatedUnion("action", [
   overrideSchema,
   z.object({ action: z.literal("post"), version: z.number().int().nonnegative() }),
-  z.object({ action: z.literal("save_to_erp"), version: z.number().int().nonnegative(), corrections: overrideSchema.omit({ action: true, version: true, processWithUpload: true }).strict().optional() }),
+  z.object({ action: z.literal("save_to_erp"), version: z.number().int().nonnegative(), manualApproval: z.boolean().default(false), corrections: overrideSchema.omit({ action: true, version: true, processWithUpload: true }).strict().optional() }),
   z.object({ action: z.literal("verify") }),
   z.object({ action: z.literal("evaluate") }),
   z.object({ action: z.literal("reject"), version: z.number().int().nonnegative(), reason: z.string().trim().min(1).max(1000) }),
@@ -49,8 +49,11 @@ export async function POST(request, { params }) {
     if (input.action === "override") line = await saveDispatchOverride(db, id, input, actor);
     if (input.action === "post") line = await postDispatchLine(db, id, { actor, expectedVersion: input.version });
     if (input.action === "save_to_erp") {
-      const corrected = input.corrections && await saveDispatchOverride(db, id, { ...input.corrections, version: input.version, processWithUpload: false }, actor);
-      line = await postDispatchLine(db, id, { actor, expectedVersion: corrected ? corrected.version : input.version, manualPost: true });
+      if (input.manualApproval) line = await approveAndSubmitDispatchLine(db, id, input, actor);
+      else {
+        const corrected = input.corrections && await saveDispatchOverride(db, id, { ...input.corrections, version: input.version, processWithUpload: false }, actor);
+        line = await postDispatchLine(db, id, { actor, expectedVersion: corrected ? corrected.version : input.version, manualPost: true });
+      }
     }
     if (input.action === "verify") line = await verifyDispatchLine(db, id, { actor });
     if (input.action === "evaluate") line = await evaluateDispatchLine(db, id, { actor, autoPost: false });

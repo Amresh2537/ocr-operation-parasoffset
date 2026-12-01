@@ -43,6 +43,27 @@ test('manual ERP save passes signed-in identity and current version to the guard
   assert.equal((await response.json()).erpTransactionId, 3661);
 });
 
+test('explicit manual approval invokes the combined reviewer workflow with the signed-in actor', async () => {
+  const id = '123456789012345678901234';
+  let received;
+  const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
+    canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    approveAndSubmitDispatchLine: async (_db, rowId, input, actor) => {
+      received = { rowId, input, actor };
+      return { _id: id, version: 7, processingState: 'POSTED', erpTransactionId: 3661 };
+    },
+    postDispatchLine: async () => assert.fail('Must use the combined approval workflow'),
+    errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'save_to_erp', version: 4, manualApproval: true }) }), { params: Promise.resolve({ id }) });
+  assert.equal(response.status, 200);
+  assert.equal(received.rowId, id);
+  assert.equal(received.input.version, 4);
+  assert.equal(received.actor.userId, 'operator');
+  assert.equal(received.actor.type, 'user');
+});
+
 test('same-customer API confirmation is passed to guarded correction before posting', async () => {
   const id = '123456789012345678901234', calls = [];
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {

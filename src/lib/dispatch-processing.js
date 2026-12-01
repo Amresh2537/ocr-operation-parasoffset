@@ -1,4 +1,5 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { dispatchBuyerConfirmationOption } from './dispatch-buyer-confirmation.mjs';
 import { listPostingRules, postingCapacity, withPostingOrderLocks, postingAllocationKey, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
 import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
 import { postPairedInvoice, verifyPairedInvoice } from './dispatch-paired-posting.mjs';
@@ -400,6 +401,47 @@ async function duplicateBeforeWrite(payloads, knownSiblingPayloads = [], options
     }
   }
   return { duplicate: false, conflict: false, verification };
+}
+
+// A dedicated reviewer action accepts the displayed quantity/customer/source
+// exceptions together. Keep fresh identity checks and ERP readback authoritative.
+export async function approveAndSubmitDispatchLine(db, id, { version, corrections = {} } = {}, actor) {
+  if (actor?.type !== 'user' || !actor.userId) throw Object.assign(Error('Sign in to approve and submit this item.'), { status: 403 });
+  let line = await lineRecord(db, id);
+  if (!line) throw Object.assign(Error('Dispatch line not found.'), { status: 404 });
+  if (Number(line.version || 0) !== Number(version)) throw Object.assign(Error('This dispatch row changed. Refresh before approving.'), { status: 409 });
+  if (['POSTING', 'VERIFICATION_REQUIRED'].includes(line.processingState)) return verifyDispatchLine(db, id, { actor });
+  if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
+  if (!OPEN_STATES.has(line.processingState) || line.attemptId || line.erpTransactionId)
+    throw Object.assign(Error('Review the source or verify its existing ERP attempt before approving.'), { status: 409 });
+  if (!dispatchWritesEnabled()) throw Object.assign(Error('ERP posting is disabled on this server.'), { status: 503 });
+  const note = String(corrections.note || '').trim() || 'Reviewer manually approved the displayed source details, dispatch quantity and matching ERP customer for this item.';
+  await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: 'MANUAL_REVIEW_APPROVED',
+    message: note, flags: line.flags || [], resolved: false });
+  const changed = Object.keys(corrections.values || {}).length || corrections.quantitySplits?.length
+    || corrections.sameCustomer || corrections.confirmQuantityException || corrections.confirmSourceReview;
+  if (changed || line.reviewHold) line = await saveDispatchOverride(db, id, { ...corrections,
+    confirmSourceReview: Boolean(line.reviewHold || corrections.confirmSourceReview),
+    version: line.version, note, processWithUpload: false }, actor);
+  else line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false, strictDocument: true });
+  // Source review can reveal a buyer exception; confirming that buyer can in
+  // turn reveal a quantity exception. Resolve each with the existing audited
+  // workflow instead of treating the last displayed flag as the only issue.
+  for (let pass = 0; pass < 3 && OPEN_STATES.has(line.processingState); pass++) {
+    const sameCustomer = dispatchBuyerConfirmationOption(line);
+    const quantityException = (line.flags || []).some(flag => flag.severity === 'block'
+      && ['qty_exceeds_order', 'qty_exceeds_pending'].includes(flag.code));
+    const confirmSourceReview = Boolean(line.reviewHold);
+    if (!sameCustomer && !quantityException && !confirmSourceReview) break;
+    line = await saveDispatchOverride(db, id, { version: line.version, note,
+      quantitySplits: line.overrides?.quantitySplits || [],
+      ...(sameCustomer ? { sameCustomer } : {}),
+      ...(quantityException ? { confirmQuantityException: true } : {}),
+      ...(confirmSourceReview ? { confirmSourceReview: true } : {}),
+      processWithUpload: false,
+    }, actor);
+  }
+  return postDispatchLine(db, id, { actor, expectedVersion: line.version, manualPost: true });
 }
 
 export async function postDispatchLine(db, id, { actor, expectedVersion, manualPost = false } = {}) {

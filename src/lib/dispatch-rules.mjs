@@ -183,6 +183,11 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
   const targets = entries.filter(entry => Number(entry.jobNo) === job && Number(entry.serialNumber) === serials[0]);
   if (targets.length !== 1) return null;
   const target = targets[0], title = normalizeDispatchText(target.itemName);
+  // Printed retail price is optional title metadata. This comparison is only
+  // used after a unique JC/S.No identifies the FMS item; retain its full ERP
+  // title for order conflicts, capacity history and the actual dispatch.
+  const titleWithoutPrice = normalizeDispatchText(String(target.itemName || '')
+    .replace(/\s*\(\s*MRP\.?\s*:?\s*\d+(?:\.\d+)?\s*\)\s*$/i, ''));
   const evidence = normalizeDispatchText([source.itemName, source.description, source.learnedProductName].filter(Boolean).join(' '));
   const code = String(source.itemCode || String(source.description || '').match(/item\s*code\s*[:#\s-]*([A-Za-z0-9._/-]+)/i)?.[1] || '').trim().toUpperCase();
   const targetCode = String(target.itemCode || '').trim().toUpperCase();
@@ -190,7 +195,8 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
   const orderQty = Number(String(target.qty ?? '').replaceAll(',', ''));
   if (!Number.isSafeInteger(Number(target.id)) || Number(target.id) <= 0 || !Number.isSafeInteger(Number(target.jobCardId)) || Number(target.jobCardId) <= 0
     || !Number.isFinite(orderQty) || orderQty <= 0 || !title || (code && targetCode && !codeMatch)
-    || (!codeMatch && !` ${evidence} `.includes(` ${title} `)) || !clientMatches(source.partyName, target.partyName)) return null;
+    || (!codeMatch && ![title, titleWithoutPrice].filter(Boolean).some(candidate => ` ${evidence} `.includes(` ${candidate} `)))
+    || !clientMatches(source.partyName, target.partyName)) return null;
   // An existing order for this exact allocation retains its normal checks.
   if (orders.some(order => Number(order.jobCardNo) === job && normalizeDispatchText(order.itemName) === title
     && clientMatches(order.partyName, target.partyName)

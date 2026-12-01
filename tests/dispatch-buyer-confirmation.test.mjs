@@ -55,6 +55,41 @@ test('same-customer confirmation is audited, retains the Tally buyer and allows 
   assert.equal(postingPartyMatches(buyer, request.partyName), false, 'no global alias was created');
 });
 
+test('explicit manual approval resolves buyer and excess quantity together, audits the reviewer and verifies the save', async () => {
+  const h = await harness();
+  h.row.quantity = 1001;
+  const posted = await h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), { version: 1 }, actor);
+  assert.equal(posted.processingState, 'POSTED');
+  assert.equal(h.writes(), 1);
+  assert.equal(h.sent[0].dispatchQty, '1001');
+  assert.equal(h.sent[0].partyName, request.partyName);
+  assert.equal(h.row.partyName, buyer);
+  assert.equal(h.row.overrides.confirmQuantityException, true);
+  assert.ok(h.audit.some(event => event.outcome === 'MANUAL_REVIEW_APPROVED' && event.actor.userId === actor.userId));
+  assert.ok(h.row.overrideHistory.every(review => review.note.length >= 10));
+});
+
+test('manual approval rejects automated actors, stale reviews and unresolved ERP allocation without sending a write', async () => {
+  const h = await harness();
+  await assert.rejects(h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), { version: 1 }, { type: 'maintenance', userId: 'worker' }), /Sign in/);
+  await assert.rejects(h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), { version: 0 }, actor), /changed/);
+  h.row.serialReference = '9999';
+  await assert.rejects(h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), { version: 1 }, actor), /S.No|not ready|allocation/i);
+  assert.equal(h.writes(), 0);
+});
+
+test('one manual approval completes source review before resolving buyer and quantity exceptions', async () => {
+  const h = await harness();
+  h.row.quantity = 1001;
+  h.row.reviewHold = { manualApprovalRequired: true, importId: 'reviewed-import' };
+  const posted = await h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), { version: 1 }, actor);
+  assert.equal(posted.processingState, 'POSTED');
+  assert.equal(h.row.reviewHold, undefined);
+  assert.equal(h.row.sourceReviewApproval.actor.userId, actor.userId);
+  assert.equal(h.row.overrides.confirmQuantityException, true);
+  assert.equal(h.writes(), 1);
+});
+
 test('confirmation expires when source identity or selected allocation changes', async () => {
   const h = await harness(); await h.confirm();
   for (const changes of [{ sourceAlterId: 8 }, { sourceFingerprint: 'new-source' }, { partyName: 'OTHER BUYER' },

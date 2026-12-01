@@ -5,7 +5,7 @@ import { dispatchSaveFeedback, dispatchOrderLookupMessage, dispatchHasMismatch }
 import { dispatchUserMessages, dispatchSaveIssueTitle } from '@/lib/dispatch-user-message.mjs';
 import { dispatchDocumentIdentity } from '@/lib/dispatch-document-identity.mjs';
 
-export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lookup, orders, searchJob, checkJob, busy, onSave, postingEnabled = true, buyerConfirmation, onConfirmSameCustomer }) {
+export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lookup, orders, searchJob, checkJob, busy, onSave, onApprove, approvalEnabled = false, postingEnabled = true, buyerConfirmation, onConfirmSameCustomer }) {
   const dialog = useRef(null);
   useEffect(() => {
     if (result && !dialog.current?.open) dialog.current?.showModal();
@@ -44,6 +44,7 @@ export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lo
         <label>Review note<textarea value={fix.note || ''} onChange={event => setFix(current => ({ ...current, note: event.target.value }))} placeholder="Explain your correction" /></label>
         {row.reviewHold && <label className="dispatch-save-confirm"><input type="checkbox" checked={Boolean(fix.confirmSourceReview)} onChange={event => setFix(current => ({ ...current, confirmSourceReview: event.target.checked }))} />I checked these details against the original source.</label>}
       </fieldset>
+      {approvalEnabled && onApprove && <section className="dispatch-manual-approval"><p>I reviewed this item and accept its source details, dispatch quantity (including excess) and matching ERP customer. My approval will be recorded with this submission.</p><button type="button" disabled={busy || lookup?.loading} onClick={onApprove}>Approve &amp; submit</button></section>}
       {buyerConfirmation && <div><p>Save using ERP customer: <strong>{buyerConfirmation.partyName}</strong>. Original Tally name will be retained.</p><button type="button" disabled={busy || lookup?.loading} onClick={onConfirmSameCustomer}>Yes, same customer - save it</button></div>}
       <footer><div><strong>{postingEnabled ? 'Save & check' : 'Review only'}</strong><p>{postingEnabled ? 'Saves corrections and posts only after ERP checks pass.' : 'Saves corrections and rechecks. This step does not post.'}</p></div><button type="submit" disabled={busy || lookup?.loading}>{busy ? 'Checking…' : 'Save & check'}</button></footer>
     </form>}

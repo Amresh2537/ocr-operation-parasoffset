@@ -99,6 +99,22 @@ test('same-customer Save sends a scoped confirmation through the normal ERP save
   assert.equal(submitted.corrections.values.partyName, undefined);
 });
 
+test('Approve and submit explicitly accepts the displayed review without changing ordinary Save behavior', async () => {
+  let submitted;
+  const app = harness({ rowChanges: { processingState: 'REVIEW_REQUIRED',
+    flags: [{ code: 'qty_exceeds_order', severity: 'block' }] },
+    detail: { ...row('a'), processingState: 'REVIEW_REQUIRED', flags: [{ code: 'qty_exceeds_order', severity: 'block' }] },
+    saveResponder: async (_url, options) => { submitted = JSON.parse(options.body); return Response.json({ state: 'POSTED', version: 4, erpTransactionId: 91 }); } });
+  await app.open();
+  const approve = app.button('Approve & submit');
+  assert.ok(approve, nodes(app.render()).filter(node => node.type === 'button').map(text).join(' | '));
+  await approve.props.onClick();
+  assert.equal(submitted.action, 'save_to_erp');
+  assert.equal(submitted.manualApproval, true);
+  assert.deepEqual(submitted.corrections.values, {});
+  assert.ok(nodes(app.render()).some(node => node.type === 'div' && node.props.className === 'dispatch-save-notification'));
+});
+
 test('a blocked ERP save opens a separate reason popup, including each retry from the details dialog', async () => {
   const app = harness({ saveResponder: async () => Response.json({ state: 'REVIEW_REQUIRED', flags: [
     { code: 'missing_dispatch_order', reason: 'No dispatch order matches JC 100 / S.No 2813.' },

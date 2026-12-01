@@ -75,6 +75,28 @@ test('an exact item code can confirm a differently formatted title but an explic
   assert.equal(fmsDispatchAllocation({ ...source, itemCode: 'WRONG' }, [coded]), null);
 });
 
+test('unique Prachi JC/S.No matches a title without its ERP retail price and still holds excess quantity', () => {
+  for (const [serial, title, price] of [[2965, 'NURSERY MY FIRST BOOK OF ALPHABET', 300],
+    [2964, 'NURSERY MY FIRST BOOK OF ART & CRAFT', 200]]) {
+    const printed = { ...source, voucherTypeName: 'Delivery Challan', voucherNumber: 'POPL/1443/26-27',
+      voucherDate: '2026-11-27', jobReference: '1552', serialReference: String(serial), quantity: 10477,
+      partyName: 'PRACHI (INDIA) PRIVATE LIMITED(DELHI)', description: `${title}\nISBN:- 9788197584381\nS.No ${serial}, JOB:- 1552` };
+    const fms = { ...entry, id: serial, jobNo: 1552, serialNumber: serial, jobCardId: 1653,
+      date: '07/11/2026', partyName: 'PRACHI (INDIA) PRIVATE LIMITED', itemName: `${title} (MRP. ${price})`, qty: '10400' };
+    const allocation = fmsDispatchAllocation(printed, [fms]);
+    assert.equal(allocation.itemName, fms.itemName);
+    const result = evaluateDispatchRules({ source: printed, jobEntries: [fms] });
+    assert.equal(result.ruleResult, 'verified_fms_without_dispatch_order');
+    assert.equal(result.outcome, 'REVIEW_REQUIRED');
+    assert.ok(result.flags.some(flag => flag.code === 'qty_exceeds_order' && flag.severity === 'block'));
+    assert.ok(!result.flags.some(flag => flag.code === 'missing_dispatch_order'));
+    assert.equal(fmsDispatchAllocation(printed, [fms, { ...fms, id: serial + 10 }]), null);
+    assert.equal(fmsDispatchAllocation({ ...printed, partyName: 'ANOTHER BUYER' }, [fms]), null);
+    assert.equal(fmsDispatchAllocation({ ...printed, serialReference: '9999', description: title }, [fms]), null);
+    assert.equal(fmsDispatchAllocation({ ...printed, description: 'NURSERY A DIFFERENT BOOK' }, [fms]), null);
+  }
+});
+
 test('FMS capacity counts physical history, excludes billing-only quantities and rejects unknown allocations', () => {
   const fms = fmsDispatchAllocation(source, [entry])._fmsAllocation;
   const tx = { id: 1, jobCardNo: 1271, jobCardId: 1372, itemName: entry.itemName, partyName: entry.partyName,

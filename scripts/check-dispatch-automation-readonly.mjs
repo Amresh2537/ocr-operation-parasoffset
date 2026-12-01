@@ -1,7 +1,7 @@
 // Diagnose automation without scheduling workers or writing ERP/database records.
+import './lib/server-runtime.mjs';
 import { MongoClient } from 'mongodb';
 import { dispatchWorkerHealth } from '../src/lib/dispatch-worker-health.mjs';
-process.loadEnvFile('.env.local');
 const client = new MongoClient(process.env.MONGODB_URI, { maxPoolSize: 2, serverSelectionTimeoutMS: 15000 });
 try {
   await client.connect();
@@ -30,7 +30,7 @@ try {
     ], options).toArray(),
     db.collection('dispatch_lines').find({ processingState: 'ERROR' }, { ...options, projection: { lastTechnicalError: 1, flags: 1, voucherNumber: 1 } }).limit(5).toArray(),
     db.collection('dispatch_settings').findOne({ _id: 'automatic-worker' }, { ...options,
-      projection: { companyKey: 1, status: 1, heartbeatAt: 1, lastCompletedAt: 1, lastError: 1, intervalMs: 1, pid: 1 } }),
+      projection: { companyKey: 1, status: 1, heartbeatAt: 1, lastCompletedAt: 1, lastError: 1, lastResult: 1, intervalMs: 1, pid: 1 } }),
   ]);
   const company = String(process.env.TALLY_COMPANY_NAME || '').trim().toLowerCase().replace(/\s+/g, ' ');
   console.log(JSON.stringify({ checkedAt: new Date().toISOString(), localWritesEnabled: process.env.DISPATCH_WRITE_ENABLED === 'true', policy,

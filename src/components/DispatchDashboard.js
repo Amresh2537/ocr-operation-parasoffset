@@ -498,7 +498,7 @@ export default function DispatchDashboard({ user, admin = false }) {
     setErpSaveOutcome(result.success ? null : result);
   };
 
-  const lineAction = async (action, { fromDialog = false, sameCustomer } = {}) => {
+  const lineAction = async (action, { fromDialog = false, sameCustomer, manualApproval = false } = {}) => {
     if (!selectedRow || busyAction || lineActionPending.current) return;
     lineActionPending.current = true;
     setLineFeedback(null); setActionMessage(''); setResultNotice(null);
@@ -539,6 +539,10 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (action === 'save_to_erp' && sameCustomer) {
         savingCorrections = true;
         payload.corrections = { ...(payload.corrections || { values, quantitySplits, note: fix.note }), sameCustomer };
+      }
+      if (action === 'save_to_erp' && manualApproval) {
+        payload.manualApproval = true;
+        payload.corrections = { ...(payload.corrections || {}), values, quantitySplits, note: fix.note };
       }
       saveRequested = action === 'save_to_erp';
       let body = await requestJson(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), ...(payload.action === 'evaluate' ? { timeoutMs: 90_000 } : {}) });
@@ -602,6 +606,7 @@ export default function DispatchDashboard({ user, admin = false }) {
     : reviewPostsToErp ? 'Saves corrections, checks ERP and posts this item when all checks pass.'
     : 'Saves corrections and checks ERP. Posting is disabled on this server.';
   const saveReview = () => lineAction(reviewPostsToErp ? 'save_to_erp' : 'override');
+  const approveReview = () => lineAction('save_to_erp', { manualApproval: true });
   const buyerConfirmation = dispatchBuyerConfirmationOption(selectedRow, fix);
   const confirmSameCustomer = () => {
     if (buyerConfirmation) return lineAction('save_to_erp', { sameCustomer: buyerConfirmation });
@@ -609,7 +614,7 @@ export default function DispatchDashboard({ user, admin = false }) {
 
   return <div className={`dispatch-app-shell dispatch-icon-navigation${['entries', 'missing-job'].includes(activeView) ? ' dispatch-readable' : ''}${missingJobView ? ' dispatch-missing-workspace' : ''}`}>
     {saveNotification && <div className="dispatch-save-notification" role="status" aria-live="polite"><span className="dispatch-save-notification-icon" aria-hidden="true">✓</span><div><strong>{saveNotification.title}</strong><p>{saveNotification.voucher}{saveNotification.transactionId ? ` · ERP transaction #${saveNotification.transactionId}` : ' · ERP readback verified'}</p></div><button type="button" onClick={() => setSaveNotification(null)} aria-label="Dismiss save notification">×</button></div>}
-    <DispatchErpSaveDialog result={erpSaveOutcome ? null : erpSaveResult} onClose={() => setErpSaveResult(null)} fix={fix} setFix={setFix} lookup={jobLookup} orders={orderOptions} searchJob={searchJob} checkJob={lookupJob} busy={busyAction} onRecheck={() => lineAction("override", { fromDialog: true })} onSave={saveReview} postingEnabled={reviewPostsToErp} buyerConfirmation={buyerConfirmation} onConfirmSameCustomer={confirmSameCustomer} />
+    <DispatchErpSaveDialog result={erpSaveOutcome ? null : erpSaveResult} onClose={() => setErpSaveResult(null)} fix={fix} setFix={setFix} lookup={jobLookup} orders={orderOptions} searchJob={searchJob} checkJob={lookupJob} busy={busyAction} onRecheck={() => lineAction("override", { fromDialog: true })} onSave={saveReview} onApprove={approveReview} postingEnabled={reviewPostsToErp} approvalEnabled={Boolean(data.configured.writesEnabled)} buyerConfirmation={buyerConfirmation} onConfirmSameCustomer={confirmSameCustomer} />
     <DispatchSaveOutcomeDialog result={erpSaveOutcome} buyerConfirmation={buyerConfirmation} onConfirmSameCustomer={confirmSameCustomer} busy={busyAction} onFix={() => setErpSaveOutcome(null)} onClose={() => { setErpSaveOutcome(null); setErpSaveResult(null); }} />
     <aside id="dispatch-navigation" className="dispatch-sidebar" aria-label="Main navigation">
       <div className="dispatch-side-brand">
@@ -769,6 +774,10 @@ export default function DispatchDashboard({ user, admin = false }) {
             </div>
 
             <details className={missingJobView ? "dispatch-missing-evidence dispatch-review-evidence" : "dispatch-review-evidence"}><summary>Detailed ERP evidence</summary><DispatchErpPreview row={selectedRow} lookup={jobLookup} /></details>
+            {reviewCanSave && selectedRow.processingState !== 'SOURCE_OPTIONAL' && data.configured.writesEnabled && <section className="dispatch-manual-approval">
+              <p>I reviewed this item and accept its source details, dispatch quantity (including excess) and matching ERP customer. My approval will be recorded with this submission.</p>
+              <button type="button" disabled={busyAction || jobLookup?.loading} onClick={approveReview}>Approve &amp; submit</button>
+            </section>}
             {(reviewCanSave || reviewNeedsVerification) && <footer className="dispatch-review-actionbar" aria-label="Selected item actions" aria-busy={busyAction}>
               <div className="dispatch-review-action-copy"><span>{busyAction ? 'PROCESSING THIS ITEM' : reviewNeedsVerification ? 'VERIFY BEFORE CONTINUING' : 'NEXT STEP'}{selectedRow.voucherNumber ? ` · ${selectedRow.voucherNumber}` : ''}</span><strong>{busyAction ? busyMessage || 'Checking entry…' : reviewNeedsVerification ? 'Check the previous ERP result' : reviewPostsToErp ? 'Check & save this item in ERP' : 'Save this review and check ERP'}</strong><p id="dispatch-review-save-help">{reviewNeedsVerification ? 'Verify the previous request before sending this item again.' : reviewSaveHelp}</p></div>
               <div className="dispatch-review-action-buttons"><button type="button" className="dispatch-review-skip" onClick={skipNext} disabled={busyAction || filteredRows.length < 2}>Skip for now</button><button type="button" className="dispatch-review-save" aria-describedby="dispatch-review-save-help" onClick={reviewNeedsVerification ? () => lineAction('verify') : saveReview} disabled={busyAction || (!reviewNeedsVerification && jobLookup?.loading)}>{busyAction ? 'Please wait…' : reviewNeedsVerification ? 'Verify ERP outcome' : fix.confirmSourceReview ? 'Confirm source & check' : 'Save & check'}<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 10h12m-5-5 5 5-5 5" /></svg></button></div>
