@@ -43,12 +43,12 @@ test('manual ERP save passes signed-in identity and current version to the guard
   assert.equal((await response.json()).erpTransactionId, 3661);
 });
 
-test('explicit manual approval invokes the combined reviewer workflow with the signed-in actor', async () => {
+test('explicit manual approval invokes the direct submission workflow with the signed-in actor', async () => {
   const id = '123456789012345678901234';
   let received;
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
-    approveAndSubmitDispatchLine: async (_db, rowId, input, actor) => {
+    submitManualDispatchLine: async (_db, rowId, input, actor) => {
       received = { rowId, input, actor };
       return { _id: id, version: 7, processingState: 'POSTED', erpTransactionId: 3661 };
     },

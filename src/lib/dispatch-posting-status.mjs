@@ -65,6 +65,13 @@ export function dispatchPostingStatus(row) {
   const checkedAt = row.verifiedAt || row.evaluatedAt || row.postingStatus?.checkedAt || null;
   if (done.has(state)) return { state: 'RECORDED', title: state === 'POSTED' ? 'Posted and verified in ERP' : 'Already recorded in ERP',
     reason: `ERP transaction ${row.erpTransactionId || row.existingDispatch?.id || 'verified'}. No duplicate will be sent.`, blockers: [], missingFields: [], action: 'No action required.', checkedAt };
+  if (row.manualSubmission && ['REJECTED', 'PENDING', 'SUBMITTING'].includes(row.manualSubmission.status)) return {
+    state: row.manualSubmission.status === 'REJECTED' ? 'BLOCKED' : 'VERIFYING',
+    title: row.manualSubmission.status === 'REJECTED' ? 'Manually approved — ERP rejected' : 'Manually approved — ERP confirmation pending',
+    reason: row.manualSubmission.error || 'Manual approval is recorded. ERP acceptance has not been confirmed.',
+    blockers: [], missingFields: [], checkedAt,
+    action: 'Check the saved ERP response and verify the existing request before any further submission.',
+  };
   if (row.quantityRole === 'charge_only') return { state: 'CONTEXT_ONLY', title: 'Charge line — no physical dispatch',
     reason: 'This charge is retained with its invoice and does not add physical dispatch quantity.', blockers: [], missingFields: [], action: 'No separate physical dispatch is needed for this line.', checkedAt };
   if (['POSTING', 'VERIFICATION_REQUIRED'].includes(state)) return { state: 'VERIFYING', title: state === 'POSTING' ? 'ERP write in progress' : 'Verify previous ERP write before continuing',

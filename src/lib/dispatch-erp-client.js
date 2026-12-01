@@ -382,6 +382,20 @@ export async function recordDispatchPayloads(payloads, { idempotencyKey = random
   return { mode, status: result.status, body: result.body };
 }
 
+// Only the authenticated, explicit manual-submission action uses this method.
+// ERP receives the reviewed fields without application matching/preflight rules.
+export async function recordManualDispatchPayloads(entries, { idempotencyKey } = {}) {
+  if (!dispatchWritesEnabled()) throw new DispatchApiError('ERP writes are disabled.', { status: 503, code: 'DISPATCH_WRITES_DISABLED' });
+  const mode = dispatchWriteMode();
+  if (mode === 'legacy-batch') {
+    const result = await apiRequest('/api/dispatch/record', { method: 'POST', auth: 'service', body: { entries }, idempotencyKey });
+    return { mode, ...result };
+  }
+  if (mode !== 'service' || entries.length !== 1) throw new DispatchApiError('The configured ERP endpoint cannot accept this manual batch.', { status: 400 });
+  const result = await apiRequest('/api/dispatch-service/transactions', { method: 'POST', body: entries[0], idempotencyKey });
+  return { mode, ...result };
+}
+
 // Developer reference: dispatch-api.md §6.4, primary-key PATCH (never POST).
 export async function patchDispatchTransaction(id, patch, { idempotencyKey } = {}) {
   if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503 });

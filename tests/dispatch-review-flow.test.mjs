@@ -122,10 +122,23 @@ test('manual approval submits a corrected JOB for server verification even when 
     return Response.json({ state: 'POSTED', version: 4, erpTransactionId: 91 });
   } });
   await app.open();
-  nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog').props.setFix(current => ({ ...current, jobCardNo: '901' }));
+  nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog').props.searchJob('901');
+  assert.equal(app.button('Approve & submit').props.disabled, false);
   await app.button('Approve & submit').props.onClick();
   assert.equal(submitted.manualApproval, true);
   assert.equal(submitted.corrections.values.jobCardNo, '901');
+});
+
+test('ERP rejection of a direct manual submission displays recorded approval and the actual rejection', async () => {
+  const app = harness({ saveResponder: async () => Response.json({ state: 'REVIEW_REQUIRED', version: 4,
+    manualSubmission: { status: 'REJECTED', error: 'ERP rejected the selected JOB' } }) });
+  await app.open();
+  await app.button('Approve & submit').props.onClick();
+  const result = nodes(app.render()).find(node => node.type === 'DispatchSaveOutcomeDialog').props.result;
+  assert.match(result.title, /Manually approved - ERP rejected/);
+  assert.deepEqual(result.issues, ['ERP rejected the selected JOB']);
+  assert.equal(result.success, false);
+  assert.ok(!nodes(app.render()).some(node => node.props?.className === 'dispatch-save-notification'));
 });
 
 test('a blocked ERP save opens a separate reason popup, including each retry from the details dialog', async () => {

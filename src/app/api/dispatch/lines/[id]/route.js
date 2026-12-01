@@ -6,7 +6,7 @@ import { database } from "@/lib/mongodb";
 import { canAccessDispatch } from "@/lib/mode";
 import { erpSession } from "@/lib/erp";
 import { errorResponse } from "@/lib/http";
-import { approveAndSubmitDispatchLine, evaluateDispatchLine, postDispatchLine, rejectDispatchLine, saveDispatchOverride, verifyDispatchLine } from "@/lib/dispatch-processing";
+import { submitManualDispatchLine, evaluateDispatchLine, postDispatchLine, rejectDispatchLine, saveDispatchOverride, verifyDispatchLine } from "@/lib/dispatch-processing";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -17,7 +17,7 @@ export async function GET(request, { params }) {
     const { id } = await params;
     if (!/^[a-f\d]{24}$/i.test(id)) return Response.json({ error: "Invalid dispatch line." }, { status: 400 });
     const db = await database({ ensureIndexes: false, interactive: true });
-    const row = await db.collection("dispatch_lines").findOne({ _id: new ObjectId(id) }, { projection: { sourceFingerprint: 1, serialAllocation: 1, dispatchDocumentNumber: 1, tallyJsonEvidence: 1, tallyJsonImportId: 1, invoiceBilling: 1, tallyRecoEvidence: 1, tallyRecoImportId: 1, erpOrderEvidence: 1, postingStatus: 1, postingApproval: 1, existingDocumentCandidates: 1, invoiceContext: 1, detailedJsonMapping: 1, quantityRole: 1, physicalQuantity: 1, physicalQuantityCandidate: 1, reviewHold: 1, detailedSalesImportId: 1, sourceKind: 1, bridgeId: 1, companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, partyName: 1, lineIdentity: 1, sourceLineIndex: 1, itemName: 1, description: 1, quantity: 1, quantityText: 1, unit: 1, rate: 1, amount: 1, poNumber: 1, jobReference: 1, lotReference: 1, serialReference: 1, challanNo: 1, linkedDnNos: 1, processingState: 1, sourcePresent: 1, sourceAlterId: 1, updatedAt: 1, version: 1, flags: 1, ruleResult: 1, candidateOrders: 1, suggestedMatch: 1, automaticMatch: 1, evaluatedAt: 1, overrides: 1, reportOnly: 1, syncMode: 1, lastTechnicalError: 1, proposedPayloads: 1, existingDispatch: 1, erpTransactions: 1, verifiedAt: 1, erpTransactionId: 1, 'amendment.status': 1 } });
+    const row = await db.collection("dispatch_lines").findOne({ _id: new ObjectId(id) }, { projection: { manualSubmission: 1, sourceFingerprint: 1, serialAllocation: 1, dispatchDocumentNumber: 1, tallyJsonEvidence: 1, tallyJsonImportId: 1, invoiceBilling: 1, tallyRecoEvidence: 1, tallyRecoImportId: 1, erpOrderEvidence: 1, postingStatus: 1, postingApproval: 1, existingDocumentCandidates: 1, invoiceContext: 1, detailedJsonMapping: 1, quantityRole: 1, physicalQuantity: 1, physicalQuantityCandidate: 1, reviewHold: 1, detailedSalesImportId: 1, sourceKind: 1, bridgeId: 1, companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, partyName: 1, lineIdentity: 1, sourceLineIndex: 1, itemName: 1, description: 1, quantity: 1, quantityText: 1, unit: 1, rate: 1, amount: 1, poNumber: 1, jobReference: 1, lotReference: 1, serialReference: 1, challanNo: 1, linkedDnNos: 1, processingState: 1, sourcePresent: 1, sourceAlterId: 1, updatedAt: 1, version: 1, flags: 1, ruleResult: 1, candidateOrders: 1, suggestedMatch: 1, automaticMatch: 1, evaluatedAt: 1, overrides: 1, reportOnly: 1, syncMode: 1, lastTechnicalError: 1, proposedPayloads: 1, existingDispatch: 1, erpTransactions: 1, verifiedAt: 1, erpTransactionId: 1, 'amendment.status': 1 } });
     if (!row) return Response.json({ error: "Dispatch line not found." }, { status: 404 });
     const { _id, ...item } = effectiveDispatchSource(row);
     return Response.json({ id: String(_id), ...item, originalQuantity: row.quantity, postingStatus: dispatchPostingStatus(item) }, { headers: { "Cache-Control": "no-store" } });
@@ -49,7 +49,7 @@ export async function POST(request, { params }) {
     if (input.action === "override") line = await saveDispatchOverride(db, id, input, actor);
     if (input.action === "post") line = await postDispatchLine(db, id, { actor, expectedVersion: input.version });
     if (input.action === "save_to_erp") {
-      if (input.manualApproval) line = await approveAndSubmitDispatchLine(db, id, input, actor);
+      if (input.manualApproval) line = await submitManualDispatchLine(db, id, input, actor);
       else {
         const corrected = input.corrections && await saveDispatchOverride(db, id, { ...input.corrections, version: input.version, processWithUpload: false }, actor);
         line = await postDispatchLine(db, id, { actor, expectedVersion: corrected ? corrected.version : input.version, manualPost: true });
@@ -58,6 +58,7 @@ export async function POST(request, { params }) {
     if (input.action === "verify") line = await verifyDispatchLine(db, id, { actor });
     if (input.action === "evaluate") line = await evaluateDispatchLine(db, id, { actor, autoPost: false });
     if (input.action === "reject") line = await rejectDispatchLine(db, id, input, actor);
-    return Response.json({ id: String(line._id), state: line.processingState, version: line.version, flags: line.flags || [], erpTransactionId: line.erpTransactionId || null });
+    return Response.json({ id: String(line._id), state: line.processingState, version: line.version, flags: line.flags || [], erpTransactionId: line.erpTransactionId || null,
+      ...(line.manualSubmission ? { manualSubmission: { status: line.manualSubmission.status, error: line.manualSubmission.error || '' } } : {}) });
   } catch (error) { return errorResponse(error, 400); }
 }

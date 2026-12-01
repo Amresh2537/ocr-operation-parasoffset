@@ -1,4 +1,5 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { manualDispatchPayloads } from './dispatch-manual-submit.mjs';
 import { dispatchBuyerConfirmationOption } from './dispatch-buyer-confirmation.mjs';
 import { listPostingRules, postingCapacity, withPostingOrderLocks, postingAllocationKey, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
 import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
@@ -23,7 +24,7 @@ import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { appendDispatchAudit } from "./dispatch-audit";
-import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, verifyDispatchPayloads, patchDispatchTransaction, readDispatchTransactionDetails } from "./dispatch-erp-client";
+import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, recordManualDispatchPayloads, verifyDispatchPayloads, patchDispatchTransaction, readDispatchTransactionDetails } from "./dispatch-erp-client";
 import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, recordedDispatchForSource, fmsDispatchAllocation, matchingDispatchOrdersForFmsEntry, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
 
 const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
@@ -401,6 +402,63 @@ async function duplicateBeforeWrite(payloads, knownSiblingPayloads = [], options
     }
   }
   return { duplicate: false, conflict: false, verification };
+}
+
+export async function submitManualDispatchLine(db, id, { version, corrections = {} } = {}, actor) {
+  if (actor?.type !== 'user' || !actor.userId) throw Object.assign(Error('Sign in to submit this item manually.'), { status: 403 });
+  let line = await lineRecord(db, id);
+  if (!line) throw Object.assign(Error('Dispatch line not found.'), { status: 404 });
+  if (Number(line.version || 0) !== Number(version)) throw Object.assign(Error('This row changed. Refresh its values before submitting.'), { status: 409 });
+  if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
+  if (line.erpTransactionId || line.attemptId && line.manualSubmission?.status !== 'REJECTED') {
+    if (['POSTING', 'VERIFICATION_REQUIRED'].includes(line.processingState)) return verifyDispatchLine(db, id, { actor });
+    return line; // A saved request is never blindly sent a second time.
+  }
+  const attemptId = randomUUID();
+  const locked = await db.collection('dispatch_documents').findOneAndUpdate({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
+    $or: [{ writeLock: { $exists: false } }, { 'writeLock.expiresAt': { $lt: new Date() } }] },
+    { $set: { writeLock: { attemptId, expiresAt: new Date(Date.now() + 5 * 60_000) } } }, { returnDocument: 'after' });
+  if (!locked) throw Object.assign(Error('This voucher is being submitted. Wait for its existing request.'), { status: 409 });
+  try {
+    const note = String(corrections.note || '').trim() || 'Reviewer approved direct ERP submission without matching or business-rule conditions.';
+    const overrides = { ...line.overrides, values: { ...line.overrides?.values, ...corrections.values },
+      quantitySplits: corrections.quantitySplits ?? line.overrides?.quantitySplits ?? [],
+      confirmQuantityException: true, note, by: actorValue(actor), at: new Date() };
+    const reviewed = { ...line, overrides };
+    const provenance = dispatchPostingProvenance(reviewed, actor, attemptId);
+    const payloads = manualDispatchPayloads(effectiveSource(reviewed), reviewed, provenance);
+    const submission = { status: 'SUBMITTING', approvedAt: new Date(), approvedBy: actorValue(actor), note,
+      attemptId, bypassedFlags: line.flags || [], bypassBusinessRules: true };
+    line = await transition(db, line, { overrides, manualSubmission: submission, processingState: 'POSTING', attemptId,
+      writeIntentAt: new Date(), writeMode: dispatchWriteMode(), writePayloads: payloads,
+      writeVerificationOptions: { strictDocument: true }, postingProvenance: provenance,
+      flags: [{ code: 'manual_direct_submission', severity: 'visibility', reason: 'Reviewer approved submission without matching or business-rule checks.' }],
+    }, { actor: actorValue(actor), outcome: 'MANUAL_REVIEW_APPROVED', attemptId,
+      apiCall: { stage: 'prepared_not_sent', payloads }, message: note, resolved: false });
+    let response, error, verification;
+    try { response = await recordManualDispatchPayloads(payloads, { idempotencyKey: attemptId }); }
+    catch (failure) { error = failure; }
+    // A rejection is retained as a rejected manual submission, never a success.
+    const rejected = error && !error.unknownOutcome && Number(error.status) >= 400 && Number(error.status) < 500
+      || error?.code === 'DISPATCH_WRITES_DISABLED';
+    if (!rejected) {
+      try { verification = await verifyDispatchPayloads(payloads, { strictDocument: true }); }
+      catch (failure) { error ||= failure; }
+    }
+    const complete = verification?.complete === true && verification.verified?.length === payloads.length;
+    const state = complete ? 'POSTED' : rejected ? 'REVIEW_REQUIRED' : 'VERIFICATION_REQUIRED';
+    const status = complete ? 'POSTED' : rejected ? 'REJECTED' : 'PENDING';
+    const reason = complete ? '' : String(error?.message || 'ERP has not confirmed this manual submission.');
+    return await transition(db, line, { processingState: state,
+      manualSubmission: { ...submission, status, submittedAt: new Date(), error: reason },
+      erpResponse: response || (error ? { status: error.status || null, body: error.body || { error: reason } } : null), erpTransactions: verification?.verified || [],
+      erpTransactionId: complete ? verification.verified[0].id : null,
+      verifiedAt: complete ? new Date() : null, lastTechnicalError: reason,
+    }, { actor: actorValue(actor), outcome: state, attemptId,
+      apiResponse: response || { error: reason }, message: complete ? 'Manual ERP submission verified.' : `Manual approval recorded; ERP ${status.toLowerCase()}: ${reason}`, resolved: complete });
+  } finally {
+    await db.collection('dispatch_documents').updateOne({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, 'writeLock.attemptId': attemptId }, { $unset: { writeLock: '' } });
+  }
 }
 
 // A dedicated reviewer action accepts the displayed quantity/customer/source
@@ -787,6 +845,7 @@ export async function verifyDispatchLine(db, id, { actor } = {}) {
     erpTransactionId: allocation.matched[0]?.id || null,
     verifiedAt: new Date(),
     lastTechnicalError: "",
+    ...(line.manualSubmission ? { manualSubmission: { ...line.manualSubmission, status: 'POSTED', error: '' } } : {}),
   }, { actor: actorValue(actor), outcome: "POSTED", attemptId: line.attemptId, apiResponse: verification, transactionId: allocation.matched[0]?.id, message: "ERP transaction verified. No duplicate resend was made.", resolved: true });
   return line;
 }

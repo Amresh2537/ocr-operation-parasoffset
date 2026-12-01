@@ -4,6 +4,21 @@ Updated 30 November 2026. This contract applies to the shared dispatch writer us
 
 ## Source, request and ERP response are different records
 
+### Explicit direct manual submission
+
+The reviewer's **Approve & submit** action sends the displayed source/corrections
+directly to ERP without matching, tolerance, buyer, source-review or standing-rule
+preflight. It records the authenticated reviewer, original hold flags, exact
+request and attempt ID. It does not infer missing ERP IDs or create an order.
+Ordinary Save, automatic workers and MCP processing keep their existing rules.
+
+Manual approval and ERP completion have separate statuses. A rejected request
+remains **Manually approved — ERP rejected**; an uncertain request remains
+**Manually approved — ERP confirmation pending**. Only verified ERP readback
+sets POSTED. A previously submitted request is verified rather than blindly
+resent. Request concurrency, authentication and the ERP write switch remain
+effective. Delivery financial fields still follow the field contract below.
+
 The original Tally document is retained unchanged. Matching produces an internal candidate containing ERP evidence, including the order quantity. The final outbound request contains the dispatch fields actually sent. ERP readback may also include existing order data and ERP-controlled workflow fields.
 
 The audit distinguishes the initial `prepared_not_sent` candidate from the final request. A candidate is not evidence that an HTTP request occurred. Multiple preparation/audit events sharing one attempt ID do not establish multiple ERP dispatches. Only fresh transaction readback confirms a completed write.

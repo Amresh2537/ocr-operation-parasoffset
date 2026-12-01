@@ -527,7 +527,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (fix.orderId) { if (String(fix.orderId) !== String(selectedRow.automaticMatch?.orderId || '')) values.orderId = Number(fix.orderId); }
       else if (selectedRow.overrides?.values?.orderId) values.orderId = null;
       const quantitySplits = Object.entries(splits).filter(([, quantity]) => quantity !== "" && Number(quantity) > 0).map(([orderId, quantity]) => ({ orderId: Number(orderId), quantity: Number(quantity) }));
-      if (quantitySplits.length && Math.abs(quantitySplits.reduce((sum, item) => sum + item.quantity, 0) - Number(selectedRow.quantity)) > 0.000001) throw new Error(`Split quantities must total ${selectedRow.quantity}.`);
+      if (!manualApproval && quantitySplits.length && Math.abs(quantitySplits.reduce((sum, item) => sum + item.quantity, 0) - Number(selectedRow.quantity)) > 0.000001) throw new Error(`Split quantities must total ${selectedRow.quantity}.`);
       const uploadEnabled = !fromDialog && !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled;
       const recheckOnly = action === "override" && !Object.keys(values).length && !quantitySplits.length && !fix.confirmQuantityException && !fix.confirmSourceReview;
       const payload = recheckOnly ? { action: "evaluate" } : action === "override" ? { action, version: Number(selectedRow.version || 0), values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, confirmSourceReview: Boolean(fix.confirmSourceReview), note: fix.note, processWithUpload: !fromDialog && !fix.confirmSourceReview && !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled } :
@@ -551,8 +551,8 @@ export default function DispatchDashboard({ user, admin = false }) {
         const uncertain = ['POSTING', 'VERIFICATION_REQUIRED'].includes(body.state);
         verifiedSave = complete;
         if (complete) setSaveNotification({ title: body.state === 'POSTED' ? 'Successfully saved in ERP' : 'Already saved in ERP - verified', voucher: selectedRow.voucherNumber, transactionId: body.erpTransactionId });
-        const reasons = (body.flags || []).map(flag => dispatchUserMessage(flag.reason)).filter(Boolean);
-        showErpSaveResult({ success: complete, title: fromDialog && body.state === 'READY_TO_POST' ? 'Details checked - ready to save' : complete ? body.state === 'POSTED' ? 'Successfully saved in ERP' : 'Already recorded in ERP' : uncertain ? 'ERP verification required' : 'Resolve these issues before saving',
+        const reasons = body.manualSubmission && !complete ? [body.manualSubmission.error || 'Manual approval recorded. ERP confirmation is pending.'] : (body.flags || []).map(flag => dispatchUserMessage(flag.reason)).filter(Boolean);
+        showErpSaveResult({ success: complete, title: body.manualSubmission && !complete ? body.manualSubmission.status === 'REJECTED' ? 'Manually approved - ERP rejected' : 'Manually approved - ERP confirmation pending' : fromDialog && body.state === 'READY_TO_POST' ? 'Details checked - ready to save' : complete ? body.state === 'POSTED' ? 'Successfully saved in ERP' : 'Already recorded in ERP' : uncertain ? 'ERP verification required' : 'Resolve these issues before saving',
           row: { ...selectedRow, processingState: body.state }, canEdit: !complete && !uncertain, voucher: selectedRow.voucherNumber, issues: fromDialog && body.state === 'READY_TO_POST' ? ['Required checks passed. Click Save in ERP to post this selected item.'] : complete ? [`ERP transaction ${body.erpTransactionId || 'verified'}.`] : uncertain ? ['The save result needs verification. Do not send this entry again.', ...reasons] : reasons.length ? reasons : [body.message || body.reason || `The entry is ${stateLabel(body.state || 'UNPROCESSED')}. Open its details and recheck the required information and ERP connection.`] });
       }
       if (recheckOnly && uploadEnabled && body.state === "READY_TO_POST") {
@@ -774,9 +774,9 @@ export default function DispatchDashboard({ user, admin = false }) {
             </div>
 
             <details className={missingJobView ? "dispatch-missing-evidence dispatch-review-evidence" : "dispatch-review-evidence"}><summary>Detailed ERP evidence</summary><DispatchErpPreview row={selectedRow} lookup={jobLookup} /></details>
-            {reviewCanSave && selectedRow.processingState !== 'SOURCE_OPTIONAL' && data.configured.writesEnabled && <section className="dispatch-manual-approval">
-              <p>I reviewed this item and accept its source details, dispatch quantity (including excess) and matching ERP customer. My approval will be recorded with this submission.</p>
-              <button type="button" disabled={busyAction || jobLookup?.loading} onClick={approveReview}>Approve &amp; submit</button>
+            {reviewCanSave && data.configured.writesEnabled && <section className="dispatch-manual-approval">
+              <p>I approve sending these values directly to ERP, bypassing matching and business rules. My approval and the ERP response will be recorded.</p>
+              <button type="button" disabled={busyAction} onClick={approveReview}>Approve &amp; submit</button>
             </section>}
             {(reviewCanSave || reviewNeedsVerification) && <footer className="dispatch-review-actionbar" aria-label="Selected item actions" aria-busy={busyAction}>
               <div className="dispatch-review-action-copy"><span>{busyAction ? 'PROCESSING THIS ITEM' : reviewNeedsVerification ? 'VERIFY BEFORE CONTINUING' : 'NEXT STEP'}{selectedRow.voucherNumber ? ` · ${selectedRow.voucherNumber}` : ''}</span><strong>{busyAction ? busyMessage || 'Checking entry…' : reviewNeedsVerification ? 'Check the previous ERP result' : reviewPostsToErp ? 'Check & save this item in ERP' : 'Save this review and check ERP'}</strong><p id="dispatch-review-save-help">{reviewNeedsVerification ? 'Verify the previous request before sending this item again.' : reviewSaveHelp}</p></div>
