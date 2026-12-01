@@ -510,23 +510,34 @@ export default function DispatchDashboard({ user, admin = false }) {
     let verifiedSave = false;
     try {
       const draftChanged = savedReviewDraft.current && savedReviewDraft.current !== JSON.stringify({ fix, splits });
-      const values = {};
-      if (fix.quantity !== undefined && Number(fix.quantity) !== Number(selectedRow.overrides?.values?.quantity ?? selectedRow.quantity)) {
-        const quantity = Number(fix.quantity);
-        if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("Enter a physical dispatch quantity greater than zero.");
-        values.quantity = quantity;
+      const values = manualApproval ? {
+        quantity: fix.quantity ?? selectedRow.quantity ?? null,
+        challanNo: fix.challanNo ?? selectedRow.challanNo ?? '',
+        jobCardNo: fix.jobCardNo ?? selectedRow.jobReference ?? '',
+        orderId: fix.orderId || null,
+        serialReference: fix.serialReference ?? selectedRow.serialReference ?? '',
+        linkedDnNos: fix.linkedDnNos ?? selectedRow.linkedDnNos ?? '',
+      } : {};
+      if (!manualApproval) {
+        if (fix.quantity !== undefined && Number(fix.quantity) !== Number(selectedRow.overrides?.values?.quantity ?? selectedRow.quantity)) {
+          const quantity = Number(fix.quantity);
+          if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("Enter a physical dispatch quantity greater than zero.");
+          values.quantity = quantity;
+        }
+        if (fix.challanNo.trim() && fix.challanNo.trim() !== (selectedRow.challanNo || "")) values.challanNo = fix.challanNo.trim();
+        if ((action !== "save_to_erp" || draftChanged) && fix.jobCardNo.trim() && fix.jobCardNo.trim() !== String(selectedRow.overrides?.values?.jobCardNo || selectedRow.jobReference || selectedRow.automaticMatch?.jobCardNo || "")) {
+          if (!manualApproval && (!jobLookup?.confirmed || jobLookup.jobCardNo !== fix.jobCardNo.trim())) throw new Error("Confirm the job card with the live ERP lookup first.");
+          values.jobCardNo = fix.jobCardNo.trim();
+        }
+        for (const field of ["serialReference", "linkedDnNos"]) {
+          if (fix[field]?.trim() !== String(selectedRow.overrides?.values?.[field] ?? selectedRow[field] ?? "")) values[field] = fix[field]?.trim() || "";
+        }
+        if (fix.orderId) { if (String(fix.orderId) !== String(selectedRow.automaticMatch?.orderId || '')) values.orderId = Number(fix.orderId); }
+        else if (selectedRow.overrides?.values?.orderId) values.orderId = null;
       }
-      if (fix.challanNo.trim() && fix.challanNo.trim() !== (selectedRow.challanNo || "")) values.challanNo = fix.challanNo.trim();
-      if ((action !== "save_to_erp" || draftChanged) && fix.jobCardNo.trim() && fix.jobCardNo.trim() !== String(selectedRow.overrides?.values?.jobCardNo || selectedRow.jobReference || selectedRow.automaticMatch?.jobCardNo || "")) {
-        if (!manualApproval && (!jobLookup?.confirmed || jobLookup.jobCardNo !== fix.jobCardNo.trim())) throw new Error("Confirm the job card with the live ERP lookup first.");
-        values.jobCardNo = fix.jobCardNo.trim();
-      }
-      for (const field of ["serialReference", "linkedDnNos"]) {
-        if (fix[field]?.trim() !== String(selectedRow.overrides?.values?.[field] ?? selectedRow[field] ?? "")) values[field] = fix[field]?.trim() || "";
-      }
-      if (fix.orderId) { if (String(fix.orderId) !== String(selectedRow.automaticMatch?.orderId || '')) values.orderId = Number(fix.orderId); }
-      else if (selectedRow.overrides?.values?.orderId) values.orderId = null;
-      const quantitySplits = Object.entries(splits).filter(([, quantity]) => quantity !== "" && Number(quantity) > 0).map(([orderId, quantity]) => ({ orderId: Number(orderId), quantity: Number(quantity) }));
+      const quantitySplits = manualApproval
+        ? Object.entries(splits).filter(([, quantity]) => quantity !== '').map(([orderId, quantity]) => ({ orderId, quantity }))
+        : Object.entries(splits).filter(([, quantity]) => quantity !== "" && Number(quantity) > 0).map(([orderId, quantity]) => ({ orderId: Number(orderId), quantity: Number(quantity) }));
       if (!manualApproval && quantitySplits.length && Math.abs(quantitySplits.reduce((sum, item) => sum + item.quantity, 0) - Number(selectedRow.quantity)) > 0.000001) throw new Error(`Split quantities must total ${selectedRow.quantity}.`);
       const uploadEnabled = !fromDialog && !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled;
       const recheckOnly = action === "override" && !Object.keys(values).length && !quantitySplits.length && !fix.confirmQuantityException && !fix.confirmSourceReview;
@@ -542,7 +553,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       }
       if (action === 'save_to_erp' && manualApproval) {
         payload.manualApproval = true;
-        payload.corrections = { ...(payload.corrections || {}), values, quantitySplits, note: fix.note };
+        payload.corrections = { values, quantitySplits };
       }
       saveRequested = action === 'save_to_erp';
       let body = await requestJson(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), ...(payload.action === 'evaluate' ? { timeoutMs: 90_000 } : {}) });
@@ -764,7 +775,7 @@ export default function DispatchDashboard({ user, admin = false }) {
                 {selectedRow?.flags?.some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code)) ? <label className="dispatch-quantity-confirm"><input type="checkbox" checked={fix.confirmQuantityException} onChange={(event) => setFix((current) => ({ ...current, confirmQuantityException: event.target.checked }))} /><span>I confirm this quantity exceeds the ERP order or pending balance. Explain the decision in the review note before upload.</span></label> : null}
                 {buyerConfirmation && <div className="dispatch-actions"><button type="button" disabled={busyAction} onClick={confirmSameCustomer}>Yes, same customer - save it</button><span>Use ERP customer: {buyerConfirmation.partyName}</span></div>}
                 {selectedRow.reviewHold && <label className="dispatch-quantity-confirm"><input type="checkbox" checked={Boolean(fix.confirmSourceReview)} onChange={event => setFix(current => ({ ...current, confirmSourceReview: event.target.checked }))} /><span>I reviewed the imported source details and corrections. Confirm source review and recheck ERP without posting.</span></label>}
-                <label className="dispatch-review-note">Review note (required for source review or excess quantity)<input value={fix.note} onChange={(event) => setFix((current) => ({ ...current, note: event.target.value }))} placeholder="Why this override is correct" /></label>
+                <label className="dispatch-review-note">Review note (optional for Approve & submit)<input value={fix.note} onChange={(event) => setFix((current) => ({ ...current, note: event.target.value }))} placeholder="Why this override is correct" /></label>
                 {busyAction && <p role="status">{busyMessage || 'Processing entry…'}</p>}
                 {lineFeedback?.id === selectedRow.id && <p role="alert" className="dispatch-inline-error">{lineFeedback.error}</p>}
 
@@ -774,9 +785,6 @@ export default function DispatchDashboard({ user, admin = false }) {
             </div>
 
             <details className={missingJobView ? "dispatch-missing-evidence dispatch-review-evidence" : "dispatch-review-evidence"}><summary>Detailed ERP evidence</summary><DispatchErpPreview row={selectedRow} lookup={jobLookup} /></details>
-            {reviewCanSave && data.configured.writesEnabled && <section className="dispatch-manual-approval">
-              <p>I approve sending these values directly to ERP, bypassing matching and business rules. My approval and the ERP response will be recorded.</p>
-            </section>}
             {(reviewCanSave || reviewNeedsVerification) && <footer className="dispatch-review-actionbar" aria-label="Selected item actions" aria-busy={busyAction}>
               <div className="dispatch-review-action-copy"><span>{busyAction ? 'PROCESSING THIS ITEM' : reviewNeedsVerification ? 'VERIFY BEFORE CONTINUING' : 'NEXT STEP'}{selectedRow.voucherNumber ? ` · ${selectedRow.voucherNumber}` : ''}</span><strong>{busyAction ? busyMessage || 'Checking entry…' : reviewNeedsVerification ? 'Check the previous ERP result' : reviewPostsToErp ? 'Check & save this item in ERP' : 'Save this review and check ERP'}</strong><p id="dispatch-review-save-help">{reviewNeedsVerification ? 'Verify the previous request before sending this item again.' : reviewSaveHelp}</p></div>
               <div className="dispatch-review-action-buttons"><button type="button" className="dispatch-review-skip" onClick={skipNext} disabled={busyAction || filteredRows.length < 2}>Skip for now</button><button type="button" className="dispatch-review-save" aria-describedby="dispatch-review-save-help" onClick={reviewNeedsVerification ? () => lineAction('verify') : saveReview} disabled={busyAction || (!reviewNeedsVerification && jobLookup?.loading)}>{busyAction ? 'Please wait…' : reviewNeedsVerification ? 'Verify ERP outcome' : fix.confirmSourceReview ? 'Confirm source & check' : 'Save & check'}<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 10h12m-5-5 5 5-5 5" /></svg></button>{reviewCanSave && data.configured.writesEnabled && <button type="button" className="dispatch-review-approve" disabled={busyAction} onClick={approveReview}>Approve &amp; submit</button>}</div>

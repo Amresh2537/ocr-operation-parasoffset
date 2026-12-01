@@ -64,6 +64,26 @@ test('explicit manual approval invokes the direct submission workflow with the s
   assert.equal(received.actor.type, 'user');
 });
 
+test('manual submit has no remark-length, positive-quantity or split-count approval gates', async () => {
+  const id = '123456789012345678901234';
+  let received;
+  const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
+    canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    submitManualDispatchLine: async (_db, _id, input) => {
+      received = input;
+      return { _id: id, version: 5, processingState: 'VERIFICATION_REQUIRED', manualSubmission: { status: 'PENDING' } };
+    }, errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'save_to_erp', version: 4, manualApproval: true,
+      corrections: { values: { quantity: '0', jobCardNo: '', serialReference: '' }, note: 'x'.repeat(1001),
+        quantitySplits: Array.from({ length: 51 }, () => ({ orderId: null, quantity: '' })) } }) }), { params: Promise.resolve({ id }) });
+  assert.equal(response.status, 200);
+  assert.equal(received.corrections.values.quantity, '0');
+  assert.equal(received.corrections.quantitySplits.length, 51);
+  assert.equal(received.corrections.note, undefined);
+});
+
 test('same-customer API confirmation is passed to guarded correction before posting', async () => {
   const id = '123456789012345678901234', calls = [];
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {

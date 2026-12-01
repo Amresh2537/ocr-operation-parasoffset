@@ -26,14 +26,26 @@ export async function GET(request, { params }) {
 
 const overrideSchema = z.object({ action: z.literal("override"), version: z.number().int().nonnegative(), values: z.object({ quantity: z.number().positive().finite().optional(), challanNo: z.string().trim().max(300).optional(), jobCardNo: z.string().trim().max(100).optional(), orderId: z.number().int().positive().nullable().optional(), serialReference: z.string().trim().max(100).optional(), linkedDnNos: z.string().trim().max(500).optional() }).strict(), quantitySplits: z.array(z.object({ orderId: z.number().int().positive(), quantity: z.number().positive() })).max(50).default([]), sameCustomer: z.object({ orderId: z.number().int().positive(), partyName: z.string().trim().min(1).max(300) }).strict().optional(), confirmQuantityException: z.boolean().default(false), confirmSourceReview: z.boolean().default(false), note: z.string().max(1000).default(""), processWithUpload: z.boolean().default(false) });
 
-const schema = z.discriminatedUnion("action", [
+// Explicit manual submissions carry the reviewer's values to ERP unchanged.
+// Ordinary correction/recheck actions retain their validated schema below.
+const manualValue = z.union([z.string(), z.number().finite(), z.null()]);
+const manualSubmitSchema = z.object({
+  action: z.literal('save_to_erp'), manualApproval: z.literal(true), version: z.number().int().nonnegative(),
+  corrections: z.object({
+    values: z.object({ quantity: manualValue.optional(), challanNo: z.string().optional(), jobCardNo: z.string().optional(),
+      orderId: manualValue.optional(), serialReference: z.string().optional(), linkedDnNos: z.string().optional() }).strict().default({}),
+    quantitySplits: z.array(z.object({ orderId: manualValue, quantity: manualValue })).default([]),
+  }).default({ values: {}, quantitySplits: [] }),
+});
+
+const schema = z.union([manualSubmitSchema, z.discriminatedUnion("action", [
   overrideSchema,
   z.object({ action: z.literal("post"), version: z.number().int().nonnegative() }),
-  z.object({ action: z.literal("save_to_erp"), version: z.number().int().nonnegative(), manualApproval: z.boolean().default(false), corrections: overrideSchema.omit({ action: true, version: true, processWithUpload: true }).strict().optional() }),
+  z.object({ action: z.literal("save_to_erp"), version: z.number().int().nonnegative(), manualApproval: z.literal(false).default(false), corrections: overrideSchema.omit({ action: true, version: true, processWithUpload: true }).strict().optional() }),
   z.object({ action: z.literal("verify") }),
   z.object({ action: z.literal("evaluate") }),
   z.object({ action: z.literal("reject"), version: z.number().int().nonnegative(), reason: z.string().trim().min(1).max(1000) }),
-]);
+])]);
 
 export async function POST(request, { params }) {
   if (!(await canAccessDispatch())) return Response.json({ error: "Dispatch administrator access required." }, { status: 403 });

@@ -111,7 +111,9 @@ test('Approve and submit explicitly accepts the displayed review without changin
   await approve.props.onClick();
   assert.equal(submitted.action, 'save_to_erp');
   assert.equal(submitted.manualApproval, true);
-  assert.deepEqual(submitted.corrections.values, {});
+  assert.equal(submitted.corrections.values.quantity, '20');
+  assert.equal(submitted.corrections.values.jobCardNo, '100');
+  assert.equal(submitted.corrections.note, undefined);
   assert.ok(nodes(app.render()).some(node => node.type === 'div' && node.props.className === 'dispatch-save-notification'));
 });
 
@@ -127,6 +129,26 @@ test('manual approval submits a corrected JOB for server verification even when 
   await app.button('Approve & submit').props.onClick();
   assert.equal(submitted.manualApproval, true);
   assert.equal(submitted.corrections.values.jobCardNo, '901');
+});
+
+test('manual submit sends blank or zero reviewed quantities without asking for remarks, checkboxes or lookup', async () => {
+  for (const quantity of ['', '0']) {
+    let submitted;
+    const app = harness({ detail: row('a'), saveResponder: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return Response.json({ state: 'VERIFICATION_REQUIRED', manualSubmission: { status: 'PENDING' } });
+    } });
+    await app.open();
+    nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog').props.setFix(current => ({
+      ...current, quantity, note: '', jobCardNo: '', confirmQuantityException: false, confirmSourceReview: false,
+    }));
+    await app.button('Approve & submit').props.onClick();
+    assert.equal(submitted.manualApproval, true);
+    assert.equal(submitted.corrections.values.quantity, quantity);
+    assert.equal(submitted.corrections.values.jobCardNo, '');
+    assert.equal(submitted.corrections.note, undefined);
+    assert.equal(submitted.corrections.confirmQuantityException, undefined);
+  }
 });
 
 test('ERP rejection of a direct manual submission displays recorded approval and the actual rejection', async () => {
