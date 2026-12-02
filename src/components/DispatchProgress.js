@@ -17,6 +17,10 @@ export default function DispatchProgress({ revision, onReview }) {
     let active = true;
     let timer;
     async function load() {
+      if (typeof document !== 'undefined' && document.hidden) {
+        timer = setTimeout(load, 60000);
+        return;
+      }
       setLoading(true);
       try {
         const body = await requestJson('/api/dispatch/progress');
@@ -27,7 +31,7 @@ export default function DispatchProgress({ revision, onReview }) {
         if (active) {
           setLoading(false);
           // Refresh after completion so slow reads never overlap.
-          timer = setTimeout(load, 30000);
+          timer = setTimeout(load, 60000);
         }
       }
     }
@@ -36,7 +40,7 @@ export default function DispatchProgress({ revision, onReview }) {
   }, [revision, refresh]);
   return <section className="dispatch-card dispatch-progress" aria-labelledby="dispatch-progress-title" aria-busy={loading}>
     <div className="dispatch-card-head"><div><p>OVERALL PROGRESS</p><h2 id="dispatch-progress-title">Received &amp; pending</h2></div><button type="button" onClick={() => setRefresh(value => value + 1)} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh progress'}</button></div>
-    <p className="dispatch-progress-scope">{data ? `${date(data.from)} onwards · All voucher dates through ${date(data.to)}` : 'From 1 April 2026 onwards'} · Updates every 30 seconds</p>
+    <p className="dispatch-progress-scope">{data ? `${date(data.from)} onwards · All voucher dates through ${date(data.to)}` : 'From 1 April 2026 onwards'} · Updates every minute while this tab is visible</p>
     {error && <p role="alert" className="dispatch-error">Progress could not refresh: {error}{data ? '. Showing the last successful counts below.' : ''}</p>}
     {!data ? <p role="status">{error ? 'Counts unavailable. Refresh to retry.' : 'Loading received and pending counts…'}</p> : <>
       <div className="dispatch-progress-contact"><b>{error ? 'Update unavailable' : dispatchReceiptStatus(data.sync, data.checkedAt)}</b><span>Last data received: {time(data.sync?.lastReceiptAt)}</span><span>Counts checked: {time(data.checkedAt)}</span></div>

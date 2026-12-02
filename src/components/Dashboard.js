@@ -378,9 +378,15 @@ export default function Dashboard({ session }) {
     if (sessionExpired || !data.configured.erpLoggedIn) return;
     let stopped = false;
     let polling = false;
+    let nextPollAt = 0;
     const poll = async () => {
-      if (polling) return;
+      if (polling || stopped || Date.now() < nextPollAt) return;
+      const activeWork = latestFiles.current.some(file => ['QUEUED', 'EXTRACTING'].includes(file.status));
+      if (!activeWork && typeof document !== 'undefined' && document.hidden) return;
       polling = true;
+      // Active extraction keeps its five-second progress cadence. An idle
+      // workspace needs only one discovery read per minute.
+      nextPollAt = Date.now() + (activeWork ? 5000 : 60000);
       try {
         const snapshot = await jsonCall("/api/imports?entries=queue", { cache: "no-store" });
         if (!stopped) {

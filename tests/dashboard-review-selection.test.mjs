@@ -371,3 +371,32 @@ test('a new warning during an active session still opens confirmation without sa
   cleanup();
  } finally { globalThis.setInterval = originalInterval; globalThis.clearInterval = originalClear; }
 });
+
+test('idle PDF discovery polls once a minute and skips hidden tabs while active extraction stays responsive', async t => {
+ const originalInterval = globalThis.setInterval, originalClear = globalThis.clearInterval, originalWindow = globalThis.window, originalDocument = globalThis.document;
+ let poll, now = 0, reads = 0;
+ t.mock.method(Date, 'now', () => now);
+ globalThis.window = { ...originalWindow, setInterval: callback => { poll = callback; return 1; }, clearInterval() {} };
+ globalThis.document = { hidden: false };
+ globalThis.fetch = async () => { reads++; return Response.json({ files: [], entries: [] }); };
+ const h = harness(); h.render();
+ h.state[0] = { ...h.state[0], configured: { erpLoggedIn: true }, files: [] };
+ h.render();
+ const latest = h.effects.find(value => value.deps?.length === 1 && value.deps[0] === h.state[0].files);
+ latest.callback();
+ const cleanup = h.effects.find(value => value.callback.toString().includes('/api/imports?entries=queue')).callback();
+ try {
+  await poll(); assert.equal(reads, 1);
+  now = 5000; await poll(); assert.equal(reads, 1);
+  now = 60000; await poll(); assert.equal(reads, 2);
+  now = 120000; globalThis.document.hidden = true; await poll(); assert.equal(reads, 2);
+  h.state[0] = { ...h.state[0], files: [{ id: 'active', status: 'EXTRACTING' }] };
+  h.render(); h.effects.find(value => value.deps?.length === 1 && value.deps[0] === h.state[0].files).callback();
+  await poll(); assert.equal(reads, 3);
+  now += 5000; await poll(); assert.equal(reads, 4);
+ } finally {
+  cleanup(); globalThis.setInterval = originalInterval; globalThis.clearInterval = originalClear;
+  if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
+  if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
+ }
+});

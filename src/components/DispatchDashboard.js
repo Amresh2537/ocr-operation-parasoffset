@@ -282,8 +282,13 @@ export default function DispatchDashboard({ user, admin = false }) {
     if (!['entries', 'missing-job'].includes(activeView) || busyAction) return;
     let active = true;
     let timer;
+    let idleDelay = 30000;
     async function checkQueue() {
       if (!active) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        timer = setTimeout(checkQueue, 60000);
+        return;
+      }
       setAutoReview(current => current || 'Checking pending entries in the background.');
       try {
         const query = selectedLineId ? `?exclude=${encodeURIComponent(selectedLineId)}` : '';
@@ -294,11 +299,14 @@ export default function DispatchDashboard({ user, admin = false }) {
         if (result.results.length && !selectedLineId) await loadStatus({ quiet: true, isActive: () => active });
         if (!active) return;
         setAutoReview(result.results.length ? 'Background ERP checks are running. You can continue reviewing this entry.' : 'Background checks are up to date. New entries will be checked automatically.');
-        timer = setTimeout(checkQueue, result.results.length === 5 ? 2000 : 30000);
+        // Drain active work promptly, then back off when the queue is empty.
+        idleDelay = result.results.length ? 30000 : Math.min(idleDelay * 2, 120000);
+        timer = setTimeout(checkQueue, result.results.length === 5 ? 2000 : idleDelay);
       } catch (error) {
         if (!active) return;
         setAutoReview(`Automatic checking paused: ${error.message}. You can use Save & recheck on an entry.`);
-        timer = setTimeout(checkQueue, 30000);
+        idleDelay = Math.min(idleDelay * 2, 120000);
+        timer = setTimeout(checkQueue, idleDelay);
       }
     }
     timer = setTimeout(checkQueue, 1000);

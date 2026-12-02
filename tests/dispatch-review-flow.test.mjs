@@ -324,6 +324,35 @@ test('background review checks other entries without reloading the open editor o
   } finally { cleanup(); }
 });
 
+test('background review pauses hidden tabs and backs off empty queues to two minutes', async t => {
+  const originalDocument = globalThis.document;
+  globalThis.document = { hidden: true };
+  t.after(() => { if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument; });
+  const app = harness();
+  await app.open();
+  const fetch = globalThis.fetch;
+  let checks = 0;
+  globalThis.fetch = (url, options) => String(url).startsWith('/api/dispatch/review')
+    ? (checks++, Promise.resolve(Response.json({ results: [] }))) : fetch(url, options);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const cleanup = app.backgroundEffect()();
+  try {
+    t.mock.timers.tick(1000); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(checks, 0);
+    globalThis.document.hidden = false;
+    t.mock.timers.tick(60000); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(checks, 1);
+    t.mock.timers.tick(59999); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(checks, 1);
+    t.mock.timers.tick(1); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(checks, 2);
+    t.mock.timers.tick(119999); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(checks, 2);
+    t.mock.timers.tick(1); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(checks, 3);
+  } finally { cleanup(); }
+});
+
 test("write and next advances only after the server confirms a completed ERP outcome", async () => {
   const app = harness(); await app.open();
   await app.button("Save & check").props.onClick();

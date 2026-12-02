@@ -21,7 +21,9 @@ export default function DispatchFetchHistory({ onReview, onRefresh }) {
   const current = data?.query === query ? data : null;
   const selectedBridge = data?.connections?.find(connection => connection.bridgeId === bridgeId);
   useEffect(() => {
-    const timer = setInterval(() => setRevision(value => value + 1), 15000);
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) setRevision(value => value + 1);
+    }, 60000);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {

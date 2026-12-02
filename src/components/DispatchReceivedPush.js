@@ -39,14 +39,14 @@ export default function DispatchReceivedPush({ onProgress }) {
     if (!automation?.enabled) return;
     let active = true, pending = false;
     const timer = setInterval(async () => {
-      if (pending) return;
+      if (pending || (typeof document !== 'undefined' && document.hidden)) return;
       pending = true;
       try {
         const data = await requestJson('/api/dispatch/automation');
         if (active) { setAutomation(data); setAutomationError(''); }
       } catch (error) { if (active) setAutomationError(error.message); }
       finally { pending = false; }
-    }, 10000);
+    }, 30000);
     return () => { active = false; clearInterval(timer); };
   }, [automation?.enabled]);
   async function toggleAutomation() {
