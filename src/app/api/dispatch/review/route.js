@@ -15,13 +15,7 @@ export async function POST(request) {
   try {
     const exclude = new URL(request.url).searchParams.get('exclude');
     if (exclude && !/^[a-f\d]{24}$/i.test(exclude)) return Response.json({ error: 'Invalid dispatch line.' }, { status: 400 });
-    const deferred = await backgroundOperation(request, () => {
-      const headers = new Headers(request.headers);
-      headers.delete('x-background-operation');
-      return POST(new Request(request.url, { method: 'POST', headers }));
-    });
-    if (deferred) return deferred;
-    const db = await database();
+    const db = await database({ ensureIndexes: false, interactive: true });
     const cutoff = new Date(Date.now() - 10 * 60_000);
     const rows = await db.collection('dispatch_lines').find({
       sourcePresent: true,
@@ -34,10 +28,18 @@ export async function POST(request) {
         { processingState: 'REVIEW_REQUIRED', reviewAutomationVersion: { $ne: 1 } },
       ],
     }, { projection: { _id: 1 } }).sort({ voucherDate: 1, voucherNumber: 1, sourceLineIndex: 1, _id: 1 }).limit(5).toArray();
-    const session = await erpSession();
-    const results = await processDispatchLines(db, rows.map(row => row._id), {
-      actor: { type: 'automatic-review', userId: session?.user?.userId, phone: session?.user?.phone }, autoPost: false, concurrency: 2,
-    });
-    return Response.json({ results }, { headers: { 'Cache-Control': 'no-store' } });
+    // An empty queue is a cheap read, not a background job and status poll.
+    if (!rows.length) return Response.json({ results: [] }, { headers: { 'Cache-Control': 'no-store' } });
+    const work = async () => {
+      if (!(await canAccessDispatch())) return Response.json({ error: 'Dispatch access required.' }, { status: 403 });
+      const session = await erpSession();
+      const processingDb = await database();
+      const results = await processDispatchLines(processingDb, rows.map(row => row._id), {
+        actor: { type: 'automatic-review', userId: session?.user?.userId, phone: session?.user?.phone }, autoPost: false, concurrency: 2,
+      });
+      return Response.json({ results }, { headers: { 'Cache-Control': 'no-store' } });
+    };
+    const deferred = await backgroundOperation(request, work);
+    return deferred || await work();
   } catch (error) { return errorResponse(error); }
 }

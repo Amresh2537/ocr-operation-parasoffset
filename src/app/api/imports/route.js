@@ -32,7 +32,9 @@ export async function GET(request) {
   let retentionDb;
   const mark = name => { const now = performance.now(); phases.push({ name, ms: now - previous }); previous = now; };
   const reply = (body, status = 200) => {
-    if (status === 200 && retentionDb) schedulePdfRetention(retentionDb);
+    // Lightweight polling must not launch PDF cleanup and fresh ERP retention
+    // checks. Saves still schedule file-specific cleanup; full loads retry it.
+    if (status === 200 && retentionDb && !queueOnly) schedulePdfRetention(retentionDb);
     mark('response');
     const total = performance.now() - started;
     if (total > 1000) console.info('[workspace-load]', JSON.stringify({ mode: metadataOnly ? 'metadata' : queueOnly ? 'queue' : includeEntries ? 'full' : 'summary', status, total: Math.round(total), ...Object.fromEntries(phases.map(phase => [phase.name, Math.round(phase.ms)])) }));

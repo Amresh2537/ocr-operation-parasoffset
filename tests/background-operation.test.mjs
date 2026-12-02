@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ObjectId } from 'mongodb';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 import { backgroundEligible, waitForOperation } from '../src/lib/background-operation-client.mjs';
@@ -66,6 +67,9 @@ test('PDF, plate and dispatch routes all acknowledge work without waiting for ex
     ['src/app/api/plates/match/route.js', { rows: [{ page: 1, rawText: 'Register row', action: 'made', uncertainties: [], ...Object.fromEntries(['jobNumber', 'jobDescription', 'component', 'sets', 'colours', 'writtenPlates', 'size', 'specifications', 'workDate'].map(key => [key, null])) }] }],
   ]) {
     const h = harness();
+    if (path === 'src/app/api/dispatch/review/route.js') h.state.dispatch_lines = [{
+      _id: new ObjectId(), sourcePresent: true, voucherDate: '2026-12-02', processingState: 'UNPROCESSED',
+    }];
     let calls = 0;
     Object.assign(h.services, {
       hasErpSession: async () => true, canAccessDispatch: async () => true,
@@ -158,4 +162,61 @@ test('temporary status request failures retry only polling and do not lose the e
   reads = 0;
   await assert.rejects(waitForOperation(operation, async () => { reads++; throw Object.assign(Error('Login required'), { status: 401 }); }, { pause: async () => {} }), /Login required/);
   assert.equal(reads, 1);
+});
+
+test('long operations back off status reads to ten seconds and preserve the final result', async () => {
+  const pauses = [];
+  let reads = 0;
+  const result = await waitForOperation({ statusUrl: '/api/operations/11111111-1111-1111-1111-111111111111' },
+    async () => ++reads <= 6 ? { status: 'RUNNING' } : { status: 'FINISHED', httpStatus: 200, result: { rows: ['done'] } },
+    { pause: async ms => { pauses.push(ms); } });
+  assert.deepEqual(pauses, [1500, 3000, 6000, 10000, 10000, 10000]);
+  assert.deepEqual(result, { rows: ['done'] });
+  assert.equal(reads, 7);
+});
+
+test('background tabs poll accepted work less often without cancelling or replaying it', async t => {
+  const originalDocument = globalThis.document;
+  globalThis.document = { hidden: true };
+  t.after(() => { if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument; });
+  let reads = 0;
+  const pauses = [];
+  await waitForOperation({ statusUrl: '/api/operations/11111111-1111-1111-1111-111111111111' },
+    async () => ++reads === 1 ? { status: 'RUNNING' } : { status: 'FINISHED', httpStatus: 200, result: {} },
+    { pause: async ms => { pauses.push(ms); } });
+  assert.deepEqual(pauses, [15000]);
+  assert.equal(reads, 2);
+});
+
+test('empty dispatch review responds directly without creating or polling a background operation', async () => {
+  const h = harness();
+  let calls = 0;
+  Object.assign(h.services, { canAccessDispatch: async () => true, processDispatchLines: async () => { calls++; return []; } });
+  h.overrides.add('src/lib/mode.js'); h.overrides.add('src/lib/dispatch-processing.js');
+  const { POST } = await applicationModule('src/app/api/dispatch/review/route.js', h.services, h.overrides);
+  const response = await POST(new Request('http://local/api/dispatch/review', { method: 'POST', headers: { 'x-background-operation': '1' } }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { results: [] });
+  assert.equal(h.callbacks.length, 0);
+  assert.equal(h.state.workspace_operations.length, 0);
+  assert.equal(calls, 0);
+});
+
+test('queued dispatch work rechecks access before processing and never posts automatically', async () => {
+  const h = harness();
+  h.state.dispatch_lines = [{ _id: new ObjectId(), sourcePresent: true, voucherDate: '2026-12-02', processingState: 'UNPROCESSED' }];
+  let allowed = true, processed = 0;
+  Object.assign(h.services, {
+    canAccessDispatch: async () => allowed,
+    erpSession: async () => ({ user: { userId: 7 } }),
+    processDispatchLines: async (_db, ids, options) => { processed++; assert.equal(ids.length, 1); assert.equal(options.autoPost, false); return []; },
+  });
+  h.overrides.add('src/lib/mode.js'); h.overrides.add('src/lib/dispatch-processing.js');
+  const { POST } = await applicationModule('src/app/api/dispatch/review/route.js', h.services, h.overrides);
+  const response = await POST(new Request('http://local/api/dispatch/review', { method: 'POST', headers: { 'x-background-operation': '1' } }));
+  assert.equal(response.status, 202);
+  allowed = false;
+  await h.callbacks[0]();
+  assert.equal(processed, 0);
+  assert.equal(h.state.workspace_operations[0].httpStatus, 403);
 });
