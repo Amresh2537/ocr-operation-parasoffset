@@ -321,6 +321,51 @@ test('manual Save submits verified FMS directly without selecting or creating an
   assert.equal(db.state.dispatch_documents[0].writeLock, undefined);
 });
 
+test('3085 posts once with a challan warning while a manually posted sibling and other invoices stay unchanged', async () => {
+  const db = setup(), selected = db.state.dispatch_lines[0], sibling = db.state.dispatch_lines[1];
+  Object.assign(selected, { voucherNumber: '2598/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-11-20',
+    challanNo: '1985, 1986', jobReference: '1610', serialReference: '3073', itemName: 'SHEETS',
+    description: '25X36/150\nS.No 3073, JOB:- 1610', quantity: 10000, rate: 6.97, amount: 69700,
+    partyName: 'SURBHI AGENCIES', reportOnly: true, overrides: { values: { serialReference: '3085' } } });
+  const saved = { id: 3867, challanNo: '1985, 1986', invoiceNo: '2598/2026-27', dispatchType: 'Invoice',
+    dispatchDate: '2026-11-20', jobCardNo: 1610, itemName: '20X30/150', dispatchQty: '6000', effectiveQty: '6000',
+    rate: '4.65', jobValue: '27900', partyName: selected.partyName };
+  Object.assign(sibling, { processingState: 'POSTED', erpTransactionId: 3867, proposedPayloads: [], writePayloads: [saved] });
+  const transactions = [saved, { ...saved, id: 3869, invoiceNo: '2584/2026-27', jobCardNo: 399,
+    itemName: 'Set-81_Budhsen 25 Cavity', dispatchQty: '600', effectiveQty: '600' }];
+  const entry = { id: 18293, jobNo: 1610, jobCardId: 1711, serialNumber: 3085, date: '19/11/2026',
+    itemName: '25 x 36/ 150', partyName: selected.partyName, qty: '10000' };
+  const { postDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async () => ({ orders: [], jobCards: [], jobEntries: [entry] }),
+    listDispatchOrders: async () => [], findFmsEntries: async () => [entry],
+    checkDispatchDuplicate: async () => ({ challanExists: true, invoiceExists: true }),
+    listDispatchTransactions: async filter => transactions.filter(row => !filter.invoiceNo || row.invoiceNo === filter.invoiceNo),
+    verifyDispatchPayloads: async (payloads, options) => {
+      const verified = payloads.map(item => transactions.find(row => transactionMatchesPayload(row, item, options))).filter(Boolean);
+      return { complete: verified.length === payloads.length, verified, missing: payloads.filter(item => !transactions.some(row => transactionMatchesPayload(row, item, options))) };
+    },
+    recordDispatchPayloads: async payloads => {
+      writes++;
+      assert.equal(payloads.length, 1);
+      assert.equal(payloads[0].jobCardNo, 1610);
+      assert.equal(payloads[0].itemName, '25 x 36/ 150');
+      assert.equal(payloads[0].dispatchQty, '10000');
+      transactions.push(...payloads.map(item => ({ ...item, id: 4000 })));
+      return { status: 200 };
+    },
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  const result = await postDispatchLine(db, String(selected._id), { actor: { type: 'user', userId: 'reviewer' }, expectedVersion: 1, manualPost: true });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(result.flags.find(flag => flag.code === 'challan_reused_other_invoice').severity, 'visibility');
+  assert.equal(writes, 1);
+  assert.equal(transactions.length, 3);
+  assert.equal(sibling.erpTransactionId, 3867);
+  const repeated = await postDispatchLine(db, String(selected._id), { actor: { type: 'user', userId: 'reviewer' }, expectedVersion: result.version, manualPost: true });
+  assert.ok(['POSTED', 'ALREADY_RECORDED'].includes(repeated.processingState));
+  assert.equal(writes, 1, 'A second click must not create a second dispatch');
+});
+
 test('Dreamland buyer mapping survives fresh capacity checks and sends the ERP label without editing original Tally', async () => {
   const db = setup(), selected = db.state.dispatch_lines[0];
   db.state.dispatch_lines = [selected];

@@ -182,20 +182,26 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
   entries = fmsEntriesForVoucherYear(entries, source.voucherDate);
   const targets = entries.filter(entry => Number(entry.jobNo) === job && Number(entry.serialNumber) === serials[0]);
   if (targets.length !== 1) return null;
+  // Tally compacts sheet dimensions (25X36/150), while FMS may store
+  // "25 x 36/ 150". Normalize only numeric dimension separators so product
+  // words and every size/grade number still have to match.
+  const productText = value => normalizeDispatchText(String(value || '')
+    .replace(/(\d)\s*[xX×]\s*(?=\d)/g, '$1 x '));
   const target = targets[0], title = normalizeDispatchText(target.itemName);
+  const productTitle = productText(target.itemName);
   // Printed retail price is optional title metadata. This comparison is only
   // used after a unique JC/S.No identifies the FMS item; retain its full ERP
   // title for order conflicts, capacity history and the actual dispatch.
-  const titleWithoutPrice = normalizeDispatchText(String(target.itemName || '')
+  const titleWithoutPrice = productText(String(target.itemName || '')
     .replace(/\s*\(\s*MRP\.?\s*:?\s*\d+(?:\.\d+)?\s*\)\s*$/i, ''));
-  const evidence = normalizeDispatchText([source.itemName, source.description, source.learnedProductName].filter(Boolean).join(' '));
+  const evidence = productText([source.itemName, source.description, source.learnedProductName].filter(Boolean).join(' '));
   const code = String(source.itemCode || String(source.description || '').match(/item\s*code\s*[:#\s-]*([A-Za-z0-9._/-]+)/i)?.[1] || '').trim().toUpperCase();
   const targetCode = String(target.itemCode || '').trim().toUpperCase();
   const codeMatch = code && targetCode && code === targetCode;
   const orderQty = Number(String(target.qty ?? '').replaceAll(',', ''));
   if (!Number.isSafeInteger(Number(target.id)) || Number(target.id) <= 0 || !Number.isSafeInteger(Number(target.jobCardId)) || Number(target.jobCardId) <= 0
     || !Number.isFinite(orderQty) || orderQty <= 0 || !title || (code && targetCode && !codeMatch)
-    || (!codeMatch && ![title, titleWithoutPrice].filter(Boolean).some(candidate => ` ${evidence} `.includes(` ${candidate} `)))
+    || (!codeMatch && ![productTitle, titleWithoutPrice].filter(Boolean).some(candidate => ` ${evidence} `.includes(` ${candidate} `)))
     || !clientMatches(source.partyName, target.partyName)) return null;
   // An existing order for this exact allocation retains its normal checks.
   if (orders.some(order => Number(order.jobCardNo) === job && normalizeDispatchText(order.itemName) === title

@@ -1,4 +1,6 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { challanReuseEvidence, savedDispatchPayloads } from './dispatch-challan-reuse.mjs';
+import { dispatchDuplicateConflictMessage } from './dispatch-user-message.mjs';
 import { manualDispatchPayloads } from './dispatch-manual-submit.mjs';
 import { dispatchBuyerConfirmationOption } from './dispatch-buyer-confirmation.mjs';
 import { listPostingRules, postingCapacity, withPostingOrderLocks, postingAllocationKey, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
@@ -280,13 +282,15 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       });
       const coarseDuplicate = duplicateCheck && (duplicateCheck.challanExists || duplicateCheck.invoiceExists || duplicateCheck.dnExists);
       if (coarseDuplicate && evaluation.outcome !== "ALREADY_RECORDED") {
-        const siblings = await db.collection("dispatch_lines").find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, _id: { $ne: line._id }, processingState: { $in: ["POSTED", "ALREADY_RECORDED"] } }, { projection: { proposedPayloads: 1 } }).toArray();
-        const knownPayloads = [...siblings.flatMap((sibling) => sibling.proposedPayloads || []), ...(strictDocument && linkedDnQuantityVerified ? verifiedLinkedDnPayloads : [])];
-        const knownSiblingTransactions = strictDocument
-          ? transactions.length > 0 && transactions.every(transaction => knownPayloads.some(payload => transactionMatchesPayload(transaction, payload, { strictDocument: true })))
-          : transactionsCoveredByPayloads(transactions, knownPayloads);
+        const siblings = await db.collection("dispatch_lines").find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, _id: { $ne: line._id }, processingState: { $in: ["POSTED", "ALREADY_RECORDED"] } }, { projection: { proposedPayloads: 1, writePayloads: 1 } }).toArray();
+        const knownPayloads = [...siblings.flatMap(savedDispatchPayloads), ...(strictDocument && linkedDnQuantityVerified ? verifiedLinkedDnPayloads : [])];
+        const reuse = challanReuseEvidence(first, transactions);
+        if (reuse.warning) evaluation.flags.push(reuse.warning);
+        const knownSiblingTransactions = transactions.length > 0 && (reuse.remaining.length === 0 || (strictDocument
+          ? reuse.remaining.every(transaction => knownPayloads.some(payload => transactionMatchesPayload(transaction, payload, { strictDocument: true })))
+          : transactionsCoveredByPayloads(reuse.remaining, knownPayloads)));
         if (!knownSiblingTransactions) {
-          evaluation.flags.push({ code: "multi_chalan_dedup_gap", severity: "block", reason: DISPATCH_FLAG_REASONS.multi_chalan_dedup_gap });
+          evaluation.flags.push({ code: "multi_chalan_dedup_gap", severity: "block", reason: dispatchDuplicateConflictMessage(source, transactions) });
           evaluation.outcome = "REVIEW_REQUIRED";
         }
       }
@@ -395,9 +399,10 @@ async function duplicateBeforeWrite(payloads, knownSiblingPayloads = [], options
       if (!existing.length && options.strictDocument && payload.dispatchType === 'Only for Invoice' && payload.invoiceNo && knownSiblingPayloads.length) {
         existing = await listDispatchTransactions({ invoiceNo: payload.invoiceNo });
       }
-      const accountedFor = options.strictDocument
-        ? existing.length > 0 && existing.every(transaction => [...payloads, ...knownSiblingPayloads].some(payload => transactionMatchesPayload(transaction, payload, options)))
-        : transactionsCoveredByPayloads(existing, [...payloads, ...knownSiblingPayloads]);
+      const reuse = challanReuseEvidence(payload, existing);
+      const accountedFor = existing.length > 0 && (reuse.remaining.length === 0 || (options.strictDocument
+        ? reuse.remaining.every(transaction => [...payloads, ...knownSiblingPayloads].some(payload => transactionMatchesPayload(transaction, payload, options)))
+        : transactionsCoveredByPayloads(reuse.remaining, [...payloads, ...knownSiblingPayloads])));
       if (!accountedFor || verification.verified.length) return { duplicate: false, conflict: true, verification, coarse };
     }
   }
@@ -695,7 +700,7 @@ async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, e
   if (readyLines.some((line) => !Array.isArray(line.proposedPayloads) || !line.proposedPayloads.length)) throw Object.assign(new Error("A verified ERP payload is missing for a ready voucher line."), { status: 409 });
   if (new Set(payloads.map((item) => item.challanNo)).size !== 1) throw Object.assign(new Error("A batch voucher must have one consistent challan number."), { status: 409 });
   if (lines.length > 1 && dispatchWriteMode() !== "legacy-batch") throw Object.assign(new Error("Multi-item vouchers require the legacy batch dispatch contract."), { status: 503 });
-  const knownSiblingPayloads = [...lines.filter((line) => ["POSTED", "ALREADY_RECORDED"].includes(line.processingState)).flatMap((line) => line.proposedPayloads || []), ...(receivedPushAuthorized ? verifiedLinkedDnPayloads : [])];
+  const knownSiblingPayloads = [...lines.filter((line) => ["POSTED", "ALREADY_RECORDED"].includes(line.processingState)).flatMap(savedDispatchPayloads), ...(receivedPushAuthorized ? verifiedLinkedDnPayloads : [])];
   const attemptId = randomUUID();
   const locked = await db.collection("dispatch_documents").findOneAndUpdate(
     { companyKey, voucherGuid, $or: [{ writeLock: { $exists: false } }, { "writeLock.expiresAt": { $lt: new Date() } }] },

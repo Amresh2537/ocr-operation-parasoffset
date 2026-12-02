@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lookupDispatchOrderForSerial } from '../src/lib/dispatch-order-lookup.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
-import { evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
+import { evaluateDispatchRules, fmsDispatchAllocation } from '../src/lib/dispatch-rules.mjs';
 
 const input = { jobNo: '1483', serialNumber: '2850', date: '2026-11-24', partyName: 'PRACHI (INDIA) PRIVATE LIMITED(DELHI)' };
 const entry = { id: 11, jobNo: 1483, jobCardId: 100, serialNumber: 2850, date: '2026-10-28', partyName: 'PRACHI (INDIA) PRIVATE LIMITED', itemName: 'UKG SWAR GYAN BAAL GEET', qty: 10400 };
@@ -98,4 +98,29 @@ test('JC/S.No route validates the fiscal date and returns the exact order withou
   for (const query of ['serialNumber=2850', 'serialNumber=2850&date=2026-02-30', 'serialNumber=bad&date=2026-11-24']) {
     assert.equal((await GET(new Request(`http://local/api/dispatch/job-lookup?jobNo=1483&${query}`))).status, 400);
   }
+});
+
+test('invoice 2598 accepts corrected S.No 3085 with compact Tally sheet dimensions', () => {
+  const source = { voucherTypeName: 'GST SALE', voucherNumber: '2598/2026-27', voucherDate: '2026-11-20',
+    partyName: 'SURBHI AGENCIES', itemName: 'SHEETS', description: '25X36/150\n10BOUNDLE\nS.No 3073, JOB:- 1610',
+    quantity: 10000, jobReference: '1610', serialReference: '3073', challanNo: '1985, 1986' };
+  const target = { id: 18293, jobNo: 1610, jobCardId: 1711, serialNumber: 3085, date: '19/11/2026',
+    partyName: 'SURBHI AGENCIES', itemName: '25 x 36/ 150', qty: '10000' };
+  const overrides = { values: { serialReference: '3085' } };
+  for (const title of ['25X36/150', '25 x 36 / 150', '25×36/150', '25x36/150']) {
+    const result = evaluateDispatchRules({ source: { ...source, overrides, description: `${title}\nS.No 3073, JOB:- 1610` },
+      jobEntries: [target], overrides });
+    assert.equal(result.outcome, 'READY_TO_POST', title);
+    assert.equal(result.ruleResult, 'verified_fms_without_dispatch_order');
+    assert.equal(result.payloads[0]._fmsAllocation.serialNumber, 3085);
+    assert.equal(result.payloads[0].itemName, '25 x 36/ 150');
+    assert.equal(result.payloads[0].dispatchQty, '10000');
+  }
+  const corrected = { ...source, serialReference: '3085', overrides };
+  for (const description of ['20X30/150', '25X36/120', '125X36/150', '25X360/150']) {
+    assert.equal(fmsDispatchAllocation({ ...corrected, description }, [target]), null, description);
+  }
+  assert.equal(fmsDispatchAllocation({ ...corrected, partyName: 'Other buyer' }, [target]), null);
+  assert.equal(evaluateDispatchRules({ source, jobEntries: [target] }).outcome, 'REVIEW_REQUIRED');
+  assert.equal(source.serialReference, '3073');
 });

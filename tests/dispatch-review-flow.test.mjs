@@ -368,7 +368,7 @@ test('a stalled recheck ends its busy state, shows a local error and never posts
   await app.button('Save & check').props.onClick();
   const panel = nodes(app.render()).find(node => node.props?.className?.includes('dispatch-resolution-panel'));
   assert.match(text(panel), /Request timed out/);
-  assert.equal(app.button('Save & check').props.disabled, undefined);
+  assert.equal(app.button('Save & check').props.disabled, false);
   assert.equal(nodes(app.render()).find(node => node.type === 'DispatchSource').props.lineId, 'a');
   assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['evaluate']);
 });
@@ -500,6 +500,54 @@ test('automatically resolved job can post without a redundant manual ERP lookup 
   await app.button('Save & check').props.onClick();
   assert.deepEqual(app.requests.filter(item => item.body).map(item => item.body.action), ['save_to_erp']);
   assert.ok(!app.requests.some(request => request.url.includes('job-lookup')));
+});
+
+test('one Save & check submits job 305 while its preview is pending from every review entry point', async () => {
+  for (const path of ['/dispatch/entries', '/dispatch/daily-dashboard', '/dispatch/sequential-gaps']) {
+    const app = harness({ initialPath: path });
+    if (path.endsWith('/entries')) await app.openFromEntries();
+    else await app.open();
+    const editor = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog');
+    editor.props.searchJob('305');
+    assert.equal(nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog').props.lookup.loading, true);
+    const save = app.button('Save & check');
+    assert.equal(save.props.disabled, false);
+    await save.props.onClick();
+    const writes = app.requests.filter(request => request.body);
+    assert.equal(writes.length, 1, path);
+    assert.equal(writes[0].body.action, 'save_to_erp');
+    assert.equal(writes[0].body.corrections.values.jobCardNo, '305');
+    assert.ok(!app.requests.some(request => request.url.includes('job-lookup')));
+  }
+});
+
+test('serial 305 saves from the workspace with the old order cleared before the preview finishes', async () => {
+  const app = harness({ rowChanges: { serialReference: '3073',
+    overrides: { values: { orderId: 12 } },
+    flags: [{ code: 'sno_discrepancy_doc_vs_erp', severity: 'block' }] } });
+  await app.open();
+  const label = nodes(app.render()).find(node => node.type === 'label' && text(node).startsWith('Serial / S.No'));
+  nodes(label).find(node => node.type === 'input').props.onChange({ target: { value: '305' } });
+  const editor = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog');
+  assert.equal(editor.props.fix.orderId, '');
+  await app.button('Save & check').props.onClick();
+  const saved = app.requests.find(request => request.body?.action === 'save_to_erp');
+  assert.equal(saved.body.corrections.values.serialReference, '305');
+  assert.equal(saved.body.corrections.values.orderId, null);
+});
+
+test('reused challan warning stays visible in the workspace and successful save result', async () => {
+  const warning = { code: 'challan_reused_other_invoice', severity: 'visibility',
+    reason: 'Warning: challan 1985, 1986 is also used on invoice 2584/2026-27. The other entries belong to different jobs.' };
+  const app = harness({ rowChanges: { flags: [warning] },
+    saveResponder: async () => Response.json({ state: 'POSTED', version: 4, erpTransactionId: 4000, flags: [warning] }) });
+  await app.open();
+  const notice = nodes(app.render()).find(node => node.type === 'p' && node.props.role === 'status' && text(node).includes('Warning: challan'));
+  assert.ok(notice, 'The warning must be visible without expanding Matching notes');
+  await app.button('Save & check').props.onClick();
+  const result = nodes(app.render()).find(node => node.type === 'DispatchErpSaveDialog').props.result;
+  assert.equal(result.success, true);
+  assert.ok(result.issues.includes(warning.reason));
 });
 
 test('fetch history is reachable from Manage for administrators and hidden for other users', () => {

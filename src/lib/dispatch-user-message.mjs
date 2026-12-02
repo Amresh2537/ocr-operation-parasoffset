@@ -1,5 +1,18 @@
 // Keep detailed matching evidence in the audit log; give reviewers the problem
 // and next action in plain language, including the values they must compare.
+export function dispatchDuplicateConflictMessage(source, transactions = []) {
+  if (!transactions.length) return 'ERP reports an existing entry, but its transaction details could not be verified. Check the ERP entry before saving again.';
+  const invoices = [...new Set(transactions.map(row => String(row.invoiceNo || '').trim()).filter(Boolean))];
+  const otherInvoices = invoices.filter(invoice => invoice !== String(source.voucherNumber || '').trim());
+  const details = transactions.filter(row => String(row.invoiceNo || '').trim() === String(source.voucherNumber || '').trim())
+    .slice(0, 5).map(row => `${row.itemName || 'Product missing'}, JC ${row.jobCardNo || 'missing'}, quantity ${row.dispatchQty ?? 'missing'}`);
+  return [
+    otherInvoices.length ? `Challan ${source.challanNo || 'reference'} is also used on ERP invoice ${otherInvoices.join(', ')}. Verify the challan against the original document.` : '',
+    details.length ? `Existing items on invoice ${source.voucherNumber}: ${details.join('; ')}.` : '',
+    'The selected item has not been verified as already saved. Reconcile the existing records before submitting it.',
+  ].filter(Boolean).join(' ');
+}
+
 export function dispatchUserMessage(message) {
   const text = String(message || '');
   const serial = /Cannot post due to an S.No mismatch: JC (\d+) \/ S.No (\d+)/.exec(text);
