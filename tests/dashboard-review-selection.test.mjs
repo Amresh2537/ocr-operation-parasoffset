@@ -400,3 +400,41 @@ test('idle PDF discovery polls once a minute and skips hidden tabs while active 
   if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
  }
 });
+
+
+test('slow ERP search has a matching deadline, contextual timeout and a safe successful retry', async t => {
+ const h=harness(); h.render(); h.state[0]={...h.state[0],configured:{erpLoggedIn:true}};
+ const timers=[], calls=[]; const nativeTimeout=globalThis.setTimeout;
+ t.mock.method(globalThis,'setTimeout',(callback,ms,...args)=>{timers.push(ms);return nativeTimeout(callback,ms,...args);});
+ let fail=true;
+ globalThis.fetch=async (url,options)=>{
+  calls.push({url,method:options?.method || 'GET'});
+  if(url.startsWith('/api/erp/job-cards?')) {
+   if(fail) throw Object.assign(new Error('Request timed out. Refresh to check the latest status.'),{code:'REQUEST_TIMEOUT'});
+   return Response.json({cards,suggestedJobCardKey:'jc60',autoSelected:true});
+  }
+  if(url.includes('/60/options')) return Response.json({card:cards[0],operations:[{operationId:3183,operationName:'FOLDING'}],machines:[{id:7,name:'FOLDING'}]});
+  return Response.json({machines:[{id:7,name:'FOLDING'}]});
+ };
+ nodes(h.render()).find(node=>node.type==='ErpGroups').props.onReview(row); await flush(); await flush();
+ assert.match(text(nodes(h.render()).find(node=>node.props?.role==='alert')), /ERP Job Card search timed out.*Find Job Card again/);
+ assert.ok(timers.includes(120000));
+ fail=false; await button(h,'Find Job Card').props.onClick(); await flush();
+ assert.doesNotMatch(text(h.render()), /ERP Job Card search timed out/);
+ assert.ok(calls.every(call=>call.method==='GET'));
+});
+
+test('operation lookup timeout explains which data failed and cannot submit an incomplete mapping', async () => {
+ const h=harness(); h.render(); h.state[0]={...h.state[0],configured:{erpLoggedIn:true}};
+ const writes=[];
+ globalThis.fetch=async (url,options)=>{
+  if(options?.method==='POST') writes.push(url);
+  if(url.startsWith('/api/erp/job-cards?')) return Response.json({cards,suggestedJobCardKey:'jc60',autoSelected:true});
+  if(url.includes('/60/options')) throw Object.assign(new Error('Request timed out.'),{code:'REQUEST_TIMEOUT'});
+  return Response.json({machines:[{id:7,name:'FOLDING'}]});
+ };
+ nodes(h.render()).find(node=>node.type==='ErpGroups').props.onReview(row); await flush(); await flush();
+ assert.match(text(nodes(h.render()).find(node=>node.props?.role==='alert')), /ERP operation options timed out.*Select the Job Card again/);
+ await button(h,'Confirm ERP mapping').props.onClick();
+ assert.deepEqual(writes,[]);
+});

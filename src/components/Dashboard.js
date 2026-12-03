@@ -72,6 +72,13 @@ const editableFields = [
 ];
 const extractionFields = editableFields.filter(([key]) => !["quantity", "operator"].includes(key));
 
+function reviewLookupMessage(error, target) {
+  if (error?.code !== 'REQUEST_TIMEOUT') return error.message;
+  if (target === 'Job Card search') return 'ERP Job Card search timed out. Use Find Job Card again or search for the exact JC number. No mapping was confirmed.';
+  if (target === 'operation options') return 'ERP operation options timed out. Select the Job Card again to reload its operations. No mapping was confirmed.';
+  return 'ERP machine list timed out. Reopen this review to reload the machines. No mapping was confirmed.';
+}
+
 function defaultRemarks(entry) {
   return [
     entry.fileName,
@@ -695,6 +702,7 @@ export default function Dashboard({ session }) {
     const lookup = String(source.jobNumber || source.jobNameSearch || source.jobName || "").trim();
     if (!lookup) return setMessage("Enter a PDF Job No. or Job Name.");
     setBusy(true);
+    setReviewError("");
     setCardSearchMessage(`Finding ERP Job Card recommendations for “${lookup}”…`);
     try {
       const params = new URLSearchParams({ search: lookup });
@@ -706,7 +714,7 @@ export default function Dashboard({ session }) {
       if (source.reference) params.set("reference", source.reference);
       if (source.processType) params.set("processType", source.processType);
       if (source.workDate) params.set("workDate", source.workDate);
-      const body = await jsonCall(`/api/erp/job-cards?${params.toString()}`, { cache: "no-store" });
+      const body = await jsonCall(`/api/erp/job-cards?${params.toString()}`, { cache: "no-store", timeoutMs: 120_000 });
       if (requestSequence !== cardSearchSequence.current || currentReview !== reviewSequence.current) return;
       setOptions(value => ({ ...value, card: null, operations: [] }));
       setCards(body.cards);
@@ -726,7 +734,7 @@ export default function Dashboard({ session }) {
       } else {
         setDraft(value => selectReviewCard(value, null));
       }
-    } catch (error) { if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) { setMessage(error.message); setReviewError(error.message); setCardSearchMessage(error.message); } }
+    } catch (error) { if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) { const message = reviewLookupMessage(error, 'Job Card search'); setMessage(message); setReviewError(message); setCardSearchMessage(message); } }
     finally { if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) setBusy(false); }
   }
 
@@ -744,7 +752,7 @@ export default function Dashboard({ session }) {
       for (const key of ['jobNumber', 'jobName', 'jobNameSearch', 'clientName', 'reference', 'processType']) {
         if (draft[key]) params.set(key, draft[key]);
       }
-      const body = await jsonCall(`/api/erp/job-cards?${params}`, { cache: 'no-store' });
+      const body = await jsonCall(`/api/erp/job-cards?${params}`, { cache: 'no-store', timeoutMs: 120_000 });
       if (requestSequence !== cardSearchSequence.current || currentReview !== reviewSequence.current) return;
       setCards(current => {
         const selectedCard = draft.jobCardSelectionConfirmed ? current.find(card => card.cardKey === draft.jobCardKey) : null;
@@ -759,7 +767,7 @@ export default function Dashboard({ session }) {
         : `No ERP Job Cards found for “${query}”. Try another JC number, job name or party.`);
     } catch (error) {
       if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) {
-        setCardSearchMessage(error.message); setReviewError(error.message);
+        const message = reviewLookupMessage(error, 'Job Card search'); setCardSearchMessage(message); setReviewError(message);
       }
     } finally { if (requestSequence === cardSearchSequence.current && currentReview === reviewSequence.current) setBusy(false); }
   }
@@ -787,7 +795,7 @@ export default function Dashboard({ session }) {
       const machine = machines.find(item => String(item.id) === String(source.learnedRuleSuggestions?.machineId)) || chooseMachine(machines, source.sourceMachineName, data.skills?.machineAliases, "", data.skills?.learnedMachineAliases);
       setOptions(value => ({ ...value, machines }));
       if (machine) setDraft(value => ({ ...value, actualMachineId: String(machine.id) }));
-    } catch (error) { if (ticket === reviewSequence.current) setReviewError(error.message); }
+    } catch (error) { if (ticket === reviewSequence.current) setReviewError(reviewLookupMessage(error, 'machines')); }
   }
 
   function chooseReviewCard(card) {
@@ -804,7 +812,7 @@ export default function Dashboard({ session }) {
     if (!jobCardNumber) return setOptions({ card: null, operations: [], machines: [] });
     setBusy(true);
     try {
-      const body = await jsonCall(`/api/erp/job-cards/${jobCardNumber}/options?${new URLSearchParams({ cardKey: source.jobCardKey || "" })}`, { cache: "no-store" });
+      const body = await jsonCall(`/api/erp/job-cards/${jobCardNumber}/options?${new URLSearchParams({ cardKey: source.jobCardKey || "" })}`, { cache: "no-store", timeoutMs: 90_000 });
       if (source.reviewSequence != null && source.reviewSequence !== reviewSequence.current) return;
       const uniqueBody = { ...body, operations: uniqueErpOptions(body.operations, 'operationId'), machines: uniqueErpOptions(eligibleMachines(body.machines, source), 'id') };
       setOptions(uniqueBody);
@@ -824,7 +832,7 @@ export default function Dashboard({ session }) {
           actualMachineId: machine ? String(machine.id) : value.actualMachineId || "",
         };
       });
-    } catch (error) { if (source.reviewSequence == null || source.reviewSequence === reviewSequence.current) { setMessage(error.message); setReviewError(error.message); } }
+    } catch (error) { if (source.reviewSequence == null || source.reviewSequence === reviewSequence.current) { const message = reviewLookupMessage(error, 'operation options'); setMessage(message); setReviewError(message); } }
     finally { if (source.reviewSequence == null || source.reviewSequence === reviewSequence.current) setBusy(false); }
   }
 
