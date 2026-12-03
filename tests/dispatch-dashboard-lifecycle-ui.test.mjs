@@ -25,6 +25,7 @@ const ReceivedPush = await component('DispatchReceivedPush');
 const Source = await component('DispatchSource');
 const SourceDetails = await component('DispatchSourceDialog', 'DispatchSourceDetails');
 const SourceDialog = await component('DispatchSourceDialog');
+const SyncHistory = await component('DispatchSyncHistory');
 after(() => { delete globalThis.__dispatchLifecycle; });
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
@@ -248,4 +249,18 @@ test('configured administrator explicitly enables automation using the existing 
   assert.deepEqual(requests.filter(item => item.method === 'POST'), [{ url: '/api/dispatch/automation', method: 'POST', body: JSON.stringify({ enabled: true }) }]);
   assert.match(text(h.render()), /Automatic clean writes: enabled/);
   assert.ok(nodes(h.render()).some(node => node.type === 'button' && text(node) === 'Stop automatic clean writes'));
+});
+
+
+test('automatic sync history presents current updates without connector names or old run controls', () => {
+  const tree = SyncHistory({ health: { status: 'CONNECTED', lastCheckedAt: '2026-12-03T10:00:00Z', remaining: 4 }, runs: [
+    { id: 'a', startedAt: '2026-12-03T10:00:00Z', newRows: 2, changedRows: 3, conflictRows: 1, status: 'REVIEW_REQUIRED' },
+  ] });
+  assert.match(text(tree), /Automatic sync is connected/);
+  assert.match(text(tree), /Pending documents: 4/);
+  assert.match(text(tree), /Review required/);
+  assert.doesNotMatch(text(tree), /google|sheet|bridge|report only|backfill|run now/i);
+  assert.equal(nodes(tree).filter(node => node.type === 'button').length, 0);
+  assert.match(text(SyncHistory({ health: { status: 'ATTENTION' } })), /Latest sync needs attention/);
+  assert.match(text(SyncHistory({})), /No document updates received yet/);
 });

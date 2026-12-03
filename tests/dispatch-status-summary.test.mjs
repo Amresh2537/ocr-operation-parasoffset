@@ -8,13 +8,15 @@ let failReads = false;
 let reads = [];
 let calls = [];
 let historyAllowed = false;
+let syncHistoryAllowed = false;
+let workerRows = null;
 const services = {
   canAccessDispatch: async () => allowed,
   isBridgeTokenConfigured: () => true,
   errorResponse: error => Response.json({ error: error.message }, { status: 500 }),
   database: async () => ({ collection(name) {
     reads.push(name);
-    assert.ok((historyAllowed ? ['dispatch_settings', 'dispatch_sync_runs', 'dispatch_audit', 'dispatch_sync_commands'] : ['dispatch_settings', 'dispatch_sync_runs']).includes(name), 'summary cannot read source lines, counts or audit history');
+    assert.ok((syncHistoryAllowed ? ['tally_sheet_sync_workers', 'tally_sheet_sync_audit'] : historyAllowed ? ['dispatch_settings', 'dispatch_sync_runs', 'dispatch_audit', 'dispatch_sync_commands'] : ['dispatch_settings', 'dispatch_sync_runs']).includes(name), 'summary cannot read source lines, counts or audit history');
     return { async countDocuments(filter, options) { calls.push({ name, method: 'count', filter, options }); return 76; }, find(filter, options) {
       const call = { name, filter, options }; calls.push(call);
       assert.ok(options.signal instanceof AbortSignal);
@@ -22,6 +24,8 @@ const services = {
       assert.ok(options.projection);
       return { sort(value) { call.sort = value; return this; }, skip(value) { call.skip = value; return this; }, limit(value) { call.limit = value; return this; }, async toArray() {
         if (failReads) throw Error('Connection query unavailable');
+        if (name === 'tally_sheet_sync_workers') return workerRows || [{ _id: 'private-source', status: 'IDLE', heartbeatAt: new Date(), lastCompletedAt: new Date() }];
+        if (name === 'tally_sheet_sync_audit') return [{ _id: 'source-update', at: new Date(), status: 'MATCHED', newRows: 1, changedRows: 2, conflictRows: 0 }];
         return name === 'dispatch_settings' ? [{ _id: 'tally:pc', bridgeId: 'pc', company: 'Paras', lastAttemptAt: new Date() }] : [{ _id: 'run1', status: 'RECORDED' }];
       } };
     } };
@@ -67,12 +71,50 @@ test('all screens select bounded status scopes and the legacy URL defaults to su
   assert.equal(calls.find(call => call.name === 'dispatch_sync_runs').limit, 1);
 });
 
-test('run history reads only connections and 25 projected runs', async () => {
-  reads = []; calls = [];
-  const body = await (await GET(new Request('http://local' + dispatchStatusUrl('runs')))).json();
-  assert.deepEqual(reads.sort(), ['dispatch_settings', 'dispatch_sync_runs']);
-  assert.equal(body.runs[0].id, 'run1');
-  assert.equal(calls.find(call => call.name === 'dispatch_sync_runs').limit, 25);
+test('run history reads current automatic sync only, with bounded projections and no source identifiers', async () => {
+  reads = []; calls = []; syncHistoryAllowed = true;
+  const previous = process.env.TALLY_SPREADSHEET_ID;
+  process.env.TALLY_SPREADSHEET_ID = 'private-source';
+  try {
+    const body = await (await GET(new Request('http://local' + dispatchStatusUrl('runs')))).json();
+    assert.deepEqual(reads.sort(), ['tally_sheet_sync_audit', 'tally_sheet_sync_workers']);
+    assert.equal(body.runs[0].id, 'source-update');
+    assert.equal(body.runs[0].changedRows, 2);
+    assert.equal(body.syncHealth.status, 'CONNECTED');
+    assert.equal(JSON.stringify(body).includes('private-source'), false);
+    const audit = calls.find(call => call.name === 'tally_sheet_sync_audit');
+    assert.equal(audit.limit, 25);
+    assert.deepEqual(audit.filter, { spreadsheetId: 'private-source' });
+    assert.deepEqual(audit.sort, { at: -1, _id: -1 });
+    assert.equal(audit.options.projection.actor, undefined);
+  } finally {
+    syncHistoryAllowed = false;
+    if (previous === undefined) delete process.env.TALLY_SPREADSHEET_ID;
+    else process.env.TALLY_SPREADSHEET_ID = previous;
+  }
+});
+
+test('missing web source setting discovers the worker installed with a command argument', async () => {
+  reads = []; calls = []; syncHistoryAllowed = true;
+  const previous = process.env.TALLY_SPREADSHEET_ID;
+  delete process.env.TALLY_SPREADSHEET_ID;
+  try {
+    const body = await (await GET(new Request('http://local' + dispatchStatusUrl('runs')))).json();
+    assert.equal(body.syncHealth.status, 'CONNECTED');
+    assert.equal(body.runs[0].id, 'source-update');
+    assert.equal(calls.find(call => call.name === 'tally_sheet_sync_workers').limit, 2);
+    assert.deepEqual(calls.find(call => call.name === 'tally_sheet_sync_audit').filter, { spreadsheetId: 'private-source' });
+    assert.equal(JSON.stringify(body).includes('private-source'), false);
+    workerRows = [];
+    const empty = await (await GET(new Request('http://local' + dispatchStatusUrl('runs')))).json();
+    assert.equal(empty.syncHealth.status, 'WAITING');
+    assert.deepEqual(empty.runs, []);
+    workerRows = [{ _id: 'one' }, { _id: 'two' }];
+    assert.equal((await GET(new Request('http://local' + dispatchStatusUrl('runs')))).status, 409);
+  } finally {
+    workerRows = null; syncHistoryAllowed = false;
+    if (previous !== undefined) process.env.TALLY_SPREADSHEET_ID = previous;
+  }
 });
 
 test('activity pages full audit details and searches older records on the server with literal text', async () => {

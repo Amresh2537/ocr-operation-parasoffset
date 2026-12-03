@@ -83,6 +83,7 @@ export async function database({ ensureIndexes = true, interactive = false } = {
     () => db.collection("dispatch_sync_runs").createIndex({ syncId: 1 }, { unique: true }),
     () => db.collection("dispatch_sync_runs").createIndex({ bridgeId: 1, startedAt: -1 }),
     () => db.collection("dispatch_sync_runs").createIndex({ startedAt: -1 }),
+    () => db.collection("tally_sheet_sync_audit").createIndex({ spreadsheetId: 1, at: -1, _id: -1 }),
     () => db.collection("dispatch_audit").createIndex({ timestamp: -1 }),
     () => db.collection("dispatch_audit").createIndex({ ruleResult: 1, date: -1, docNo: 1, timestamp: -1, _id: -1 }),
     () => db.collection("dispatch_audit").createIndex({ ruleResult: 1, timestamp: -1, _id: -1 }),

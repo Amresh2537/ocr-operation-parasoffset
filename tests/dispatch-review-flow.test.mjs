@@ -247,11 +247,12 @@ test('initial dispatch load shows a loader instead of disconnected or empty-hist
   let tree = app.render();
   assert.ok(nodes(tree).some(node => node.type === 'DispatchLoading'));
   assert.doesNotMatch(text(tree), /Tally bridge not connected|No runs received yet/);
+  assert.ok(!nodes(tree).some(node => node.type === 'DispatchSyncHistory'));
   const cleanup = app.initialEffect()();
   await new Promise(resolve => setImmediate(resolve));
   tree = app.render();
   assert.ok(!nodes(tree).some(node => node.type === 'DispatchLoading'));
-  assert.match(text(tree), /No runs received yet/);
+  assert.ok(nodes(tree).some(node => node.type === 'DispatchSyncHistory'));
   cleanup();
 });
 
@@ -753,7 +754,7 @@ test('a superseded status failure cannot replace a successful manual refresh', a
   rejectOld(Error('obsolete request timed out'));
   await new Promise(resolve => setImmediate(resolve));
   assert.doesNotMatch(text(app.render()), /obsolete request timed out/);
-  assert.match(text(app.render()), /No runs received yet/);
+  assert.ok(nodes(app.render()).some(node => node.type === 'DispatchSyncHistory'));
   cleanup();
 });
 
