@@ -17,7 +17,12 @@ const services = {
   database: async () => ({ collection(name) {
     reads.push(name);
     assert.ok((syncHistoryAllowed ? ['tally_sheet_sync_workers', 'tally_sheet_sync_audit'] : historyAllowed ? ['dispatch_settings', 'dispatch_sync_runs', 'dispatch_audit', 'dispatch_sync_commands'] : ['dispatch_settings', 'dispatch_sync_runs']).includes(name), 'summary cannot read source lines, counts or audit history');
-    return { async countDocuments(filter, options) { calls.push({ name, method: 'count', filter, options }); return 76; }, find(filter, options) {
+    return { aggregate(pipeline, options) {
+      calls.push({ name, pipeline, options });
+      assert.ok(options.signal instanceof AbortSignal);
+      assert.equal(options.maxTimeMS, 8000);
+      return { async toArray() { return [{ _id: '2026-12-03', documentsReceived: 112, fromDate: '2026-10-01', toDate: '2026-12-02', reviewCount: 2 }]; } };
+    }, async countDocuments(filter, options) { calls.push({ name, method: 'count', filter, options }); return 76; }, find(filter, options) {
       const call = { name, filter, options }; calls.push(call);
       assert.ok(options.signal instanceof AbortSignal);
       assert.equal(options.maxTimeMS, 8000);
@@ -78,15 +83,14 @@ test('run history reads current automatic sync only, with bounded projections an
   try {
     const body = await (await GET(new Request('http://local' + dispatchStatusUrl('runs')))).json();
     assert.deepEqual(reads.sort(), ['tally_sheet_sync_audit', 'tally_sheet_sync_workers']);
-    assert.equal(body.runs[0].id, 'source-update');
-    assert.equal(body.runs[0].changedRows, 2);
+    assert.equal(body.runs[0].id, '2026-12-03');
+    assert.equal(body.runs[0].documentsReceived, 112);
+    assert.equal(body.runs[0].fromDate, '2026-10-01');
     assert.equal(body.syncHealth.status, 'CONNECTED');
     assert.equal(JSON.stringify(body).includes('private-source'), false);
     const audit = calls.find(call => call.name === 'tally_sheet_sync_audit');
-    assert.equal(audit.limit, 25);
-    assert.deepEqual(audit.filter, { spreadsheetId: 'private-source' });
-    assert.deepEqual(audit.sort, { at: -1, _id: -1 });
-    assert.equal(audit.options.projection.actor, undefined);
+    assert.deepEqual(audit.pipeline[0], { $match: { spreadsheetId: 'private-source' } });
+    assert.deepEqual(audit.pipeline.at(-1), { $limit: 30 });
   } finally {
     syncHistoryAllowed = false;
     if (previous === undefined) delete process.env.TALLY_SPREADSHEET_ID;
@@ -101,9 +105,9 @@ test('missing web source setting discovers the worker installed with a command a
   try {
     const body = await (await GET(new Request('http://local' + dispatchStatusUrl('runs')))).json();
     assert.equal(body.syncHealth.status, 'CONNECTED');
-    assert.equal(body.runs[0].id, 'source-update');
+    assert.equal(body.runs[0].id, '2026-12-03');
     assert.equal(calls.find(call => call.name === 'tally_sheet_sync_workers').limit, 2);
-    assert.deepEqual(calls.find(call => call.name === 'tally_sheet_sync_audit').filter, { spreadsheetId: 'private-source' });
+    assert.deepEqual(calls.find(call => call.name === 'tally_sheet_sync_audit').pipeline[0], { $match: { spreadsheetId: 'private-source' } });
     assert.equal(JSON.stringify(body).includes('private-source'), false);
     workerRows = [];
     const empty = await (await GET(new Request('http://local' + dispatchStatusUrl('runs')))).json();

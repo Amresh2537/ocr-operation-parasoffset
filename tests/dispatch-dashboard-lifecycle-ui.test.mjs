@@ -254,13 +254,43 @@ test('configured administrator explicitly enables automation using the existing 
 
 test('automatic sync history presents current updates without connector names or old run controls', () => {
   const tree = SyncHistory({ health: { status: 'CONNECTED', lastCheckedAt: '2026-12-03T10:00:00Z', remaining: 4 }, runs: [
-    { id: 'a', startedAt: '2026-12-03T10:00:00Z', newRows: 2, changedRows: 3, conflictRows: 1, status: 'REVIEW_REQUIRED' },
+    { id: '2026-12-03', receivedDate: '2026-12-03', documentsReceived: 112, fromDate: '2026-10-01', toDate: '2026-12-02', reviewCount: 1 },
   ] });
   assert.match(text(tree), /Automatic sync is connected/);
   assert.match(text(tree), /Pending documents: 4/);
-  assert.match(text(tree), /Review required/);
+  assert.match(text(tree), /112/);
+  assert.match(text(tree), /1 Oct 2026/);
+  assert.match(text(tree), /2 Dec 2026/);
+  assert.equal(nodes(tree).filter(node => node.type === 'tbody').flatMap(node => nodes(node).filter(child => child.type === 'tr')).length, 1);
   assert.doesNotMatch(text(tree), /google|sheet|bridge|report only|backfill|run now/i);
   assert.equal(nodes(tree).filter(node => node.type === 'button').length, 0);
   assert.match(text(SyncHistory({ health: { status: 'ATTENTION' } })), /Latest sync needs attention/);
-  assert.match(text(SyncHistory({})), /No document updates received yet/);
+  assert.match(text(SyncHistory({})), /No data received yet/);
+});
+
+
+test('sync history distinguishes source repairs from a stale sync and pending documents', () => {
+  const health = { status: 'ATTENTION', reason: 'SOURCE_REVIEW', remaining: 0, invalidDocuments: 5 };
+  const copy = text(SyncHistory({ health }));
+  assert.match(copy, /Source data needs review/);
+  assert.match(copy, /Pending documents: 0/);
+  assert.match(copy, /Source documents needing repair: 5/);
+  assert.match(text(SyncHistory({ health: { ...health, reason: 'STALE' } })), /Automatic sync is delayed/);
+  assert.match(text(SyncHistory({ health: { ...health, reason: 'ERROR' } })), /Latest sync failed/);
+});
+
+
+test('history survives old hot-reload state and incomplete counts without inventing zero totals', () => {
+  const oldRow = { id: 'old-document', startedAt: '2026-12-03T05:00:00Z', newRows: 2 };
+  assert.match(text(SyncHistory({ runs: [oldRow] })), /Select Refresh data to reload/);
+  for (const documentsReceived of [undefined, null, '112', NaN, -1]) {
+    const tree = SyncHistory({ runs: [{ id: 'day', receivedDate: '2026-12-03', documentsReceived }] });
+    const cells = nodes(tree).filter(node => node.type === 'td');
+    assert.equal(text(cells[1]), 'Unavailable');
+  }
+  const zero = SyncHistory({ runs: [{ id: 'day', receivedDate: '2026-12-03', documentsReceived: 0 }] });
+  assert.equal(text(nodes(zero).filter(node => node.type === 'td')[1]), '0');
+  assert.match(text(SyncHistory({ runs: null })), /No data received yet/);
+  const mixed = SyncHistory({ runs: [null, oldRow, { id: 'day', receivedDate: '2026-12-03', documentsReceived: 112 }] });
+  assert.equal(nodes(mixed).filter(node => node.type === 'tbody').flatMap(node => nodes(node).filter(child => child.type === 'tr')).length, 1);
 });

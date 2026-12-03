@@ -376,3 +376,9 @@ it. Each scheduled process call handles one register; an open plate workspace
 drains its queue continuously. Failed/in-progress AI calls are never retried
 automatically, and ERP submission still requires review. See
 [Plate Processing](docs/plate-processing.md) for queue and recovery details.
+
+### Automatic source sync on Windows
+
+Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-tally-sheet-sync-windows.ps1 -Install` from the project. It uses the source ID from the last successful import, or an explicit `-SpreadsheetId`, and installs the hidden `ParasOffset-Automatic-Source-Sync` task. The task starts immediately and after this user logs in, checks new and updated source documents every four hours, and imports source records without posting to ERP. Existing credentials and database settings are read from the project environment.
+
+Keep this computer on, connected to the internet, and the user logged in; sync pauses during sleep, shutdown or logout. This task receives records already available in the source; the Tally-to-source exporter must also keep running separately. Logs are in `output/tally-sheet-sync-20261121/worker.stdout.log` and `worker.stderr.log`. To pause it, stop the scheduled task and its worker; disable the task to prevent the next login from starting it.

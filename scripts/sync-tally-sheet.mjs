@@ -9,9 +9,9 @@ const option = name => process.argv.find(value => value.startsWith(`--${name}=`)
 const spreadsheetId = option('spreadsheet') || process.env.TALLY_SPREADSHEET_ID;
 const snapshotFile = option('snapshot'), apply = process.argv.includes('--apply'), watch = process.argv.includes('--watch');
 const limit = Number(option('limit') || (snapshotFile ? 5000 : 20));
-const intervalMs = Number(process.env.TALLY_SHEET_SYNC_INTERVAL_MS || 120000);
+const intervalMs = Number(option('interval-ms') || process.env.TALLY_SHEET_SYNC_INTERVAL_MS || 14400000);
 if (!spreadsheetId || !/^[\w-]{10,}$/.test(spreadsheetId) || process.env.MONGODB_DB !== 'parasoffset') throw Error('Valid Sheet ID and parasoffset database required');
-if (!Number.isInteger(limit) || limit < 1 || limit > (snapshotFile ? 5000 : 100) || intervalMs < 60000) throw Error('Invalid Sheet sync limits');
+if (!Number.isInteger(limit) || limit < 1 || limit > (snapshotFile ? 5000 : 100) || !Number.isSafeInteger(intervalMs) || intervalMs < 60000 || intervalMs > 2147483647) throw Error('Invalid Sheet sync limits');
 if (watch && (snapshotFile || !apply)) throw Error('Watch mode requires --apply and live Sheets');
 const company = norm(process.env.TALLY_COMPANY_NAME);
 if (!company) throw Error('TALLY_COMPANY_NAME is required');

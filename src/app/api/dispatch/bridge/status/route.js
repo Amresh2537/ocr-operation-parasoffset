@@ -5,7 +5,7 @@ import { canAccessDispatch } from '@/lib/mode';
 import { errorResponse } from '@/lib/http';
 import { expandDispatchSources } from '@/lib/dispatch-source-compression.mjs';
 import { dispatchLastContact } from '@/lib/dispatch-connection-health.mjs';
-import { syncHistorySnapshot } from '@/lib/dispatch-sync-history.mjs';
+import { syncHistorySnapshot, syncHistoryPipeline } from '@/lib/dispatch-sync-history.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,16 +29,16 @@ export async function GET(request) {
       const configuredSource = process.env.TALLY_SPREADSHEET_ID?.trim();
       const workers = await scheduleMongoRead(() => db.collection('tally_sheet_sync_workers').find(
         configuredSource ? { _id: configuredSource } : {},
-        { ...options, projection: { status: 1, heartbeatAt: 1, lastCompletedAt: 1, intervalMs: 1, 'summary.remaining': 1 } },
+        { ...options, projection: { status: 1, heartbeatAt: 1, lastCompletedAt: 1, intervalMs: 1, 'summary.remaining': 1, 'summary.statuses.SOURCE_INVALID': 1 } },
       ).limit(configuredSource ? 1 : 2).toArray(), { priority: 'interactive', signal });
       // Existing workers can be installed with --spreadsheet, without setting
       // the web application's environment. Use only an unambiguous source.
       if (!configuredSource && workers.length > 1) return Response.json({ error: 'Multiple sync sources are registered. Select the active source in server configuration.' }, { status: 409 });
       const sourceId = configuredSource || workers[0]?._id;
       if (!sourceId) return Response.json(syncHistorySnapshot(null, []), { headers: { 'Cache-Control': 'no-store' } });
-      const records = await scheduleMongoRead(() => db.collection('tally_sheet_sync_audit').find(
-        { spreadsheetId: sourceId }, { ...options, projection: { at: 1, status: 1, newRows: 1, changedRows: 1, conflictRows: 1 } },
-      ).sort({ at: -1, _id: -1 }).limit(25).toArray(), { priority: 'interactive', signal });
+      const records = await scheduleMongoRead(() => db.collection('tally_sheet_sync_audit').aggregate(
+        syncHistoryPipeline(sourceId), options,
+      ).toArray(), { priority: 'interactive', signal });
       return Response.json(syncHistorySnapshot(workers[0], records), { headers: { 'Cache-Control': 'no-store' } });
     }
     const tasks = [

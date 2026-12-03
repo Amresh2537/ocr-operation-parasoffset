@@ -182,6 +182,7 @@ export async function storeSheetBundle(client, db, bundle) {
         documentId: document?._id || null, mappedVoucherGuid: document?.voucherGuid || null, updatedAt: now };
       await db.collection('tally_sheet_sync_state').updateOne({ _id: id }, { $set: receipt, $setOnInsert: { createdAt: now } }, { ...options, upsert: true });
       await db.collection('tally_sheet_sync_audit').insertOne({ sourceId: id, ...source, actor, at: now, status: plan.status,
+        voucherDate: bundle.voucherDate,
         documentId: document?._id || null, changedRows: plan.lines.filter(line => line.changes.length).length,
         conflictRows: plan.lines.filter(line => line.conflicts.length).length, protectedRows: plan.lines.filter(line => line.protected).length,
         newRows: plan.lines.filter(line => !line.row).length, erpWrites: 0 }, options);
