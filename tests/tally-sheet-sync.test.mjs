@@ -63,6 +63,59 @@ test('changed header versions, item gaps, orphan allocations and nonreconciling 
     [t => { t.Vouchers[0].ItemAmountSum = '999'; }, /reconcile/],
   ]) { const { tables } = fixture(); change(tables); assert.throws(() => sheetBundle(key, tables, state), pattern); }
 });
+
+function versionedFixture() {
+  const { tables } = fixture();
+  const current = { ...state, RawXML: `local: data/xml/${hash}.xml` };
+  const oldHash = 'b'.repeat(64), oldXML = `local: data/xml/${oldHash}.xml`;
+  tables.Vouchers[0].RawXML = current.RawXML;
+  tables.Items[0].RawXML = current.RawXML;
+  return { tables, current, oldHash, oldXML };
+}
+
+test('completed content-addressed source selects current quantities and excludes stale rows across all tables', () => {
+  const { tables, current, oldHash, oldXML } = versionedFixture();
+  tables.Vouchers.push({ ...tables.Vouchers[0], ALTERID: '9', SHA256: oldHash, RawXML: oldXML });
+  tables.Items.push({ ...tables.Items[0], ActualQty: '20 Nos', RawXML: oldXML });
+  for (const name of ['Ledgers', 'Batches', 'Orders']) tables[name].push({ Key: key, RawXML: oldXML });
+  const bundle = sheetBundle(key, tables, current);
+  assert.equal(bundle.lines[0].fields.quantity, 10);
+  assert.equal(bundle.excludedSourceRows, 5);
+  assert.equal(bundle.tables.Items.length, 1);
+  assert.equal(tables.Items.length, 2); // Source audit history remains intact.
+});
+
+test('orphan rows from an older XML do not duplicate the current item', () => {
+  const { tables, current, oldXML } = versionedFixture();
+  tables.Items.push({ ...tables.Items[0], RawXML: oldXML });
+  assert.equal(sheetBundle(key, tables, current).lines.length, 1);
+});
+
+test('cancelled completion never inherits physical quantities from an older active export', () => {
+  const { tables, current, oldHash, oldXML } = versionedFixture();
+  tables.Vouchers.push({ ...tables.Vouchers[0], ALTERID: '9', SHA256: oldHash, RawXML: oldXML });
+  tables.Items.push({ ...tables.Items[0], RawXML: oldXML });
+  Object.assign(tables.Vouchers[0], { Cancelled: 'Yes', ItemAmountSum: '0' });
+  Object.assign(tables.Items[0], { Item: '', Description: '', ActualQty: '', BilledQty: '', Amount: '' });
+  const bundle = sheetBundle(key, tables, current);
+  assert.equal(bundle.isCancelled, true);
+  assert.equal(bundle.lines[0].fields.quantity, null);
+  assert.equal(bundle.lines[0].quantityRole, 'accounting_only');
+});
+
+test('version selection still rejects duplicate current rows, missing current items and unverified source links', () => {
+  for (const [change, pattern] of [
+    [t => t.Vouchers.push({ ...t.Vouchers[0] }), /exactly one header/],
+    [t => t.Items.push({ ...t.Items[0] }), /item line/],
+    [t => { t.Items[0].RawXML = `local: data/xml/${'b'.repeat(64)}.xml`; }, /reconcile/],
+    [t => { t.Items[0].RawXML = ''; }, /Unverifiable/],
+    [t => { t.Vouchers[0].ALTERID = '11'; }, /version mismatch/],
+    [t => { t.Vouchers[0].SHA256 = 'b'.repeat(64); }, /version mismatch/],
+  ]) {
+    const { tables, current } = versionedFixture(); change(tables);
+    assert.throws(() => sheetBundle(key, tables, current), pattern);
+  }
+});
 test('legacy voucher and item IDs are retained and ambiguous duplicate vouchers are held', () => {
   const { bundle } = fixture(), { documents, rows } = stored(bundle);
   const plan = planSheetVoucher(bundle, documents, rows);
@@ -114,7 +167,7 @@ test('repeated stock names cannot be remapped by row position after an ambiguous
   assert.equal(planSheetVoucher(bundle, documents, rows).status, 'ITEM_REVIEW');
 });
 
-function sheetsDouble({ moved = false, changed = false, duplicate = false } = {}) {
+function sheetsDouble({ moved = false, changed = false, duplicate = false, removedTab = false, replacedTab = false } = {}) {
   const { tables } = fixture(); tables._SyncState = [state];
   if (duplicate) {
     const otherKey = JSON.stringify(['company-1', 'voucher-2']);
@@ -126,8 +179,14 @@ function sheetsDouble({ moved = false, changed = false, duplicate = false } = {}
   const names = Object.keys(SHEET_TABLES);
   const cells = Object.fromEntries(names.map(name => [name, [SHEET_TABLES[name], ...tables[name].map(record => SHEET_TABLES[name].map(field => record[field] || ''))]]));
   const number = value => [...value].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+  let metadataReads = 0;
   return { requests, spreadsheets: {
-    get: async () => ({ data: { sheets: names.map(title => ({ properties: { title, gridProperties: { rowCount: Math.max(2, cells[title].length) } } })) } }),
+    get: async () => {
+      metadataReads++;
+      return { data: { sheets: names.filter(title => !(removedTab && metadataReads > 1 && title === 'Items'))
+        .map((title, sheetId) => ({ properties: { title, sheetId: replacedTab && metadataReads > 1 && title === 'Items' ? 999 : sheetId,
+          gridProperties: { rowCount: Math.max(2, cells[title].length) } } })) } };
+    },
     values: { batchGet: async ({ ranges }) => ({ data: { valueRanges: ranges.map(range => {
       requests.push(range); reads.set(range, (reads.get(range) || 0) + 1);
       const [, name, fromCol, from, toCol, to] = /^'([^']+)'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(range);
@@ -150,6 +209,21 @@ test('live reader fetches detail only for changed keys and checks row positions 
 test('live reader refuses shifted rows and in-progress voucher updates without acknowledging them', async () => {
   await assert.rejects(readTallySheet(sheetsDouble({ moved: true }), 'sheet'), /moved/);
   await assert.rejects(readTallySheet(sheetsDouble({ changed: true }), 'sheet'), /changed|incomplete/);
+  await assert.rejects(readTallySheet(sheetsDouble({ removedTab: true }), 'sheet'), /removed/);
+  await assert.rejects(readTallySheet(sheetsDouble({ replacedTab: true }), 'sheet'), /replaced/);
+});
+
+test('batch cursor lets valid vouchers progress past invalid keys and wraps for repairs', async () => {
+  const options = { limit: 1, isolateInvalid: true };
+  const first = await readTallySheet(sheetsDouble({ duplicate: true }), 'sheet', new Map(), options);
+  assert.equal(first.bundleErrors.length, 1);
+  assert.equal(first.cursorKey, key);
+  const second = await readTallySheet(sheetsDouble({ duplicate: true }), 'sheet', new Map(), { ...options, afterKey: first.cursorKey });
+  assert.equal(second.bundles[0].voucher.Number, '2/26');
+  const third = await readTallySheet(sheetsDouble({ duplicate: true }), 'sheet', new Map(), { ...options, afterKey: second.cursorKey });
+  assert.equal(third.bundleErrors[0].key, key);
+  const unknownCursor = await readTallySheet(sheetsDouble({ duplicate: true }), 'sheet', new Map(), { ...options, afterKey: 'no-longer-changed' });
+  assert.equal(unknownCursor.cursorKey, key);
 });
 
 test('invalid voucher isolation keeps duplicate headers unaccepted while allowing independent valid vouchers', async () => {

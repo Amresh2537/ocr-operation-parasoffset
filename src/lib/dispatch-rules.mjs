@@ -707,8 +707,13 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   };
 }
 
-export function transactionMatchesPayload(transaction, payload, { strictDocument = false } = {}) {
+export function transactionMatchesPayload(transaction, payload, { strictDocument = false, requireItemMapping = false } = {}) {
   if (!exactTransactionMatch(transaction, payload)) return false;
+  if (requireItemMapping) {
+    if (payload.jobCardId != null && Number(transaction.jobCardId) !== Number(payload.jobCardId)) return false;
+    if (payload.dispatchOrderId != null && Number(transaction.dispatchOrderId) !== Number(payload.dispatchOrderId)) return false;
+    if (payload.isAdhoc === false && transaction.isAdhoc !== false) return false;
+  }
   if (payload.effectiveQty != null && !equalDispatchSnapshotNumber('effectiveQty', transaction.effectiveQty, payload.effectiveQty)) return false;
   if (payload.jobValue != null && !equalDispatchSnapshotNumber('jobValue', transaction.jobValue, payload.jobValue)) return false;
   if (payload.rate != null && String(payload.rate).trim() !== '' && !equalDispatchSnapshotNumber('rate', transaction.rate, payload.rate)) return false;

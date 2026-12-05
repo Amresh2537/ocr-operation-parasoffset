@@ -10,7 +10,7 @@ import { postingPartyMatches } from '../src/lib/dispatch-posting-rules.mjs';
 const actor = { type: 'user', userId: 'reviewer' };
 const buyer = 'Pacxgen International (U.P)';
 const request = { orderId: 1506, partyName: 'PACXGEN INTERNATIONAL' };
-async function harness({ manualError, manualVerified = true } = {}) {
+async function harness({ manualError, manualVerified = true, balanceUpdated = true } = {}) {
   const row = { _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'invoice-2668', lineIdentity: 'line-1',
     sourcePresent: true, sourceAlterId: 7, sourceFingerprint: 'original-source', version: 1,
     processingState: 'REVIEW_REQUIRED', voucherNumber: '2668/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-11-24',
@@ -19,16 +19,18 @@ async function harness({ manualError, manualVerified = true } = {}) {
   const order = { id: 1506, jobCardNo: 900, jobCardId: 100, partyName: request.partyName, itemName: 'MATCHED BOX', orderQty: '1000', pendingQty: '1000' };
   const entry = { id: 500, jobNo: 900, serialNumber: 101, jobCardId: 100, partyName: request.partyName, itemName: order.itemName, qty: '1000', date: '01/11/2026' };
   const db = memorySaveDb({ dispatch_lines: [row], dispatch_documents: [{ companyKey: row.companyKey, voucherGuid: row.voucherGuid }] });
-  let writes = 0;
+  let writes = 0, recordedQty = 0;
   const audit = [], sent = [];
   const io = {
     recordManualDispatchPayloads: async payloads => {
       writes++; sent.push(...payloads);
       if (manualError) throw manualError;
+      recordedQty += payloads.reduce((sum, payload) => sum + Number(payload.effectiveQty), 0);
       return { status: 200 };
     },
     lookupCandidatesForLine: async () => ({ orders: [order], jobCards: [], jobEntries: [entry] }),
     listDispatchOrders: async () => [order], findFmsEntries: async () => [entry],
+    readDispatchItemBalance: async () => ({ dispatchedQty: balanceUpdated ? recordedQty : 0 }),
     findErpJobCards: async () => [{ jobCardNumber: 900 }],
     listDispatchTransactions: async () => [], getDispatchTransaction: async () => null,
     checkDispatchDuplicate: async () => null, dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch',
@@ -43,25 +45,19 @@ async function harness({ manualError, manualVerified = true } = {}) {
   return { row, order, entry, db, app, confirm, audit, sent, writes: () => writes, setManualError: error => { manualError = error; } };
 }
 
-test('direct manual submission reaches ERP with unmatched JOB/S.No, source holds and excess quantity', async () => {
+test('direct manual submission rejects unmatched JOB/S.No before any ERP write', async () => {
   const h = await harness();
   h.row.reviewHold = { manualApprovalRequired: true, importId: 'unresolved-source' };
   h.row.flags = [{ code: 'missing_dispatch_order', severity: 'block' }, { code: 'sno_discrepancy_doc_vs_erp', severity: 'block' }];
-  const result = await h.app.submitManualDispatchLine(h.db, String(h.row._id), { version: 1,
-    corrections: { values: { jobCardNo: '9999', serialReference: '9998', quantity: 1001 }, note: 'OK' } }, actor);
-  assert.equal(h.writes(), 1);
-  assert.equal(h.sent[0].jobCardNo, 9999);
-  assert.equal(h.sent[0].serialNumber, '9998');
-  assert.equal(h.sent[0].dispatchQty, '1001');
-  assert.equal(result.processingState, 'POSTED');
-  assert.equal(result.manualSubmission.status, 'POSTED');
-  assert.equal(result.manualSubmission.bypassedFlags.length, 2);
-  assert.equal(result.manualSubmission.approvedBy.userId, actor.userId);
+  await assert.rejects(h.app.submitManualDispatchLine(h.db, String(h.row._id), { version: 1,
+    corrections: { values: { jobCardNo: '9999', serialReference: '9998', quantity: 1001 }, note: 'OK' } }, actor), /one ERP item/);
+  assert.equal(h.writes(), 0);
   assert.equal(h.row.quantity, 100);
 });
 
 test('ERP rejection retains manual approval and a corrected explicit resubmission gets a new attempt', async () => {
   const h = await harness({ manualError: Object.assign(Error('ERP refused this item'), { status: 422, unknownOutcome: false }) });
+  h.row.partyName = request.partyName;
   const result = await h.app.submitManualDispatchLine(h.db, String(h.row._id), { version: 1 }, actor);
   assert.equal(h.writes(), 1);
   assert.equal(result.manualSubmission.status, 'REJECTED');
@@ -79,11 +75,30 @@ test('ERP rejection retains manual approval and a corrected explicit resubmissio
 
 test('uncertain manual submission records approval and retains verification rather than inventing success', async () => {
   const h = await harness({ manualError: Object.assign(Error('ERP timed out'), { status: 502, unknownOutcome: true }), manualVerified: false });
+  h.row.partyName = request.partyName;
   const result = await h.app.submitManualDispatchLine(h.db, String(h.row._id), { version: 1 }, actor);
   assert.equal(result.manualSubmission.status, 'PENDING');
   assert.equal(result.processingState, 'VERIFICATION_REQUIRED');
   assert.equal(result.verifiedAt, null);
   assert.equal(h.writes(), 1);
+});
+
+test('manual submission links the current ERP item and only completes after the displayed quantity updates', async () => {
+  const h = await harness(); h.row.partyName = request.partyName;
+  const result = await h.app.submitManualDispatchLine(h.db, String(h.row._id), { version: 1 }, actor);
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(h.sent[0].jobCardId, 100);
+  assert.equal(h.sent[0].dispatchOrderId, 1506);
+  assert.equal(h.sent[0].isAdhoc, false);
+  const stalled = await harness({ balanceUpdated: false }); stalled.row.partyName = request.partyName;
+  const pending = await stalled.app.submitManualDispatchLine(stalled.db, String(stalled.row._id), { version: 1 }, actor);
+  assert.equal(pending.processingState, 'VERIFICATION_REQUIRED');
+  assert.equal(pending.manualSubmission.status, 'PENDING');
+  assert.match(pending.lastTechnicalError, /JOB item dispatched quantity/);
+  assert.equal(stalled.writes(), 1);
+  const verified = await stalled.app.verifyDispatchLine(stalled.db, String(stalled.row._id), { actor });
+  assert.equal(verified.processingState, 'VERIFICATION_REQUIRED');
+  assert.equal(stalled.writes(), 1);
 });
 
 test('same-customer confirmation is audited, retains the Tally buyer and allows the normal guarded save', async () => {

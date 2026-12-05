@@ -1,7 +1,8 @@
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
 import { challanReuseEvidence, savedDispatchPayloads } from './dispatch-challan-reuse.mjs';
 import { dispatchDuplicateConflictMessage } from './dispatch-user-message.mjs';
-import { manualDispatchPayloads } from './dispatch-manual-submit.mjs';
+import { manualDispatchPayloads, resolveManualDispatchTarget } from './dispatch-manual-submit.mjs';
+import { readDispatchItemBalance } from './dispatch-erp-client';
 import { dispatchBuyerConfirmationOption } from './dispatch-buyer-confirmation.mjs';
 import { listPostingRules, postingCapacity, withPostingOrderLocks, postingAllocationKey, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
 import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
@@ -425,19 +426,31 @@ export async function submitManualDispatchLine(db, id, { version, corrections = 
     { $set: { writeLock: { attemptId, expiresAt: new Date(Date.now() + 5 * 60_000) } } }, { returnDocument: 'after' });
   if (!locked) throw Object.assign(Error('This voucher is being submitted. Wait for its existing request.'), { status: 409 });
   try {
-    const note = String(corrections.note || '').trim() || 'Reviewer approved direct ERP submission without matching or business-rule conditions.';
+    const note = String(corrections.note || '').trim() || 'Reviewer approved business exceptions; live ERP JOB/S.No identity is required.';
     const overrides = { ...line.overrides, values: { ...line.overrides?.values, ...corrections.values },
       quantitySplits: corrections.quantitySplits ?? line.overrides?.quantitySplits ?? [],
       confirmQuantityException: true, note, by: actorValue(actor), at: new Date() };
     const reviewed = { ...line, overrides };
     const provenance = dispatchPostingProvenance(reviewed, actor, attemptId);
-    const payloads = manualDispatchPayloads(effectiveSource(reviewed), reviewed, provenance);
+    const source = effectiveSource(reviewed);
+    if (!/^[1-9]\d*$/.test(String(source.jobReference || '')) || !/^[1-9]\d*$/.test(String(source.serialReference || '')))
+      throw Object.assign(Error('Enter a valid JOB and S.No before submitting.'), { status: 409 });
+    const [entries, orders] = await Promise.all([
+      findFmsEntries({ jobNo: source.jobReference, serialNumber: source.serialReference, voucherDate: source.voucherDate }),
+      listDispatchOrders({ jobCardNo: source.jobReference }),
+    ]);
+    const target = resolveManualDispatchTarget(source, entries, orders);
+    const payloads = manualDispatchPayloads(source, reviewed, provenance, target);
+    const balance = await readDispatchItemBalance(target);
+    const itemVerification = { jobNo: target.jobNo, jobCardId: target.jobCardId, serialNumber: target.serialNumber,
+      itemName: target.itemName, itemCode: target.itemCode || '', partyName: target.partyName, before: balance.dispatchedQty,
+      expected: balance.dispatchedQty + payloads.reduce((sum, payload) => sum + Number(payload.effectiveQty), 0) };
     const submission = { status: 'SUBMITTING', approvedAt: new Date(), approvedBy: actorValue(actor), note,
       attemptId, bypassedFlags: line.flags || [], bypassBusinessRules: true };
     line = await transition(db, line, { overrides, manualSubmission: submission, processingState: 'POSTING', attemptId,
       writeIntentAt: new Date(), writeMode: dispatchWriteMode(), writePayloads: payloads,
-      writeVerificationOptions: { strictDocument: true }, postingProvenance: provenance,
-      flags: [{ code: 'manual_direct_submission', severity: 'visibility', reason: 'Reviewer approved submission without matching or business-rule checks.' }],
+      writeVerificationOptions: { strictDocument: true, requireItemMapping: true }, manualItemVerification: itemVerification, postingProvenance: provenance,
+      flags: [{ code: 'manual_direct_submission', severity: 'visibility', reason: 'Reviewer approved business exceptions after live ERP JOB/S.No resolution.' }],
     }, { actor: actorValue(actor), outcome: 'MANUAL_REVIEW_APPROVED', attemptId,
       apiCall: { stage: 'prepared_not_sent', payloads }, message: note, resolved: false });
     let response, error, verification;
@@ -447,10 +460,16 @@ export async function submitManualDispatchLine(db, id, { version, corrections = 
     const rejected = error && !error.unknownOutcome && Number(error.status) >= 400 && Number(error.status) < 500
       || error?.code === 'DISPATCH_WRITES_DISABLED';
     if (!rejected) {
-      try { verification = await verifyDispatchPayloads(payloads, { strictDocument: true }); }
+      try { verification = await verifyDispatchPayloads(payloads, { strictDocument: true, requireItemMapping: true }); }
       catch (failure) { error ||= failure; }
     }
-    const complete = verification?.complete === true && verification.verified?.length === payloads.length;
+    let itemVerified = false;
+    if (verification?.complete) {
+      try { itemVerified = (await readDispatchItemBalance(itemVerification)).dispatchedQty === itemVerification.expected; }
+      catch (failure) { error ||= failure; }
+      if (!itemVerified) error ||= Error('ERP transaction exists, but the JOB item dispatched quantity has not been verified. Verify this request; do not submit it again.');
+    }
+    const complete = verification?.complete === true && verification.verified?.length === payloads.length && itemVerified;
     const state = complete ? 'POSTED' : rejected ? 'REVIEW_REQUIRED' : 'VERIFICATION_REQUIRED';
     const status = complete ? 'POSTED' : rejected ? 'REJECTED' : 'PENDING';
     const reason = complete ? '' : String(error?.message || 'ERP has not confirmed this manual submission.');
@@ -829,7 +848,7 @@ export async function verifyDispatchLine(db, id, { actor } = {}) {
   if (document?.writeLock && new Date(document.writeLock.expiresAt).getTime() > Date.now()) {
     throw Object.assign(new Error('A source or ERP write is still in progress for this voucher. Verify after its active lease is released.'), { status: 409 });
   }
-  const verificationOptions = { strictDocument: line.writeVerificationOptions?.strictDocument === true
+  const verificationOptions = { requireItemMapping: line.writeVerificationOptions?.requireItemMapping === true, strictDocument: line.writeVerificationOptions?.strictDocument === true
     || Boolean(line.reportOnly) || line.syncMode === 'BACKFILL' };
   const attemptLines = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, attemptId: line.attemptId }).sort({ sourceLineIndex: 1, _id: 1 }).toArray();
   const index = attemptLines.findIndex(row => String(row._id) === String(line._id));
@@ -837,6 +856,15 @@ export async function verifyDispatchLine(db, id, { actor } = {}) {
   const groups = attemptLines.map(row => row.writePayloads || []);
   const verification = await verifyDispatchPayloads(groups.flat(), verificationOptions);
   const allocation = allocateDispatchTransactions(groups, verification.verified || [], verificationOptions)[index];
+  if (allocation.complete && line.manualItemVerification) {
+    const balance = await readDispatchItemBalance(line.manualItemVerification);
+    if (balance.dispatchedQty !== line.manualItemVerification.expected) {
+      return transition(db, line, { processingState: 'VERIFICATION_REQUIRED', lastVerificationAt: new Date(),
+        lastTechnicalError: 'ERP transaction exists, but the JOB item dispatched quantity has not been verified.',
+      }, { actor: actorValue(actor), outcome: 'VERIFICATION_REQUIRED', attemptId: line.attemptId,
+        message: 'JOB item quantity is still unverified. No duplicate resend occurred.', resolved: false });
+    }
+  }
   if (!allocation.complete) {
     return transition(db, line, {
       processingState: "VERIFICATION_REQUIRED",

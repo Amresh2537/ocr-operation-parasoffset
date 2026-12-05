@@ -2,6 +2,7 @@
 import './lib/server-runtime.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { MongoClient } from 'mongodb';
+import { hostname } from 'node:os';
 import { tableRecords, readSheetState, changedSheetKeys, sheetBundle, planSheetVoucher, norm } from '../src/lib/tally-sheet-sync.mjs';
 import { readTallySheet } from '../src/lib/tally-sheet-reader.mjs';
 import { loadSheetTargets, storeSheetBundle } from '../src/lib/tally-sheet-store.mjs';
@@ -22,16 +23,20 @@ process.on('SIGTERM', stop); process.on('SIGINT', stop);
 const directory = 'output/tally-sheet-sync-20261121';
 const log = value => console.log(JSON.stringify(value));
 try {
-  await client.connect(); const db = client.db(process.env.MONGODB_DB);
-  const sheets = snapshotFile ? null : await (await import('../src/lib/tally-google-client.js')).tallySheetsClient();
+  const db = client.db(process.env.MONGODB_DB);
   await mkdir(directory, { recursive: true });
   let cycles = 0;
   do {
     let remaining = 0;
+    let nextDelayMs = intervalMs;
     try {
+      await client.connect();
+      const sheets = snapshotFile ? null : await (await import('../src/lib/tally-google-client.js')).tallySheetsClient();
+      const previousWorker = apply ? await db.collection('tally_sheet_sync_workers').findOne({ _id: spreadsheetId },
+        { projection: { cursorKey: 1, 'summary.sourceErrors': 1 }, maxTimeMS: 15000 }) : null;
       const receipts = await db.collection('tally_sheet_sync_state').find({ spreadsheetId }, { projection: { sourceKey: 1, sha256: 1, alterId: 1 }, maxTimeMS: 15000 }).toArray();
       if (apply) await db.collection('tally_sheet_sync_workers').updateOne({ _id: spreadsheetId },
-        { $set: { status: 'SYNCING', pid: process.pid, heartbeatAt: new Date(), intervalMs, lastError: null } }, { upsert: true });
+        { $set: { status: 'SYNCING', pid: process.pid, hostname: hostname(), heartbeatAt: new Date(), intervalMs, lastError: null } }, { upsert: true });
       const saved = new Map(receipts.map(row => [row.sourceKey, row]));
       let read;
       if (snapshotFile) {
@@ -42,7 +47,7 @@ try {
         read = { bundles: changed.slice(0, limit).map(key => sheetBundle(key, tables, states.get(key))),
           remaining: Math.max(0, changed.length - limit), unchanged: states.size - changed.length, scannedStateRows: states.size,
           detailRows: Object.entries(tables).filter(([name]) => name !== '_SyncState').reduce((sum, [, rows]) => sum + rows.length, 0) };
-      } else read = await readTallySheet(sheets, spreadsheetId, saved, { limit, isolateInvalid: true });
+      } else read = await readTallySheet(sheets, spreadsheetId, saved, { limit, isolateInvalid: true, afterKey: previousWorker?.cursorKey });
       for (const bundle of read.bundles) {
         if (bundle.companyKey !== company || bundle.voucherDate < '2026-04-01') throw Error('Sheet company or document period differs from configured Dispatch scope');
         bundle.spreadsheetId = spreadsheetId; bundle.readAt = new Date().toISOString();
@@ -70,10 +75,15 @@ try {
         }
       }
       remaining = read.remaining + read.bundles.length - results.length + results.filter(result => result.status === 'BUSY').length;
-      const sourceErrors = read.bundleErrors || [];
+      // Retain errors from earlier batches until that voucher validates again.
+      const knownErrors = new Map((previousWorker?.summary?.sourceErrors || []).map(error => [error.key, error]));
+      for (const bundle of read.bundles) knownErrors.delete(bundle.key);
+      for (const error of read.bundleErrors || []) knownErrors.set(error.key, error);
+      const sourceErrors = [...knownErrors.values()];
       const statuses = {}; for (const result of [...results, ...sourceErrors]) statuses[result.status] = (statuses[result.status] || 0) + 1;
       const report = { checkedAt: new Date().toISOString(), spreadsheetId, apply, cycle: ++cycles,
         scannedStateRows: read.scannedStateRows, detailRows: read.detailRows, unchanged: read.unchanged, remaining, absentCompletedKeys: read.absentCompletedKeys || 0,
+        excludedSourceRows: read.bundles.reduce((sum, bundle) => sum + bundle.excludedSourceRows, 0),
         statuses, changedRows: results.reduce((sum, row) => sum + (row.changedRows || 0), 0),
         newRows: results.reduce((sum, row) => sum + (row.newRows || 0), 0),
         conflictRows: results.reduce((sum, row) => sum + (row.conflictRows || 0), 0),
@@ -81,17 +91,19 @@ try {
       await writeFile(`${directory}/${apply ? 'last-sync' : 'read-only-plan'}.json`, JSON.stringify(report, null, 2), { mode: 0o600 });
       const { results: ignored, ...summary } = report; void ignored;
       if (apply) await db.collection('tally_sheet_sync_workers').updateOne({ _id: spreadsheetId },
-        { $set: { status: sourceErrors.length ? 'SOURCE_REVIEW' : 'IDLE', pid: process.pid, heartbeatAt: new Date(), lastCompletedAt: new Date(), summary,
+        { $set: { status: sourceErrors.length ? 'SOURCE_REVIEW' : 'IDLE', pid: process.pid, heartbeatAt: new Date(), lastCompletedAt: new Date(), summary, cursorKey: read.cursorKey || null,
           lastError: sourceErrors.length ? `${sourceErrors.length} invalid source voucher(s); see summary.sourceErrors` : null } });
       log({ event: 'tally_sheet_sync', ...summary });
     } catch (error) {
+      nextDelayMs = Math.min(intervalMs, 60000);
+      const message = String(error.message).replace(/mongodb(?:\+srv)?:\/\/\S+/g, '[redacted]').slice(0, 500);
       log({ event: 'tally_sheet_sync_error', name: error.name, code: error.code || error.response?.status || null,
-        message: String(error.message).replace(/mongodb(?:\+srv)?:\/\/\S+/g, '[redacted]').slice(0, 500) });
+        message });
       if (apply) await db.collection('tally_sheet_sync_workers').updateOne({ _id: spreadsheetId },
-        { $set: { status: 'ERROR', heartbeatAt: new Date(), lastError: error.name } }, { upsert: true }).catch(() => {});
+        { $set: { status: 'ERROR', pid: process.pid, hostname: hostname(), heartbeatAt: new Date(), lastError: message } }, { upsert: true }).catch(() => {});
       if (!watch) { process.exitCode = 1; break; }
     }
-    if (watch && !stopped) await new Promise(resolve => { const timer = setTimeout(resolve, remaining ? 10000 : intervalMs); wake = () => { clearTimeout(timer); resolve(); }; });
+    if (watch && !stopped) await new Promise(resolve => { const timer = setTimeout(resolve, remaining ? 10000 : nextDelayMs); wake = () => { clearTimeout(timer); resolve(); }; });
   } while (watch && !stopped);
 } finally {
   await client.close();

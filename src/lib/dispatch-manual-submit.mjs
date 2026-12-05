@@ -1,38 +1,59 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { applyDispatchValuePolicy } from './dispatch-value-policy.mjs';
+import { tokenJobScore } from './job-card-match.mjs';
+import { postingPartyMatches } from './dispatch-posting-rules.mjs';
+import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
 
-// The reviewer selects the values; this path does not run matching or capacity
-// rules. Missing ERP identifiers stay missing so ERP can accept or reject them.
-export function manualDispatchPayloads(source, line, provenance) {
+const fail = message => Object.assign(Error(message), { status: 409, code: 'MANUAL_DISPATCH_IDENTITY_REQUIRED' });
+export function resolveManualDispatchTarget(source, entries, orders = []) {
+  const job = Number(source.jobReference), serial = Number(source.serialReference);
+  if (!Number.isSafeInteger(job) || job <= 0 || !Number.isSafeInteger(serial) || serial <= 0)
+    throw fail('Enter a valid JOB and S.No so the dispatch can update the exact ERP item.');
+  const targets = fmsEntriesForVoucherYear(entries, source.voucherDate).filter(entry => Number(entry.jobNo) === job && Number(entry.serialNumber) === serial);
+  if (targets.length !== 1 || !Number.isSafeInteger(Number(targets[0].jobCardId)) || Number(targets[0].jobCardId) <= 0)
+    throw fail('JOB and S.No do not identify one ERP item. Correct them before submitting.');
+  const target = targets[0];
+  if (!postingPartyMatches(source.partyName, target.partyName)) throw fail(`The selected ERP item belongs to ${target.partyName}. Confirm the correct customer before submitting.`);
+  if (!target.itemName || tokenJobScore(target.itemName, `${source.itemName || ''} ${source.description || ''}`) < 0.8)
+    throw fail(`JOB ${job} / S.No ${serial} is "${target.itemName}" in ERP. It does not match this source product.`);
+  const selectedIds = [...new Set((source.overrides?.quantitySplits?.length ? source.overrides.quantitySplits : [{ orderId: source.overrides?.values?.orderId }])
+    .map(selection => selection.orderId).filter(value => value != null && value !== ''))];
+  const matchingOrders = orders.filter(order => Number(order.jobCardNo) === job && Number(order.jobCardId) === Number(target.jobCardId)
+    && postingPartyMatches(order.partyName, target.partyName) && order.itemName === target.itemName);
+  if (selectedIds.some(id => !matchingOrders.some(order => Number(order.id) === Number(id))))
+    throw fail('The selected dispatch order does not belong to this JOB / S.No item.');
+  if (!selectedIds.length && matchingOrders.length > 1) throw fail('Select the correct dispatch order for this ERP item.');
+  return { ...target, orders: matchingOrders };
+}
+
+// Approval can override business exceptions; ERP identity must still be exact.
+export function manualDispatchPayloads(source, line, provenance, target) {
+  if (!target?.jobCardId || Number(target.jobNo) !== Number(source.jobReference)
+    || Number(target.serialNumber) !== Number(source.serialReference)) throw fail('Resolve the entered JOB and S.No against live ERP before submitting.');
   const identity = dispatchDocumentIdentity(source);
   const values = line.overrides?.values || {};
   const splits = line.overrides?.quantitySplits || [];
   const selections = splits.length ? splits : [{ orderId: values.orderId, quantity: source.quantity }];
   return selections.map(selection => {
-    const proposed = (line.proposedPayloads || []).filter(item =>
-      (!selection.orderId || Number(item.dispatchOrderId) === Number(selection.orderId))
-      && String(item.jobCardNo) === String(source.jobReference)
-      && String(source.serialReference || '') === String(line.serialReference || ''));
-    const candidate = proposed.length === 1 ? proposed[0] : {};
-    const order = (line.candidateOrders || []).find(item => selection.orderId && Number(item.id) === Number(selection.orderId)) || {};
+    const order = target.orders.find(item => selection.orderId ? Number(item.id) === Number(selection.orderId) : target.orders.length === 1) || {};
     const dispatchType = identity.delivery ? 'Delivery Note' : source.linkedDnNos ? 'Only for Invoice' : 'Invoice';
     const quantity = String(selection.quantity ?? '');
     return Object.fromEntries(Object.entries(applyDispatchValuePolicy({
       challanNo: identity.transactionKey, dispatchDate: source.voucherDate,
       dispatchQty: quantity, effectiveQty: dispatchType === 'Only for Invoice' ? '0' : quantity,
-      itemName: order.itemName || candidate.itemName || String(source.description || '').split(/\r?\n/)[0] || source.itemName,
-      partyName: order.partyName || candidate.partyName || source.partyName,
+      itemName: target.itemName,
+      partyName: target.partyName,
       jobCardNo: source.jobReference ? Number(source.jobReference) || source.jobReference : undefined,
-      jobCardId: order.jobCardId ?? candidate.jobCardId,
-      dispatchOrderId: selection.orderId ?? candidate.dispatchOrderId,
+      jobCardId: Number(target.jobCardId),
+      dispatchOrderId: order.id,
       serialNumber: source.serialReference || undefined,
       dispatchType, invoiceNo: identity.invoiceNo, dnNo: identity.dnNo,
-      linkedDnNos: String(source.linkedDnNos || ''), poNo: source.poNumber || '', unit: source.unit || '',
+      linkedDnNos: String(source.linkedDnNos || ''), poNo: target.poNumber || source.poNumber || '', itemCode: target.itemCode || '', unit: source.unit || '',
       rate: source.rate == null ? undefined : String(source.rate),
       jobValue: source.invoiceBilling?.jobValue ?? source.amount,
-      isAdhoc: true, isBillable: !identity.delivery,
+      isAdhoc: false, isBillable: !identity.delivery,
       createdBy: provenance.createdBy,
-      remarks: `Manual approval; matching and business rules bypassed. [OCR attempt=${provenance.attemptId}; actor=${provenance.actorId}; at=${new Date(provenance.at).toISOString()}]`,
+      remarks: `Manual approval; ERP JOB/S.No verified; business exceptions approved. [OCR attempt=${provenance.attemptId}; actor=${provenance.actorId}; at=${new Date(provenance.at).toISOString()}]`,
     })).filter(([, value]) => value != null));
   });
 }

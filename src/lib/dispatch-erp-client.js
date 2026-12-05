@@ -174,6 +174,22 @@ export async function listDispatchTransactions(filters = {}, options = {}) {
   return pagedDispatchList("/api/dispatch-service/transactions", filters, options);
 }
 
+// Read the same aggregate displayed by the ERP dispatch form, not the raw FMS
+// dispatchQty field (which may not be the form's calculated balance).
+export async function readDispatchItemBalance(target) {
+  const { body } = await apiRequest(`/api/dispatch/all-items${queryString({ clientName: target.partyName })}`, { auth: 'service' });
+  if (!Array.isArray(body)) throw new DispatchApiError('ERP item balances could not be read.', { code: 'ERP_BALANCE_INVALID' });
+  const matches = body.filter(row => Number(row.job_card_id) === Number(target.jobCardId)
+    && Number(row.job_card_number) === Number(target.jobNo)
+    && String(row.item_name).trim() === String(target.itemName).trim()
+    && String(row.party_name).trim() === String(target.partyName).trim()
+    && (!target.itemCode || String(row.item_code || '').trim() === String(target.itemCode).trim()));
+  if (matches.length !== 1 || matches[0].dispatched_qty == null || String(matches[0].dispatched_qty).trim() === ''
+    || !Number.isFinite(Number(matches[0].dispatched_qty)))
+    throw new DispatchApiError('The selected ERP item balance is missing or ambiguous.', { code: 'ERP_BALANCE_INVALID' });
+  return { dispatchedQty: Number(matches[0].dispatched_qty), pendingQty: matches[0].pending_qty };
+}
+
 function positiveId(value) {
   if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0)
     throw new DispatchApiError('A positive ERP database ID is required.', { status: 400 });

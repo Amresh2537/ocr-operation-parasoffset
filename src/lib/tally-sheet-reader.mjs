@@ -21,7 +21,7 @@ function blocks(indices) {
   }
   return ranges;
 }
-export async function readTallySheet(sheets, spreadsheetId, saved = new Map(), { limit = 20, isolateInvalid = false } = {}) {
+export async function readTallySheet(sheets, spreadsheetId, saved = new Map(), { limit = 20, isolateInvalid = false, afterKey = null } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw Error('Invalid Sheet sync batch size');
   const { data } = await sheets.spreadsheets.get({ spreadsheetId, fields: 'spreadsheetId,sheets(properties)' }, requests);
   const metadata = new Map(data.sheets.map(sheet => [sheet.properties.title, sheet.properties]));
@@ -30,7 +30,10 @@ export async function readTallySheet(sheets, spreadsheetId, saved = new Map(), {
   const [stateValues] = await values(sheets, spreadsheetId, [stateRange]);
   const stateRecords = tableRecords('_SyncState', stateValues[0] || [], stateValues.slice(1).map((row, index) => ({ _row: index + 2, values: row })));
   const states = readSheetState(stateRecords);
-  const changed = changedSheetKeys(states, saved), keys = new Set(changed.slice(0, limit));
+  const changed = changedSheetKeys(states, saved);
+  const offset = changed.length ? (changed.indexOf(afterKey) + 1) % changed.length : 0;
+  const keys = new Set([...changed.slice(offset), ...changed.slice(0, offset)].slice(0, limit));
+  const cursorKey = [...keys].at(-1) || null;
   const absentCompletedKeys = [...saved.keys()].filter(key => !states.has(key)).length;
   if (!keys.size) return { bundles: [], states, unchanged: states.size, remaining: 0, scannedStateRows: states.size, detailRows: 0, absentCompletedKeys };
   const names = Object.keys(SHEET_TABLES).filter(name => name !== '_SyncState');
@@ -45,9 +48,11 @@ export async function readTallySheet(sheets, spreadsheetId, saved = new Map(), {
   const keysAfter = await values(sheets, spreadsheetId, keyRanges);
   const [stateAfterValues] = await values(sheets, spreadsheetId, [stateRange]);
   const { data: afterMetadata } = await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets(properties)' }, requests);
-  for (const sheet of afterMetadata.sheets) {
-    const prior = metadata.get(sheet.properties.title);
-    if (prior && SHEET_TABLES[prior.title] && prior.gridProperties.rowCount !== sheet.properties.gridProperties.rowCount)
+  const metadataAfter = new Map(afterMetadata.sheets.map(sheet => [sheet.properties.title, sheet.properties]));
+  for (const name of Object.keys(SHEET_TABLES)) {
+    const prior = metadata.get(name), current = metadataAfter.get(name);
+    if (!current || current.sheetId !== prior.sheetId) throw Error(`Sheet tab replaced or removed during read: ${name}`);
+    if (prior.gridProperties.rowCount !== current.gridProperties.rowCount)
       throw Error('Sheet grid resized during read; retry without saving a checkpoint');
   }
   if (JSON.stringify(keyValues) !== JSON.stringify(keysAfter)) throw Error('Sheet rows moved during read; retry without saving a checkpoint');
@@ -65,5 +70,5 @@ export async function readTallySheet(sheets, spreadsheetId, saved = new Map(), {
     }
   }
   return { bundles, bundleErrors, states, unchanged: states.size - changed.length, remaining: changed.length - keys.size,
-    scannedStateRows: states.size, detailRows: Object.values(tables).reduce((sum, rows) => sum + rows.length, 0), absentCompletedKeys };
+    scannedStateRows: states.size, detailRows: Object.values(tables).reduce((sum, rows) => sum + rows.length, 0), absentCompletedKeys, cursorKey };
 }

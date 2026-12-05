@@ -65,6 +65,23 @@ const date = value => {
 export function sheetBundle(key, tables, state) {
   const matching = Object.fromEntries(Object.entries(tables).filter(([name]) => name !== '_SyncState')
     .map(([name, rows]) => [name, rows.filter(row => row.Key === key)]));
+  // Some exporters leave rows from earlier exports behind. Local XML filenames
+  // are content-addressed: use the completed hash to select one whole version,
+  // never mix a newer header with older quantities or cancellation details.
+  const localHash = value => /^local:\s*data\/xml\/([a-f0-9]{64})\.xml$/.exec(text(value))?.[1];
+  let excludedSourceRows = 0;
+  if (localHash(state.RawXML) === state.SHA256) {
+    for (const [name, rows] of Object.entries(matching)) {
+      for (const row of rows) {
+        const hash = localHash(row.RawXML);
+        if (!hash) fail(`Unverifiable ${name} source version`);
+        if (name === 'Vouchers' && (hash !== row.SHA256 || !/^\d+$/.test(row.ALTERID)
+          || Number(row.ALTERID) > Number(state.ALTERID))) fail('Sheet header/state identity or version mismatch');
+      }
+      matching[name] = rows.filter(row => localHash(row.RawXML) === state.SHA256);
+      excludedSourceRows += rows.length - matching[name].length;
+    }
+  }
   const vouchers = matching.Vouchers || [];
   if (vouchers.length !== 1) fail('A completed Sheet voucher must have exactly one header');
   const voucher = vouchers[0], identity = JSON.parse(key);
@@ -110,7 +127,7 @@ export function sheetBundle(key, tables, state) {
   const total = sheetNumber(voucher.ItemAmountSum);
   if (total != null && lines.every(line => line.fields.amount != null)
     && Math.abs(total - lines.reduce((sum, line) => sum + line.fields.amount, 0)) > 0.05) fail('Sheet inventory amounts do not reconcile');
-  return { key, state, voucher, tables: matching, lines, companyKey: norm(voucher.Company), voucherDate: date(voucher.Date),
+  return { key, state, voucher, tables: matching, lines, excludedSourceRows, companyKey: norm(voucher.Company), voucherDate: date(voucher.Date),
     isCancelled: /^yes$/i.test(voucher.Cancelled), isOptional: /^yes$/i.test(voucher.Optional) };
 }
 

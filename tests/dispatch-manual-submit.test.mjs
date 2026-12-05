@@ -1,29 +1,65 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { manualDispatchPayloads } from '../src/lib/dispatch-manual-submit.mjs';
+import { manualDispatchPayloads, resolveManualDispatchTarget } from '../src/lib/dispatch-manual-submit.mjs';
+import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { dispatchPostingStatus } from '../src/lib/dispatch-posting-status.mjs';
 
 const provenance = { attemptId: 'manual-test', actorId: 'reviewer', at: new Date('2026-12-01T10:00:00Z'), createdBy: 'OCR manual | reviewer' };
 
-test('manual submission preserves missing identity for ERP to decide, without inventing a match', () => {
-  const [payload] = manualDispatchPayloads({ voucherTypeName: 'Delivery Challan', voucherNumber: 'DN/1',
-    partyName: 'Printed buyer', description: 'Printed product', quantity: 100 }, {}, provenance);
-  assert.equal(payload.jobCardNo, undefined);
-  assert.equal(payload.jobCardId, undefined);
-  assert.equal(payload.itemName, 'Printed product');
-  assert.equal(payload.partyName, 'Printed buyer');
-  assert.equal(payload.challanNo, 'DN/1');
+const target = { id: 18724, jobNo: 1709, serialNumber: 3228, jobCardId: 1810, partyName: 'Buyer', itemName: 'December News', orders: [] };
+test('manual submission requires a freshly resolved JOB/S.No instead of creating an unmapped transaction', () => {
+  assert.throws(() => manualDispatchPayloads({}, {}, provenance), /live ERP/);
+  assert.throws(() => resolveManualDispatchTarget({}, []), /valid JOB/);
+  assert.throws(() => resolveManualDispatchTarget({ jobReference: '1709', serialReference: '3228' }, []), /one ERP item/);
 });
 
 test('direct DN submission retains actual quantity and keeps printed prices out of ERP delivery values', () => {
   const [payload] = manualDispatchPayloads({ voucherTypeName: 'Delivery Challan', voucherNumber: 'DN/1',
-    quantity: 3100, rate: 38, amount: 117800 }, {}, provenance);
+    jobReference: '1709', serialReference: '3228', quantity: 3100, rate: 38, amount: 117800 }, {}, provenance, target);
   assert.equal(payload.dispatchQty, '3100');
   assert.equal(payload.effectiveQty, '3100');
   assert.equal(payload.rate, undefined);
   assert.equal(payload.jobValue, undefined);
-  assert.match(payload.remarks, /matching and business rules bypassed/);
+  assert.equal(payload.jobCardId, 1810);
+  assert.equal(payload.serialNumber, '3228');
+  assert.equal(payload.itemName, 'December News');
+  assert.equal(payload.isAdhoc, false);
+  assert.match(payload.remarks, /JOB\/S.No verified/);
+});
+
+test('corrected JOB/S.No ignores stale cached proposals and validates the product and selected order', () => {
+  const source = { jobReference: '1709', serialReference: '3228', voucherDate: '2026-12-04', partyName: 'Buyer', description: 'December News' };
+  const resolved = resolveManualDispatchTarget(source, [target]);
+  const [payload] = manualDispatchPayloads(source, { proposedPayloads: [{ jobCardId: 999, itemName: 'Wrong cached item' }] }, provenance, resolved);
+  assert.equal(payload.jobCardId, 1810);
+  assert.equal(payload.itemName, 'December News');
+  assert.throws(() => resolveManualDispatchTarget(source, [target, target]), /one ERP item/);
+  assert.throws(() => resolveManualDispatchTarget({ ...source, description: 'Brandict Catalog' }, [{ ...target, itemName: 'T-Shirt Belly Wrap' }]), /does not match/);
+  assert.throws(() => resolveManualDispatchTarget({ ...source, overrides: { values: { orderId: 55 } } }, [target], []), /selected dispatch order/);
+});
+
+test('ERP readback rejects a saved transaction whose internal JOB or order mapping was lost', () => {
+  const payload = { challanNo: '2190', jobCardNo: 1709, jobCardId: 1810, dispatchOrderId: 12, itemName: 'December News', dispatchQty: 24584, isAdhoc: false };
+  const transaction = { ...payload, id: 4286 };
+  assert.equal(transactionMatchesPayload(transaction, payload, { requireItemMapping: true }), true);
+  for (const change of [{ jobCardId: null }, { jobCardId: 999 }, { dispatchOrderId: null }, { isAdhoc: true }])
+    assert.equal(transactionMatchesPayload({ ...transaction, ...change }, payload, { requireItemMapping: true }), false);
+});
+
+test('manual quantity verification reads the actual ERP form aggregate and rejects ambiguous balances', async t => {
+  const old = process.env.ERP_AUTH_SERVICE_KEY; process.env.ERP_AUTH_SERVICE_KEY = 'test';
+  t.after(() => old === undefined ? delete process.env.ERP_AUTH_SERVICE_KEY : process.env.ERP_AUTH_SERVICE_KEY = old);
+  const row = { job_card_id: 1810, job_card_number: 1709, party_name: 'Buyer', item_name: 'December News', dispatched_qty: '24584', pending_qty: '16' };
+  let response = [row];
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.match(String(url), /\/api\/dispatch\/all-items\?clientName=Buyer$/);
+    return Response.json(response);
+  });
+  const api = await applicationModule('src/lib/dispatch-erp-client.js', {}, new Set());
+  assert.deepEqual(await api.readDispatchItemBalance(target), { dispatchedQty: 24584, pendingQty: '16' });
+  for (response of [[row, row], [{ ...row, job_card_id: 999 }], [{ ...row, dispatched_qty: '' }], { data: [row] }])
+    await assert.rejects(api.readDispatchItemBalance(target), /balance/);
 });
 
 test('manual transport sends reviewed data without application payload validation and exposes ERP rejection', async t => {

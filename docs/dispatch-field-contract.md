@@ -6,16 +6,23 @@ Updated 30 November 2026. This contract applies to the shared dispatch writer us
 
 ### Explicit direct manual submission
 
-The reviewer's **Approve & submit** action sends the displayed source/corrections
-directly to ERP without matching, tolerance, buyer, source-review or standing-rule
-preflight. It records the authenticated reviewer, original hold flags, exact
-request and attempt ID. It does not infer missing ERP IDs or create an order.
+The reviewer's **Approve & submit** action resolves the entered JOB and S.No
+against fresh fiscal-year FMS data before sending the displayed corrections.
+It requires one internal JOB/item identity with matching product and buyer,
+uses the canonical ERP product and internal job-card ID, and sends a non-adhoc
+entry. An explicitly selected order must belong to that item; a unique matching
+order is reused and an order is not created. Reviewer-approved business
+exceptions remain recorded with the authenticated reviewer, original hold flags,
+exact request and attempt ID.
 Ordinary Save, automatic workers and MCP processing keep their existing rules.
 
 Manual approval and ERP completion have separate statuses. A rejected request
 remains **Manually approved — ERP rejected**; an uncertain request remains
 **Manually approved — ERP confirmation pending**. Only verified ERP readback
-sets POSTED. A previously submitted request is verified rather than blindly
+sets POSTED. New manual submissions also verify internal JOB/order mapping and
+the dispatched quantity returned by the ERP form's `all-items` balance endpoint.
+A transaction with no item mapping is not proof of a JOB quantity update.
+A previously submitted request is verified rather than blindly
 resent. Request concurrency, authentication and the ERP write switch remain
 effective. Delivery financial fields still follow the field contract below.
 
