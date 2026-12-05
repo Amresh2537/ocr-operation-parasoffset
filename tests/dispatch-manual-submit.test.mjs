@@ -39,6 +39,20 @@ test('corrected JOB/S.No ignores stale cached proposals and validates the produc
   assert.throws(() => resolveManualDispatchTarget({ ...source, overrides: { values: { orderId: 55 } } }, [target], []), /selected dispatch order/);
 });
 
+test('JOB 1628 product matches despite ERP list numbering and Tally packing metadata', () => {
+  const entry = { id: 18397, jobNo: 1628, serialNumber: 3112, jobCardId: 1729,
+    partyName: 'VEE PEE CREATIONS PVT LTD', itemName: '3. VPKO5951 , VPKO5951 , VPKO5951 , VPKO5951' };
+  const source = { jobReference: '1628', serialReference: '3112', voucherDate: '2026-11-28', partyName: entry.partyName,
+    itemName: 'PRINTED SHEETS', description: 'VPKO5951 , VPKO5951 , VPKO5951 , VPKO5951\n4+4 2SET CTP OLD\nSIZE:- 28X35/250 SBS + GRANING\n12BX300 + 1BX400\nS.No 3112, JOB:- 1628' };
+  const resolved = resolveManualDispatchTarget(source, [entry]);
+  const [payload] = manualDispatchPayloads(source, {}, provenance, resolved);
+  assert.equal(payload.jobCardId, 1729);
+  assert.equal(payload.itemName, entry.itemName);
+  assert.equal(payload.isAdhoc, false);
+  assert.throws(() => resolveManualDispatchTarget({ ...source, description: source.description.replaceAll('VPKO5951', 'VPKO5954') }, [entry]), /does not match/);
+  assert.throws(() => resolveManualDispatchTarget({ ...source, partyName: 'Another buyer' }, [entry]), /customer/);
+});
+
 test('ERP readback rejects a saved transaction whose internal JOB or order mapping was lost', () => {
   const payload = { challanNo: '2190', jobCardNo: 1709, jobCardId: 1810, dispatchOrderId: 12, itemName: 'December News', dispatchQty: 24584, isAdhoc: false };
   const transaction = { ...payload, id: 4286 };

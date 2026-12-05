@@ -14,7 +14,12 @@ export function resolveManualDispatchTarget(source, entries, orders = []) {
     throw fail('JOB and S.No do not identify one ERP item. Correct them before submitting.');
   const target = targets[0];
   if (!postingPartyMatches(source.partyName, target.partyName)) throw fail(`The selected ERP item belongs to ${target.partyName}. Confirm the correct customer before submitting.`);
-  if (!target.itemName || tokenJobScore(target.itemName, `${source.itemName || ''} ${source.description || ''}`) < 0.8)
+  // Packing, dimensions and JOB/S.No lines are not part of the product title.
+  // Compare individual title lines as well as wrapped descriptions, otherwise
+  // a correct short code loses its match score as source metadata grows.
+  const title = value => String(value || '').replace(/^\s*\d+[.)]\s+/, '').trim();
+  const evidence = [source.itemName, ...String(source.description || '').split(/\r?\n/), `${source.itemName || ''} ${source.description || ''}`];
+  if (!target.itemName || !evidence.some(value => tokenJobScore(title(target.itemName), title(value)) >= 0.8))
     throw fail(`JOB ${job} / S.No ${serial} is "${target.itemName}" in ERP. It does not match this source product.`);
   const selectedIds = [...new Set((source.overrides?.quantitySplits?.length ? source.overrides.quantitySplits : [{ orderId: source.overrides?.values?.orderId }])
     .map(selection => selection.orderId).filter(value => value != null && value !== ''))];
