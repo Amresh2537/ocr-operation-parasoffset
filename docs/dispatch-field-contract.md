@@ -49,6 +49,42 @@ A billing-only update to an existing DN must not add another physical dispatch. 
 
 ## When effective quantity can be zero
 
+### Multiple charge lines for one invoice item
+
+The received-voucher queue's existing `automaticInvoiceBilling` policy now
+prepares direct invoices with charges as well as linked-DN invoices. It does not
+enable the policy, deploy changes, or rewrite historical ERP transactions.
+An ordinary direct invoice without charge lines keeps its existing behavior.
+
+For printing 4,050 at 0.38 (1,539), graining 4,050 at 0.14 (567), and 8 bundles
+at 6 (48), the physical item remains 4,050 and its invoice job value is 2,154,
+excluding GST and round-off. Service and packing quantities remain source
+evidence and cannot create separate physical dispatches. Recognized charge names
+and explicitly classified charge rows use this allocation; unknown service names
+are not automatically merged based on matching quantities.
+
+Each charge must have exactly one compatible physical item in the same voucher.
+Written JOB, serial and lot references must match that item, and an existing
+explicit charge-to-item link must agree. An unreferenced charge can attach only
+when a single item is eligible. Ambiguous allocations stay held. Each item's
+allocated charges are stored separately and their amounts are included once.
+Direct invoices count their physical quantity; linked invoices still require
+the existing delivery verification and add no second physical quantity.
+
+Single-entry review also prepares this charge allocation independently of the
+automatic billing policy. **Check item & charges** evaluates without posting and
+shows the combined job value. **Save & check** and **Approve & submit** use the
+normal verified writer for prepared invoice billing, including linked-DN checks.
+Charge rows cannot be submitted independently. Version checks apply before
+preparation; only preparation's own version change is carried into the save.
+Other physical items in the voucher are not approved by this row action.
+
+Classified `charge_only` rows stay available in all-entry source history but are
+excluded from pending review filters, review navigation, daily pending states
+and processing progress. Register/MCP pending counts exclude them as well.
+Their original quantities and amounts remain available for invoice allocation;
+no source or ERP records are deleted or marked posted merely to hide charges.
+
 For a delivery of 1,080 units, both `dispatchQty` and `effectiveQty` are 1,080. When an invoice later bills an already counted delivery, its additional effective quantity is zero. That zero is intentional and must not be changed by a blanket repair.
 
 For the existing single-DN invoice attachment path, the physical ERP row keeps its previously counted quantity; a primary-key billing update attaches the invoice. No additional quantity is dispatched. Multiple-DN invoice-only allocations retain zero additional effective quantity after exact delivery verification.

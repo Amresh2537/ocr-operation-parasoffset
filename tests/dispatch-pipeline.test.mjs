@@ -31,6 +31,7 @@ test("sequence report retains large gaps as ranges and makes no boundary assumpt
 });
 
 test("review completion follows backend outcomes; skips and uncertain writes stay pending", () => {
+  assert.equal(needsDispatchReview({ processingState: 'REVIEW_REQUIRED', quantityRole: 'charge_only' }), false);
   for (const processingState of ["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_OPTIONAL"]) assert.equal(needsDispatchReview({ processingState }), false);
   for (const processingState of ["READY_TO_POST", "POSTING", "VERIFICATION_REQUIRED", "REVIEW_REQUIRED", "SOURCE_CHANGED_AFTER_POST"]) assert.equal(needsDispatchReview({ processingState }), true);
 });
@@ -75,7 +76,7 @@ test("daily counts cover the selected voucher date independently of the displaye
   const app = reportHarness();
   const body = await (await app.GET(new Request("http://local/api/dispatch/pipeline?date=2026-10-26"))).json();
   assert.deepEqual(app.queries[0].filter, { voucherDate: { $eq: "2026-10-26", $gte: "2026-04-01" }, sourcePresent: true });
-  assert.deepEqual(app.queries[1].pipeline[0].$match, app.queries[0].filter);
+  assert.deepEqual(app.queries[1].pipeline[0].$match, { ...app.queries[0].filter, quantityRole: { $ne: 'charge_only' } });
   assert.equal(body.rows.length, 1);
   assert.equal(body.states.READY_TO_POST, 501);
 });

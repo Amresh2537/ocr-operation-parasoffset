@@ -8,6 +8,7 @@ export const dispatchPendingStates = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_T
 export const dispatchCompletedStates = ['POSTED', 'ALREADY_RECORDED'];
 export function dispatchStateMatches(row, state) {
   if (state === 'ALL') return true;
+  if (row.quantityRole === 'charge_only' && (state === 'PENDING' || state === 'NEEDS_VERIFICATION' || dispatchPendingStates.includes(state))) return false;
   if (state === 'PENDING') return dispatchPendingStates.includes(row.processingState);
   if (state === 'COMPLETED') return dispatchCompletedStates.includes(row.processingState);
   if (state === 'NEEDS_VERIFICATION') return ['POSTING', 'VERIFICATION_REQUIRED'].includes(row.processingState);
@@ -104,6 +105,8 @@ export function dispatchListQuery(params) {
   const validStates = ['ALL', 'PENDING', 'COMPLETED', 'NEEDS_VERIFICATION', ...dispatchPendingStates, ...dispatchCompletedStates, 'REJECTED', 'SOURCE_OPTIONAL'];
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || !validStates.includes(state) || !['asc', 'desc'].includes(direction) || !['entries', 'review'].includes(view)) throw Object.assign(new Error('Invalid dispatch list filters.'), { status: 400 });
   const and = [];
+  if ((view === 'review' && state === 'ALL') || state === 'PENDING' || state === 'NEEDS_VERIFICATION' || dispatchPendingStates.includes(state))
+    and.push({ quantityRole: { $ne: 'charge_only' } });
   if (missingJob === '1') {
     and.push({ $expr: dispatchMissingJobExpression() });
     and.push({ quantityRole: { $ne: 'charge_only' } });

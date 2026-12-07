@@ -582,7 +582,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       }
       const next = await loadStatus({ quiet: true });
       let updatedRow = [...(next?.reviewRows || []), ...(next?.entryRows || [])].find(row => row.id === selectedRow.id);
-      if ((fromDialog || !updatedRow) && !["POSTED", "ALREADY_RECORDED", "REJECTED"].includes(body.state)) {
+      if ((fromDialog || action === 'evaluate' || !updatedRow) && !["POSTED", "ALREADY_RECORDED", "REJECTED"].includes(body.state)) {
         try { updatedRow = await requestJson(`/api/dispatch/lines/${selectedRow.id}`); }
         catch { throw new Error("Action saved. Refresh to load the latest entry before continuing."); }
       }
@@ -771,7 +771,7 @@ export default function DispatchDashboard({ user, admin = false }) {
                 <span>ERP MATCH</span>
                 <strong>{jobLookup?.loading ? 'Checking job & orders…' : jobLookup?.error ? 'Lookup needs a retry' : jobLookup?.confirmed ? orderOptions.length ? 'Job found · choose an order below' : jobLookup.fmsItem ? 'FMS item verified' : 'Job found · verify JC/S.No' : selectedRow.suggestedMatch ? `Suggested JC ${selectedRow.suggestedMatch.jobCardNo} · confirmation needed` : orderOptions.length ? `${orderOptions.length} possible orders · confirmation needed` : 'No confirmed ERP match yet'}</strong>
               </div>}
-              <DispatchReviewSummary row={selectedRow} writesEnabled={data.configured.writesEnabled} />
+              <DispatchReviewSummary row={selectedRow} writesEnabled={data.configured.writesEnabled} busy={busyAction} onCheckBilling={() => lineAction('evaluate')} />
               {selectedRow.flags?.filter(flag => flag.code === 'challan_reused_other_invoice').map(flag => <p key={flag.code} className="dispatch-correction-notice" role="status">{flag.reason}</p>)}
               {selectedRow?.flags?.some(flag => flag.severity === 'visibility') ? <details><summary>Matching notes</summary><ul>{selectedRow.flags.filter(flag => flag.severity === 'visibility').map((flag, index) => <li key={index}>{flag.reason}</li>)}</ul></details> : null}
               {['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) && displayedChallan(selectedRow) && <p>Challan: {displayedChallan(selectedRow)}{!selectedRow.challanNo ? ' (ERP history)' : ''}</p>}

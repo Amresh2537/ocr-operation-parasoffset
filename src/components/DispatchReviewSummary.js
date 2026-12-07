@@ -1,7 +1,7 @@
 import { dispatchPostingStatus } from '@/lib/dispatch-posting-status.mjs';
 import { dispatchHoldReason } from '@/lib/dispatch-hold-reason.mjs';
 
-export default function DispatchReviewSummary({ row, writesEnabled }) {
+export default function DispatchReviewSummary({ row, writesEnabled, onCheckBilling, busy = false }) {
   const posting = dispatchPostingStatus(row);
   const hold = dispatchHoldReason(row);
   const reconciliation = row.tallyJsonEvidence || row.tallyRecoEvidence;
@@ -14,6 +14,16 @@ export default function DispatchReviewSummary({ row, writesEnabled }) {
       {reconciliation.conflicts?.length > 0 && <><h4>Differences retained for review</h4><ul>{reconciliation.conflicts.map(conflict => <li key={conflict.field}>{conflict.field}: existing {String(conflict.existing)}; new export {String(conflict.incoming)}.</li>)}</ul></>}
     </details>}
     <h4>{hold.label || posting.title}</h4>
+    {onCheckBilling && !row.invoiceBilling && row.quantityRole !== 'charge_only'
+      && ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR'].includes(row.processingState)
+      && !/delivery|^dn$|return/i.test(row.voucherTypeName || '')
+      && <button type="button" disabled={busy} onClick={onCheckBilling}>Check item &amp; charges</button>}
+    {row.invoiceBilling && row.quantityRole !== 'charge_only' && <p>
+      <strong>Job value excluding GST: ₹{row.invoiceBilling.jobValue}</strong>
+      {' · '}Includes {row.invoiceBilling.includedChargeIds?.length || 0} charge lines.
+      {' '}Service and packing quantities are excluded from physical dispatch.
+      {row.invoiceBilling.mode === 'verified-linked-delivery-value-only' && ' Linked delivery verification is required; billing adds no physical dispatch.'}
+    </p>}
     {blockers.length ? <ul className="dispatch-review-blockers">{blockers.map(item => <li key={item.reason}><p>{item.reason}</p><p><strong>What to do:</strong> {item.action}</p></li>)}</ul>
       : <p>{posting.action}</p>}
     {!blockers.length && ['VERIFYING', 'HELD'].includes(posting.state) && <p>{posting.reason}</p>}

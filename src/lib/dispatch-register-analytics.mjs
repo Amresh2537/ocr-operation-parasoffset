@@ -24,6 +24,7 @@ export function dispatchRegisterCountsPipeline(filter) {
     } },
     { $group: {
       _id: '$processingState', count: { $sum: 1 },
+      chargeCount: { $sum: { $cond: [{ $eq: ['$quantityRole', 'charge_only'] }, 1, 0] } },
       tallyMissing: { $sum: { $cond: ['$tallyMissing', 1, 0] } },
       erpHeld: { $sum: { $cond: ['$erpHeld', 1, 0] } },
       held: { $sum: { $cond: [{ $and: [
@@ -40,5 +41,6 @@ export function dispatchRegisterAnalytics(counts) {
   const sum = key => counts.reduce((total, row) => total + (row[key] || 0), 0);
   const total = sum('count'), held = sum('held'), tallyMissing = sum('tallyMissing'), erpHeld = sum('erpHeld');
   const completed = counts.filter(row => ['POSTED', 'ALREADY_RECORDED'].includes(row._id)).reduce((total, row) => total + row.count, 0);
-  return { total, held, tallyMissing, erpHeld, completed, otherHeld: Math.max(0, held - tallyMissing - erpHeld), remaining: Math.max(0, total - held - completed) };
+  const chargeContext = counts.filter(row => !['POSTED', 'ALREADY_RECORDED'].includes(row._id)).reduce((total, row) => total + (row.chargeCount || 0), 0);
+  return { total, held, tallyMissing, erpHeld, completed, otherHeld: Math.max(0, held - tallyMissing - erpHeld), remaining: Math.max(0, total - held - completed - chargeContext) };
 }

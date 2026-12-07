@@ -5,6 +5,17 @@ import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispat
 import { dispatchEntryPagePipeline } from '../src/lib/dispatch-entry-page.mjs';
 
 const row = (id, voucherNumber, sourceLineIndex, extra = {}) => ({ id, companyKey: 'paras', voucherTypeName: 'Sales', voucherGuid: voucherNumber, voucherNumber, sourceLineIndex, voucherDate: '2026-10-29', ...extra });
+test('charge context is excluded from pending filters while remaining available in all-entry history', () => {
+  const charge = row('charge', '2745/2026-27', 1, { processingState: 'REVIEW_REQUIRED', quantityRole: 'charge_only' });
+  for (const state of ['PENDING', 'REVIEW_REQUIRED', 'NEEDS_VERIFICATION']) assert.equal(dispatchStateMatches(charge, state), false);
+  assert.equal(dispatchStateMatches(charge, 'ALL'), true);
+  assert.equal(dispatchStateMatches({ ...charge, quantityRole: 'physical_item' }, 'PENDING'), true);
+  for (const query of ['view=review', 'state=PENDING', 'state=REVIEW_REQUIRED', 'state=NEEDS_VERIFICATION']) {
+    const { filter } = dispatchListQuery(new URLSearchParams(query));
+    assert.deepEqual(filter.$and.find(part => part.quantityRole), { quantityRole: { $ne: 'charge_only' } });
+  }
+  assert.equal(dispatchListQuery(new URLSearchParams('view=entries&state=ALL')).filter.$and.some(part => part.quantityRole), false);
+});
 test('multiple buyers use exact names in one OR selection, retaining date and status filters', () => {
   const params = new URLSearchParams({ state: 'POSTED', from: '2026-09-01', to: '2026-09-30' });
   params.append('party', 'VEE PEE CREATIONS PVT LTD');

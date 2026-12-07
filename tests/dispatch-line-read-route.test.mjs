@@ -12,7 +12,7 @@ test('HTTP entry read returns saved corrections and recovered challan without mo
     canAccessDispatch: async () => true,
     database: async () => ({ collection: () => ({ findOne: async (_filter, options) => { projection = options.projection; return row; } }) }),
     errorResponse: error => Response.json({ error: error.message }, { status: 500 }),
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await GET(new Request('http://test/api/dispatch/lines/' + row._id), { params: Promise.resolve({ id: row._id }) });
   const body = await response.json();
   assert.equal(response.status, 200);
@@ -30,11 +30,12 @@ test('manual ERP save passes signed-in identity and current version to the guard
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true,
     erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    prepareReviewedInvoiceBilling: async (_db, _id, _actor, version) => ({ version }),
     postDispatchLine: async (_db, rowId, options) => {
       received = { rowId, options };
       return { _id: id, version: 5, processingState: 'POSTED', erpTransactionId: 3661 };
     }, errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save_to_erp', version: 4 }) }), { params: Promise.resolve({ id }) });
   assert.equal(response.status, 200);
@@ -48,13 +49,14 @@ test('explicit manual approval invokes the direct submission workflow with the s
   let received;
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    prepareReviewedInvoiceBilling: async (_db, _id, _actor, version) => ({ version }),
     submitManualDispatchLine: async (_db, rowId, input, actor) => {
       received = { rowId, input, actor };
       return { _id: id, version: 7, processingState: 'POSTED', erpTransactionId: 3661 };
     },
     postDispatchLine: async () => assert.fail('Must use the combined approval workflow'),
     errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'save_to_erp', version: 4, manualApproval: true }) }), { params: Promise.resolve({ id }) });
   assert.equal(response.status, 200);
@@ -69,11 +71,12 @@ test('manual submit has no remark-length, positive-quantity or split-count appro
   let received;
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    prepareReviewedInvoiceBilling: async (_db, _id, _actor, version) => ({ version }),
     submitManualDispatchLine: async (_db, _id, input) => {
       received = input;
       return { _id: id, version: 5, processingState: 'VERIFICATION_REQUIRED', manualSubmission: { status: 'PENDING' } };
     }, errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'save_to_erp', version: 4, manualApproval: true,
       corrections: { values: { quantity: '0', jobCardNo: '', serialReference: '' }, note: 'x'.repeat(1001),
@@ -88,6 +91,7 @@ test('same-customer API confirmation is passed to guarded correction before post
   const id = '123456789012345678901234', calls = [];
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    prepareReviewedInvoiceBilling: async (_db, _id, _actor, version) => ({ version }),
     saveDispatchOverride: async (_db, _id, input, actor) => {
       calls.push('confirm'); assert.equal(actor.userId, 'operator');
       assert.deepEqual(input.sameCustomer, { orderId: 1506, partyName: 'PACXGEN INTERNATIONAL' });
@@ -95,7 +99,7 @@ test('same-customer API confirmation is passed to guarded correction before post
     },
     postDispatchLine: async (_db, _id, options) => { calls.push('save'); assert.equal(options.expectedVersion, 6); return { processingState: 'POSTED', version: 7 }; },
     errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'save_to_erp', version: 4, corrections: { values: {}, sameCustomer: { orderId: 1506, partyName: 'PACXGEN INTERNATIONAL' } } }) }), { params: Promise.resolve({ id }) });
   assert.equal(response.status, 200); assert.deepEqual(calls, ['confirm', 'save']);
@@ -107,7 +111,7 @@ test('manual ERP save without a login cannot invoke the writer', async () => {
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true, erpSession: async () => null,
     postDispatchLine: async () => { writes++; },
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save_to_erp', version: 4 }) }), { params: Promise.resolve({ id }) });
   assert.equal(response.status, 401);
@@ -118,6 +122,7 @@ test('one-click ERP save applies corrections without auto-posting and then posts
   const id = '123456789012345678901234', calls = [];
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    prepareReviewedInvoiceBilling: async (_db, _id, _actor, version) => ({ version }),
     saveDispatchOverride: async (_db, rowId, input, actor) => {
       calls.push('correct'); assert.equal(rowId, id); assert.equal(input.version, 4);
       assert.equal(input.processWithUpload, false); assert.equal(input.values.orderId, 1600); assert.equal(actor.userId, 'operator');
@@ -127,7 +132,7 @@ test('one-click ERP save applies corrections without auto-posting and then posts
       calls.push('post'); assert.equal(rowId, id); assert.equal(options.expectedVersion, 6); assert.equal(options.manualPost, true);
       return { _id: id, version: 8, processingState: 'POSTED', erpTransactionId: 3662 };
     }, errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'save_to_erp', version: 4, corrections: { values: { orderId: 1600 }, note: 'Verified matching product' } }) }), { params: Promise.resolve({ id }) });
   assert.equal(response.status, 200);
@@ -139,10 +144,11 @@ test('invalid one-click corrections stop before any ERP posting', async () => {
   const id = '123456789012345678901234'; let writes = 0;
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'operator' } }), database: async () => ({}),
+    prepareReviewedInvoiceBilling: async (_db, _id, _actor, version) => ({ version }),
     saveDispatchOverride: async () => { throw new Error('The job card number was not confirmed by the live ERP.'); },
     postDispatchLine: async () => { writes++; },
     errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await POST(new Request('http://test/api/dispatch/lines/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'save_to_erp', version: 4, corrections: { values: { jobCardNo: '9999' } } }) }), { params: Promise.resolve({ id }) });
   assert.equal(response.status, 400);

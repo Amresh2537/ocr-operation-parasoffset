@@ -4,6 +4,7 @@ const terminal = new Set(['POSTED', 'ALREADY_RECORDED', 'POSTING', 'VERIFICATION
 const text = value => String(value ?? '').trim();
 const normal = value => text(value).toLowerCase().replace(/\s+/g, ' ');
 const chargeName = /^(?:shrink\s*wrap|cartons?|bundles?|graning(?: charges)?|graining(?: charges)?|exposing(?:\s*\(.*\))?|spot\s*u\.?\s*v(?: charges)?|frame cha(?:r)?ges|freight charges|packing charges)$/i;
+export const isInvoiceCharge = row => row.quantityRole === 'charge_only' || chargeName.test(text(row.itemName));
 const hold = message => Object.assign(new Error(message), { status: 409, code: 'DISPATCH_REVIEW_HOLD' });
 function cents(value) {
   const match = /^(\d+)(?:\.(\d{1,2})0*)?$/.exec(text(value).replaceAll(',', ''));
@@ -63,18 +64,31 @@ export function planInvoiceBilling(rows) {
   if (/delivery|^dn$|return/i.test(first.voucherTypeName || '') || rows.some(row => row.quantityRole === 'accounting_only')) return null;
   if (rows.some(row => row.companyKey !== first.companyKey || row.voucherGuid !== first.voucherGuid
     || row.voucherNumber !== first.voucherNumber || row.voucherDate !== first.voucherDate || normal(row.partyName) !== normal(first.partyName))) throw hold('Invoice billing source identity differs between item rows.');
-  const charges = rows.filter(row => row.quantityRole === 'charge_only' || chargeName.test(text(row.itemName)));
+  const charges = rows.filter(isInvoiceCharge);
   const items = rows.filter(row => !charges.includes(row));
-  if (!items.length || !items.some(row => text(row.linkedDnNos))) return null;
-  if (items.some(row => !text(row.linkedDnNos) || !(Number(row.quantity) > 0))) throw hold('Every physical invoice item needs its own linked DN and positive invoiced quantity.');
-  if (charges.length && items.length !== 1) throw hold('Packing/charge value belongs to multiple invoice products. Supply an explicit billing allocation before posting.');
-  if (charges.some(row => text(row.jobReference) && text(items[0].jobReference) && text(row.jobReference) !== text(items[0].jobReference))) throw hold('Invoice charges reference a different JOB; their billing allocation needs review.');
-  const chargeValue = charges.reduce((sum, row) => sum + cents(row.amount), 0n);
+  if (!items.length || (!charges.length && !items.some(row => text(row.linkedDnNos)))) return null;
+  const linked = items.some(row => text(row.linkedDnNos));
+  if (items.some(row => (linked && !text(row.linkedDnNos)) || !(Number(row.quantity) > 0))) throw hold('Every physical invoice item needs its own linked DN and positive invoiced quantity.');
+  const allocated = new Map(items.map(row => [row, []]));
+  for (const charge of charges) {
+    // Equal quantities and row order do not identify an item. A charge must
+    // have one source-compatible target; existing explicit links stay binding.
+    const candidates = items.filter(row => {
+      if (charge.billingIncludedInLineId != null && String(charge.billingIncludedInLineId) !== String(row._id)) return false;
+      return ['jobReference', 'serialReference', 'lotReference'].every(key =>
+        !text(charge[key]) || (text(row[key]) && normal(charge[key]) === normal(row[key])));
+    });
+    if (!candidates.length) throw hold('Invoice charges reference a different JOB/item; their billing allocation needs review.');
+    if (candidates.length !== 1) throw hold('Packing/charge value belongs to multiple invoice products. Supply an explicit billing allocation before posting.');
+    allocated.get(candidates[0]).push(charge);
+  }
   return { items: items.map(row => {
+    const itemCharges = allocated.get(row);
+    const chargeValue = itemCharges.reduce((sum, charge) => sum + cents(charge.amount), 0n);
     const printingValue = cents(row.amount), value = printingValue + chargeValue;
     if (row.invoiceBilling?.jobValue != null && cents(row.invoiceBilling.jobValue) !== value) throw hold('Approved billing value differs from the printed item and charge amounts.');
-    return { row, billing: { calculationVersion: 1, mode: 'verified-linked-delivery-value-only', jobValue: currency(value),
+    return { row, billing: { calculationVersion: 2, mode: linked ? 'verified-linked-delivery-value-only' : 'direct-invoice-item-value', jobValue: currency(value),
       printingValue: currency(printingValue), packingValue: currency(chargeValue), gstExcluded: true,
-      includedChargeIds: charges.map(charge => String(charge._id)), additionalPhysicalQuantity: 0 } };
+      includedChargeIds: itemCharges.map(charge => String(charge._id)), additionalPhysicalQuantity: linked ? 0 : Number(row.quantity) } };
   }), charges };
 }

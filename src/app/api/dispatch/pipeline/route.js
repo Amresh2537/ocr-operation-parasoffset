@@ -28,7 +28,7 @@ export async function GET(request) {
     const filter = { voucherDate: { $eq: date, $gte: dispatchProgressFrom }, sourcePresent: true };
     const [rows, counts] = await Promise.all([
       db.collection("dispatch_lines").find(filter, { ...readOptions, collation: { locale: 'en', numericOrdering: true }, projection: { erpOrderEvidence: 1, quantityRole: 1, unit: 1, reviewHold: 1, invoiceContext: 1, detailedJsonMapping: 1, detailedSalesImportId: 1, existingDocumentCandidates: 1, postingStatus: 1, lastTechnicalError: 1, evaluatedAt: 1, verifiedAt: 1, companyKey: 1, voucherGuid: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, partyName: 1, itemName: 1, description: 1, quantity: 1, quantityText: 1, rate: 1, challanNo: 1, linkedDnNos: 1, jobReference: 1, sourceLineIndex: 1, processingState: 1, flags: 1, erpTransactionId: 1 } }).sort({ companyKey: 1, voucherTypeName: 1, voucherNumber: 1, voucherGuid: 1, sourceLineIndex: 1, lineIdentity: 1, _id: 1 }).limit(501).toArray(),
-      db.collection("dispatch_lines").aggregate([{ $match: filter }, { $group: { _id: "$processingState", count: { $sum: 1 } } }], readOptions).toArray(),
+      db.collection("dispatch_lines").aggregate([{ $match: { ...filter, quantityRole: { $ne: 'charge_only' } } }, { $group: { _id: "$processingState", count: { $sum: 1 } } }], readOptions).toArray(),
     ]);
     return Response.json({ date, rows: rows.slice(0, 500).map(({ _id, ...row }) => ({ id: String(_id), ...row, postingStatus: dispatchPostingStatus(row) })), truncated: rows.length > 500, states: Object.fromEntries(counts.map(row => [row._id, row.count])) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return errorResponse(error); }

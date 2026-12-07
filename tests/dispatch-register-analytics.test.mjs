@@ -2,6 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dispatchRegisterCountsPipeline, dispatchRegisterAnalytics, dispatchRecordedFilter, dispatchRecordedAnalytics } from '../src/lib/dispatch-register-analytics.mjs';
 import { dispatchListQuery } from '../src/lib/dispatch-entry-list.mjs';
+import { dispatchMcpSourceCounts } from '../src/lib/dispatch-mcp-summary.mjs';
+
+test('charge lines remain in source totals but never inflate pending or remaining work', () => {
+  const counts = [{ _id: 'POSTED', count: 1 }, { _id: 'REVIEW_REQUIRED', count: 3, held: 1, chargeCount: 2 }];
+  assert.equal(dispatchRegisterAnalytics(counts).total, 4);
+  assert.equal(dispatchRegisterAnalytics(counts).remaining, 0);
+  assert.equal(dispatchMcpSourceCounts(counts).pending, 1);
+  assert.equal(dispatchMcpSourceCounts(counts).blocked, 1);
+  assert.equal(dispatchMcpSourceCounts([{ _id: 'ERROR', count: 2, chargeCount: 2 }]).failed, 0);
+  assert.ok(dispatchRegisterCountsPipeline({})[2].$group.chargeCount);
+});
 
 test('analytics count item lines once and separate held categories from completed and remaining', () => {
   const analytics = dispatchRegisterAnalytics([

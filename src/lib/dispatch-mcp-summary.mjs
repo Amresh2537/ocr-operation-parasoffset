@@ -3,9 +3,12 @@ import { dispatchRegisterCountsPipeline, dispatchRegisterAnalytics } from './dis
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
 
 export function dispatchMcpSourceCounts(counts) {
-  const count = state => counts.find(row => row._id === state)?.count || 0;
+  const count = state => {
+    const row = counts.find(row => row._id === state);
+    return (row?.count || 0) - (dispatchPendingStates.includes(state) ? row?.chargeCount || 0 : 0);
+  };
   const analytics = dispatchRegisterAnalytics(counts);
-  return { ...analytics, posted: count('POSTED'), alreadyRecorded: count('ALREADY_RECORDED'), pending: counts.filter(row => dispatchPendingStates.includes(row._id)).reduce((n, row) => n + row.count, 0), failed: count('ERROR'), blocked: analytics.held, verificationRequired: count('VERIFICATION_REQUIRED') + count('POSTING'), duplicateRowsSkipped: count('ALREADY_RECORDED') };
+  return { ...analytics, posted: count('POSTED'), alreadyRecorded: count('ALREADY_RECORDED'), pending: counts.filter(row => dispatchPendingStates.includes(row._id)).reduce((n, row) => n + count(row._id), 0), failed: count('ERROR'), blocked: analytics.held, verificationRequired: count('VERIFICATION_REQUIRED') + count('POSTING'), duplicateRowsSkipped: count('ALREADY_RECORDED') };
 }
 
 export async function dispatchMcpPostingSummary(db, input, readErp) {

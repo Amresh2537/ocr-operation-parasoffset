@@ -15,6 +15,21 @@ const Summary = (await import(`data:text/javascript;base64,${Buffer.from(code).t
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join(' ') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
 
+test('item billing check is explicit and the prepared total explains that charges add no physical quantity', () => {
+  const row = { processingState: 'REVIEW_REQUIRED', voucherTypeName: 'GST SALE', quantityRole: 'physical_item' };
+  let checks = 0;
+  const unprepared = Summary({ row, onCheckBilling: () => checks++ });
+  const button = nodes(unprepared).find(node => node.type === 'button' && /Check item/.test(text(node)));
+  button.props.onClick();
+  assert.equal(checks, 1);
+  const prepared = Summary({ row: { ...row, invoiceBilling: { jobValue: '2154.00', includedChargeIds: ['graining', 'bundle'], mode: 'verified-linked-delivery-value-only' } } });
+  assert.match(text(prepared), /2154.00/);
+  assert.match(text(prepared), /Includes\s+2\s+charge lines/);
+  assert.match(text(prepared), /billing adds no physical dispatch/);
+  const charge = Summary({ row: { ...row, quantityRole: 'charge_only' }, onCheckBilling: () => checks++ });
+  assert.equal(nodes(charge).some(node => node.type === 'button'), false);
+});
+
 test('review checks show each blocker once without repeating Tally fields or quantities', () => {
   const reason = 'No ERP dispatch order exists for JOB 1552.';
   const result = Summary({ row: { processingState: 'REVIEW_REQUIRED', quantity: 10477, challanNo: '2103',

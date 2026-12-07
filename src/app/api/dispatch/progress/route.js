@@ -22,7 +22,7 @@ export async function GET(request) {
         { $group: { _id: '$voucherTypeName', count: { $sum: 1 }, firstDate: { $min: '$voucherDate' }, lastDate: { $max: '$voucherDate' } } },
       ], readOptions).toArray(),
       () => db.collection('dispatch_lines').aggregate([
-        { $match: { ...scope, sourcePresent: true } },
+        { $match: { ...scope, sourcePresent: true, quantityRole: { $ne: 'charge_only' } } },
         { $group: { _id: '$processingState', count: { $sum: 1 }, reportOnlyCount: { $sum: { $cond: [{ $eq: ['$reportOnly', true] }, 1, 0] } } } },
       ], readOptions).toArray(),
       () => db.collection('dispatch_documents').findOne(scope, { ...readOptions, projection: { _id: 0, sourceUpdatedAt: 1 }, sort: { sourceUpdatedAt: -1 } }),

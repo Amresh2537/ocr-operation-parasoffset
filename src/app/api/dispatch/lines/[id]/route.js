@@ -6,7 +6,9 @@ import { database } from "@/lib/mongodb";
 import { canAccessDispatch } from "@/lib/mode";
 import { erpSession } from "@/lib/erp";
 import { errorResponse } from "@/lib/http";
-import { submitManualDispatchLine, evaluateDispatchLine, postDispatchLine, rejectDispatchLine, saveDispatchOverride, verifyDispatchLine } from "@/lib/dispatch-processing";
+import { submitManualDispatchLine, approveAndSubmitDispatchLine, evaluateDispatchLine, postDispatchLine, rejectDispatchLine, saveDispatchOverride, verifyDispatchLine } from "@/lib/dispatch-processing";
+import { prepareReviewedInvoiceBilling } from '@/lib/dispatch-invoice-billing';
+import { isInvoiceCharge } from '@/lib/dispatch-invoice-billing.mjs';
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -57,11 +59,28 @@ export async function POST(request, { params }) {
     if (!session?.user?.userId) return Response.json({ error: "ERP login required." }, { status: 401 });
     const actor = { type: "user", userId: session?.user?.userId, phone: session?.user?.phone, ...(session?.user?.displayName ? { displayName: session.user.displayName } : {}) };
     const db = await database();
+    let reviewed;
+    if (['evaluate', 'override', 'post', 'save_to_erp'].includes(input.action)) {
+      reviewed = await prepareReviewedInvoiceBilling(db, new ObjectId(id), actor, input.version);
+      if (input.version !== undefined) input.version = Number(reviewed.version || 0);
+      if (input.action !== 'evaluate' && isInvoiceCharge(reviewed))
+        throw Object.assign(new Error('This is a charge line. Review and submit the physical item that includes its value.'), { status: 409 });
+    }
     let line;
     if (input.action === "override") line = await saveDispatchOverride(db, id, input, actor);
     if (input.action === "post") line = await postDispatchLine(db, id, { actor, expectedVersion: input.version });
     if (input.action === "save_to_erp") {
-      if (input.manualApproval) line = await submitManualDispatchLine(db, id, input, actor);
+      if (input.manualApproval) {
+        if (reviewed?.invoiceBilling) {
+          const values = { ...input.corrections.values };
+          if (values.quantity != null) values.quantity = Number(values.quantity);
+          if (values.orderId != null) values.orderId = Number(values.orderId);
+          const corrections = overrideSchema.omit({ action: true, version: true, processWithUpload: true }).parse({
+            values, quantitySplits: input.corrections.quantitySplits.map(split => ({ orderId: Number(split.orderId), quantity: Number(split.quantity) })),
+          });
+          line = await approveAndSubmitDispatchLine(db, id, { ...input, corrections }, actor);
+        } else line = await submitManualDispatchLine(db, id, input, actor);
+      }
       else {
         const corrected = input.corrections && await saveDispatchOverride(db, id, { ...input.corrections, version: input.version, processWithUpload: false }, actor);
         line = await postDispatchLine(db, id, { actor, expectedVersion: corrected ? corrected.version : input.version, manualPost: true });

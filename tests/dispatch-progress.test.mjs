@@ -87,7 +87,7 @@ test('progress endpoint requires dispatch access before reading and ignores the 
   assert.equal(body.from, '2026-04-01');
   assert.equal(body.remainingToReceive, null);
   const lineRead = reads.find(row => row.name === 'dispatch_lines');
-  assert.deepEqual(lineRead.pipeline[0].$match, { voucherDate: { $gte: body.from, $lte: body.to }, sourcePresent: true });
+  assert.deepEqual(lineRead.pipeline[0].$match, { voucherDate: { $gte: body.from, $lte: body.to }, sourcePresent: true, quantityRole: { $ne: 'charge_only' } });
   assert.equal(reads.filter(row => row.name === 'dispatch_sync_runs').length, 1, 'batches supply status only; their receipt counts are never summed');
 });
 
