@@ -48,7 +48,8 @@ async function harness({ linked = false, ambiguous = false, verifiedDn = false }
     getDispatchTransaction: async () => null, checkDispatchDuplicate: async () => null,
     readDispatchTransactionDetails: async tx => tx,
     patchDispatchTransaction: async (id, patch) => { patches.push({ id, patch }); Object.assign(transactions.find(tx => tx.id === id), patch); },
-    recordManualDispatchPayloads: async () => { directWrites++; throw Error('Grouped invoices must use the verified writer'); },
+    readDispatchItemBalance: async () => ({ dispatchedQty: sent.reduce((sum, payload) => sum + Number(payload.effectiveQty), 0) }),
+    recordManualDispatchPayloads: async payloads => { directWrites++; sent.push(...payloads); return { status: 200 }; },
     recordDispatchPayloads: async payloads => { sent.push(...payloads); return { status: 200 }; },
     verifyDispatchPayloads: async payloads => ({ complete: sent.length > 0, verified: sent.length ? payloads.map(p => ({ ...p, id: 91 })) : [], missing: sent.length ? [] : payloads }),
   };
@@ -75,6 +76,33 @@ test('single-entry check prepares 2745 billing and displays its combined value w
   assert.equal(h.sent.length, 0);
   const response = await h.app.GET(new Request('http://local'), { params: Promise.resolve({ id: String(h.rows[0]._id) }) });
   assert.equal((await response.json()).invoiceBilling.jobValue, '2154.00');
+});
+
+test('a previously ready physical row is re-evaluated after its grouped billing is prepared', async () => {
+  const h = await harness();
+  h.rows[0].processingState = 'READY_TO_POST';
+  h.rows[0].reportOnly = false;
+  h.rows[0].syncMode = 'LIVE';
+  h.rows[0].proposedPayloads = [{ jobValue: '1539.00', dispatchQty: '4050' }];
+  const result = await h.action({ action: 'post', version: 1 });
+  assert.equal(result.status, 200, result.body.error);
+  assert.equal(result.body.state, 'POSTED');
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.sent[0].jobValue, '2154.00');
+});
+
+test('a standalone physical CARTON product is not blocked as a charge by its name', async () => {
+  const h = await harness();
+  h.db.state.dispatch_lines.splice(1);
+  h.db.state.dispatch_documents[0].lines.splice(1);
+  h.rows[0].itemName = 'CARTON';
+  h.rows[0].description = 'Job work';
+  h.rows[0].quantityRole = 'physical_item';
+  const result = await h.action({ action: 'save_to_erp', version: 1, manualApproval: true });
+  assert.equal(result.status, 200, result.body.error);
+  assert.equal(result.body.state, 'POSTED');
+  assert.equal(h.directWrites(), 1);
+  assert.equal(h.sent[0].jobValue, '1539');
 });
 
 for (const manualApproval of [false, true]) test(`single-entry save (manual approval ${manualApproval}) posts one 4050-piece item worth 2154`, async () => {

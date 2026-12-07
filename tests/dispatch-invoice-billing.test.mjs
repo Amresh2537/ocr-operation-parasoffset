@@ -151,3 +151,45 @@ test('application preparation persists each charge against its own product and i
   await prepareAutomaticInvoiceBilling(db, first, { type: 'automatic-invoice-billing' });
   assert.equal(sessions, 1);
 });
+
+test('billing preparation refreshes the charge breakdown and delivery mode even when the total stays the same', async () => {
+  const rows = [item({ _id: new ObjectId(), sourceLineIndex: 0, amount: '100', linkedDnNos: '' }),
+    item({ _id: new ObjectId(), sourceLineIndex: 1, itemName: 'Bundle', amount: '20', linkedDnNos: '' })]
+    .map(row => ({ ...row, sourcePresent: true, version: 1, attemptId: null, erpTransactionId: null }));
+  const db = memorySaveDb({ dispatch_lines: rows, dispatch_documents: [{ _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'v', lines: rows.map(row => ({ itemName: row.itemName })) }] });
+  db.client = { startSession: () => ({ withTransaction: async action => action(), endSession: async () => {} }) };
+  const { prepareAutomaticInvoiceBilling } = await applicationModule('src/lib/dispatch-invoice-billing.js', {}, new Set());
+  await prepareAutomaticInvoiceBilling(db, rows, { type: 'user' });
+  rows[0].amount = '90'; rows[1].amount = '30';
+  rows[0].linkedDnNos = 'DN/1';
+  rows[0].processingState = 'READY_TO_POST';
+  rows[0].proposedPayloads = [{ jobValue: '120.00', effectiveQty: '1019' }];
+  const refreshed = await prepareAutomaticInvoiceBilling(db, rows, { type: 'user' });
+  assert.equal(refreshed[0].invoiceBilling.jobValue, '120.00');
+  assert.equal(refreshed[0].invoiceBilling.printingValue, '90.00');
+  assert.equal(refreshed[0].invoiceBilling.packingValue, '30.00');
+  assert.equal(refreshed[0].invoiceBilling.additionalPhysicalQuantity, 0);
+  assert.equal(refreshed[0].invoiceBilling.mode, 'verified-linked-delivery-value-only');
+  assert.equal(refreshed[0].processingState, 'UNPROCESSED');
+  assert.deepEqual(refreshed[0].proposedPayloads, []);
+});
+
+test('preparation never adopts a later concurrent edit as the reviewed version', async () => {
+  const rows = [item({ _id: new ObjectId(), sourceLineIndex: 0 }),
+    item({ _id: new ObjectId(), sourceLineIndex: 1, itemName: 'Bundle', amount: '20' })]
+    .map(row => ({ ...row, sourcePresent: true, version: 1, attemptId: null, erpTransactionId: null }));
+  const db = memorySaveDb({ dispatch_lines: rows, dispatch_documents: [{ _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'v', lines: rows.map(row => ({ itemName: row.itemName })) }] });
+  db.client = { startSession: () => ({ withTransaction: async action => {
+    await action();
+    rows[0].version++; rows[0].quantity = 5000;
+  }, endSession: async () => {} }) };
+  const { prepareAutomaticInvoiceBilling } = await applicationModule('src/lib/dispatch-invoice-billing.js', {}, new Set());
+  // Actual Mongo reads return separate documents rather than sharing objects
+  // with a concurrent writer, so obtain that snapshot through the test DB.
+  const snapshot = await db.collection('dispatch_lines').find({}).toArray();
+  const prepared = await prepareAutomaticInvoiceBilling(db, snapshot, { type: 'user' });
+  assert.equal(prepared[0].version, 2);
+  assert.equal(prepared[0].quantity, 1019);
+  assert.equal(rows[0].version, 3);
+  assert.equal(rows[0].quantity, 5000);
+});

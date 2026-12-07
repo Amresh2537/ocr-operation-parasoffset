@@ -8,7 +8,6 @@ import { erpSession } from "@/lib/erp";
 import { errorResponse } from "@/lib/http";
 import { submitManualDispatchLine, approveAndSubmitDispatchLine, evaluateDispatchLine, postDispatchLine, rejectDispatchLine, saveDispatchOverride, verifyDispatchLine } from "@/lib/dispatch-processing";
 import { prepareReviewedInvoiceBilling } from '@/lib/dispatch-invoice-billing';
-import { isInvoiceCharge } from '@/lib/dispatch-invoice-billing.mjs';
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -63,7 +62,7 @@ export async function POST(request, { params }) {
     if (['evaluate', 'override', 'post', 'save_to_erp'].includes(input.action)) {
       reviewed = await prepareReviewedInvoiceBilling(db, new ObjectId(id), actor, input.version);
       if (input.version !== undefined) input.version = Number(reviewed.version || 0);
-      if (input.action !== 'evaluate' && isInvoiceCharge(reviewed))
+      if (input.action !== 'evaluate' && reviewed.quantityRole === 'charge_only')
         throw Object.assign(new Error('This is a charge line. Review and submit the physical item that includes its value.'), { status: 409 });
     }
     let line;

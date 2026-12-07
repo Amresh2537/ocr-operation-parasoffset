@@ -29,9 +29,10 @@ export async function prepareAutomaticInvoiceBilling(db, rows, actor) {
   const changes = [];
   const now = new Date();
   for (const { row, billing } of plan.items) {
-    if (row.invoiceBilling?.calculationVersion === billing.calculationVersion && row.invoiceBilling?.jobValue === billing.jobValue
-      && JSON.stringify(row.invoiceBilling.includedChargeIds) === JSON.stringify(billing.includedChargeIds)) continue;
-    changes.push({ row, set: { quantityRole: 'physical_item', invoiceBilling: { ...billing, preparedAt: now, actor } } });
+    if (row.quantityRole === 'physical_item' && Object.entries(billing).every(([key, value]) =>
+      JSON.stringify(row.invoiceBilling?.[key]) === JSON.stringify(value))) continue;
+    changes.push({ row, set: { quantityRole: 'physical_item', invoiceBilling: { ...billing, preparedAt: now, actor },
+      processingState: 'UNPROCESSED', proposedPayloads: [], automaticMatch: null } });
   }
   for (const row of plan.charges) {
     const primaryId = plan.items.find(item => item.billing.includedChargeIds.includes(String(row._id))).row._id;
@@ -60,5 +61,11 @@ export async function prepareAutomaticInvoiceBilling(db, rows, actor) {
       } }, { session });
     });
   } finally { await session.endSession(); }
-  return db.collection('dispatch_lines').find({ companyKey: rows[0].companyKey, voucherGuid: rows[0].voucherGuid, sourcePresent: true }).sort({ sourceLineIndex: 1 }).toArray();
+  // Return only the versions this preparation wrote. A subsequent edit must
+  // fail the caller's version check rather than be adopted as reviewed input.
+  const changedById = new Map(changes.map(change => [String(change.row._id), change.set]));
+  return rows.map(row => {
+    const set = changedById.get(String(row._id));
+    return set ? { ...row, ...set, updatedAt: now, version: Number(row.version || 0) + 1 } : row;
+  });
 }
