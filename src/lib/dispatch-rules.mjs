@@ -203,10 +203,17 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
     || !Number.isFinite(orderQty) || orderQty <= 0 || !title || (code && targetCode && !codeMatch)
     || (!codeMatch && ![productTitle, titleWithoutPrice].filter(Boolean).some(candidate => ` ${evidence} `.includes(` ${candidate} `)))
     || !clientMatches(source.partyName, target.partyName)) return null;
-  // An existing order for this exact allocation retains its normal checks.
+  // A verified invoice family can use its fresh FMS allocation when ERP has
+  // auto-created a zero-quantity placeholder order. Counted history still
+  // governs capacity; never turn that placeholder into an excess override.
+  const family = source.linkedInvoiceMatch;
+  const verifiedFamily = family?.sourceFingerprint && family.sourceFingerprint === source.sourceFingerprint
+    && Number(family.jobCardNo) === job && Number(family.serialReference) === serials[0];
+  // Every positive/conflicting or unknown order retains its normal checks.
   if (orders.some(order => Number(order.jobCardNo) === job && normalizeDispatchText(order.itemName) === title
     && clientMatches(order.partyName, target.partyName)
-    && (order.jobCardId == null || Number(order.jobCardId) === Number(target.jobCardId)))) return null;
+    && (order.jobCardId == null || Number(order.jobCardId) === Number(target.jobCardId))
+    && !(verifiedFamily && order.orderQty != null && String(order.orderQty).trim() !== '' && Number(order.orderQty) === 0))) return null;
   const sharedProduct = entries.filter(entry => Number(entry.jobCardId) === Number(target.jobCardId)
     && normalizeDispatchText(entry.itemName) === title).length > 1;
   const allocation = { id: Number(target.id), jobNo: job, jobCardId: Number(target.jobCardId), serialNumber: serials[0],

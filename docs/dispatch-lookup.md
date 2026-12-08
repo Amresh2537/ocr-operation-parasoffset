@@ -1,5 +1,35 @@
 # Dispatch lookup evidence and numbering
 
+## One invoice against multiple delivery notes
+
+Physical quantities belong to the DNs. A multi-DN invoice uses `Only for Invoice`
+with its original invoiced `dispatchQty`, billing value excluding GST, and
+`effectiveQty: "0"`. It must not create another physical dispatch. The writer
+rechecks the exact referenced DN identities and combined item quantity under
+the invoice lease, including on manual approval. An uncertain write is verified,
+never replayed.
+
+For Jain invoice 2561/2026-27, DN POPL/1397/26-27 contributes 29 and DN
+POPL/1399/26-27 contributes 25,041. The invoice contributes ₹131,617.50 and zero
+additional physical quantity. Final physical dispatch is 25,070.
+
+Missing JOB/S.No may be resolved automatically for a single-product invoice
+family only when its exact printed title and buyer identify one complete-year
+FMS item, all referenced DNs exist, dates and challans agree, product/edition
+tokens agree, and the DN quantities equal both the invoice and FMS quantity.
+Wrapped title words and the observed WEKLY/WEEKLY spelling are normalized; issue
+numbers and years remain binding. Ambiguous or conflicting families remain held.
+Derived references retain source fingerprints for every family member, preserve
+original source fields and reviewer corrections, and are checked again before
+posting. No source approval or ERP posting is performed by a diagnostic dry-run.
+If a zero-quantity ERP placeholder order appears between the family's DNs,
+the verified family may retain its fresh FMS allocation and cumulative physical
+ledger checks. Positive, conflicting or unknown order quantities remain binding;
+this does not grant an excess override or edit the ERP order master.
+
+An authorized queue start recovers historical optional-marked physical sheet
+DNs before building the DN-first queue. Optional sales drafts remain excluded.
+
 ## Saving a verified FMS item without manual order selection
 
 Dispatch orders are optional. A unique, verified FMS JC/S.No, product and buyer

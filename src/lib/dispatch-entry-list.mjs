@@ -100,11 +100,14 @@ export function dispatchListQuery(params) {
   const view = get('view') || 'entries';
   const hold = get('hold') || 'ALL';
   const missingJob = get('missingJob') || '0';
+  const showSuccessful = get('showSuccessful') || '1';
+  if (!['0', '1'].includes(showSuccessful)) throw Object.assign(new Error('Invalid successful entries filter.'), { status: 400 });
   if (!['0', '1'].includes(missingJob)) throw Object.assign(new Error('Invalid missing JOB filter.'), { status: 400 });
   if (!['ALL', 'TALLY_MISSING', 'ERP_HELD'].includes(hold)) throw Object.assign(new Error('Invalid hold reason filter.'), { status: 400 });
   const validStates = ['ALL', 'PENDING', 'COMPLETED', 'NEEDS_VERIFICATION', ...dispatchPendingStates, ...dispatchCompletedStates, 'REJECTED', 'SOURCE_OPTIONAL'];
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || !validStates.includes(state) || !['asc', 'desc'].includes(direction) || !['entries', 'review'].includes(view)) throw Object.assign(new Error('Invalid dispatch list filters.'), { status: 400 });
   const and = [];
+  if (showSuccessful === '0') and.push({ processingState: { $nin: dispatchCompletedStates } });
   if ((view === 'review' && state === 'ALL') || state === 'PENDING' || state === 'NEEDS_VERIFICATION' || dispatchPendingStates.includes(state))
     and.push({ quantityRole: { $ne: 'charge_only' } });
   if (missingJob === '1') {

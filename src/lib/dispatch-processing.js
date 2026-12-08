@@ -3,6 +3,8 @@ import { challanReuseEvidence, savedDispatchPayloads } from './dispatch-challan-
 import { dispatchDuplicateConflictMessage } from './dispatch-user-message.mjs';
 import { manualDispatchPayloads, resolveManualDispatchTarget } from './dispatch-manual-submit.mjs';
 import { readDispatchItemBalance } from './dispatch-erp-client';
+import { inferLinkedInvoiceReferences, assertLinkedInvoiceReferencesCurrent } from './dispatch-linked-family';
+import { verifyLinkedNotes } from './dispatch-linked-notes';
 import { dispatchBuyerConfirmationOption } from './dispatch-buyer-confirmation.mjs';
 import { listPostingRules, postingCapacity, withPostingOrderLocks, postingAllocationKey, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
 import { isLegacySheetDelivery } from './dispatch-effective-source.mjs';
@@ -45,6 +47,13 @@ function actorValue(actor) {
 
 function effectiveSource(line) {
   return dispatchSourceReferences(normalizeStoredDispatchLine(line));
+}
+
+function assertPrintedDeliveryReferences(line, source = effectiveSource(line)) {
+  if (/delivery|^dn$/i.test(line.voucherTypeName || '')) return;
+  const original = effectiveSource({ ...line, overrides: undefined, linkedInvoiceMatch: undefined });
+  if (String(original.linkedDnNos || '').trim() && !String(source.linkedDnNos || '').trim())
+    throw Object.assign(Error('The original invoice references delivery notes. Correct those references; clearing them cannot create a new physical dispatch.'), { status: 409, code: 'LINKED_DN_REFERENCES_CLEARED' });
 }
 
 function dateDistance(left, right) {
@@ -141,6 +150,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (TERMINAL_STATES.has(line.processingState)) return line;
+  line = await inferLinkedInvoiceReferences(db, line, actorValue(actor));
   if (line.reviewHold && !line.attemptId && !dispatchSourceIssues(line).length) {
     const released = await db.collection('dispatch_lines').updateOne({ _id: line._id,
       version: line.version === undefined ? { $exists: false } : line.version,
@@ -157,7 +167,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
   if (await conflictingVoucherNumber(db, line)) return transition(db, line, { processingState: 'REVIEW_REQUIRED', flags: [{ code: 'voucher_number_reused', severity: 'block', reason: 'This voucher number already exists under another Tally identity in the same company, voucher type and financial year. Reconcile the original entry before posting.' }] },
     { actor: actorValue(actor), outcome: 'REVIEW_REQUIRED', message: 'Repeated voucher number held; no ERP write was sent.', resolved: false });
   const source = effectiveSource(line);
-  const recoveredSource = effectiveSource({ ...line, overrides: undefined });
+  const recoveredSource = effectiveSource({ ...line, overrides: undefined, linkedInvoiceMatch: undefined });
   const recoveredFields = Object.fromEntries(['jobReference', 'serialReference', 'challanNo', 'linkedDnNos']
     .filter(field => (!String(line[field] || '').trim() || (field === 'serialReference' && line[field] === '-')) && recoveredSource[field])
     .map(field => [field, recoveredSource[field]]));
@@ -166,6 +176,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
   }
   if (recoveredSource.source !== line.source) recoveredFields.source = recoveredSource.source;
   try {
+    assertPrintedDeliveryReferences(line, source);
     let existingDocumentCandidates = [];
     const documentLookup = detailedDocumentLookup(source);
     if (documentLookup) {
@@ -353,6 +364,10 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
     return line;
   } catch (error) {
     if (error?.status === 409 && /changed in another session/i.test(error.message)) throw error;
+    if (error.code === 'LINKED_DN_REFERENCES_CLEARED') return transition(db, line, {
+      processingState: 'REVIEW_REQUIRED', proposedPayloads: [], automaticMatch: null, evaluatedAt: new Date(), lastTechnicalError: '',
+      flags: [{ code: 'linked_dn_references_cleared', severity: 'block', reason: error.message }],
+    }, { actor: actorValue(actor), outcome: 'REVIEW_REQUIRED', message: error.message, resolved: false });
     return transition(db, line, {
       processingState: "ERROR",
       reviewAutomationVersion: 1,
@@ -416,6 +431,14 @@ export async function submitManualDispatchLine(db, id, { version, corrections = 
   if (!line) throw Object.assign(Error('Dispatch line not found.'), { status: 404 });
   if (Number(line.version || 0) !== Number(version)) throw Object.assign(Error('This row changed. Refresh its values before submitting.'), { status: 409 });
   if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
+  const corrected = effectiveSource({ ...line, overrides: { ...line.overrides, values: { ...line.overrides?.values, ...corrections.values } } });
+  assertPrintedDeliveryReferences(line, corrected);
+  if (!/delivery|^dn$/i.test(line.voucherTypeName || '') && corrected.linkedDnNos) {
+    const values = { ...corrections.values };
+    for (const field of ['quantity', 'orderId']) if (values[field] != null) values[field] = Number(values[field]);
+    const quantitySplits = (corrections.quantitySplits || []).map(split => ({ orderId: Number(split.orderId), quantity: Number(split.quantity) }));
+    return approveAndSubmitDispatchLine(db, id, { version, corrections: { ...corrections, values, quantitySplits } }, actor);
+  }
   if (line.erpTransactionId || line.attemptId && line.manualSubmission?.status !== 'REJECTED') {
     if (['POSTING', 'VERIFICATION_REQUIRED'].includes(line.processingState)) return verifyDispatchLine(db, id, { actor });
     return line; // A saved request is never blindly sent a second time.
@@ -544,6 +567,14 @@ export async function postDispatchLine(db, id, { actor, expectedVersion, manualP
   if (OPEN_STATES.has(line.processingState) && (manualPost || actor?.type === 'automatic-ai-review' || line.processingState !== 'READY_TO_POST')) {
     line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false, strictDocument: manualPost || actor?.type === 'automatic-ai-review' });
     if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
+  }
+  if (manualPost && line.processingState !== 'READY_TO_POST') {
+    if (!/delivery|^dn$/i.test(line.voucherTypeName || '') && effectiveSource(line).linkedDnNos
+      && String(effectiveSource(line).linkedDnNos).split(/[\s,]+/).filter(Boolean).length > 1) {
+      const verifiedLinkedDnPayloads = await verifyLinkedNotes(db, [line]);
+      line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false, strictDocument: true,
+        linkedDnQuantityVerified: true, verifiedLinkedDnPayloads });
+    }
   }
   if (manualPost && line.processingState !== 'READY_TO_POST') {
     const issues = (line.flags || []).filter(flag => ['block', 'technical'].includes(flag.severity)).map(flag => flag.reason);
@@ -737,6 +768,21 @@ async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, e
     if (snapshot(current) !== snapshot(lines) || (locked.documentState && locked.documentState !== 'RECEIVED')
       || (locked.alterId !== undefined && current.some(row => row.sourceAlterId !== undefined && Number(row.sourceAlterId) !== Number(locked.alterId)))) {
       throw Object.assign(new Error('The source voucher changed before its write lease was acquired. Refresh and recheck its current items.'), { status: 409 });
+    }
+    for (const row of readyLines) await assertLinkedInvoiceReferencesCurrent(db, row);
+    for (const row of readyLines) {
+      const source = effectiveSource(row);
+      assertPrintedDeliveryReferences(row, source);
+      if (!/delivery|^dn$/i.test(row.voucherTypeName || '') && source.linkedDnNos
+        && row.proposedPayloads.some(payload => payload.dispatchType !== 'Only for Invoice' || Number(payload.effectiveQty) !== 0))
+        throw Object.assign(Error('An invoice referencing delivery notes must add zero physical quantity. Recheck its billing allocation.'), { status: 409 });
+    }
+    if (readyLines.some(row => row.proposedPayloads?.some(payload => payload.dispatchType === 'Only for Invoice'))) {
+      const linked = readyLines.filter(row => row.proposedPayloads?.some(payload => payload.dispatchType === 'Only for Invoice'));
+      const verified = await verifyLinkedNotes(db, linked);
+      knownSiblingPayloads.push(...verified);
+      if (linked.some(row => row.proposedPayloads.some(payload => payload.dispatchType !== 'Only for Invoice' || Number(payload.effectiveQty) !== 0)))
+        throw Object.assign(Error('Linked invoice billing must add zero physical quantity.'), { status: 409 });
     }
     try {
       for (const line of readyLines) {

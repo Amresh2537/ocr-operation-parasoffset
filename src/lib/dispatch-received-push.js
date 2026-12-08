@@ -76,6 +76,7 @@ export async function startReceivedPush(db, actor, { key = 'received-push', scop
   if (!dispatchWritesEnabled()) throw failure('ERP posting is disabled on this server. Enable DISPATCH_WRITE_ENABLED before starting a push.', 503);
   const previous = await runCollection(db).findOne({ _id: key });
   if (previous?.status === 'BUSY' || (previous?.status === 'RUNNING' && !automatic)) return receivedPushSnapshot(previous);
+  await recoverLegacyDeliveries(db, scope);
   const preview = await receivedPushPreview(db, { scope, automatic });
   if (previous?.status === 'RUNNING') {
     // Receive new vouchers from any source without waiting for an older

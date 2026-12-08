@@ -84,6 +84,7 @@ export function buildDispatchAmendment(line, transactions, { orders, allocationR
   if (!line.sourcePresent || line.processingState !== 'SOURCE_CHANGED_AFTER_POST') reasons.push('This row is not an active changed voucher awaiting approval.');
   if (line.flags?.some(flag => flag.code === 'source_cancelled')) reasons.push('The source voucher was cancelled; reconcile its existing ERP transaction.');
   if (line.amendment?.status === 'VERIFICATION_REQUIRED') reasons.push('Verify the earlier update attempt before approving another update.');
+  if (line.entryEdit?.status === 'VERIFICATION_REQUIRED') reasons.push('Verify the previous entry edit before updating this changed voucher.');
   let capacity = null;
   if (orders) {
     const matches = orders.filter(order => transaction?.dispatchOrderId != null ? String(order.id) === String(transaction.dispatchOrderId)

@@ -50,6 +50,7 @@ const actions = {
   sno_discrepancy_doc_vs_erp: 'Confirm which JOB / S.No belongs to this product; correct the source or ERP mapping.',
   sno_reuse_different_dn: 'Check the other delivery document before reusing this S.No and physical quantity.',
   dn_invoice_qty_mismatch: 'Reconcile each invoice item quantity with its linked delivery-note allocation.',
+  linked_dn_references_cleared: 'Restore or correct the delivery-note references printed on this invoice. Its billing must not add another physical dispatch.',
   dn_referenced_never_written: 'Match and verify the referenced delivery note in ERP first. The invoice will retry automatically.',
   multi_chalan_dedup_gap: 'Reconcile the existing ERP transactions by invoice, DN, JOB, product and quantity; do not resend an unmatched duplicate.',
   item_written_under_different_dn: 'Confirm the correct DN for this already dispatched item.',

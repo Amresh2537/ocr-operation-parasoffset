@@ -167,7 +167,7 @@ test('newest/oldest and per-page voucher/job grouping render actual row order', 
   assert.equal(button('Next page').props.disabled, true); assert.equal(button('Previous page').props.disabled, true);
 });
 
-test('Entries defaults to pending and shows completed history when All is selected', async () => {
+test('Entries shows successful entries by default and the checkbox hides them', async () => {
   setup();
   assert.ok(button('Entries'));
   assert.equal(button('Review queue'), undefined);
@@ -175,21 +175,26 @@ test('Entries defaults to pending and shows completed history when All is select
     const params = new URL(url, 'http://local').searchParams;
     assert.equal(params.get('view'), 'entries');
     assert.equal(params.get('state'), control('Filter by state').props.value);
+    assert.equal(params.get('showSuccessful'), successful().props.checked ? '1' : '0');
     return { rows: [
       { id: 'pending', voucherGuid: 'p', itemName: 'PENDING PRODUCT', processingState: 'REVIEW_REQUIRED' },
       { id: 'posted', voucherGuid: 'r', itemName: 'POSTED PRODUCT', processingState: 'POSTED' },
     ], page: 1, pages: 1, total: 2, states: { REVIEW_REQUIRED: 1, POSTED: 1 } };
   };
+  const successful = () => nodes(render()).find(node => node.type === 'label' && text(node).includes('Show Successful Entries')).props.children.find(node => node?.type === 'input');
+  assert.equal(successful().props.checked, true);
   await loadEntries();
   let items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
   assert.match(items, /PENDING PRODUCT/);
-  assert.doesNotMatch(items, /POSTED PRODUCT/);
-  assert.equal(control('Filter by state').props.value, 'PENDING');
-  change('Filter by state', 'ALL');
+  assert.match(items, /POSTED PRODUCT/);
+  assert.equal(control('Filter by state').props.value, 'ALL');
+  successful().props.onChange({ target: { checked: false } });
   await loadEntries();
   items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
   assert.match(items, /PENDING PRODUCT/);
-  assert.match(items, /POSTED PRODUCT/);
+  assert.doesNotMatch(items, /POSTED PRODUCT/);
+  button('Clear filters').props.onClick();
+  assert.equal(successful().props.checked, true);
   assert.match(text(control('Filter by state')), /All pending work/);
   assert.match(text(control('Filter by state')), /Review required/);
 });

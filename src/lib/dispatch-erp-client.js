@@ -3,7 +3,8 @@ import { equalDispatchSnapshotNumber } from './dispatch-value-policy.mjs';
 import { dispatchWirePayload } from './dispatch-payload-contract.mjs';
 
 import { randomUUID } from "node:crypto";
-import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry } from "./dispatch-rules.mjs";
+import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry, normalizeDispatchText } from "./dispatch-rules.mjs";
+import { dispatchPartyKey } from './dispatch-party-name.mjs';
 import { uniqueJobCards } from "./job-card-match.mjs";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
@@ -334,13 +335,13 @@ async function completeFmsYearByDate(fyYear) {
   return rows;
 }
 
-export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) {
+export async function findFmsEntries({ jobNo, serialNumber, voucherDate, itemName, partyName } = {}) {
   if (jobNo && /^\d+$/.test(String(jobNo))) {
     const result = await apiRequest(`/api/fms-service/entries/${encodeURIComponent(String(jobNo))}`);
     if (!Array.isArray(result.body)) throw new DispatchApiError('FMS returned an invalid job-entry response.', { code: 'FMS_LIST_INVALID' });
     return fmsEntriesForVoucherYear(result.body, voucherDate);
   }
-  if (!serialNumber) return [];
+  if (!serialNumber && !(itemName && partyName)) return [];
   const year = Number(String(voucherDate || "").slice(0, 4));
   const month = Number(String(voucherDate || "").slice(5, 7));
   const fyYear = Number.isInteger(year) && year > 2000 ? year - (month < 4 ? 1 : 0) : null;
@@ -368,7 +369,9 @@ export async function findFmsEntries({ jobNo, serialNumber, voucherDate } = {}) 
     cached = { at: Date.now(), entries };
     cache.set(cacheKey, cached);
   }
-  return cached.entries.filter((entry) => String(entry.serialNumber) === String(serialNumber));
+  return cached.entries.filter(entry => serialNumber ? String(entry.serialNumber) === String(serialNumber)
+    : normalizeDispatchText(entry.itemName) === normalizeDispatchText(itemName)
+      && dispatchPartyKey(entry.partyName) === dispatchPartyKey(partyName));
 }
 
 function cleanPayload(payload) {
