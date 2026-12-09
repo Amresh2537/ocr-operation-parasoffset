@@ -19,15 +19,15 @@ export default function DispatchAmendment({ row, writesEnabled, onComplete }) {
     }).catch(error => { if (active) setError(error.message); });
     return () => { active = false; };
   }, [row.id, row.version, revision]);
-  const verify = pendingVerification || preview?.verificationRequired;
+  const verify = pendingVerification || preview?.verificationRequired || row.amendment?.status === 'VERIFICATION_REQUIRED';
   async function submit(action) {
     setBusy(true); setError('');
     try {
       const result = await requestJson(`/api/dispatch/lines/${row.id}/amendment`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        action, version: Number(preview?.version ?? row.version ?? 0), ...(action === 'approve' ? { token: preview.token, approved } : {}), ...(action !== 'verify' ? { note } : {}),
+        action, version: Number(preview?.version ?? row.version ?? 0), ...(action === 'approve' ? { token: preview.token, approved } : {}), ...(['approve', 'reject'].includes(action) ? { note } : {}),
       }) });
       setPendingVerification(result.amendmentStatus === 'VERIFICATION_REQUIRED');
-      setResolved(['POSTED', 'REJECTED'].includes(result.state));
+      setResolved(['POSTED', 'ALREADY_RECORDED', 'REJECTED'].includes(result.state));
       await onComplete();
       setRevision(value => value + 1);
     } catch (error) { setError(error.message); setApproved(false); setPreview(null); setRevision(value => value + 1); }
@@ -36,6 +36,7 @@ export default function DispatchAmendment({ row, writesEnabled, onComplete }) {
   return <section className="dispatch-line-detail" aria-label="Review changed voucher">
     <h3>Approval required — existing voucher changed</h3>
     <p>Review the changes below. Approval updates the existing ERP entry; it does not create a second entry.</p>
+    {!verify && <div className="dispatch-actions"><button disabled={busy || resolved} onClick={() => submit('recheck')}>Recheck existing ERP entry</button><p>Already correct in ERP? Verify the current details to clear this hold without sending another entry.</p></div>}
     {error && <p role="alert" className="dispatch-error">{error}</p>}
     {!preview ? error ? <><p>The comparison could not be loaded. Reload it before reviewing this change.</p><button disabled={busy} onClick={() => { setError(''); setRevision(value => value + 1); }}>Reload comparison</button></> : <p>Loading previous and revised values…</p> : <>
       <p>ERP transaction: {preview.transactionId || 'Unresolved'} · Challan: {preview.challanNo || 'Unresolved'}</p>

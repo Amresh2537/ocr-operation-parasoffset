@@ -72,6 +72,24 @@ function harness({ reportOnly = false, writesEnabled = !reportOnly, outcome = "P
   return { render, button, open, openFromEntries, requests, initialEffect: () => { render(); return effects.find(item => item.effect.toString().includes('requestJson(statusUrl)')).effect; }, lookupEffect: () => { render(); return effects.find(item => item.effect.toString().includes("jobLookupRequest")).effect; }, backgroundEffect: () => { render(); return effects.find(item => item.deps.length === 4).effect; } };
 }
 
+test('a verified source recheck resets pagination and shows the selected entry with a green check', async () => {
+  const changed = { ...row('a'), processingState: 'SOURCE_CHANGED_AFTER_POST', erpTransactionId: 44 };
+  const app = harness({ initialPath: '/dispatch/entries', registerRows: [changed],
+    rowChanges: { processingState: 'SOURCE_CHANGED_AFTER_POST', erpTransactionId: 44 },
+    detail: { ...changed, processingState: 'ALREADY_RECORDED', version: 4 } });
+  app.button('Next page').props.onClick();
+  assert.match(text(app.render()), /Loading page 2/);
+  await nodes(app.render()).find(node => node.type === 'button' && text(node).includes('Item a')).props.onClick();
+  const amendment = nodes(app.render()).find(node => node.type === 'DispatchAmendment');
+  assert.ok(amendment);
+  await amendment.props.onComplete();
+  assert.match(text(app.render()), /Loading page 1/);
+  const successful = nodes(app.render()).find(node => node.type === 'label' && text(node).includes('Show Successful Entries'));
+  assert.equal(nodes(successful).find(node => node.type === 'input').props.checked, true);
+  assert.ok(nodes(app.render()).some(node => node.type === 'i' && text(node) === '✓'));
+  assert.ok(!nodes(app.render()).some(node => node.type === 'DispatchAmendment'));
+});
+
 test('dispatch URL selects Run history on first render and menu navigation changes its slug', () => {
   const app = harness({ initialPath: '/dispatch/run-history' });
   assert.equal(text(nodes(app.render()).find(node => node.type === 'h1')), 'Run history');

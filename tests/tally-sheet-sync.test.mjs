@@ -64,6 +64,33 @@ test('changed header versions, item gaps, orphan allocations and nonreconciling 
   ]) { const { tables } = fixture(); change(tables); assert.throws(() => sheetBundle(key, tables, state), pattern); }
 });
 
+test('a reviewed retained challan does not become a new conflict when Sheet exports a blank', () => {
+  const { bundle } = fixture(), state = stored(bundle), row = state.rows[0];
+  row.processingState = 'POSTED'; row.erpTransactionId = 44;
+  row.challanNo = '2131, 2132'; row.invoiceContext = { dispatchDocumentNumber: row.challanNo };
+  row.overrides = { values: { challanNo: row.challanNo }, note: 'Verified original invoice', by: { userId: 'reviewer' } };
+  assert.equal(planSheetVoucher(bundle, state.documents, state.rows).lines[0].conflicts.length, 0);
+  bundle.lines[0].fields.challanNo = '2133';
+  assert.ok(planSheetVoucher(bundle, state.documents, state.rows).lines[0].conflicts.some(item => item.field === 'challanNo'));
+});
+
+test('repeated stock lines retain a reviewed JOB correction when fresh printed references agree', () => {
+  const { bundle } = fixture(), state = stored(bundle), row = state.rows[0];
+  row.processingState = 'POSTED'; row.erpTransactionId = 44; row.jobReference = '999';
+  row.overrides = { values: { jobCardNo: '123' }, note: 'Corrected from verified FMS', by: { userId: 'reviewer' } };
+  const nextLine = structuredClone(bundle.lines[0]);
+  nextLine.index = 1; nextLine.fields.serialReference = '457'; nextLine.fields.description = 'Printed box\nJOB: 123 S.No 457';
+  bundle.lines.push(nextLine);
+  state.rows.push({ ...structuredClone(state.rows[0]), _id: 'second', sourceLineIndex: 1,
+    ...nextLine.fields, overrides: undefined });
+  const plan = planSheetVoucher(bundle, state.documents, state.rows);
+  assert.equal(plan.status, 'MATCHED');
+  assert.deepEqual(plan.lines[0].conflicts, []);
+  assert.equal(row.jobReference, '999', 'original stored reference is retained in history');
+  bundle.lines[0].fields.jobReference = '124';
+  assert.equal(planSheetVoucher(bundle, state.documents, state.rows).status, 'ITEM_REVIEW');
+});
+
 function versionedFixture() {
   const { tables } = fixture();
   const current = { ...state, RawXML: `local: data/xml/${hash}.xml` };

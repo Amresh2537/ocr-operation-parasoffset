@@ -3,10 +3,10 @@ const captures = (text, expression) => unique([...text.matchAll(expression)].map
 
 export function excelItemReferences(line) {
   const text = `${line.itemName || ''}\n${line.description || ''}`;
-  const jobs = captures(text, /\b(?:JOB(?:\s*NO\.?)?|JC)\s*[:;#.\-]*\s*(\d+)/gi);
+  const jobs = captures(text, /\b(?:JOB(?:\s*NO\.?)?|JC|JO(?=\s*[:#-]))\s*[:;#.\-]*\s*(\d+)/gi);
   const serials = captures(text, /\bS\.?\s*No\.?\s*[:;#.-]*\s*([A-Z0-9][A-Z0-9/-]*)/gi);
   const lots = captures(text, /\bLOT\s*(?:NO\.?)?\s*[:;#.-]*\s*([A-Z0-9][A-Z0-9/-]*)/gi);
-  const pairs = [...text.matchAll(/\bS\.?\s*No\.?\s*[:;#.-]*\s*([A-Z0-9][A-Z0-9/-]*)\s*[,;]?\s*(?:JOB(?:\s*NO\.?)?|JC)\s*[:;#.\-]*\s*(\d+)/gi)]
+  const pairs = [...text.matchAll(/\bS\.?\s*No\.?\s*[:;#.-]*\s*([A-Z0-9][A-Z0-9/-]*)\s*[,;]?\s*(?:JOB(?:\s*NO\.?)?|JC|JO(?=\s*[:#-]))\s*[:;#.\-]*\s*(\d+)/gi)]
     .map(match => ({ serial: match[1], job: match[2] }));
   return { jobs, serials, lots, pairs, allocationRequired: jobs.length > 1 || serials.length > 1 || lots.length > 1 };
 }

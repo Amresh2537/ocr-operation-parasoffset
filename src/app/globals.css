@@ -755,6 +755,18 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .dispatch-fix-form { display:grid; gap:11px; margin:18px 0; }
 .dispatch-successful-filter { display:flex; align-items:center; gap:8px; margin:12px 0; color:#233f53; font-weight:600; }
 .dispatch-successful-filter input { width:18px; height:18px; accent-color:#416c7d; }
+.dispatch-invoice-operations { margin:16px 0; padding:14px; border:1px solid #bacfd7; border-radius:10px; background:#f5fafb; min-width:0; }
+.dispatch-operations-toggle { padding:10px 14px; border:1px solid #176b76; border-radius:8px; background:#fff; color:#176b76; font-weight:600; cursor:pointer; }
+.dispatch-operations-body { margin-top:14px; }
+.dispatch-operation-roles { display:grid; gap:8px; margin:12px 0; padding:12px; border:1px solid #cfdee4; border-radius:8px; }
+.dispatch-operation-roles label { display:flex; align-items:center; gap:8px; font-size:13px; }
+.dispatch-operation-roles input[type=checkbox] { width:auto; }
+.dispatch-operations-scroll { overflow:auto; max-width:100%; margin:12px 0; }
+.dispatch-operations-scroll table { width:100%; border-collapse:collapse; text-align:left; font-size:13px; }
+.dispatch-operations-scroll caption { text-align:left; font-weight:600; padding:8px 0; }
+.dispatch-operations-scroll th,.dispatch-operations-scroll td { padding:10px; border:1px solid #cfdee4; vertical-align:top; min-width:110px; }
+.dispatch-operations-scroll small { display:block; margin-top:5px; font-weight:400; }
+.dispatch-operations-scroll input { width:100%; min-width:90px; max-width:150px; padding:8px; border:1px solid #99afbf; border-radius:5px; }
 .dispatch-entry-editor fieldset { display:grid; gap:14px; min-width:0; margin:0; padding:0; border:0; }
 .dispatch-entry-editor textarea { width:100%; min-height:80px; padding:10px; border:1px solid #99afbf; border-radius:7px; font:inherit; }
 .dispatch-fix-form label,.dispatch-split-fields label { display:grid; gap:5px; color:#405761; font-size:11px; font-weight:700; }

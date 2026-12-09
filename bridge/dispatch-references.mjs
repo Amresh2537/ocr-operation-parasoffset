@@ -49,7 +49,7 @@ export function dispatchReferences(text) {
     }
   }
   return {
-    jobReference: reference(value, /\b(?:JOB(?:\s*NO\.?)?|JC)\s*[:#-]*\s*(\d+)/i),
+    jobReference: reference(value, /\b(?:JOB(?:\s*NO\.?)?|JC|JO(?=\s*[:#-]))\s*[:#-]*\s*(\d+)/i),
     serialReference: reference(value, /\b(?:S\.?\s*NO\.?|SERIAL(?:\s*NO\.?)?)\s*[:#-]*\s*([A-Z0-9][A-Z0-9/-]*)/i),
     challanNo: reference(value, /(?:D[EI]SPATCH\s*(?:DOC(?:UMENT)?\.?|CHALLAN)\s*NO\.?|CHALLAN\s*NO\.?)\s*[:#-]*\s*([A-Z0-9][A-Z0-9/, -]{0,80})/i).split(/\s{2,}|\b(?:DATE|DT|BUYER|S\.?NO|JOB|DELIVERY\s+NOTE|MODE|DESPATCHED|DISPATCHED)\b/i)[0].trim(),
     linkedDnNos: linked.join(', '),

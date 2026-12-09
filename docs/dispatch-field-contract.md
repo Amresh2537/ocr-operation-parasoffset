@@ -63,7 +63,7 @@ evidence and cannot create separate physical dispatches. Recognized charge names
 and explicitly classified charge rows use this allocation; unknown service names
 are not automatically merged based on matching quantities.
 
-Each charge must have exactly one compatible physical item in the same voucher.
+Automatic allocation requires exactly one compatible physical item in the same voucher.
 Written JOB, serial and lot references must match that item, and an existing
 explicit charge-to-item link must agree. An unreferenced charge can attach only
 when a single item is eligible. Ambiguous allocations stay held. Each item's
@@ -79,11 +79,59 @@ Charge rows cannot be submitted independently. Version checks apply before
 preparation; only preparation's own version change is carried into the save.
 Other physical items in the voucher are not approved by this row action.
 
-Classified `charge_only` rows stay available in all-entry source history but are
-excluded from pending review filters, review navigation, daily pending states
+Classified `charge_only` rows stay available in the original invoice source and
+operations breakdown but are excluded from the main Entries list for every status,
+pending review filters, review navigation, daily pending states
 and processing progress. Register/MCP pending counts exclude them as well.
 Their original quantities and amounts remain available for invoice allocation;
 no source or ERP records are deleted or marked posted merely to hide charges.
+
+### Reviewing and splitting service charges
+
+Open a main invoice item in **Dispatch → Entries** and choose
+**Quantity once + operations billing**. The panel shows each main item's goods
+quantity, its printing value, all service charge amounts, and combined billing
+excluding GST. Plate/exposing, graining, bundle and other explicitly named
+service charges add zero physical quantity. Plain physical PLATE/CTP products
+are not classified as a service merely because they are plates.
+
+One eligible item receives its charge values automatically. With multiple JOBs,
+enter each charge's amount against its intended item, splitting common charges
+when required. Every printed charge must be allocated in full, to distinct items
+from the same invoice. Printed JOB, S.No and lot restrictions remain binding.
+Amounts are checked with integer currency units; equal source quantities and
+row order never supply allocation evidence.
+
+For an unfamiliar additional operation, uncheck **Count goods quantity** for
+that line and allocate its printed value to the actual goods item. The source
+quantity is retained as evidence but contributes zero additional dispatch.
+Known named services cannot be promoted to physical goods. Every line's role
+and every charge's complete value are reviewed in the same atomic save. A
+different printed JOB/S.No cannot be silently merged into the main item.
+
+Before any ERP write, a custom operation can also be restored to goods by
+checking its quantity role again. Save remains available when no service lines
+remain; the previous charge allocation is cleared and each goods item retains
+only its own printed value. Standalone physical CARTON products remain goods.
+If billing saves successfully but refreshing the entry fails, the UI reports
+the saved setup and asks for a reload rather than reporting the save as failed.
+
+**Save quantity-once billing** persists an audited local setup through
+`POST /api/dispatch/lines/:id/operations`. It does not post, approve or update an
+ERP transaction. Original source quantities and amounts stay intact. The
+invoice lease, whole-voucher source token, per-item versions and database
+transaction prevent partial or stale saves. Saved source/target fingerprints
+invalidate allocations when a charge or target item changes. Posted, partial
+and uncertain invoice writes require existing-entry reconciliation instead.
+ERP save still requires the normal delivery, duplicate and capacity checks.
+
+Vee Pee bill 2796 has 1,350 goods and value 1,920.00: printing 513.00, graining
+189.00, four plates/exposing 1,200.00, and three bundles 18.00. Bill 2793 has
+5,000 and 4,000 goods, with invoice value 4,806.00. Allocating graining 700.00
+and 560.00 to their respective items, and explicitly splitting bundle value
+126.00 as 70.00 and 56.00, produces item values 2,670.00 and 2,136.00 while
+physical quantity remains 9,000. That split is an example for review, not an
+automatically inferred or saved live allocation.
 
 For a delivery of 1,080 units, both `dispatchQty` and `effectiveQty` are 1,080. When an invoice later bills an already counted delivery, its additional effective quantity is zero. That zero is intentional and must not be changed by a blanket repair.
 

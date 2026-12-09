@@ -1,6 +1,7 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
 import { dispatchUserMessage } from './dispatch-user-message.mjs';
+import { reviewedBlankChallan, onlyReviewedBlankChallanConflicts } from './dispatch-recheck-evidence.mjs';
 const present = value => value != null && String(value).trim() !== '';
 const blocking = flag => ['block', 'technical'].includes(flag.severity);
 const done = new Set(['POSTED', 'ALREADY_RECORDED']);
@@ -18,12 +19,12 @@ export function dispatchSourceIssues(row) {
     'ERP document identifier': dispatchDocumentIdentity(values).transactionKey,
   }).filter(([, value]) => !present(value)).map(([label]) => label);
   const issues = [];
-  if (row.tallySheetPendingReconciliation) issues.push({ code: 'source_identity_conflict',
+  if (row.tallySheetPendingReconciliation && !onlyReviewedBlankChallanConflicts(row)) issues.push({ code: 'source_identity_conflict',
     reason: row.tallySheetEvidence?.reason || 'Source items or document identity require reconciliation.',
     action: 'Resolve the stated item or document conflict before another ERP request.' });
   const normalize = value => String(value ?? '').replace(/_x000D_/gi, '').replace(/\s+/g, ' ').trim();
   const conflicts = (row.tallySheetEvidence?.conflicts || row.tallyJsonEvidence?.conflicts || row.tallyRecoEvidence?.conflicts || [])
-    .filter(item => normalize(item.existing) !== normalize(item.incoming));
+    .filter(item => normalize(item.existing) !== normalize(item.incoming) && !reviewedBlankChallan(row, item));
   if (conflicts.length) issues.push({ code: 'source_export_conflict', reason: 'Conflicting source document values require reconciliation.',
     action: 'Resolve the differing values against the original invoice or delivery note.' });
   if (missing.length) issues.push({ code: 'source_fields_missing', reason: `Missing from source: ${missing.join(', ')}.`,

@@ -35,9 +35,13 @@ export async function prepareAutomaticInvoiceBilling(db, rows, actor) {
       processingState: 'UNPROCESSED', proposedPayloads: [], automaticMatch: null } });
   }
   for (const row of plan.charges) {
-    const primaryId = plan.items.find(item => item.billing.includedChargeIds.includes(String(row._id))).row._id;
-    if (row.quantityRole === 'charge_only' && String(row.billingIncludedInLineId) === String(primaryId)) continue;
-    changes.push({ row, set: { quantityRole: 'charge_only', billingIncludedInLineId: primaryId, proposedPayloads: [], automaticMatch: null } });
+    const targets = plan.items.filter(item => item.billing.includedChargeIds.includes(String(row._id)));
+    const primaryId = targets.length === 1 ? targets[0].row._id : null;
+    const targetIds = targets.map(item => String(item.row._id));
+    if (row.quantityRole === 'charge_only' && String(row.billingIncludedInLineId) === String(primaryId)
+      && JSON.stringify(row.billingAllocatedToLineIds || targetIds) === JSON.stringify(targetIds)) continue;
+    changes.push({ row, set: { quantityRole: 'charge_only', billingIncludedInLineId: primaryId,
+      billingAllocatedToLineIds: targetIds, invoiceBilling: null, proposedPayloads: [], automaticMatch: null } });
   }
   if (!changes.length) return rows;
   const session = db.client.startSession();

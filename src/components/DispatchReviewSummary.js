@@ -24,6 +24,14 @@ export default function DispatchReviewSummary({ row, writesEnabled, onCheckBilli
       {' '}Service and packing quantities are excluded from physical dispatch.
       {row.invoiceBilling.mode === 'verified-linked-delivery-value-only' && ' Linked delivery verification is required; billing adds no physical dispatch.'}
     </p>}
+    {row.invoiceBilling?.chargeBreakdown?.length > 0 && row.quantityRole !== 'charge_only' && <details>
+      <summary>Operations breakdown — quantity counted once</summary>
+      <p>Goods quantity: {row.invoiceBilling.physicalQuantity ?? row.quantity}. Additional physical quantity on this bill: {row.invoiceBilling.additionalPhysicalQuantity}.</p>
+      <ul><li>Printing / main item: ₹{row.invoiceBilling.printingValue}</li>
+        {row.invoiceBilling.chargeBreakdown.map(charge => <li key={charge.id}>{charge.itemName}: ₹{charge.amount} · adds 0 dispatch quantity</li>)}
+      </ul>
+      <strong>Total billing excluding GST: ₹{row.invoiceBilling.jobValue}</strong>
+    </details>}
     {blockers.length ? <ul className="dispatch-review-blockers">{blockers.map(item => <li key={item.reason}><p>{item.reason}</p><p><strong>What to do:</strong> {item.action}</p></li>)}</ul>
       : <p>{posting.action}</p>}
     {!blockers.length && ['VERIFYING', 'HELD'].includes(posting.state) && <p>{posting.reason}</p>}

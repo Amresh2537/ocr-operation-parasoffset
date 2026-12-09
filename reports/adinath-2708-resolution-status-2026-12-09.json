@@ -1,0 +1,98 @@
+{
+  "checkedAt": "2026-12-09T09:26:18.419Z",
+  "invoice": "2708/2026-27",
+  "successful": 5,
+  "held": 1,
+  "erpTransactionCount": 6,
+  "physicalQuantity": 13186,
+  "billingValue": 128563.5,
+  "noNewDispatch": true,
+  "results": [
+    {
+      "id": "6b11050807e246040b63ee49",
+      "transactionId": 4127,
+      "state": "ALREADY_RECORDED",
+      "sourceJob": "1012",
+      "serial": "2127",
+      "quantity": 2037,
+      "erpJob": 1012,
+      "flags": []
+    },
+    {
+      "id": "6b11050807e246040b63ee4f",
+      "transactionId": 4162,
+      "state": "ALREADY_RECORDED",
+      "sourceJob": "1012",
+      "serial": "2126",
+      "quantity": 2052,
+      "erpJob": 1012,
+      "flags": []
+    },
+    {
+      "id": "6b11050807e246040b63ee50",
+      "transactionId": 4163,
+      "state": "ALREADY_RECORDED",
+      "sourceJob": "1012",
+      "serial": "2122",
+      "quantity": 1979,
+      "erpJob": 1012,
+      "flags": []
+    },
+    {
+      "id": "6b11050807e246040b63ee51",
+      "transactionId": 4164,
+      "state": "ALREADY_RECORDED",
+      "sourceJob": "1012",
+      "serial": "2128",
+      "quantity": 3092,
+      "erpJob": 1012,
+      "flags": []
+    },
+    {
+      "id": "6b11050807e246040b63ee54",
+      "transactionId": 4165,
+      "state": "ALREADY_RECORDED",
+      "sourceJob": "1012",
+      "serial": "2116",
+      "quantity": 2012,
+      "erpJob": 1012,
+      "flags": []
+    },
+    {
+      "id": "6b11050807e246040b63ee4c",
+      "transactionId": 4161,
+      "state": "SOURCE_CHANGED_AFTER_POST",
+      "sourceJob": "1012",
+      "serial": "2117",
+      "quantity": 2014,
+      "erpJob": 2117,
+      "flags": [
+        {
+          "code": "existing_erp_job_mismatch",
+          "reason": "Source JC 1012 / S.No 2117 is verified in FMS. Existing ERP transaction 4161 is still JC 2117. ERP rejected correction (409): Transaction item is not present on the target Job Card. Correct the existing record in ERP; do not create another dispatch."
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "_id": "adinath-2708-existing-job-correction-20261209",
+      "patch": {
+        "jobCardNo": 1012,
+        "jobCardId": 1096
+      },
+      "status": "VERIFICATION_REQUIRED",
+      "error": "Transaction item is not present on the target Job Card"
+    },
+    {
+      "_id": "adinath-2708-printed-job-correction-20261209",
+      "patch": {
+        "jobCardNo": 1012
+      },
+      "status": "REJECTED",
+      "error": "Transaction item is not present on the target Job Card",
+      "responseStatus": 409
+    }
+  ],
+  "remainingRequirement": "ERP must accept an identity correction for existing transaction 4161 to FMS JC 1012 / internal card 1096 / S.No 2117 despite its missing MRP title suffix. Current endpoint rejects with 409."
+}

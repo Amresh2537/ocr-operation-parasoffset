@@ -5,16 +5,16 @@ import { compareDispatchEntries, dispatchEntryGroups, dispatchJobMatches, dispat
 import { dispatchEntryPagePipeline } from '../src/lib/dispatch-entry-page.mjs';
 
 const row = (id, voucherNumber, sourceLineIndex, extra = {}) => ({ id, companyKey: 'paras', voucherTypeName: 'Sales', voucherGuid: voucherNumber, voucherNumber, sourceLineIndex, voucherDate: '2026-10-29', ...extra });
-test('charge context is excluded from pending filters while remaining available in all-entry history', () => {
+test('service charges are excluded from the main entry list for every status', () => {
   const charge = row('charge', '2745/2026-27', 1, { processingState: 'REVIEW_REQUIRED', quantityRole: 'charge_only' });
   for (const state of ['PENDING', 'REVIEW_REQUIRED', 'NEEDS_VERIFICATION']) assert.equal(dispatchStateMatches(charge, state), false);
-  assert.equal(dispatchStateMatches(charge, 'ALL'), true);
+  assert.equal(dispatchStateMatches(charge, 'ALL'), false);
   assert.equal(dispatchStateMatches({ ...charge, quantityRole: 'physical_item' }, 'PENDING'), true);
   for (const query of ['view=review', 'state=PENDING', 'state=REVIEW_REQUIRED', 'state=NEEDS_VERIFICATION']) {
     const { filter } = dispatchListQuery(new URLSearchParams(query));
     assert.deepEqual(filter.$and.find(part => part.quantityRole), { quantityRole: { $ne: 'charge_only' } });
   }
-  assert.equal(dispatchListQuery(new URLSearchParams('view=entries&state=ALL')).filter.$and.some(part => part.quantityRole), false);
+  assert.deepEqual(dispatchListQuery(new URLSearchParams('view=entries&state=ALL')).filter.$and.find(part => part.quantityRole), { quantityRole: { $ne: 'charge_only' } });
 });
 test('multiple buyers use exact names in one OR selection, retaining date and status filters', () => {
   const params = new URLSearchParams({ state: 'POSTED', from: '2026-09-01', to: '2026-09-30' });
@@ -220,7 +220,7 @@ test('every displayed status option matches exactly its documented state set', (
 
 test('combined filters are ANDed, date bounds are inclusive document dates, and oldest/newest order is stable', () => {
   const { filter, sort } = dispatchListQuery(new URLSearchParams({ search: 'DN/12', client: 'A+B', job: '900', from: '2026-04-01', to: '2026-04-30', state: 'ALREADY_RECORDED', direction: 'asc' }));
-  assert.equal(filter.$and.length, 5);
+  assert.equal(filter.$and.length, 6);
   assert.deepEqual(filter.$and.find(part => part.voucherDate), { voucherDate: { $gte: '2026-04-01', $lte: '2026-04-30' } });
   assert.equal(sort.voucherDate, 1);
   assert.equal(sort._id, 1);

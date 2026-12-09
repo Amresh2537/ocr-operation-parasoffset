@@ -32,6 +32,40 @@ Live requests established these current limitations:
 
 ## Exact acceptance examples
 
+### ADINATH invoice 2708/2026-27 — 9 December 2026
+
+Five source lines are now verified `ALREADY_RECORDED` after fresh ERP/FMS reads:
+transactions 4127, 4162, 4163, 4164 and 4165. Their original reviewed challan
+2131, 2132 is retained; the newer Sheet's missing challan field is not a removal.
+
+ACTION WORDS transaction 4161 remains held. Its correct FMS item is 14827,
+JC 1012, internal card 1096, S.No 2117, ADINATH BOOK SALES. The transaction was
+saved with JC 2117 and no internal card. Its source override is now JC 1012 /
+S.No 2117, with the original approval retained in history.
+
+The transaction title is `MY FIRST BOARD BOOK OF ACTION WORDS`; the FMS title
+adds `(MRP 70/-)`. The service rejects the identity PATCH with HTTP 409,
+`Transaction item is not present on the target Job Card`. Both a paired
+JC/internal-card correction and a printed-JC-only correction were attempted
+once with separate persisted intents. Readback confirmed no ERP change.
+Do not replay either rejected operation.
+
+The ERP backend must provide a verified, audited correction of this existing
+record, accepting this exact FMS product identity and its documented price-only
+title suffix. Preserve transaction 4161, challan 2131, 2132, invoice 2708/2026-27,
+date 2026-12-02, physical/effective quantity 2,014, rate 9.75, value 19,636.50,
+billing eligibility and the existing approved adhoc exception. Do not attach
+JOB 1012's unrelated JITO orders 229 or 230. Do not change FMS item quantities,
+create a replacement transaction, or clear the adhoc flag without separately
+reconciling that approved exception.
+
+After the ERP correction succeeds, recheck the original source line
+`6b11050807e246040b63ee4c`. Invoice acceptance requires the same six transaction
+IDs, physical total 13,186, billing value 128,563.50, and a verified green state
+for each source line. Live status is recorded in the scoped repair report.
+
+### Previously identified JOB mappings
+
 JOB 1709 / S.No 3228 is FMS item 18724, internal job-card ID 1810,
 JAIN PRAKASH WEEKLY NEWS PAPER DECEMBER 1ST ISSUE 2026,
 ALL INDIA S S JAIN CONFERENCE. Existing transaction 4286 carries challan 2190,

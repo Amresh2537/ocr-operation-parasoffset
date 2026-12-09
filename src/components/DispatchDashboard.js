@@ -8,6 +8,7 @@ import DispatchErpSaveDialog from "@/components/DispatchErpSaveDialog";
 import DispatchSaveOutcomeDialog from "@/components/DispatchSaveOutcomeDialog";
 import DispatchLoading from "@/components/DispatchLoading";
 import DispatchReviewSummary from "@/components/DispatchReviewSummary";
+import DispatchInvoiceOperations from "@/components/DispatchInvoiceOperations";
 import DispatchRegisterAnalytics from "@/components/DispatchRegisterAnalytics";
 import DispatchSource from "@/components/DispatchSource";
 import DispatchMcpConnections from "@/components/DispatchMcpConnections";
@@ -763,15 +764,16 @@ export default function DispatchDashboard({ user, admin = false }) {
             {(selectedRow.processingState === 'SOURCE_CHANGED_AFTER_POST' || selectedRow.amendment?.status === 'VERIFICATION_REQUIRED') && <DispatchAmendment key={`${selectedRow.id}:${selectedRow.version}`} row={selectedRow} writesEnabled={!selectedRow.reportOnly && selectedRow.syncMode === 'LIVE' && data.configured.writesEnabled} onComplete={async () => {
               await loadStatus({ quiet: true });
               const latest = await requestJson(`/api/dispatch/lines/${selectedRow.id}`);
+              if (['POSTED', 'ALREADY_RECORDED'].includes(latest.processingState)) { setShowSuccessful(true); setStateFilter('ALL'); setHoldFilter('ALL'); setEntryPage(1); }
               setFocusedRow(latest); chooseRow(latest);
-              setActionMessage(latest.processingState === 'POSTED' ? 'Approved changes verified on the existing ERP entry. No duplicate was created.' : latest.processingState === 'REJECTED' ? 'Change rejected. The existing ERP entry was retained.' : 'The update remains held. Review its verification status before continuing.');
+              setActionMessage(['POSTED', 'ALREADY_RECORDED'].includes(latest.processingState) ? 'Existing ERP entry verified. No duplicate was created.' : latest.processingState === 'REJECTED' ? 'Change rejected. The existing ERP entry was retained.' : 'The update remains held. Review its verification status before continuing.');
             }} />}
             <DispatchSource key={`${selectedRow.id}:${selectedRow.sourceAlterId}:${displayedChallan(selectedRow)}`} lineId={selectedRow.id} itemHeading={dispatchItemTitle(selectedRow)} />
             <div className="dispatch-line-detail dispatch-resolution-panel">
               <p className="dispatch-eyebrow">{missingJobView ? 'CONFIRM THE ASSIGNMENT' : 'ERP MATCH & CORRECTIONS'}</p>
-              <h3>{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'Complete — no manual entry needed' : selectedRow.processingState === 'READY_TO_POST' ? 'Matched — ready for posting' : missingJobView ? 'Which JC does this item belong to?' : 'Missing details & ERP match'}</h3>
+              <h3>{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'Complete — no manual entry needed' : selectedRow.processingState === 'READY_TO_POST' ? 'Matched — ready for posting' : selectedRow.processingState === 'SOURCE_CHANGED_AFTER_POST' ? 'Recorded in ERP — source change needs checking' : missingJobView ? 'Which JC does this item belong to?' : 'Missing details & ERP match'}</h3>
               <div className="dispatch-line-title">{reviewCanSave && <button type="button" disabled={busyAction} onClick={openTypoEditor}>Edit quantity or other details</button>}{selectedRow.erpTransactionId && <span>ERP transaction #{selectedRow.erpTransactionId}</span>}<button type="button" onClick={() => { setAuditSearch(selectedRow.voucherNumber || ""); setActiveView("activity"); }}>View entry log</button></div>
-              <p className="dispatch-resolution-help">{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'This item is already recorded. Open the entry log or ERP evidence below to check its history.' : 'Compare the Tally data on the left with ERP. Correct the fields below, then use Save & check.'}</p>
+              <p className="dispatch-resolution-help">{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'This item is already recorded. Open the entry log or ERP evidence below to check its history.' : selectedRow.processingState === 'SOURCE_CHANGED_AFTER_POST' ? 'The existing ERP entry is retained. Use Recheck existing ERP entry above to verify the current source details.' : 'Compare the Tally data on the left with ERP. Correct the fields below, then use Save & check.'}</p>
               {reviewCanSave && dispatchHasMismatch(selectedRow, jobLookup) && <p className="dispatch-correction-notice" role="alert">This entry cannot be posted because its details do not match ERP. Correct the fields below, then save again.</p>}
               {selectedRow.automaticMatch && <p className="dispatch-auto-confirmed">Job {selectedRow.automaticMatch.jobCardNo} and ERP order matched automatically. No need to type them again.</p>}
               {!['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) && !selectedRow.automaticMatch && <div className="dispatch-match-overview" role="status">
@@ -779,6 +781,9 @@ export default function DispatchDashboard({ user, admin = false }) {
                 <strong>{jobLookup?.loading ? 'Checking job & orders…' : jobLookup?.error ? 'Lookup needs a retry' : jobLookup?.confirmed ? orderOptions.length ? 'Job found · choose an order below' : jobLookup.fmsItem ? 'FMS item verified' : 'Job found · verify JC/S.No' : selectedRow.suggestedMatch ? `Suggested JC ${selectedRow.suggestedMatch.jobCardNo} · confirmation needed` : orderOptions.length ? `${orderOptions.length} possible orders · confirmation needed` : 'No confirmed ERP match yet'}</strong>
               </div>}
               <DispatchReviewSummary row={selectedRow} writesEnabled={data.configured.writesEnabled} busy={busyAction} onCheckBilling={() => lineAction('evaluate')} />
+              <DispatchInvoiceOperations key={`operations:${selectedRow.id}:${selectedRow.version}`} row={selectedRow} disabled={busyAction}
+                onBusyChange={value => { setBusyAction(value); if (value) setBusyMessage('Saving invoice operations and billing…'); }}
+                onComplete={async result => { const targetId = result?.primaryLineId || selectedRow.id; const latest = await requestJson(`/api/dispatch/lines/${targetId}`); if (targetId !== selectedRow.id) chooseRow(latest); setFocusedRow(latest); setStateFilter('ALL'); setHoldFilter('ALL'); await loadStatus({ quiet: true }); }} />
               {selectedRow.flags?.filter(flag => flag.code === 'challan_reused_other_invoice').map(flag => <p key={flag.code} className="dispatch-correction-notice" role="status">{flag.reason}</p>)}
               {selectedRow?.flags?.some(flag => flag.severity === 'visibility') ? <details><summary>Matching notes</summary><ul>{selectedRow.flags.filter(flag => flag.severity === 'visibility').map((flag, index) => <li key={index}>{flag.reason}</li>)}</ul></details> : null}
               {['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) && displayedChallan(selectedRow) && <p>Challan: {displayedChallan(selectedRow)}{!selectedRow.challanNo ? ' (ERP history)' : ''}</p>}

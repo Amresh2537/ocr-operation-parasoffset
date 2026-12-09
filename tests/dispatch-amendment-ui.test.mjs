@@ -43,6 +43,14 @@ test('approval screen compares values and requires both explicit confirmation an
 test('uncertain amendments expose verification instead of another approval', async () => {
   const app = setup({ uncertain: true });
   assert.equal(app.button('Approve & update existing entry'), undefined);
+  assert.equal(app.button('Recheck existing ERP entry'), undefined);
   await app.button('Verify previous update').props.onClick();
   assert.deepEqual(app.requests[0].body, { action: 'verify', version: 4 });
+});
+
+test('existing ERP recheck is available with ERP writes disabled and sends no approval', async () => {
+  const app = setup({ enabled: false });
+  assert.equal(app.button('Recheck existing ERP entry').props.disabled, false);
+  await app.button('Recheck existing ERP entry').props.onClick();
+  assert.deepEqual(app.requests[0].body, { action: 'recheck', version: 4 });
 });

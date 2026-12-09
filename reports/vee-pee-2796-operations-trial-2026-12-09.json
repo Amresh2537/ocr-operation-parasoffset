@@ -1,0 +1,106 @@
+{
+  "checkedAt": "2026-12-09T11:02:13.119Z",
+  "voucher": "2796/2026-27",
+  "party": "VEE PEE CREATIONS PVT LTD",
+  "job": "1727",
+  "serial": "3274",
+  "saved": {
+    "saved": true,
+    "erpWrites": 0,
+    "primaryLineId": "6b190690036765b54a4b9064"
+  },
+  "verified": true,
+  "goodsQuantity": 1350,
+  "billingValue": "1920.00",
+  "printingValue": "513.00",
+  "charges": [
+    {
+      "name": "GRANING CHARGES",
+      "sourceQuantity": 1350,
+      "amount": "189.00",
+      "physicalQuantityAdded": 0
+    },
+    {
+      "name": "Exposing (New CTP 18%)",
+      "sourceQuantity": 4,
+      "amount": "1200.00",
+      "physicalQuantityAdded": 0
+    },
+    {
+      "name": "Bundle",
+      "sourceQuantity": 3,
+      "amount": "18.00",
+      "physicalQuantityAdded": 0
+    }
+  ],
+  "originalSourcePreserved": true,
+  "erpLedgerUnchanged": true,
+  "erpWrites": 0,
+  "mainState": "UNPROCESSED",
+  "note": "Local billing setup saved and verified. Existing delivery/duplicate holds still require reconciliation before ERP posting.",
+  "recheck": {
+    "state": "REVIEW_REQUIRED",
+    "quantity": 1350,
+    "billingValue": "1920.00",
+    "proposedPayloads": [
+      {
+        "dispatchQty": "1350",
+        "effectiveQty": "1350",
+        "jobValue": "1920.00",
+        "dispatchType": "Invoice"
+      }
+    ],
+    "flags": [
+      {
+        "code": "qty_exceeds_pending",
+        "reason": "Dispatch quantity 1350 exceeds pending quantity 0 on ERP order 2156."
+      },
+      {
+        "code": "sno_reuse_different_dn",
+        "reason": "The same S.No, job and quantity appear on another delivery document."
+      }
+    ],
+    "erpWrites": 0,
+    "erpLedgerUnchanged": true
+  },
+  "bugReview": {
+    "checkedAt": "2026-12-09T11:15:25.013Z",
+    "voucher": "2796/2026-27",
+    "physicalQuantity": 1350,
+    "billingValue": "1920.00",
+    "charges": [
+      {
+        "name": "GRANING CHARGES",
+        "sourceQuantity": 1350,
+        "allocatedAmount": "189.00",
+        "addsPhysicalQuantity": 0
+      },
+      {
+        "name": "Exposing (New CTP 18%)",
+        "sourceQuantity": 4,
+        "allocatedAmount": "1200.00",
+        "addsPhysicalQuantity": 0
+      },
+      {
+        "name": "Bundle",
+        "sourceQuantity": 3,
+        "allocatedAmount": "18.00",
+        "addsPhysicalQuantity": 0
+      }
+    ],
+    "state": "REVIEW_REQUIRED",
+    "flags": [
+      {
+        "code": "qty_exceeds_pending",
+        "reason": "Dispatch quantity 1350 exceeds pending quantity 0 on ERP order 2156."
+      },
+      {
+        "code": "sno_reuse_different_dn",
+        "reason": "The same S.No, job and quantity appear on another delivery document."
+      }
+    ],
+    "erpInvoiceCount": 0,
+    "erpWrites": 0,
+    "databaseMutations": 0
+  }
+}

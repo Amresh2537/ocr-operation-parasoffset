@@ -4,6 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { buildDispatchAmendment, amendmentVerified, amendmentSourceSnapshot, amendmentEqual } from './dispatch-amendment.mjs';
 import { evaluateDispatchRules } from './dispatch-rules.mjs';
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
+import { planSourceInvoiceBilling } from './dispatch-invoice-billing.mjs';
+import { legacyInvoiceRecheck, onlyReviewedBlankChallanConflicts } from './dispatch-recheck-evidence.mjs';
 import { listDispatchTransactions, listDispatchOrders, patchDispatchTransaction, dispatchWritesEnabled, checkDispatchDuplicate, getDispatchTransactionById, lookupCandidatesForLine } from './dispatch-erp-client';
 import { appendDispatchAudit } from './dispatch-audit';
 import { verifyLinkedNotes } from './dispatch-linked-notes';
@@ -77,7 +80,7 @@ async function withLease(db, id, input, work, { verification = false } = {}) {
   try {
     const line = await readLine(db, id);
     if (line.version !== input.version || (!verification && (!line.sourcePresent || line.processingState !== 'SOURCE_CHANGED_AFTER_POST'
-      || (locked.documentState && locked.documentState !== 'RECEIVED')))) throw fail('This voucher changed, was cancelled, or is no longer awaiting amendment review.');
+      || locked.isCancelled || (locked.documentState && locked.documentState !== 'RECEIVED')))) throw fail('This voucher changed, was cancelled, or is no longer awaiting amendment review.');
     return await work(line, attemptId);
   } finally {
     await db.collection('dispatch_documents').updateOne({ companyKey: initial.companyKey, voucherGuid: initial.voucherGuid, 'writeLock.attemptId': attemptId }, { $unset: { writeLock: '' } });
@@ -171,9 +174,11 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
   return withLease(db, id, input, async line => {
     if (line.amendment?.status === 'VERIFICATION_REQUIRED' || line.entryEdit?.status === 'VERIFICATION_REQUIRED')
       throw fail('Verify the previous update before rechecking this entry.');
-    const source = effectiveDispatchSource(line);
+    let source = { ...effectiveDispatchSource(line), invoiceBilling: undefined };
     const sourceBlock = dispatchSourcePostingBlock(source);
     if (sourceBlock) throw fail(sourceBlock);
+    if (!source.partyName || !(Number(source.jobReference || source.jobCardNo) > 0))
+      throw fail('The current buyer and JOB must be known before clearing a source-change hold.');
     const transactions = await transactionsFor(line);
     const ids = [...new Set([line.erpTransactionId, ...(line.erpTransactions || []).map(row => row.id)].filter(id => id != null).map(String))];
     if (ids.length !== 1 || transactions.length !== 1 || String(transactions[0].id) !== ids[0])
@@ -184,8 +189,15 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
       db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
         sourcePresent: true, _id: { $ne: line._id } }).toArray(),
     ]);
-    const evaluate = current => evaluateDispatchRules({ source: current, transactions, orders: lookup.orders || [],
-      jobEntries: lookup.jobEntries || [], strictDocument: true, siblingSources: siblings.map(effectiveDispatchSource) });
+    const billingPlan = planSourceInvoiceBilling([source, ...siblings.map(row => ({ ...effectiveDispatchSource(row), invoiceBilling: undefined }))]);
+    source = { ...source, invoiceBilling: billingPlan?.items.find(item => String(item.row._id) === String(line._id))?.billing };
+    const evaluate = current => {
+      const evaluation = evaluateDispatchRules({ source: current, transactions, orders: lookup.orders || [],
+        jobEntries: lookup.jobEntries || [], strictDocument: true, siblingSources: siblings.map(effectiveDispatchSource) });
+      if (evaluation.outcome === 'ALREADY_RECORDED') return evaluation;
+      const recorded = legacyInvoiceRecheck(current, transactions, lookup.jobEntries || []);
+      return recorded ? { outcome: 'ALREADY_RECORDED', existingTransaction: recorded, flags: [] } : evaluation;
+    };
     const result = evaluate(source);
     if (result.outcome !== 'ALREADY_RECORDED' || String(result.existingTransaction?.id) !== ids[0]
       || siblings.some(row => row.quantityRole !== 'charge_only' && evaluate(effectiveDispatchSource(row)).outcome === 'ALREADY_RECORDED'))
@@ -196,7 +208,13 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
     const expectedType = delivery ? 'Delivery Note' : source.linkedDnNos ? 'Only for Invoice' : 'Invoice';
     const expected = { dispatchDate: source.voucherDate, dispatchQty: source.quantity,
       effectiveQty: expectedType === 'Only for Invoice' ? '0' : source.quantity, dispatchType: expectedType };
-    if (source.poNumber) expected.poNo = source.poNumber;
+    if (!amendmentEqual('poNo', tx.poNo, source.poNumber))
+      throw fail('ERP PO number differs from the current source. No ERP write was sent.');
+    if (source.linkedDnNos) {
+      const refs = value => [...new Set(String(value || '').split(/[,;\s]+/).filter(Boolean))].sort();
+      if (JSON.stringify(refs(source.linkedDnNos)) !== JSON.stringify(refs(tx.linkedDnNos || tx.dnNo)))
+        throw fail('Linked delivery notes differ from the existing ERP entry. No ERP write was sent.');
+    }
     if (!delivery) {
       expected.rate = source.rate;
       expected.jobValue = source.invoiceBilling?.jobValue ?? source.amount;
@@ -204,7 +222,12 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
     if (Object.entries(expected).some(([field, value]) => value == null || value === '' || !amendmentEqual(field, tx[field], value)))
       throw fail('ERP date, quantity, dispatch type or billing differs from the current source. Review the existing entry; no ERP write was sent.');
     const saved = await save(db, line, { processingState: 'ALREADY_RECORDED', sourceBeforeChange: null,
-      existingDispatch: tx, erpTransactions: [tx], erpTransactionId: tx.id, proposedPayloads: [],
+      postingStatus: dispatchPostingStatus({ ...line, processingState: 'ALREADY_RECORDED', verifiedAt: new Date() }),
+      existingDispatch: tx, erpTransactions: [tx], erpTransactionId: tx.id, proposedPayloads: [tx], writePayloads: [tx],
+      invoiceBilling: source.invoiceBilling || null,
+      ...(onlyReviewedBlankChallanConflicts(source) ? { tallySheetPendingReconciliation: false,
+        sourceReconciliation: { reason: 'Reviewed retained challan verified against current ERP and invoice header.',
+          sourceFingerprint: line.sourceFingerprint, sheetSha256: line.tallySheetEvidence?.sha256, at: new Date(), actor } } : {}),
       flags: result.flags || [], ruleResult: 'changed_source_verified_existing_erp', lastTechnicalError: '',
       verifiedAt: new Date(), amendment: { status: 'RECONCILED', verifiedAt: new Date(), verifiedBy: actor, sourceFingerprint: line.sourceFingerprint } });
     await appendDispatchAudit(db, saved, { actor, outcome: 'ALREADY_RECORDED', transactionId: tx.id,

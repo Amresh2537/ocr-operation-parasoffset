@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { excelItemReferences } from './excel-dispatch-fields.mjs';
-import { dispatchReferences } from '../../bridge/dispatch-references.mjs';
+import { dispatchReferences, effectiveDispatchSource } from '../../bridge/dispatch-references.mjs';
+import { reviewedBlankChallan } from './dispatch-recheck-evidence.mjs';
+import { isDispatchServiceCharge } from './dispatch-charge-kind.mjs';
 
 export const SHEET_TABLES = {
   Vouchers: ['Key','Company','CompanyGUID','VoucherGUID','MasterID','ALTERID','Type','Number','Date','Party','Reference','Narration','Optional','Cancelled','Buyer','BuyerAddress','BuyerGSTIN','Consignee','ConsigneeAddress','ConsigneeGSTIN','PlaceOfSupply','PONumber','PODate','PaymentTerms','DeliveryTerms','DispatchDocNo','DeliveryNoteDate','Vehicle','DispatchThrough','Destination','LRNumber','LRDate','EWayBill','IRN','AckNumber','AckDate','PartyAmount','ItemAmountSum','Warnings','RawXML','SHA256','FetchedAt'],
@@ -100,8 +102,9 @@ export function sheetBundle(key, tables, state) {
     const lots = unique([...refs(item.LOTReferences), ...parsed.lots]);
     const references = dispatchReferences(item.Description);
     const allocations = Object.fromEntries(['Batches', 'Orders'].map(name => [name, matching[name].filter(row => Number(row.ItemLine) === index + 1)]));
-    const role = !item.Item || actual.value == null ? 'accounting_only'
-      : /^(?:bundle|graning\b|graining\b|exposing\b|spot\s*u\.?\s*v\b|frame\b|lamination charge|freight charge|transport charge)/i.test(item.Item) ? 'charge_only' : 'physical_item';
+    const knownService = isDispatchServiceCharge({ itemName: item.Item })
+      && (items.some(other => !isDispatchServiceCharge({ itemName: other.Item })) || /charges?|exposing/i.test(item.Item));
+    const role = knownService ? 'charge_only' : !item.Item || actual.value == null ? 'accounting_only' : 'physical_item';
     return { index, sourceRow: item._row, raw: item, allocations,
       fields: { itemName: item.Item, description: item.Description, quantity: actual.value, quantityText: item.ActualQty,
         billedQuantity: billed.value, billedQuantityText: item.BilledQty, unit: actual.unit || billed.unit,
@@ -170,8 +173,12 @@ export function planSheetVoucher(bundle, documents, rows) {
       return { status: 'ITEM_REVIEW', document, lines: [], reason: 'Item order/name changed; no positional remapping was guessed' };
     const siblings = stored.filter(candidate => norm(candidate.itemName) === norm(incoming.fields.itemName));
     if (row && siblings.length > 1) {
-      const references = siblings.filter(candidate => (present(incoming.fields.serialReference) || present(incoming.fields.jobReference))
-        && norm(candidate.jobReference) === norm(incoming.fields.jobReference) && norm(candidate.serialReference) === norm(incoming.fields.serialReference));
+      const references = siblings.filter(candidate => {
+        const current = effectiveDispatchSource(candidate);
+        return (present(incoming.fields.serialReference) || present(incoming.fields.jobReference))
+          && (!present(incoming.fields.jobReference) || norm(current.jobReference) === norm(incoming.fields.jobReference))
+          && (!present(incoming.fields.serialReference) || norm(current.serialReference) === norm(incoming.fields.serialReference));
+      });
       const strongIdentity = references.length === 1 && String(references[0]._id) === String(row._id);
       const changedIdentity = ['description','quantity','jobReference','serialReference'].some(field => !sameValue(field, row[field], incoming.fields[field])
         && !(field === 'description' && norm(incoming.fields.description).startsWith(norm(row.description))));
@@ -186,6 +193,11 @@ export function planSheetVoucher(bundle, documents, rows) {
     for (const [field, value] of Object.entries(incoming.fields)) {
       if (!row) { set[field] = value; continue; }
       if (sameValue(field, row[field], value) || (!present(row[field]) && !present(value))) continue;
+      if (reviewedBlankChallan(row, { field, existing: row[field], incoming: value })) continue;
+      const correctedReference = field === 'jobReference' ? row.overrides?.values?.jobCardNo
+        : field === 'serialReference' ? row.overrides?.values?.serialReference : null;
+      if (protectedRow && present(value) && present(correctedReference) && row.overrides?.by?.userId
+        && row.overrides.note?.trim() && sameValue(field, correctedReference, value)) continue;
       if (sourceAmendment && Object.hasOwn(row.tallySheetSourceFields, field)
         && sameValue(field, row[field], row.tallySheetSourceFields[field])) {
         set[field] = value;

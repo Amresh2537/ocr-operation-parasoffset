@@ -12,6 +12,7 @@ const services = {
   getDispatchTransactionById: async id => { if (failRead) throw Error('ERP unavailable'); return structuredClone(transactions.find(row => String(row.id) === String(id)) || null); },
   listDispatchTransactions: async () => { if (failRead) throw Error('ERP unavailable'); return structuredClone(transactions); },
   listDispatchOrders: async () => [{ id: 9, jobCardNo: 90, itemName: 'Book', partyName: 'Client', orderQty: '200', pendingQty }],
+  lookupCandidatesForLine: async () => ({ orders: [], jobEntries: [] }),
   checkDispatchDuplicate: async () => ({ invoiceExists: false, dnExists: false }),
   patchDispatchTransaction: async (id, patch) => { patches.push({ id, patch }); if (failPatch) throw Error('Timeout'); Object.assign(transactions.find(row => row.id === id), patch); },
   appendDispatchAudit: async (_db, _line, audit) => { audits.push(audit); },
@@ -31,6 +32,63 @@ async function approval(db) {
   const preview = await app.previewDispatchAmendment(db, String(line._id));
   return { version: line.version, token: preview.token, approved: true, note: 'Quantity corrected against revised voucher.' };
 }
+
+function matchedLegacy() {
+  const db = setup(), line = db.state.dispatch_lines[0];
+  line.quantity = 100; line.amount = 200; line.sourceBeforeChange = null;
+  transactions[0].partyName = 'Client';
+  return db;
+}
+test('a legacy changed-source entry becomes green only after a fresh exact ERP match without writes', async () => {
+  const db = matchedLegacy(), line = db.state.dispatch_lines[0];
+  enabled = false; line.reportOnly = true;
+  const saved = await app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor);
+  assert.equal(saved.processingState, 'ALREADY_RECORDED');
+  assert.equal(saved.existingDispatch.id, 44);
+  assert.equal(saved.amendment.status, 'RECONCILED');
+  assert.deepEqual(saved.writePayloads, transactions);
+  assert.deepEqual(saved.proposedPayloads, transactions);
+  assert.equal(patches.length, 0);
+  assert.equal(audits.at(-1).resolved, true);
+});
+test('legacy ERP recheck retains holds for identity, quantity, date, billing or uncertain update differences', async () => {
+  for (const mutate of [
+    () => { transactions[0].jobCardNo = 91; },
+    () => { transactions[0].partyName = 'Other buyer'; },
+    () => { transactions[0].dispatchQty = '99'; },
+    () => { transactions[0].effectiveQty = '0'; },
+    () => { transactions[0].dispatchDate = '2026-11-02'; },
+    () => { transactions[0].jobValue = '199'; },
+    () => { transactions[0].rate = '3'; },
+    () => { transactions[0].poNo = 'OLD-PO'; },
+    db => { const line = db.state.dispatch_lines[0]; line.amount = 201; line.invoiceBilling = { jobValue: '200' }; },
+    db => { db.state.dispatch_lines[0].jobReference = ''; },
+    db => { db.state.dispatch_documents[0].isCancelled = true; },
+    db => { db.state.dispatch_lines[0].amendment = { status: 'VERIFICATION_REQUIRED' }; },
+    () => { failRead = true; },
+  ]) {
+    const db = matchedLegacy(), line = db.state.dispatch_lines[0]; mutate(db);
+    await assert.rejects(app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor));
+    assert.equal(db.state.dispatch_lines[0].processingState, 'SOURCE_CHANGED_AFTER_POST');
+    assert.equal(patches.length, 0);
+  }
+});
+
+test('recheck calculates current invoice charges and refreshes cached billing and payload evidence', async () => {
+  const db = matchedLegacy(), line = db.state.dispatch_lines[0];
+  line.invoiceBilling = { jobValue: '200', includedChargeIds: [] };
+  line.writePayloads = [{ ...transactions[0], jobValue: '200' }];
+  const charge = { ...line, _id: new ObjectId(), itemName: 'Cartons', quantityRole: 'charge_only', amount: 5, quantity: 1 };
+  delete charge.invoiceBilling;
+  db.state.dispatch_lines.push(charge);
+  transactions[0].jobValue = '205';
+  const saved = await app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor);
+  assert.equal(saved.processingState, 'ALREADY_RECORDED');
+  assert.equal(saved.invoiceBilling.jobValue, '205.00');
+  assert.deepEqual(saved.invoiceBilling.includedChargeIds, [String(charge._id)]);
+  assert.equal(saved.writePayloads[0].jobValue, '205');
+  assert.equal(patches.length, 0);
+});
 
 test('a standing instruction saved after amendment preview is enforced before PATCH', async () => {
   const db = setup(), line = db.state.dispatch_lines[0];
