@@ -161,7 +161,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [stateFilter, setStateFilter] = useState("ALL");
-  const [showSuccessful, setShowSuccessful] = useState(true);
+  const [showSuccessful, setShowSuccessful] = useState(false);
   const [holdFilter, setHoldFilter] = useState('ALL');
   const [selectedLineId, setSelectedLineId] = useState("");
   const [busyAction, setBusyAction] = useState(false);
@@ -215,7 +215,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   // snapshot while the same query is being fetched again.
   const currentEntries = entryResult?.query === entryQuery ? entryResult : null;
   const changeEntryFilter = (setter, value) => { setter(value); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
-  const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setSelectedParties([]); setAllPartiesSelected(false); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setShowSuccessful(true); setHoldFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
+  const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setSelectedParties([]); setAllPartiesSelected(false); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setShowSuccessful(false); setHoldFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
 
   useEffect(() => {
     if (!['entries', 'missing-job'].includes(activeView)) return;
@@ -354,7 +354,7 @@ export default function DispatchDashboard({ user, admin = false }) {
     const rows = currentEntries?.rows || data.entryRows;
     const candidates = focusedRow ? rows.some(row => row.id === focusedRow.id) ? rows.map(row => row.id === focusedRow.id ? focusedRow : row) : [focusedRow, ...rows] : rows;
     return candidates.filter((row) => {
-      if (!missingJobView && !showSuccessful && ['POSTED', 'ALREADY_RECORDED'].includes(row.processingState)) return false;
+      if (!missingJobView && showSuccessful !== ['POSTED', 'ALREADY_RECORDED'].includes(row.processingState)) return false;
       if (missingJobView && (row.quantityRole === 'charge_only' || !dispatchMissingJob(row))) return false;
       if (missingJobView && stateFilter === 'ALL' && !dispatchStateMatches(row, 'PENDING')) return false;
       if (holdFilter !== 'ALL' && dispatchHoldReason(row).category !== holdFilter) return false;
@@ -718,7 +718,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             <label className="dispatch-date-filter">To date<input type="date" value={toDate} onChange={event => changeEntryFilter(setToDate, event.target.value)} /></label>
             <label className="dispatch-date-filter">Date order<select value={dateSort} onChange={(event) => changeEntryFilter(setDateSort, event.target.value)} aria-label="Sort entries by date"><option value="desc">Date, newest first</option><option value="asc">Date, oldest first</option></select></label>
             <label className="dispatch-date-filter">Group items<select value={groupBy} onChange={event => setGroupBy(event.target.value)} aria-label="Group entries"><option value="voucher">Group by invoice / DN</option><option value="job">Group by Job No. (this page)</option></select></label>
-            <label className="dispatch-date-filter">Entry status<select value={stateFilter} onChange={(event) => changeEntryFilter(setStateFilter, event.target.value)} aria-label="Filter by state">
+            <label className="dispatch-date-filter">Entry status<select value={stateFilter} onChange={(event) => { setShowSuccessful(['COMPLETED', 'POSTED', 'ALREADY_RECORDED'].includes(event.target.value)); changeEntryFilter(setStateFilter, event.target.value); }} aria-label="Filter by state">
               <option value="ALL">{missingJobView ? "Pending JC assignments" : "All statuses"}</option>
               <option value="PENDING">All pending work</option>
               <option value="COMPLETED">Completed / already in ERP</option>
@@ -740,7 +740,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             <label className="dispatch-date-filter">Needs attention<select value={holdFilter} onChange={event => changeEntryFilter(setHoldFilter, event.target.value)} aria-label="Filter by hold reason"><option value="ALL">All reasons</option><option value="TALLY_MISSING">Tally fields missing</option><option value="ERP_HELD">Held by ERP</option></select></label>
             </div></details>
             {!missingJobView ? <div className="dispatch-register-filter-actions">
-              <label className="dispatch-successful-filter"><input type="checkbox" checked={showSuccessful} onChange={event => changeEntryFilter(setShowSuccessful, event.target.checked)} /> Show Successful Entries</label>
+              <label className="dispatch-successful-filter"><input type="checkbox" checked={showSuccessful} onChange={event => { setStateFilter('ALL'); setHoldFilter('ALL'); changeEntryFilter(setShowSuccessful, event.target.checked); }} /> Show Successful Entries</label>
               <button type="button" onClick={clearEntryFilters}>Clear filters</button>
             </div> : <button type="button" onClick={clearEntryFilters}>Clear filters</button>}
           </div>
@@ -770,7 +770,6 @@ export default function DispatchDashboard({ user, admin = false }) {
             <div className="dispatch-line-detail dispatch-resolution-panel">
               <p className="dispatch-eyebrow">{missingJobView ? 'CONFIRM THE ASSIGNMENT' : 'ERP MATCH & CORRECTIONS'}</p>
               <h3>{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'Complete — no manual entry needed' : selectedRow.processingState === 'READY_TO_POST' ? 'Matched — ready for posting' : missingJobView ? 'Which JC does this item belong to?' : 'Missing details & ERP match'}</h3>
-              {(['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) || selectedRow.entryEdit?.status === 'VERIFICATION_REQUIRED') && <DispatchEntryEditor key={`${selectedRow.id}:${selectedRow.version}`} row={selectedRow} onComplete={async () => { const latest = await requestJson(`/api/dispatch/lines/${selectedRow.id}`); setFocusedRow(latest); await loadStatus({ quiet: true }); }} />}
               <div className="dispatch-line-title">{reviewCanSave && <button type="button" disabled={busyAction} onClick={openTypoEditor}>Edit quantity or other details</button>}{selectedRow.erpTransactionId && <span>ERP transaction #{selectedRow.erpTransactionId}</span>}<button type="button" onClick={() => { setAuditSearch(selectedRow.voucherNumber || ""); setActiveView("activity"); }}>View entry log</button></div>
               <p className="dispatch-resolution-help">{['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) ? 'This item is already recorded. Open the entry log or ERP evidence below to check its history.' : 'Compare the Tally data on the left with ERP. Correct the fields below, then use Save & check.'}</p>
               {reviewCanSave && dispatchHasMismatch(selectedRow, jobLookup) && <p className="dispatch-correction-notice" role="alert">This entry cannot be posted because its details do not match ERP. Correct the fields below, then save again.</p>}
@@ -805,6 +804,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             </div>
 
             <details className={missingJobView ? "dispatch-missing-evidence dispatch-review-evidence" : "dispatch-review-evidence"}><summary>Detailed ERP evidence</summary><DispatchErpPreview row={selectedRow} lookup={jobLookup} /></details>
+              {(['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) || selectedRow.entryEdit?.status === 'VERIFICATION_REQUIRED') && <footer className="dispatch-review-actionbar" aria-label="Edit selected entry"><DispatchEntryEditor key={`${selectedRow.id}:${selectedRow.version}`} row={selectedRow} onComplete={async () => { const latest = await requestJson(`/api/dispatch/lines/${selectedRow.id}`); setFocusedRow(latest); await loadStatus({ quiet: true }); }} /></footer>}
             {(reviewCanSave || reviewNeedsVerification) && <footer className="dispatch-review-actionbar" aria-label="Selected item actions" aria-busy={busyAction}>
               <div className="dispatch-review-action-copy"><span>{busyAction ? 'PROCESSING THIS ITEM' : reviewNeedsVerification ? 'VERIFY BEFORE CONTINUING' : 'NEXT STEP'}{selectedRow.voucherNumber ? ` · ${selectedRow.voucherNumber}` : ''}</span><strong>{busyAction ? busyMessage || 'Checking entry…' : reviewNeedsVerification ? 'Check the previous ERP result' : reviewPostsToErp ? 'Check & save this item in ERP' : 'Save this review and check ERP'}</strong><p id="dispatch-review-save-help">{reviewNeedsVerification ? 'Verify the previous request before sending this item again.' : reviewSaveHelp}</p></div>
               <div className="dispatch-review-action-buttons"><button type="button" className="dispatch-review-skip" onClick={skipNext} disabled={busyAction || filteredRows.length < 2}>Skip for now</button><button type="button" className="dispatch-review-save" aria-describedby="dispatch-review-save-help" onClick={reviewNeedsVerification ? () => lineAction('verify') : saveReview} disabled={busyAction}>{busyAction ? 'Please wait…' : reviewNeedsVerification ? 'Verify ERP outcome' : fix.confirmSourceReview ? 'Confirm source & check' : 'Save & check'}<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 10h12m-5-5 5 5-5 5" /></svg></button>{reviewCanSave && data.configured.writesEnabled && <button type="button" className="dispatch-review-approve" disabled={busyAction} onClick={approveReview}>Approve &amp; submit</button>}</div>

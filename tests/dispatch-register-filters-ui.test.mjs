@@ -150,7 +150,7 @@ test('Clear filters resets text, dates, state, date order, grouping and paginati
 
 test('newest/oldest and per-page voucher/job grouping render actual row order', async () => {
   setup();
-  change('Filter by state', 'ALL');
+  change('Filter by state', 'COMPLETED');
   const rows = [
     { id: 'b', voucherGuid: 'v2', voucherNumber: '2', voucherTypeName: 'Sales', voucherDate: '2026-04-02', itemName: 'NEWER', jobReference: '10', processingState: 'ALREADY_RECORDED' },
     { id: 'a', voucherGuid: 'v1', voucherNumber: '1', voucherTypeName: 'Sales', voucherDate: '2026-04-01', itemName: 'OLDER', jobReference: '2', processingState: 'POSTED' },
@@ -167,7 +167,7 @@ test('newest/oldest and per-page voucher/job grouping render actual row order', 
   assert.equal(button('Next page').props.disabled, true); assert.equal(button('Previous page').props.disabled, true);
 });
 
-test('Entries shows successful entries by default and the checkbox hides them', async () => {
+test('Entries shows only successful entries when checked and only unsuccessful entries when unchecked', async () => {
   setup();
   assert.ok(button('Entries'));
   assert.equal(button('Review queue'), undefined);
@@ -182,10 +182,11 @@ test('Entries shows successful entries by default and the checkbox hides them', 
     ], page: 1, pages: 1, total: 2, states: { REVIEW_REQUIRED: 1, POSTED: 1 } };
   };
   const successful = () => nodes(render()).find(node => node.type === 'label' && text(node).includes('Show Successful Entries')).props.children.find(node => node?.type === 'input');
-  assert.equal(successful().props.checked, true);
+  assert.equal(successful().props.checked, false);
+  successful().props.onChange({ target: { checked: true } });
   await loadEntries();
   let items = text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items'));
-  assert.match(items, /PENDING PRODUCT/);
+  assert.doesNotMatch(items, /PENDING PRODUCT/);
   assert.match(items, /POSTED PRODUCT/);
   assert.equal(control('Filter by state').props.value, 'ALL');
   successful().props.onChange({ target: { checked: false } });
@@ -194,7 +195,7 @@ test('Entries shows successful entries by default and the checkbox hides them', 
   assert.match(items, /PENDING PRODUCT/);
   assert.doesNotMatch(items, /POSTED PRODUCT/);
   button('Clear filters').props.onClick();
-  assert.equal(successful().props.checked, true);
+  assert.equal(successful().props.checked, false);
   assert.match(text(control('Filter by state')), /All pending work/);
   assert.match(text(control('Filter by state')), /Review required/);
 });

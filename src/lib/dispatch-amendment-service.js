@@ -1,8 +1,10 @@
 import "server-only";
 import { ObjectId } from 'mongodb';
 import { randomUUID } from 'node:crypto';
-import { buildDispatchAmendment, amendmentVerified, amendmentSourceSnapshot } from './dispatch-amendment.mjs';
-import { listDispatchTransactions, listDispatchOrders, patchDispatchTransaction, dispatchWritesEnabled, checkDispatchDuplicate, getDispatchTransactionById } from './dispatch-erp-client';
+import { buildDispatchAmendment, amendmentVerified, amendmentSourceSnapshot, amendmentEqual } from './dispatch-amendment.mjs';
+import { evaluateDispatchRules } from './dispatch-rules.mjs';
+import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
+import { listDispatchTransactions, listDispatchOrders, patchDispatchTransaction, dispatchWritesEnabled, checkDispatchDuplicate, getDispatchTransactionById, lookupCandidatesForLine } from './dispatch-erp-client';
 import { appendDispatchAudit } from './dispatch-audit';
 import { verifyLinkedNotes } from './dispatch-linked-notes';
 import { listPostingRules, postingCapacity, withPostingOrderLocks } from './dispatch-posting-rules.mjs';
@@ -160,6 +162,55 @@ export async function verifyDispatchAmendment(db, id, input, actor) {
     // GET only. An uncertain PATCH must never be resent by verification.
     return settle(db, line, await transactionsFor(line), actor);
   }, { verification: true });
+}
+
+// Missing historical snapshots must not prevent recognizing an exact current
+// ERP match. This path only reads ERP and never authorizes a create or PATCH.
+export async function recheckDispatchAmendment(db, id, input, actor) {
+  if (!actor?.userId) throw fail('Sign in to recheck this ERP entry.');
+  return withLease(db, id, input, async line => {
+    if (line.amendment?.status === 'VERIFICATION_REQUIRED' || line.entryEdit?.status === 'VERIFICATION_REQUIRED')
+      throw fail('Verify the previous update before rechecking this entry.');
+    const source = effectiveDispatchSource(line);
+    const sourceBlock = dispatchSourcePostingBlock(source);
+    if (sourceBlock) throw fail(sourceBlock);
+    const transactions = await transactionsFor(line);
+    const ids = [...new Set([line.erpTransactionId, ...(line.erpTransactions || []).map(row => row.id)].filter(id => id != null).map(String))];
+    if (ids.length !== 1 || transactions.length !== 1 || String(transactions[0].id) !== ids[0])
+      throw fail('A single existing ERP transaction must be identified before rechecking.');
+    const tx = transactions[0];
+    const [lookup, siblings] = await Promise.all([
+      lookupCandidatesForLine(source),
+      db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
+        sourcePresent: true, _id: { $ne: line._id } }).toArray(),
+    ]);
+    const evaluate = current => evaluateDispatchRules({ source: current, transactions, orders: lookup.orders || [],
+      jobEntries: lookup.jobEntries || [], strictDocument: true, siblingSources: siblings.map(effectiveDispatchSource) });
+    const result = evaluate(source);
+    if (result.outcome !== 'ALREADY_RECORDED' || String(result.existingTransaction?.id) !== ids[0]
+      || siblings.some(row => row.quantityRole !== 'charge_only' && evaluate(effectiveDispatchSource(row)).outcome === 'ALREADY_RECORDED'))
+      throw fail('The current source does not uniquely match the existing ERP entry. Review the source change; no ERP write was sent.');
+    // Recognition rules tolerate historical metadata differences. Clearing a
+    // source-change hold additionally requires current date, quantity and value.
+    const delivery = /delivery|^dn$/i.test(source.voucherTypeName || '');
+    const expectedType = delivery ? 'Delivery Note' : source.linkedDnNos ? 'Only for Invoice' : 'Invoice';
+    const expected = { dispatchDate: source.voucherDate, dispatchQty: source.quantity,
+      effectiveQty: expectedType === 'Only for Invoice' ? '0' : source.quantity, dispatchType: expectedType };
+    if (source.poNumber) expected.poNo = source.poNumber;
+    if (!delivery) {
+      expected.rate = source.rate;
+      expected.jobValue = source.invoiceBilling?.jobValue ?? source.amount;
+    }
+    if (Object.entries(expected).some(([field, value]) => value == null || value === '' || !amendmentEqual(field, tx[field], value)))
+      throw fail('ERP date, quantity, dispatch type or billing differs from the current source. Review the existing entry; no ERP write was sent.');
+    const saved = await save(db, line, { processingState: 'ALREADY_RECORDED', sourceBeforeChange: null,
+      existingDispatch: tx, erpTransactions: [tx], erpTransactionId: tx.id, proposedPayloads: [],
+      flags: result.flags || [], ruleResult: 'changed_source_verified_existing_erp', lastTechnicalError: '',
+      verifiedAt: new Date(), amendment: { status: 'RECONCILED', verifiedAt: new Date(), verifiedBy: actor, sourceFingerprint: line.sourceFingerprint } });
+    await appendDispatchAudit(db, saved, { actor, outcome: 'ALREADY_RECORDED', transactionId: tx.id,
+      message: 'Current source verified against the existing ERP transaction. No ERP create or update was sent.', resolved: true });
+    return saved;
+  });
 }
 export async function rejectDispatchAmendment(db, id, input, actor) {
   return withLease(db, id, input, async line => {

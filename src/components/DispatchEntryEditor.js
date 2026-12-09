@@ -29,7 +29,10 @@ export default function DispatchEntryEditor({ row, onComplete }) {
       setBusy(false);
     }
   }
-  if (!open && !pending) return <div><button type="button" onClick={() => setOpen(true)}>Edit entry</button>{message && <p role="status">{message}</p>}</div>;
+  if (!open && !pending) return <>
+    <div className="dispatch-review-action-copy"><span>{row.voucherNumber}</span><strong>Edit this ERP entry</strong><p>Correct the job card and S.No references.</p>{message && <p role="status">{message}</p>}</div>
+    <div className="dispatch-review-action-buttons"><button type="button" className="dispatch-review-save" onClick={() => setOpen(true)}>Edit entry</button></div>
+  </>;
   return <section className="dispatch-fix-form dispatch-entry-editor" aria-label="Edit existing entry">
     <h3>Edit entry</h3><p>Correct the job card and S.No references for this entry.</p>
     <fieldset disabled={busy || pending}>

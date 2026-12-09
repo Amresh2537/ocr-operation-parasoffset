@@ -37,7 +37,7 @@ function harness({ reportOnly = false, writesEnabled = !reportOnly, outcome = "P
   globalThis.window = { ...originalWindow, history: { pushState: (_state, _title, path) => { globalThis.__dispatchHooks.pathname = path; } }, location: { replace() {} } };
   let index = 0;
   const state = [], requests = [], effects = [];
-  globalThis.__dispatchHooks.initialEntryResult = registerRows ? { query: 'view=entries&search=&client=&job=&from=&to=&state=ALL&hold=ALL&direction=desc&page=1&showSuccessful=1', revision: {}, rows: registerRows, total: 450, page: 1, pages: 18, states: { REVIEW_REQUIRED: 450 } } : null;
+  globalThis.__dispatchHooks.initialEntryResult = registerRows ? { query: 'view=entries&search=&client=&job=&from=&to=&state=ALL&hold=ALL&direction=desc&page=1&showSuccessful=0', revision: {}, rows: registerRows, total: 450, page: 1, pages: 18, states: { REVIEW_REQUIRED: 450 } } : null;
   let data = { configured: { writesEnabled }, stats: { states: {} }, connections: [], runs: [], commands: [], auditRows: [], reviewRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })), entryRows: [row("a"), row("b")].map(item => ({ ...item, reportOnly, ...rowChanges })) };
   const context = { useEffect(effect, deps) { effects.push({ effect, deps }); }, useState(initial) {
     const key = index++;
@@ -462,14 +462,13 @@ test('opening an already recorded missing-reference invoice removes it from pend
 });
 
 
-test('clicking a blank-challan row in Entries runs evaluation and shows verified ERP challan 110', async () => {
+test('an entry recognized in ERP leaves the unsuccessful list after evaluation without posting', async () => {
   const detail = { ...row('a'), challanNo: '', processingState: 'ALREADY_RECORDED',
     existingDispatch: { challanNo: '110', invoiceNo: '772/2026-27' }, erpTransactionId: 44 };
   const app = harness({ rowChanges: { processingState: 'UNPROCESSED', challanNo: '' }, detail });
   await app.openFromEntries();
   assert.deepEqual(app.requests.filter(request => request.body).map(request => request.body.action), ['evaluate']);
-  assert.ok(text(app.render()).includes('110 (ERP history)'));
-  assert.ok(nodes(app.render()).some(node => node.type === 'DispatchSource' && node.props.lineId === 'a'));
+  assert.ok(!nodes(app.render()).some(node => node.type === 'DispatchSource' && node.props.lineId === 'a'));
   assert.ok(!app.requests.some(request => request.body?.action === 'post'));
 });
 
