@@ -8,8 +8,9 @@ const reviewHold = message => Object.assign(new Error(message), { status: 409, c
 
 // Require exact DN identity and verified quantity evidence before an invoice
 // can use a previously received note. Invoice and DN dates can differ.
-export async function verifyLinkedNotes(db, lines) {
+export async function verifyLinkedNotes(db, lines, { attachTransactionIds = false } = {}) {
   const verified = new Map();
+  const transactionForPayload = new Map();
   const notesByIdentity = new Map(), ledgerByChallan = new Map();
   const ledgerByJob = new Map();
   const groups = [];
@@ -61,7 +62,11 @@ export async function verifyLinkedNotes(db, lines) {
           if (!ledgerByChallan.has(payload.challanNo)) ledgerByChallan.set(payload.challanNo, await listDispatchTransactions({ challanNo: payload.challanNo }));
           const matches = ledgerByChallan.get(payload.challanNo).filter(tx => transactionMatchesPayload(tx, payload, { strictDocument: true }));
           if (matches.length !== 1 || matches[0].id == null || used.has(String(matches[0].id))) throw reviewHold(`Delivery note ${reference} has missing, ambiguous or repeated ERP identity.`);
+          if (!Number.isSafeInteger(Number(matches[0].id)) || Number(matches[0].id) <= 0
+            || matches[0].invoiceNo && String(matches[0].invoiceNo).trim() !== String(line.voucherNumber).trim())
+            throw reviewHold(`Delivery note ${reference} has an invalid transaction ID or belongs to another invoice.`);
           used.add(String(matches[0].id));
+          transactionForPayload.set(payload, matches[0]);
           verified.set(String(matches[0].id), payload);
         }
         notesByIdentity.set(noteKey, payloads);
@@ -78,6 +83,33 @@ export async function verifyLinkedNotes(db, lines) {
       const invoiced = matchingLines.flatMap(other => other.proposedPayloads || []).filter(other => String(other.jobCardNo) === String(payload.jobCardNo) && String(other.itemName).trim().toLowerCase() === String(payload.itemName).trim().toLowerCase()).reduce((sum, other) => sum + Number(other.dispatchQty), 0);
       if (!Number.isFinite(quantity) || !Number.isFinite(invoiced) || Math.abs(quantity - invoiced) > 0.000001) throw reviewHold('The linked DN item quantity does not match the invoice allocation. Review the allocation before pushing.');
     }
+  }
+  if (attachTransactionIds) {
+    const assignments = [], owners = new Set();
+    for (const group of groups) {
+      const available = [...group.noteKeys].flatMap(key => notesByIdentity.get(key));
+      for (const payload of group.line.proposedPayloads || []) {
+        if (payload.dispatchType !== 'Only for Invoice' || !String(payload.invoiceNo || '').trim()
+          || String(payload.invoiceNo).trim() !== String(group.line.voucherNumber).trim())
+          throw reviewHold('Verified DN transaction links require this invoice number and zero physical invoice billing.');
+        const matches = available.filter(dn => String(dn.jobCardNo) === String(payload.jobCardNo)
+          && normalizeDispatchText(dn.itemName) === normalizeDispatchText(payload.itemName)
+          && normalizeDispatchText(dn.partyName) === normalizeDispatchText(payload.partyName)
+          && ['jobCardId', 'dispatchOrderId', 'serialNumber'].every(key => dn[key] == null || payload[key] == null || String(dn[key]) === String(payload[key])));
+        const transactions = matches.map(dn => transactionForPayload.get(dn));
+        const ids = transactions.map(tx => Number(tx?.id));
+        const quantity = matches.reduce((sum, dn) => sum + Number(dn.dispatchQty), 0);
+        if (!ids.length || ids.some(id => !Number.isSafeInteger(id) || id <= 0 || owners.has(id))
+          || new Set(ids).size !== ids.length
+          || transactions.some(tx => tx?.invoiceNo && String(tx.invoiceNo).trim() !== String(payload.invoiceNo).trim())
+          || !Number.isFinite(quantity) || !Number.isFinite(Number(payload.dispatchQty))
+          || Math.abs(quantity - Number(payload.dispatchQty)) > 0.000001)
+          throw reviewHold('DN transaction IDs cannot be uniquely allocated to this invoice item. Review the allocation before pushing.');
+        ids.forEach(id => owners.add(id));
+        assignments.push({ payload, ids });
+      }
+    }
+    for (const { payload, ids } of assignments) payload.linkedDnIds = ids;
   }
   return [...verified.values()];
 }

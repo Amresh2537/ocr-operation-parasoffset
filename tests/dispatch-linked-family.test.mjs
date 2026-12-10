@@ -193,6 +193,17 @@ test('family evidence cannot bypass positive/conflicting or unavailable ERP orde
   assert.ok(fmsDispatchAllocation(source, [fms], [order]));
   for (const orderQty of ['1000', null, '', '-1']) assert.equal(fmsDispatchAllocation(source, [fms], [{ ...order, orderQty }]), null);
 });
+
+test('the final invoice writer sends exact DN transaction IDs without adding physical quantity or status', async () => {
+  const { db } = fixture();
+  let run = await queue.startReceivedPush(db, actor);
+  for (let i = 0; i < 3 && run.status === 'RUNNING'; i++) run = await queue.stepReceivedPush(db, run.runId);
+  const bill = writes.flat().find(payload => payload.dispatchType === 'Only for Invoice');
+  assert.ok(bill, JSON.stringify(db.state.dispatch_lines.map(row => row.flags)));
+  assert.deepEqual(bill.linkedDnIds, ledger.filter(tx => tx.dispatchType === 'Delivery Note').map(tx => tx.id));
+  assert.equal(bill.effectiveQty, '0');
+  assert.equal(bill.challanStatus, undefined);
+});
 test('even with a zero-order placeholder, earlier physical quantity prevents an excess family dispatch', async () => {
   const { db } = fixture(); placeholderOrders = true;
   ledger.push({ id: 9, jobCardId: 1688, jobCardNo: 1587, itemName, partyName, dispatchQty: '1', effectiveQty: '1',

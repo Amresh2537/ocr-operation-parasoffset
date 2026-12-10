@@ -1,6 +1,6 @@
 import "server-only";
 import { equalDispatchSnapshotNumber } from './dispatch-value-policy.mjs';
-import { dispatchWirePayload } from './dispatch-payload-contract.mjs';
+import { dispatchWirePayload, validateLinkedDnIds } from './dispatch-payload-contract.mjs';
 
 import { randomUUID } from "node:crypto";
 import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry, normalizeDispatchText } from "./dispatch-rules.mjs";
@@ -421,11 +421,12 @@ export async function patchDispatchTransaction(id, patch, { idempotencyKey } = {
   id = positiveId(id);
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new DispatchApiError('A dispatch update object is required.', { status: 400 });
   const identity = new Set(['challanNo', 'jobCardNo', 'jobCardId']);
-  const allowed = new Set(['invoiceNo', 'dnNo', 'linkedDnNos', 'challanStatus', 'receivedAt', 'dispatchDate', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue', 'dispatchType', 'poNo', 'isBillable', ...identity]);
+  const allowed = new Set(['invoiceNo', 'dnNo', 'linkedDnNos', 'linkedDnIds', 'challanStatus', 'receivedAt', 'dispatchDate', 'dispatchQty', 'effectiveQty', 'rate', 'jobValue', 'dispatchType', 'poNo', 'isBillable', ...identity]);
   if (!Object.keys(patch).length || Object.keys(patch).some(key => !allowed.has(key))) throw new DispatchApiError('Unsupported dispatch update fields.', { status: 400 });
   if (Object.keys(patch).some(key => identity.has(key)) && Object.keys(patch).some(key => !identity.has(key)))
     throw new DispatchApiError('Send identity corrections separately from billing, quantity and document updates.', { status: 400 });
   if ('isBillable' in patch && typeof patch.isBillable !== 'boolean') throw new DispatchApiError('isBillable must be a JSON boolean.', { status: 400 });
+  validateLinkedDnIds(patch);
   for (const key of ['jobCardNo', 'jobCardId']) if (key in patch && (!Number.isSafeInteger(patch[key]) || patch[key] <= 0))
     throw new DispatchApiError(`${key} must be a positive integer.`, { status: 400 });
   if ('challanNo' in patch && (typeof patch.challanNo !== 'string' || !patch.challanNo.trim() || patch.challanNo.length > 300))

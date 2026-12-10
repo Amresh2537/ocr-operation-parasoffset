@@ -3,6 +3,7 @@ import { needsDispatchReview } from './dispatch-pipeline.mjs';
 import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 import { dispatchHoldExpression } from './dispatch-hold-reason.mjs';
 import { dispatchMissingJobExpression } from './dispatch-missing-job.mjs';
+import { automaticDispatchFilter } from './dispatch-automatic-posting.mjs';
 
 export const dispatchPendingStates = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_REMOVED'];
 export const dispatchCompletedStates = ['POSTED', 'ALREADY_RECORDED'];
@@ -101,6 +102,8 @@ export function dispatchListQuery(params) {
   const hold = get('hold') || 'ALL';
   const missingJob = get('missingJob') || '0';
   const showSuccessful = get('showSuccessful');
+  const posting = get('posting');
+  if (!['', 'automatic'].includes(posting)) throw Object.assign(new Error('Invalid posting method filter.'), { status: 400 });
   if (!['', '0', '1'].includes(showSuccessful)) throw Object.assign(new Error('Invalid successful entries filter.'), { status: 400 });
   if (!['0', '1'].includes(missingJob)) throw Object.assign(new Error('Invalid missing JOB filter.'), { status: 400 });
   if (!['ALL', 'TALLY_MISSING', 'ERP_HELD'].includes(hold)) throw Object.assign(new Error('Invalid hold reason filter.'), { status: 400 });
@@ -108,6 +111,7 @@ export function dispatchListQuery(params) {
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || !validStates.includes(state) || !['asc', 'desc'].includes(direction) || !['entries', 'review'].includes(view)) throw Object.assign(new Error('Invalid dispatch list filters.'), { status: 400 });
   const and = [];
   and.push({ quantityRole: { $ne: 'charge_only' } });
+  if (posting === 'automatic') and.push(automaticDispatchFilter());
   if (showSuccessful === '1') and.push({ processingState: { $in: dispatchCompletedStates } });
   if (showSuccessful === '0') and.push({ processingState: { $nin: dispatchCompletedStates } });
   if (missingJob === '1') {
@@ -146,5 +150,7 @@ export function dispatchListQuery(params) {
     } }] } });
   }
   if (get('search')) and.push({ $or: documentSearchFields.map(field => ({ [field]: { $regex: escaped(get('search')), $options: 'i' } })) });
-  return { filter: and.length ? { $and: and } : {}, page, pageSize: 50, sort: { voucherDate: direction === 'asc' ? 1 : -1, companyKey: 1, voucherTypeName: 1, voucherNumber: 1, voucherGuid: 1, sourceLineIndex: 1, lineIdentity: 1, _id: 1 } };
+  return { filter: and.length ? { $and: and } : {}, page, pageSize: 50, sort: posting === 'automatic'
+    ? { verifiedAt: -1, _id: -1 }
+    : { voucherDate: direction === 'asc' ? 1 : -1, companyKey: 1, voucherTypeName: 1, voucherNumber: 1, voucherGuid: 1, sourceLineIndex: 1, lineIdentity: 1, _id: 1 } };
 }

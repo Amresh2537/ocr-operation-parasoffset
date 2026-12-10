@@ -50,3 +50,36 @@ test('invoice value is never considered recorded just because a linked delivery 
   assert.equal(transactionMatchesPayload({ ...payload, jobValue: '170325.85' }, payload, { strictDocument: true }), false);
   assert.equal(transactionMatchesPayload({ ...payload }, payload, { strictDocument: true }), true);
 });
+
+test('invoice posting attaches database DN IDs, preserving document references and zero effective quantity', async () => {
+  const { db, line } = setup();
+  await verifyLinkedNotes(db, [line], { attachTransactionIds: true });
+  const payload = line.proposedPayloads[0];
+  assert.deepEqual(payload.linkedDnIds, [1094, 1334]);
+  assert.equal(payload.linkedDnNos, source.linkedDnNos);
+  assert.equal(payload.effectiveQty, '0');
+  assert.equal(payload.challanStatus, undefined);
+});
+
+test('read-only verification does not attach IDs, and invalid/foreign or reused DN identities cannot be attached', async () => {
+  const { db, line } = setup();
+  await verifyLinkedNotes(db, [line]);
+  assert.equal(line.proposedPayloads[0].linkedDnIds, undefined);
+  for (const id of ['DN-123', 0, -1, 1.5]) {
+    const { db, line } = setup(); ledger[0].id = id;
+    await assert.rejects(verifyLinkedNotes(db, [line], { attachTransactionIds: true }));
+    assert.equal(line.proposedPayloads[0].linkedDnIds, undefined);
+  }
+  const repeated = setup();
+  const payload = repeated.line.proposedPayloads[0];
+  repeated.line.proposedPayloads = [{ ...payload, dispatchQty: '4' }, { ...payload, dispatchQty: '1015' }];
+  await assert.rejects(verifyLinkedNotes(repeated.db, [repeated.line], { attachTransactionIds: true }), /uniquely allocated/);
+  assert.ok(repeated.line.proposedPayloads.every(p => p.linkedDnIds === undefined));
+});
+
+test('DN IDs are scoped to the invoice product, excluding other products on the same delivery', async () => {
+  const { db, line } = setup();
+  ledger.push({ ...ledger[0], id: 9000, itemName: 'ANOTHER PRODUCT', dispatchQty: '55', effectiveQty: '55' });
+  await verifyLinkedNotes(db, [line], { attachTransactionIds: true });
+  assert.deepEqual(line.proposedPayloads[0].linkedDnIds, [1094, 1334]);
+});

@@ -16,6 +16,7 @@ import DispatchPartyFilter from "@/components/DispatchPartyFilter";
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
 import DispatchFetchHistory from "@/components/DispatchFetchHistory";
+import DispatchAutomaticPosted from "@/components/DispatchAutomaticPosted";
 import DispatchSyncHistory from "@/components/DispatchSyncHistory";
 import { needsDispatchReview } from "@/lib/dispatch-pipeline.mjs";
 import { compareDispatchEntries, dispatchEntryGroups, dispatchItemTitle, dispatchJobMatches, dispatchJobs, dispatchPendingReason, dispatchStateMatches, dispatchTextMatches } from "@/lib/dispatch-entry-list.mjs";
@@ -64,6 +65,7 @@ const empty = {
 const views = [
   { id: "daily", label: "Daily dashboard", icon: "home" },
   { id: "entries", label: "Entries", icon: "document" },
+  { id: "automatic-posted", label: "Automatically posted", icon: "activity" },
   { id: "missing-job", label: "Missing JOB / JC", icon: "review" },
   { id: "gaps", label: "Sequential gaps", icon: "document" },
   { id: "runs", label: "Run history", icon: "activity" },
@@ -135,7 +137,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [auditPage, setAuditPage] = useState(1);
   const [auditSearch, setAuditSearch] = useState("");
   const statusUrl = dispatchStatusUrl(activeView, { page: auditPage, search: auditSearch });
-  const selfLoadingView = ['daily', 'gaps', 'entries', 'missing-job', 'fetch-history', 'mcp-connectors'].includes(activeView);
+  const selfLoadingView = ['daily', 'gaps', 'entries', 'missing-job', 'automatic-posted', 'fetch-history', 'mcp-connectors'].includes(activeView);
   const [menuSearch, setMenuSearch] = useState("");
   const [data, setData] = useState(empty);
   const [loading, setLoading] = useState(true);
@@ -690,12 +692,13 @@ export default function DispatchDashboard({ user, admin = false }) {
         {loading || (!statusReady && !selfLoadingView && !error) ? <DispatchLoading label={selfLoadingView ? 'Checking Tally connection...' : statusReady ? 'Refreshing dispatch data...' : `Loading ${title.toLowerCase()}...`} compact={statusReady || selfLoadingView} /> : null}
         {["daily", "gaps"].includes(activeView) && <DispatchPipeline admin={admin} view={activeView} revision={reportRevision} onReview={openReview} onSync={() => requestSync("LIVE")} syncDisabled={syncBusy || !connection} />}
         {statusReady || selfLoadingView ? <>
-        {statusReady && !["entries", "missing-job", "runs"].includes(activeView) && <section className={`dispatch-health-banner dispatch-health-compact ${healthy ? "healthy" : lastRunFailed ? "failed" : "waiting"}`}>
+        {statusReady && !["entries", "missing-job", "automatic-posted", "runs"].includes(activeView) && <section className={`dispatch-health-banner dispatch-health-compact ${healthy ? "healthy" : lastRunFailed ? "failed" : "waiting"}`}>
             <div className="dispatch-health-copy"><p>LIVE OPERATIONS</p><h2>{healthy ? "Tally bridge is connected" : lastRunFailed ? "Latest sync needs attention" : connection ? "Waiting for the first Tally sync" : "Tally bridge not connected"}</h2><span>{healthy ? `Last successful upload from ${connection?.company || "Tally"} at ${dateTime(connection?.lastSuccessfulSyncAt)}. Last attempt: ${dateTime(connection?.lastAttemptAt)}.` : connection?.stale ? `The bridge has not reported recently. Last attempt: ${dateTime(connection?.lastAttemptAt)}; last successful sync: ${dateTime(connection?.lastSuccessfulSyncAt)}.` : lastRunFailed ? connection?.lastBridgeError || data.lastRun?.error || "Open Entry log to inspect the failed bridge run." : connection ? "The bridge is registered. Run a report-only sync from the Tally computer." : "Start the bridge on the Tally computer, connect it to this app, then run a report-only sync."}</span></div>
             <div className="dispatch-health-state"><i /><span><small>SYNC HEALTH</small><b>{healthy ? "Connected" : lastRunFailed ? "Action required" : "Waiting"}</b></span></div>
         </section>}
         {activeView === "mcp-connectors" && admin && <DispatchMcpConnections />}
         {activeView === "fetch-history" && admin && <DispatchFetchHistory onReview={openReview} onRefresh={() => loadStatus({ quiet: true })} />}
+        {activeView === "automatic-posted" && <DispatchAutomaticPosted revision={reportRevision} />}
         {activeView === "runs" && <DispatchSyncHistory health={data.syncHealth} runs={data.runs} />}
         {activeView === "entries" && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Get the latest Tally entries, or search the list below.</span></div>}
         {missingJobView && <section className="dispatch-missing-hero" aria-label="JC assignment queue">

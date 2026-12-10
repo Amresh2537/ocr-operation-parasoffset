@@ -27,3 +27,30 @@ test('history joins fail closed for changed billing, wrong quantity, missing fla
       await assert.rejects(api.readDispatchTransactionDetails(tx));
   } finally { if (old === undefined) delete process.env.ERP_AUTH_SERVICE_KEY; else process.env.ERP_AUTH_SERVICE_KEY = old; }
 });
+
+test('invoice mapping repair PATCH sends optional database DN IDs and leaves status untouched', async t => {
+  const before = { writes: process.env.DISPATCH_WRITE_ENABLED, key: process.env.ERP_AUTH_SERVICE_KEY };
+  process.env.DISPATCH_WRITE_ENABLED = 'true'; process.env.ERP_AUTH_SERVICE_KEY = 'test-service-key';
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url: String(url), method: options.method, body: JSON.parse(options.body) });
+    return Response.json({ id: 3660 });
+  });
+  try {
+    const patch = { invoiceNo: '1921/2026-27', linkedDnNos: 'DN-123,DN-124', linkedDnIds: [456, 457] };
+    await api.patchDispatchTransaction(3660, patch);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].url, /\/api\/dispatch-service\/transactions\/3660$/);
+    assert.equal(calls[0].method, 'PATCH');
+    assert.deepEqual(calls[0].body, patch);
+    for (const linkedDnIds of [['DN-123'], [456, 456], [], [0], null])
+      await assert.rejects(api.patchDispatchTransaction(3660, { ...patch, linkedDnIds }), /linkedDnIds/);
+    await assert.rejects(api.patchDispatchTransaction(3660, { linkedDnIds: [456] }), /invoice number/);
+    assert.equal(calls.length, 1, 'invalid mapping IDs never reach the ERP');
+    await api.patchDispatchTransaction(3660, { invoiceNo: patch.invoiceNo, linkedDnNos: patch.linkedDnNos });
+    assert.equal(Object.hasOwn(calls[1].body, 'linkedDnIds'), false);
+  } finally {
+    if (before.writes === undefined) delete process.env.DISPATCH_WRITE_ENABLED; else process.env.DISPATCH_WRITE_ENABLED = before.writes;
+    if (before.key === undefined) delete process.env.ERP_AUTH_SERVICE_KEY; else process.env.ERP_AUTH_SERVICE_KEY = before.key;
+  }
+});

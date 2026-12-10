@@ -14,9 +14,10 @@ export function dispatchRecordedAnalytics(counts) {
   return { posted: count('POSTED'), alreadyRecorded: count('ALREADY_RECORDED') };
 }
 
-export function dispatchRegisterCountsPipeline(filter) {
+export function dispatchRegisterCountsPipeline(filter, historyStages = []) {
   return [
     { $match: filter },
+    ...historyStages,
     { $project: {
       processingState: 1, quantityRole: 1, reviewHold: 1,
       tallyMissing: dispatchHoldExpression('TALLY_MISSING'),

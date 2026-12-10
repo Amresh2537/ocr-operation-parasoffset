@@ -779,7 +779,7 @@ async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, e
     }
     if (readyLines.some(row => row.proposedPayloads?.some(payload => payload.dispatchType === 'Only for Invoice'))) {
       const linked = readyLines.filter(row => row.proposedPayloads?.some(payload => payload.dispatchType === 'Only for Invoice'));
-      const verified = await verifyLinkedNotes(db, linked);
+      const verified = await verifyLinkedNotes(db, linked, { attachTransactionIds: true });
       knownSiblingPayloads.push(...verified);
       if (linked.some(row => row.proposedPayloads.some(payload => payload.dispatchType !== 'Only for Invoice' || Number(payload.effectiveQty) !== 0)))
         throw Object.assign(Error('Linked invoice billing must add zero physical quantity.'), { status: 409 });

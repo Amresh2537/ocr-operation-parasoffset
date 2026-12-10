@@ -26,6 +26,7 @@ const Source = await component('DispatchSource');
 const SourceDetails = await component('DispatchSourceDialog', 'DispatchSourceDetails');
 const SourceDialog = await component('DispatchSourceDialog');
 const SyncHistory = await component('DispatchSyncHistory');
+const AutomaticPosted = await component('DispatchAutomaticPosted');
 after(() => { delete globalThis.__dispatchLifecycle; });
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
@@ -46,6 +47,66 @@ function harness(Component, props, request) {
   };
 }
 const props = { view: 'daily', revision: 0, onReview() {}, onSync() {}, admin: true };
+
+async function automaticLoad(h) {
+  let task, cleanup;
+  const original = globalThis.setTimeout;
+  try {
+    globalThis.setTimeout = fn => { task = fn; return 0; };
+    cleanup = h.effects()[0]();
+  } finally { globalThis.setTimeout = original; }
+  await task();
+  return cleanup;
+}
+
+test('automatic posting screen uses only GET, renders ERP IDs, pages all results and sends changed search filters', async () => {
+  const calls = [];
+  const h = harness(AutomaticPosted, {}, async (url, options) => {
+    calls.push({ url, options });
+    const params = new URL(url, 'http://local').searchParams;
+    assert.equal(params.get('posting'), 'automatic');
+    assert.equal(params.get('state'), 'COMPLETED');
+    assert.equal(params.get('showSuccessful'), '1');
+    return { page: Number(params.get('page')), pages: 2, total: 51, rows: [{ id: 'line', voucherNumber: '1921/2026-27', voucherDate: '2026-12-09',
+      partyName: 'Dreamland', description: 'A music party on the bus', jobReference: '1279', serialReference: '2534', quantity: 763,
+      postingProvenance: { actorType: 'automatic-ai-review' }, verifiedAt: '2026-12-09T12:00:00Z', erpTransactionId: 456, erpTransactions: [{ id: 456 }] }] };
+  });
+  await automaticLoad(h);
+  assert.match(text(h.render()), /51.*automatically posted entries/);
+  assert.match(text(h.render()), /1921\/2026-27.*Dreamland.*1279.*2534.*763.*Automatic · AI/);
+  assert.ok(nodes(h.render()).some(node => node.type === 'td' && text(node) === '456'));
+  nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Next page').props.onClick();
+  await automaticLoad(h);
+  assert.equal(new URL(calls.at(-1).url, 'http://local').searchParams.get('page'), '2');
+  assert.equal(nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Next page').props.disabled, true);
+  nodes(h.render()).find(node => node.props?.['aria-label'] === 'Search automatic postings').props.onChange({ target: { value: '1921' } });
+  await automaticLoad(h);
+  const last = new URL(calls.at(-1).url, 'http://local').searchParams;
+  assert.equal(last.get('search'), '1921'); assert.equal(last.get('page'), '1');
+  assert.ok(calls.every(call => call.options === undefined), 'viewing history never posts, evaluates or changes ERP entries');
+});
+
+test('automatic posting screen distinguishes an empty result from a failed request', async () => {
+  const h = harness(AutomaticPosted, {}, async () => ({ page: 1, pages: 1, total: 0, rows: [] }));
+  await automaticLoad(h);
+  assert.match(text(h.render()), /No verified automatic postings match/);
+  h.request(async () => { throw Error('History request timed out'); });
+  await automaticLoad(h);
+  assert.equal(text(nodes(h.render()).find(node => node.props?.role === 'alert')), 'History request timed out');
+  assert.doesNotMatch(text(h.render()), /No verified automatic postings match/);
+});
+
+test('automatic posting history renders verified legacy rows that have no new provenance fields', async () => {
+  const h = harness(AutomaticPosted, {}, async () => ({ page: 1, pages: 1, total: 1, rows: [{ id: 'old-posted',
+    voucherNumber: 'POPL/353/26-27', voucherDate: '2026-05-29', quantity: 6000, unit: 'Nos',
+    description: 'GREEN LAM MINI SHADE CARD', partyName: 'INNOVATIVE PRE-PRESS', jobReference: '1068',
+    erpTransactionId: 3316, verifiedAt: '2026-11-11T16:40:50.477Z' }] }));
+  await automaticLoad(h);
+  assert.match(text(h.render()), /POPL\/353\/26-27/);
+  assert.match(text(h.render()), /Historical queue posting/);
+  assert.match(text(h.render()), /3316/);
+  assert.doesNotMatch(text(h.render()), /No verified automatic postings match/);
+});
 
 test('source references display the selected item challan without borrowing a sibling item reference', async () => {
   for (const selectedLineIndex of [0, 1]) {

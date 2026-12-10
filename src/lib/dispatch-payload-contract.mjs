@@ -14,14 +14,26 @@ export const dispatchPostingContract = {
   corrections: 'Fix an existing transaction by its immutable ERP ID with fresh before/after validation. Never create another physical dispatch to repair a value, effective quantity, status or signature.',
 };
 
+export function validateLinkedDnIds(payload) {
+  if (!Object.hasOwn(payload, 'linkedDnIds')) return;
+  if (typeof payload.invoiceNo !== 'string' || !payload.invoiceNo.trim()
+    || !Array.isArray(payload.linkedDnIds) || !payload.linkedDnIds.length
+    || payload.linkedDnIds.some(id => !Number.isSafeInteger(id) || id <= 0)
+    || new Set(payload.linkedDnIds).size !== payload.linkedDnIds.length)
+    throw fail('linkedDnIds requires an invoice number and unique positive integer DN transaction IDs.');
+}
+
 // The order quantity is ERP master data, not a field updated by a dispatch.
 export function dispatchWirePayload(original) {
+  validateLinkedDnIds(original);
   const payload = Object.fromEntries(Object.entries(applyDispatchValuePolicy(original)).filter(([key, value]) =>
     !key.startsWith('_') && !['orderQty', 'pendingQty', 'order_qty', 'pending_qty'].includes(key) && value != null));
   const quantity = number(payload.dispatchQty);
   if (!Number.isFinite(quantity) || quantity <= 0) throw fail('Dispatch quantity must be greater than zero; order quantity and job value cannot substitute for physical quantity.');
   if (!String(payload.challanNo || '').trim() || /^0+(?:\.0+)?$/.test(String(payload.challanNo).trim())) throw fail('A nonzero document/challan identity is required.');
   const invoiceOnly = payload.dispatchType === 'Only for Invoice';
+  if (Object.hasOwn(payload, 'linkedDnIds') && !invoiceOnly)
+    throw fail('DN transaction links on creation require an invoice-only entry.');
   if (!Object.hasOwn(original, 'effectiveQty')) payload.effectiveQty = invoiceOnly ? '0' : String(payload.dispatchQty);
   const effective = number(payload.effectiveQty);
   if (!Number.isFinite(effective) || (invoiceOnly ? effective !== 0 : effective !== quantity))
@@ -35,7 +47,7 @@ export function dispatchPostingProvenance(line, actor, attemptId, at = new Date(
   const actorId = actor?.userId ? String(actor.userId) : null;
   const actorName = actor?.displayName ? String(actor.displayName).slice(0, 150) : null;
   const createdBy = `OCR ${mode} | ${actorName || actorId || actorType}`.slice(0, 250);
-  return { version: 1, mode, actorType, actorId, actorName, clientName: actor?.clientName || null, reviewId: actor?.reviewId || null,
+  return { version: 1, mode, actorType, actorId, actorName, initiatedByType: actor?.initiatedByType || null, clientName: actor?.clientName || null, reviewId: actor?.reviewId || null,
     attemptId, at, lineId: String(line._id || line.id || ''), sourceDocument: line.voucherNumber || '', sourceGuid: line.voucherGuid || '', createdBy };
 }
 

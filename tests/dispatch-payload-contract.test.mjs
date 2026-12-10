@@ -64,3 +64,17 @@ test('DN values stay absent while trustworthy actor and attempt trace are includ
   assert.equal(dispatchAuditActorLabel({ actor: { type: 'automatic-ai-review', userId: 'owner' } }), 'Claude fallback | owner');
   assert.equal(dispatchAuditActorLabel({}), 'Not recorded');
 });
+
+test('optional DN transaction IDs survive invoice wire serialization without changing legacy requests or status', () => {
+  const original = { challanNo: 'INV1921', dispatchType: 'Only for Invoice', dispatchQty: '100', effectiveQty: '0',
+    invoiceNo: '1921/2026-27', linkedDnNos: 'DN-123,DN-124' };
+  assert.equal(Object.hasOwn(dispatchWirePayload(original), 'linkedDnIds'), false);
+  const wire = dispatchWirePayload({ ...original, linkedDnIds: [456, 457], challanStatus: 'Pending' });
+  assert.deepEqual(wire.linkedDnIds, [456, 457]);
+  assert.equal(wire.linkedDnNos, original.linkedDnNos);
+  assert.equal(wire.challanStatus, 'Pending');
+  for (const linkedDnIds of [[], [456, 456], ['DN-123'], ['456'], [0], [-1], [1.5], null])
+    assert.throws(() => dispatchWirePayload({ ...original, linkedDnIds }), /linkedDnIds/);
+  assert.throws(() => dispatchWirePayload({ ...original, linkedDnIds: [456], invoiceNo: '' }), /invoice number/);
+  assert.throws(() => dispatchWirePayload({ ...original, linkedDnIds: [456], dispatchType: 'Invoice' }), /invoice-only/);
+});

@@ -55,6 +55,15 @@ test('buyer multi-selection reaches the server, resets pagination and clears wit
 });
 const entryQuery = () => { render(); const fn = effects.find(fn => fn.toString().includes('/api/dispatch/entries?')); return fn; };
 function setup() { state = []; pathname = '/dispatch/entries'; request = async url => ({ rows: [], page: Number(new URL(url, 'http://local').searchParams.get('page')), pages: 3, total: 120, states: {} }); render(); }
+test('automatic posting sidebar opens a separate read-only history screen without starting the review queue', () => {
+  setup(); pathname = '/dispatch/automatically-posted';
+  const tree = render();
+  assert.ok(nodes(tree).some(node => node.type === 'button' && node.props['aria-label'] === 'Automatically posted' && node.props.className === 'active'));
+  assert.ok(nodes(tree).some(node => node.type === 'DispatchAutomaticPosted'));
+  assert.equal(nodes(tree).some(node => node.type === 'DispatchRegisterAnalytics'), false);
+  const queue = effects.find(fn => fn.toString().includes('/api/dispatch/review'));
+  assert.equal(queue(), undefined);
+});
 async function loadEntries() {
   const effect = entryQuery();
   let task;

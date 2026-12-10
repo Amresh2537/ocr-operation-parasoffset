@@ -169,7 +169,7 @@ async function processVoucher(db, run, item) {
   if (!ready.length || unsafeReady || incompleteLinkedInvoice) {
     return { posted: 0, alreadyRecorded, held: evaluated.length - alreadyRecorded + sourceHeld.length, errors: evaluated.filter(row => row.processingState === 'ERROR').length, message: 'Voucher held: resolve its review flags. No new ERP write was sent.' };
   }
-  const results = await postDispatchVoucher(db, item.companyKey, item.voucherGuid, { actor: { ...run.actor, type: 'received-push', runId: run.runId }, receivedPushRunId: run.runId, receivedPushKey: run._id, verifiedLinkedDnPayloads });
+  const results = await postDispatchVoucher(db, item.companyKey, item.voucherGuid, { actor: { ...run.actor, type: 'received-push', initiatedByType: run.actor.type, runId: run.runId }, receivedPushRunId: run.runId, receivedPushKey: run._id, verifiedLinkedDnPayloads });
   return { posted: results.filter(row => row.processingState === 'POSTED').length,
     alreadyRecorded: alreadyRecorded + results.filter(row => row.processingState === 'ALREADY_RECORDED').length,
     held: held.length + sourceHeld.length + results.filter(row => !DONE.includes(row.processingState)).length,
