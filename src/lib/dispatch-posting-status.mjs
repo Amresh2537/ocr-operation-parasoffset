@@ -65,6 +65,9 @@ const actions = {
 export function dispatchPostingStatus(row) {
   const state = row.processingState || 'UNPROCESSED';
   const checkedAt = row.verifiedAt || row.evaluatedAt || row.postingStatus?.checkedAt || null;
+  if (state === 'FORCE_CLOSED') return { state: 'FORCE_CLOSED', title: 'Force closed with remarks',
+    reason: row.forceClosure?.comment || 'See closure remarks in the entry log.', blockers: [], missingFields: [],
+    action: 'Closed by reviewer. No new ERP entry was created by this action.', checkedAt: row.forceClosure?.at || checkedAt };
   if (done.has(state)) return { state: 'RECORDED', title: state === 'POSTED' ? 'Posted and verified in ERP' : 'Already recorded in ERP',
     reason: `ERP transaction ${row.erpTransactionId || row.existingDispatch?.id || 'verified'}. No duplicate will be sent.`, blockers: [], missingFields: [], action: 'No action required.', checkedAt };
   if (row.manualSubmission && ['REJECTED', 'PENDING', 'SUBMITTING'].includes(row.manualSubmission.status)) return {

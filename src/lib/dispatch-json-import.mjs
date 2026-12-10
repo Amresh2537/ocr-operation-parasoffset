@@ -4,7 +4,7 @@ import { dispatchReferences } from '../../bridge/dispatch-references.mjs';
 export const sourceText = value => value == null ? '' : String(value).trim();
 export const sourceNormal = value => sourceText(value).replace(/_x000D_/gi, '').toLowerCase().replace(/\s+/g, ' ');
 export const sourcePresent = value => value != null && sourceText(value) !== '' && !/^(?:not applicable|n\/a|-)$/i.test(sourceText(value));
-export const protectedJsonRow = row => Boolean(row.attemptId || row.erpTransactionId || ['POSTED', 'ALREADY_RECORDED', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_OPTIONAL', 'SOURCE_REMOVED', 'REJECTED'].includes(row.processingState));
+export const protectedJsonRow = row => Boolean(row.attemptId || row.erpTransactionId || ['POSTED', 'ALREADY_RECORDED', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_OPTIONAL', 'SOURCE_REMOVED', 'FORCE_CLOSED', 'REJECTED'].includes(row.processingState));
 const unique = values => [...new Set(values.filter(sourcePresent).map(sourceText))];
 const charge = name => /^(?:bundle|graning\b|graining\b|exposing\b|spot\s*u\.?\s*v\b|frame cha)/i.test(name);
 function references(values, label) {

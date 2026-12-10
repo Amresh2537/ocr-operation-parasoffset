@@ -53,6 +53,6 @@ export async function assertLinkedInvoiceReferencesCurrent(db, line) {
     || documents.some(doc => !['RECEIVED','SOURCE_OPTIONAL'].includes(doc.documentState) || doc.isCancelled)
     || proof.members.some(member => !rows.some(row => String(row._id) === member.id && row.sourceFingerprint === member.sourceFingerprint
       && linkedFamilyMemberSnapshot(expandDispatchSources(row)) === member.sourceSnapshot
-      && !['SOURCE_CANCELLED','SOURCE_REMOVED','SOURCE_CHANGED_AFTER_POST','REJECTED'].includes(row.processingState))))
+      && !['SOURCE_CANCELLED','SOURCE_REMOVED','SOURCE_CHANGED_AFTER_POST','FORCE_CLOSED', 'REJECTED'].includes(row.processingState))))
     throw Object.assign(Error('Linked invoice/DN evidence changed. Reconcile the family before posting inferred references.'), { status: 409 });
 }

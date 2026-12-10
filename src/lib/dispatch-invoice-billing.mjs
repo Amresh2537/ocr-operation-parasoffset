@@ -2,7 +2,7 @@ import { decimalProduct } from './dispatch-amendment.mjs';
 import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
 import { isDispatchServiceCharge, invoiceBillingLineRoles } from './dispatch-charge-kind.mjs';
 
-const terminal = new Set(['POSTED', 'ALREADY_RECORDED', 'POSTING', 'VERIFICATION_REQUIRED', 'REJECTED', 'SOURCE_CANCELLED', 'SOURCE_OPTIONAL', 'SOURCE_REMOVED', 'SOURCE_CHANGED_AFTER_POST']);
+const terminal = new Set(['POSTED', 'ALREADY_RECORDED', 'POSTING', 'VERIFICATION_REQUIRED', 'FORCE_CLOSED', 'REJECTED', 'SOURCE_CANCELLED', 'SOURCE_OPTIONAL', 'SOURCE_REMOVED', 'SOURCE_CHANGED_AFTER_POST']);
 const text = value => String(value ?? '').trim();
 const normal = value => text(value).toLowerCase().replace(/\s+/g, ' ');
 export const isInvoiceCharge = isDispatchServiceCharge;

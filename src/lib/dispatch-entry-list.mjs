@@ -6,13 +6,14 @@ import { dispatchMissingJobExpression } from './dispatch-missing-job.mjs';
 import { automaticDispatchFilter } from './dispatch-automatic-posting.mjs';
 
 export const dispatchPendingStates = ['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR', 'POSTING', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_REMOVED'];
-export const dispatchCompletedStates = ['POSTED', 'ALREADY_RECORDED'];
+export const dispatchCompletedStates = ['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED'];
 export function dispatchStateMatches(row, state) {
   if (row.quantityRole === 'charge_only') return false;
   if (state === 'ALL') return true;
   if (state === 'PENDING') return dispatchPendingStates.includes(row.processingState);
   if (state === 'COMPLETED') return dispatchCompletedStates.includes(row.processingState);
   if (state === 'NEEDS_VERIFICATION') return ['POSTING', 'VERIFICATION_REQUIRED'].includes(row.processingState);
+  if (state === 'POSTED') return ['POSTED', 'FORCE_CLOSED'].includes(row.processingState);
   return row.processingState === state;
 }
 const natural = new Intl.Collator('en-IN', { numeric: true, sensitivity: 'base' });
@@ -78,6 +79,7 @@ export function dispatchEntryGroups(rows, group = 'voucher') {
 }
 
 export function dispatchPendingReason(row) {
+  if (row.processingState === 'FORCE_CLOSED') return `Force closed: ${row.forceClosure?.comment || 'See entry log'}`;
   const status = dispatchPostingStatus(row);
   if (row.quantityRole || row.reviewHold || status.blockers.length) return status.blockers.length ? status.reason : status.title;
   if (dispatchCompletedStates.includes(row.processingState)) return row.processingState === 'POSTED' ? 'Verified in ERP' : 'Already recorded in ERP';
@@ -88,10 +90,10 @@ export function dispatchPendingReason(row) {
 }
 
 const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const documentSearchFields = ['voucherNumber', 'challanNo', 'linkedDnNos', 'partyName', 'itemName', 'description', 'jobReference', 'serialReference', 'poNumber', 'lotReference'];
+const documentSearchFields = ['forceClosure.comment', 'voucherNumber', 'challanNo', 'linkedDnNos', 'partyName', 'itemName', 'description', 'jobReference', 'serialReference', 'poNumber', 'lotReference'];
 export function dispatchTextMatches(row, query) {
   const text = String(query || '').trim().toLowerCase();
-  return !text || documentSearchFields.some(field => String(row[field] || '').toLowerCase().includes(text));
+  return !text || documentSearchFields.some(field => String(fieldValue(row, field) || '').toLowerCase().includes(text));
 }
 export function dispatchListQuery(params) {
   const get = key => String(params.get(key) || '').trim();
@@ -123,7 +125,7 @@ export function dispatchListQuery(params) {
   // Review defaults to pending work. An explicit history status must replace
   // that default scope, rather than intersecting with it and matching nothing.
   if (view === 'review' && state === 'ALL') and.push({ processingState: { $in: dispatchPendingStates } });
-  const states = state === 'PENDING' ? dispatchPendingStates : state === 'COMPLETED' ? dispatchCompletedStates : state === 'NEEDS_VERIFICATION' ? ['POSTING', 'VERIFICATION_REQUIRED'] : null;
+  const states = state === 'POSTED' ? ['POSTED', 'FORCE_CLOSED'] : state === 'PENDING' ? dispatchPendingStates : state === 'COMPLETED' ? dispatchCompletedStates : state === 'NEEDS_VERIFICATION' ? ['POSTING', 'VERIFICATION_REQUIRED'] : null;
   if (states) and.push({ processingState: { $in: states } });
   else if (state !== 'ALL') and.push({ processingState: state });
   const from = get('from'), to = get('to');

@@ -152,7 +152,7 @@ export function resolveSheetDocument(bundle, documents) {
   return { status: document ? 'MATCHED' : 'NEW', document };
 }
 export const protectedSheetRow = row => Boolean(row.attemptId || row.erpTransactionId
-  || ['POSTING','POSTED','ALREADY_RECORDED','VERIFICATION_REQUIRED','SOURCE_CHANGED_AFTER_POST','REJECTED','SOURCE_REMOVED'].includes(row.processingState));
+  || ['POSTING','POSTED','ALREADY_RECORDED','VERIFICATION_REQUIRED','SOURCE_CHANGED_AFTER_POST','FORCE_CLOSED', 'REJECTED','SOURCE_REMOVED'].includes(row.processingState));
 const sameValue = (field, old, incoming) => present(old) && present(incoming) && ['quantity','billedQuantity','rate','amount'].includes(field)
   ? Number(text(old).split('/')[0].replaceAll(',', '')) === Number(incoming) : norm(old) === norm(incoming);
 

@@ -1,4 +1,4 @@
-export const resolvedDispatchStates = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_OPTIONAL"]);
+export const resolvedDispatchStates = new Set(["POSTED", "ALREADY_RECORDED", "FORCE_CLOSED", "REJECTED", "SOURCE_OPTIONAL"]);
 
 export function needsDispatchReview(row) {
   return row.quantityRole !== 'charge_only' && !resolvedDispatchStates.has(row.processingState);

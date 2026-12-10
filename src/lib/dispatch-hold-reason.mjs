@@ -1,7 +1,7 @@
 import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 
 // Reporting only: these diagnostics never authorize an ERP write.
-const inactive = ['POSTED', 'ALREADY_RECORDED', 'REJECTED', 'SOURCE_OPTIONAL'];
+const inactive = ['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED', 'REJECTED', 'SOURCE_OPTIONAL'];
 const sourceFlag = /^(source_|detailed_source_|json_source_|missing_chalan$|received_push_review$)/;
 const fields = [
   ['Invoice / DN number', ['voucherNumber']], ['Document date', ['voucherDate']],

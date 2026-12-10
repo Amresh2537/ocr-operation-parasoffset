@@ -2,7 +2,7 @@
 import { ObjectId, BSON } from 'mongodb';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { sourceId, planSheetVoucher } from './tally-sheet-sync.mjs';
+import { sourceId, planSheetVoucher, protectedSheetRow } from './tally-sheet-sync.mjs';
 import { dispatchSourceState } from './dispatch-effective-source.mjs';
 import { amendmentSourceSnapshot } from './dispatch-amendment.mjs';
 
@@ -81,7 +81,7 @@ export async function storeSheetBundle(client, db, bundle) {
           { $set: { tallySheetPendingReconciliation: true, reviewHold: hold, updatedAt: now } }, options);
           if (!locked.matchedCount) throw Error('Voucher write lock changed during source reconciliation');
           for (const row of rows.filter(row => row.voucherGuid === candidate.voucherGuid)) {
-            const protectedRow = row.attemptId || row.erpTransactionId || ['POSTING','POSTED','ALREADY_RECORDED','VERIFICATION_REQUIRED','SOURCE_CHANGED_AFTER_POST'].includes(row.processingState);
+            const protectedRow = protectedSheetRow(row);
             const set = { tallySheetPendingReconciliation: true, tallySheetEvidence: { ...source, sourceId: id, reason: plan.reason },
               flags: [...(row.flags || []).filter(flag => flag.code !== 'tally_sheet_identity_review'),
                 { code: 'tally_sheet_identity_review', severity: 'block', reason: plan.reason }] };

@@ -41,10 +41,10 @@ async function inputFor(db, jobCardNo = '90') {
   input.token = (await app.previewDispatchEntryEdit(db, String(line._id), input)).token;
   return input;
 }
-test('successful entries filter excludes both successful states before pagination and validates input', () => {
+test('successful entries filter includes force closures before pagination and validates input', () => {
   assert.equal(dispatchListQuery(new URLSearchParams()).filter.$and.some(part => part.processingState?.$nin), false);
-  assert.deepEqual(dispatchListQuery(new URLSearchParams('showSuccessful=0')).filter.$and.find(part => part.processingState?.$nin), { processingState: { $nin: ['POSTED', 'ALREADY_RECORDED'] } });
-  assert.deepEqual(dispatchListQuery(new URLSearchParams('showSuccessful=1')).filter.$and.find(part => part.processingState?.$in), { processingState: { $in: ['POSTED', 'ALREADY_RECORDED'] } });
+  assert.deepEqual(dispatchListQuery(new URLSearchParams('showSuccessful=0')).filter.$and.find(part => part.processingState?.$nin), { processingState: { $nin: ['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED'] } });
+  assert.deepEqual(dispatchListQuery(new URLSearchParams('showSuccessful=1')).filter.$and.find(part => part.processingState?.$in), { processingState: { $in: ['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED'] } });
   assert.throws(() => dispatchListQuery(new URLSearchParams('showSuccessful=bad')), /Invalid successful/);
 });
 for (const state of ['POSTED', 'ALREADY_RECORDED']) test(`missing references on ${state} are saved with history while retaining source, quantity and posting status`, async () => {

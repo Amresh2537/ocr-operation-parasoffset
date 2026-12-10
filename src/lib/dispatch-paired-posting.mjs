@@ -28,7 +28,7 @@ export async function postPairedInvoice(db, rows, options, io) {
   if (items.every(done)) return rows;
   if (items.some(row => row.processingState === 'VERIFICATION_REQUIRED' && row.pairedWrite))
     return verifyPairedInvoice(db, rows, options.actor, io);
-  if (items.some(row => done(row) || row.attemptId || ['SOURCE_CHANGED_AFTER_POST', 'POSTING', 'VERIFICATION_REQUIRED', 'REJECTED', 'SOURCE_REMOVED', 'SOURCE_CANCELLED'].includes(row.processingState)))
+  if (items.some(row => done(row) || row.attemptId || ['SOURCE_CHANGED_AFTER_POST', 'POSTING', 'VERIFICATION_REQUIRED', 'FORCE_CLOSED', 'REJECTED', 'SOURCE_REMOVED', 'SOURCE_CANCELLED'].includes(row.processingState)))
     throw fail('Resolve the existing invoice write or changed source before linking its delivery.');
   const sourceBlock = items.map(dispatchSourcePostingBlock).find(Boolean);
   if (sourceBlock) throw fail(sourceBlock);
@@ -176,7 +176,7 @@ export async function verifyPairedInvoice(db, rows, actor, io) {
       db.collection('dispatch_documents').findOne({ companyKey: row.companyKey, voucherGuid: row.voucherGuid }),
       db.collection('dispatch_lines').find({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, sourcePresent: true, quantityRole: 'charge_only' }).toArray(),
     ]);
-    const closed = ['SOURCE_CANCELLED', 'SOURCE_REMOVED', 'SOURCE_OPTIONAL', 'REJECTED'];
+    const closed = ['SOURCE_CANCELLED', 'SOURCE_REMOVED', 'SOURCE_OPTIONAL', 'FORCE_CLOSED', 'REJECTED'];
     const sourceChanged = row.sourcePresent === false || !document || closed.includes(document.documentState) || document.isCancelled
       || closed.includes(row.processingState) || row.processingState === 'SOURCE_CHANGED_AFTER_POST'
       || row.sourceFingerprint !== row.pairedWrite.sourceFingerprint || dispatchSourcePostingBlock(row)

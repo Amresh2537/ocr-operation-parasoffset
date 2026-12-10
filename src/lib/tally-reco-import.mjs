@@ -5,7 +5,7 @@ const clean = value => tallyRecoPresent(value) ? String(value).trim() : '';
 const norm = value => clean(value).toLowerCase().replace(/\s+/g, ' ');
 const unique = values => [...new Set(values.map(clean).filter(Boolean))];
 const refs = value => unique(clean(value).split(/[\n,;]+/));
-export const tallyRecoProtected = row => Boolean(row.attemptId || row.erpTransactionId || ['POSTING', 'POSTED', 'ALREADY_RECORDED', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_REMOVED', 'REJECTED', 'SOURCE_OPTIONAL'].includes(row.processingState));
+export const tallyRecoProtected = row => Boolean(row.attemptId || row.erpTransactionId || ['POSTING', 'POSTED', 'ALREADY_RECORDED', 'VERIFICATION_REQUIRED', 'SOURCE_CHANGED_AFTER_POST', 'SOURCE_CANCELLED', 'SOURCE_REMOVED', 'FORCE_CLOSED', 'REJECTED', 'SOURCE_OPTIONAL'].includes(row.processingState));
 export function tallyRecoNumber(value) {
   const text = clean(value).replaceAll(',', '');
   if (!text) return null;

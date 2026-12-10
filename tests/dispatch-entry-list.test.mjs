@@ -23,7 +23,7 @@ test('multiple buyers use exact names in one OR selection, retaining date and st
   params.append('party', 'VEE PEE CREATIONS PVT LTD');
   const { filter } = dispatchListQuery(params);
   assert.deepEqual(filter.$and.find(clause => clause.partyName), { partyName: { $in: ['VEE PEE CREATIONS PVT LTD', 'Buyer (A+B)'] } });
-  assert.ok(filter.$and.some(clause => clause.processingState === 'POSTED'));
+  assert.deepEqual(filter.$and.find(clause => clause.processingState), { processingState: { $in: ['POSTED', 'FORCE_CLOSED'] } });
   assert.deepEqual(filter.$and.find(clause => clause.voucherDate).voucherDate, { $gte: '2026-09-01', $lte: '2026-09-30' });
   params.append('party', 'x'.repeat(301));
   assert.throws(() => dispatchListQuery(params), /Select up to 5000 buyers/);
@@ -119,6 +119,7 @@ test('register paginates full database history and counts all filtered states in
   assert.deepEqual(counts.pipeline[0].$match, page.pipeline[0].$match);
   assert.deepEqual(page.options.collation, { locale: 'en', numericOrdering: true });
   assert.equal(page.pipeline.find(stage => stage.$lookup).$lookup.pipeline[0].$project.sourceLineIndex, 1);
+  assert.equal(page.pipeline.find(stage => stage.$lookup).$lookup.pipeline[0].$project.attemptId, 1, 'List rows must retain closure eligibility');
   assert.match(response.headers.get('cache-control'), /no-store/);
 });
 
@@ -259,7 +260,7 @@ test('review history status replaces pending-only default instead of creating an
     const { filter } = dispatchListQuery(new URLSearchParams({ view: 'review', state, client: 'School', from: '2026-04-01', to: '2026-06-08' }));
     const statusClauses = filter.$and.filter(part => part.processingState);
     assert.equal(statusClauses.length, 1, state);
-    assert.deepEqual(statusClauses[0], state === 'COMPLETED' ? { processingState: { $in: ['POSTED', 'ALREADY_RECORDED'] } } : { processingState: state });
+    assert.deepEqual(statusClauses[0], state === 'COMPLETED' ? { processingState: { $in: ['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED'] } } : state === 'POSTED' ? { processingState: { $in: ['POSTED', 'FORCE_CLOSED'] } } : { processingState: state });
     assert.ok(filter.$and.some(part => part.partyName), 'other filters remain active');
     assert.deepEqual(filter.$and.find(part => part.voucherDate), { voucherDate: { $gte: '2026-04-01', $lte: '2026-06-08' } });
   }

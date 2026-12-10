@@ -37,6 +37,32 @@ const control = label => nodes(render()).find(node => node.props?.['aria-label']
 const dateInput = label => nodes(render()).find(node => node.type === 'label' && text(node).startsWith(label)).props.children.find(node => node?.type === 'input');
 const button = label => nodes(render()).find(node => node.type === 'button' && text(node) === label);
 const change = (label, value) => control(label).props.onChange({ target: { value } });
+
+test('comment closure moves the selected item to Posted even if the subsequent status refresh fails', async () => {
+  setup();
+  const row = { id: 'closed-item', voucherGuid: 'c', voucherNumber: 'INV/123', itemName: 'Printed box', partyName: 'Buyer',
+    processingState: 'REVIEW_REQUIRED', version: 2, flags: [], challanNo: '123', jobReference: '456', serialReference: '1' };
+  request = async () => ({ rows: [row], page: 1, pages: 1, total: 1 });
+  await loadEntries();
+  await nodes(render()).find(node => node.type === 'button' && node.props['aria-pressed'] === false).props.onClick();
+  const closure = nodes(render()).find(node => node.type === 'DispatchForceClose');
+  assert.ok(closure);
+  let payload;
+  request = async (_url, options) => {
+    if (options?.method === 'POST') {
+      payload = JSON.parse(options.body);
+      return { state: 'FORCE_CLOSED', version: 3, forceClosure: { comment: payload.comment, by: { userId: 'reviewer' } } };
+    }
+    throw new Error('Refresh unavailable');
+  };
+  await closure.props.onClose('Submitted against DN 456.');
+  assert.deepEqual(payload, { action: 'force_close', version: 2, comment: 'Submitted against DN 456.' });
+  const saved = nodes(render()).find(node => node.type === 'DispatchForceClose');
+  assert.equal(saved.props.row.processingState, 'FORCE_CLOSED');
+  assert.equal(saved.props.row.forceClosure.comment, payload.comment);
+  assert.equal(button('Save & check'), undefined);
+  assert.match(text(render()), /Force closed with remarks/);
+});
 test('buyer multi-selection reaches the server, resets pagination and clears with other filters', async () => {
   setup(); await loadEntries();
   button('Next page').props.onClick();

@@ -137,7 +137,7 @@ export async function POST(request) {
         const previousItem = existing?.lines?.find(item => item.lineIdentity === line.lineIdentity);
         const previousSource = prior?.sourceOriginal || (previousItem ? { ...previousItem, voucherNumber: existing.voucherNumber, voucherTypeName: existing.voucherTypeName, voucherDate: existing.date || existing.voucherDate, partyName: existing.partyName, challanNo: previousItem.challanNo || existing.challanNo || '' } : null);
         const wasWritten = prior && (["POSTED", "ALREADY_RECORDED", "VERIFICATION_REQUIRED", "POSTING", "SOURCE_CHANGED_AFTER_POST"].includes(prior.processingState) || prior.attemptId || prior.erpTransactionId);
-        const nextState = sourceChanged && wasWritten ? "SOURCE_CHANGED_AFTER_POST" :
+        const nextState = prior?.processingState === "FORCE_CLOSED" ? "FORCE_CLOSED" : sourceChanged && wasWritten ? "SOURCE_CHANGED_AFTER_POST" :
           !sourceChanged && prior ? prior.processingState : processingState;
         // A reconciliation of identical source must not rewrite and re-audit
         // every item. Keep durable processing results and pick up queued work
@@ -179,7 +179,11 @@ export async function POST(request) {
         linesRecorded += 1;
       }
       await db.collection("dispatch_lines").updateMany(
-        { companyKey: key, voucherGuid: document.voucherGuid, ...(identities.length ? { lineIdentity: { $nin: identities } } : {}) },
+        { companyKey: key, voucherGuid: document.voucherGuid, processingState: 'FORCE_CLOSED', ...(identities.length ? { lineIdentity: { $nin: identities } } : {}) },
+        { $set: { sourcePresent: false, updatedAt: now } },
+      );
+      await db.collection("dispatch_lines").updateMany(
+        { companyKey: key, voucherGuid: document.voucherGuid, processingState: { $ne: 'FORCE_CLOSED' }, ...(identities.length ? { lineIdentity: { $nin: identities } } : {}) },
         { $set: { sourcePresent: false, processingState: "SOURCE_REMOVED", updatedAt: now }, $push: { events: { at: now, state: "SOURCE_REMOVED", message: "Line no longer exists in the latest Tally voucher version." } } },
       );
       documentsRecorded += 1;

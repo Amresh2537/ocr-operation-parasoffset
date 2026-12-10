@@ -48,6 +48,18 @@ test('empty and mixed state counts preserve pending writes and verification whil
   assert.equal(progress.awaitingProcessing, 14);
 });
 
+test('force-closed lines remain accounted for without inflating ERP recorded totals', () => {
+  const progress = dispatchProgressSummary([], [
+    { _id: 'FORCE_CLOSED', count: 3 }, { _id: 'POSTED', count: 2 },
+    { _id: 'REVIEW_REQUIRED', count: 4 }, { _id: 'REJECTED', count: 1 },
+  ]);
+  assert.equal(progress.forceClosed, 3);
+  assert.equal(progress.recorded, 2);
+  assert.equal(progress.pending, 4);
+  assert.equal(progress.awaitingProcessing, 0);
+  assert.equal(progress.totalLines, progress.recorded + progress.forceClosed + progress.pending + progress.excluded);
+});
+
 test('an unfinished old batch is not shown as actively receiving and a received batch is not a complete sync', () => {
   const now = '2026-11-06T06:00:00Z';
   assert.equal(dispatchReceiptStatus({ status: 'RECEIVING', startedAt: '2026-11-06T05:59:00Z' }, now), 'Receiving batch');

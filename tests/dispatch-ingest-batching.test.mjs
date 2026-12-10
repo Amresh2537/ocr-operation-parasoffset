@@ -45,6 +45,21 @@ function request({ reportOnly = true, syncMode = "LIVE", maxAlterId = 500 } = {}
   }) };
 }
 
+test('Tally resync preserves comment closure when source changes or the closed line disappears', async () => {
+  const input = await request({ syncMode: 'RECONCILIATION' }).json();
+  const app = harness(null, { _id: 'line-1', sourceAlterId: 99, sourcePresent: true,
+    processingState: 'FORCE_CLOSED', version: 3, forceClosure: { comment: 'Submitted against another challan.' } });
+  assert.equal((await app.POST({ json: async () => input })).status, 200);
+  const line = app.updates.find(row => row.name === 'dispatch_lines' && row.update.$set?.sourceOriginal);
+  assert.equal(line.update.$set.processingState, 'FORCE_CLOSED');
+  assert.equal(line.update.$set.forceClosure, undefined, 'Existing closure remarks are retained');
+  const removed = app.updates.find(row => row.name === 'dispatch_lines' && row.update.$set?.processingState === 'SOURCE_REMOVED');
+  assert.deepEqual(removed.filter.processingState, { $ne: 'FORCE_CLOSED' });
+  const closedRemoval = app.updates.find(row => row.name === 'dispatch_lines' && row.filter.processingState === 'FORCE_CLOSED');
+  assert.equal(closedRemoval.update.$set.sourcePresent, false);
+  assert.equal(closedRemoval.update.$set.processingState, undefined);
+});
+
 test('expanded exporter evidence reaches both document and item database updates', async () => {
   const xml = await readFile(new URL('../fixtures/tally-export-parity.xml', import.meta.url), 'utf8');
   const itemXml = xml.match(/<ALLINVENTORYENTRIES\.LIST>[\s\S]*?<\/ALLINVENTORYENTRIES\.LIST>/)[0];

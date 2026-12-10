@@ -8,7 +8,7 @@ const text = value => String(value || '').normalize('NFKC').toUpperCase().replac
 // and wrapped word order are normalized; no fuzzy product selection is used.
 const title = value => text(String(value || '').split(/\?{2,}/)[0]).replace(/\bWEKLY\b/g, 'WEEKLY').split(/\s+/).sort().join(' ');
 const sources = rows => rows.map(row => dispatchSourceReferences({ ...row, linkedInvoiceMatch: undefined }));
-const active = row => row.sourcePresent !== false && !['REJECTED','SOURCE_CANCELLED','SOURCE_REMOVED','SOURCE_CHANGED_AFTER_POST'].includes(row.processingState);
+const active = row => row.sourcePresent !== false && !['FORCE_CLOSED', 'REJECTED','SOURCE_CANCELLED','SOURCE_REMOVED','SOURCE_CHANGED_AFTER_POST'].includes(row.processingState);
 export function linkedFamilyMemberSnapshot(row) {
   const current = dispatchSourceReferences({ ...row, linkedInvoiceMatch: undefined });
   return JSON.stringify(['voucherGuid','voucherNumber','voucherTypeName','voucherDate','partyName','itemName','description','quantity','unit',

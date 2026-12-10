@@ -21,6 +21,7 @@ test('HTTP entry read returns saved corrections and recovered challan without mo
   assert.equal(body.serialReference, '2693');
   assert.equal(body.linkedDnNos, 'POPL/1402/26-27');
   assert.equal(projection.dispatchDocumentNumber, 1);
+  assert.equal(projection.attemptId, 1, 'The close action must see existing write attempts');
   assert.deepEqual(row, before);
 });
 

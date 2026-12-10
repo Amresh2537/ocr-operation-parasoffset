@@ -70,6 +70,22 @@ test('an item count change fences stale ready rows without deleting or remapping
   assert.equal(h.state.dispatch_lines[0].reviewHold.manualApprovalRequired, false);
   assert.equal(h.state.dispatch_documents[0].reviewHold.manualApprovalRequired, false);
 });
+
+for (const conflict of ['items', 'identity']) test(`Sheet ${conflict} reconciliation cannot reopen a force-closed entry`, async () => {
+  const bundle = input(), h = harness(bundle);
+  const row = h.state.dispatch_lines[0];
+  row.processingState = 'FORCE_CLOSED';
+  row.forceClosure = { comment: 'Submitted against DN 123.', by: { userId: 'reviewer' }, at: new Date() };
+  const before = cloneDocument(row);
+  if (conflict === 'items') bundle.lines = [];
+  else h.state.dispatch_documents[0].voucherDate = '2026-10-22';
+  const result = await storeSheetBundle(h.client, h.db, bundle);
+  assert.equal(result.status, conflict === 'items' ? 'ITEM_REVIEW' : 'IDENTITY_REVIEW');
+  assert.equal(row.processingState, 'FORCE_CLOSED');
+  assert.equal(row.version, before.version);
+  assert.deepEqual(row.forceClosure, before.forceClosure);
+  assert.equal(row.tallySheetPendingReconciliation, true);
+});
 test('a failed transaction cannot leave imported source or an acknowledged version behind', async () => {
   const bundle = input(), h = harness(bundle, { failReceipt: true });
   await assert.rejects(storeSheetBundle(h.client, h.db, bundle), /receipt failure/);

@@ -24,6 +24,7 @@ import { dispatchPostingProvenance, signedDispatchPayload } from './dispatch-pay
 import { linkedDispatchConflicts } from './dispatch-linked-conflicts.mjs';
 import { expandDispatchSources, storeDispatchSources } from './dispatch-source-compression.mjs';
 import "server-only";
+import { forceClosureDetails } from './dispatch-force-close.mjs';
 
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
@@ -32,7 +33,7 @@ import { appendDispatchAudit } from "./dispatch-audit";
 import { DispatchApiError, checkDispatchDuplicate, dispatchWriteMode, dispatchWritesEnabled, getDispatchTransaction, findErpJobCards, findFmsEntries, listDispatchTransactions, lookupCandidatesForLine, listDispatchOrders, recordDispatchPayloads, recordManualDispatchPayloads, verifyDispatchPayloads, patchDispatchTransaction, readDispatchTransactionDetails } from "./dispatch-erp-client";
 import { DISPATCH_FLAG_REASONS, dispatchMatchSuggestion, evaluateDispatchRules, recordedDispatchForSource, fmsDispatchAllocation, matchingDispatchOrdersForFmsEntry, splitChallanNumbers, transactionMatchesPayload, transactionsCoveredByPayloads, allocateDispatchTransactions } from "./dispatch-rules.mjs";
 
-const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
+const TERMINAL_STATES = new Set(["POSTED", "ALREADY_RECORDED", "FORCE_CLOSED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"]);
 const OPEN_STATES = new Set(["UNPROCESSED", "REVIEW_REQUIRED", "READY_TO_POST", "ERROR"]);
 
 function objectId(value) {
@@ -84,7 +85,7 @@ async function localConflictsForLine(db, line, source) {
       ],
       quantity: source.quantity,
       voucherGuid: { $ne: line.voucherGuid },
-      processingState: { $nin: ["REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"] },
+      processingState: { $nin: ["FORCE_CLOSED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"] },
     }, { projection: { _id: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, linkedDnNos: 1, serialReference: 1, jobReference: 1, 'overrides.values': 1 } }).limit(101).toArray();
     const reused = reusedRows.find(other => {
       const effective = effectiveSource(other);
@@ -237,7 +238,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
     if (/delivery|^dn$/i.test(source.voucherTypeName || '') && transactions.length) {
       const siblings = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
         sourcePresent: true, _id: { $ne: line._id }, quantity: source.quantity,
-        processingState: { $nin: ['SOURCE_REMOVED', 'SOURCE_CANCELLED', 'SOURCE_OPTIONAL', 'REJECTED'] },
+        processingState: { $nin: ['SOURCE_REMOVED', 'SOURCE_CANCELLED', 'SOURCE_OPTIONAL', 'FORCE_CLOSED', 'REJECTED'] },
       }).toArray();
       siblingSources = siblings.map(effectiveSource);
     }
@@ -429,6 +430,7 @@ export async function submitManualDispatchLine(db, id, { version, corrections = 
   if (actor?.type !== 'user' || !actor.userId) throw Object.assign(Error('Sign in to submit this item manually.'), { status: 403 });
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(Error('Dispatch line not found.'), { status: 404 });
+  if (line.processingState === 'FORCE_CLOSED') throw Object.assign(Error('This entry was force closed. See its closure remarks.'), { status: 409 });
   if (Number(line.version || 0) !== Number(version)) throw Object.assign(Error('This row changed. Refresh its values before submitting.'), { status: 409 });
   if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
   const corrected = effectiveSource({ ...line, overrides: { ...line.overrides, values: { ...line.overrides?.values, ...corrections.values } } });
@@ -1005,6 +1007,23 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
   line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false });
   if (processWithUpload && !confirmSourceReview && line.processingState === "READY_TO_POST") return postDispatchLine(db, line._id, { actor, expectedVersion: line.version });
   return line;
+}
+
+export async function forceCloseDispatchLine(db, id, input, actor) {
+  const line = await lineRecord(db, id);
+  const closure = forceClosureDetails(line, input, actorValue(actor));
+  const attemptId = randomUUID();
+  const scope = { companyKey: line.companyKey, voucherGuid: line.voucherGuid };
+  const locked = await db.collection('dispatch_documents').findOneAndUpdate({ ...scope,
+    $or: [{ writeLock: { $exists: false } }, { 'writeLock.expiresAt': { $lt: new Date() } }] },
+  { $set: { writeLock: { attemptId, expiresAt: new Date(Date.now() + 5 * 60_000) } } }, { returnDocument: 'after' });
+  if (!locked) throw Object.assign(Error('This voucher is being processed. Refresh before closing it.'), { status: 409 });
+  try {
+    return await transition(db, line, { processingState: 'FORCE_CLOSED', forceClosure: closure },
+      { actor: closure.by, outcome: 'FORCE_CLOSED', message: `Force closed with remarks: ${closure.comment}`, resolved: true });
+  } finally {
+    await db.collection('dispatch_documents').updateOne({ ...scope, 'writeLock.attemptId': attemptId }, { $unset: { writeLock: '' } });
+  }
 }
 
 export async function rejectDispatchLine(db, id, { version, reason }, actor) {
