@@ -98,8 +98,9 @@ export function postingCapacity(source, order, requestedQty, rules, transactions
 export function postingAllocationKey(payload) {
   if (payload.dispatchOrderId) return String(payload.dispatchOrderId);
   const fms = payload._fmsAllocation;
-  if (!Number.isSafeInteger(fms?.id) || fms.id <= 0 || !(Number(payload.jobCardId) > 0)
-    || Number(fms.jobCardId) !== Number(payload.jobCardId) || Number(fms.jobNo) !== Number(payload.jobCardNo)
+  const legacyPreviousYear = fms?.legacyPreviousYear === true && fms.jobCardId == null && payload.jobCardId == null;
+  if (!Number.isSafeInteger(fms?.id) || fms.id <= 0 || (!legacyPreviousYear && !(Number(payload.jobCardId) > 0))
+    || (!legacyPreviousYear && Number(fms.jobCardId) !== Number(payload.jobCardId)) || Number(fms.jobNo) !== Number(payload.jobCardNo)
     || !fms.serialNumber || itemKey(fms.itemName) !== itemKey(payload.itemName))
     throw fail('A verified FMS item or ERP order is required to identify this dispatch.');
   return `fms:${fms.id}`;

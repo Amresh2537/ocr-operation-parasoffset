@@ -29,6 +29,8 @@ const overrideSchema = z.object({ action: z.literal("override"), version: z.numb
 
 // Explicit manual submissions carry the reviewer's values to ERP unchanged.
 // Ordinary correction/recheck actions retain their validated schema below.
+const previousYearSelection = z.number().int().positive().nullable().optional();
+const reviewedOverrideSchema = overrideSchema.extend({ previousYearEntryId: previousYearSelection });
 const manualValue = z.union([z.string(), z.number().finite(), z.null()]);
 const manualSubmitSchema = z.object({
   action: z.literal('save_to_erp'), manualApproval: z.literal(true), version: z.number().int().nonnegative(),
@@ -36,13 +38,14 @@ const manualSubmitSchema = z.object({
     values: z.object({ quantity: manualValue.optional(), challanNo: z.string().optional(), jobCardNo: z.string().optional(),
       orderId: manualValue.optional(), serialReference: z.string().optional(), linkedDnNos: z.string().optional() }).strict().default({}),
     quantitySplits: z.array(z.object({ orderId: manualValue, quantity: manualValue })).default([]),
+    previousYearEntryId: previousYearSelection,
   }).default({ values: {}, quantitySplits: [] }),
 });
 
 const schema = z.union([manualSubmitSchema, z.discriminatedUnion("action", [
-  overrideSchema,
+  reviewedOverrideSchema,
   z.object({ action: z.literal("post"), version: z.number().int().nonnegative() }),
-  z.object({ action: z.literal("save_to_erp"), version: z.number().int().nonnegative(), manualApproval: z.literal(false).default(false), corrections: overrideSchema.omit({ action: true, version: true, processWithUpload: true }).strict().optional() }),
+  z.object({ action: z.literal("save_to_erp"), version: z.number().int().nonnegative(), manualApproval: z.literal(false).default(false), corrections: reviewedOverrideSchema.omit({ action: true, version: true, processWithUpload: true }).strict().optional() }),
   z.object({ action: z.literal("verify") }),
   z.object({ action: z.literal("evaluate") }),
   z.object({ action: z.literal("force_close"), version: z.number().int().nonnegative(), comment: z.string().trim().min(1).max(1000) }),
@@ -75,8 +78,9 @@ export async function POST(request, { params }) {
           const values = { ...input.corrections.values };
           if (values.quantity != null) values.quantity = Number(values.quantity);
           if (values.orderId != null) values.orderId = Number(values.orderId);
-          const corrections = overrideSchema.omit({ action: true, version: true, processWithUpload: true }).parse({
+          const corrections = reviewedOverrideSchema.omit({ action: true, version: true, processWithUpload: true }).parse({
             values, quantitySplits: input.corrections.quantitySplits.map(split => ({ orderId: Number(split.orderId), quantity: Number(split.quantity) })),
+            previousYearEntryId: input.corrections.previousYearEntryId,
           });
           line = await approveAndSubmitDispatchLine(db, id, { ...input, corrections }, actor);
         } else line = await submitManualDispatchLine(db, id, input, actor);

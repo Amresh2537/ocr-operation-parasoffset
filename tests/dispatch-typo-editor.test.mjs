@@ -6,8 +6,13 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { transform, loadBindings } = require('next/dist/build/swc');
 await loadBindings();
+const previousYearCompiled = await transform(await readFile(new URL('../src/components/DispatchPreviousYearJob.js', import.meta.url), 'utf8'),
+  { filename: 'DispatchPreviousYearJob.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
+const previousYearCode = previousYearCompiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
+const previousYearUrl = `data:text/javascript;base64,${Buffer.from(previousYearCode).toString('base64')}`;
 let source = await readFile(new URL('../src/components/DispatchErpSaveDialog.js', import.meta.url), 'utf8');
 source = source.replace("import { useEffect, useRef } from 'react';", 'const useEffect = () => {}; const useRef = () => ({ current: null });')
+  .replace("'@/components/DispatchPreviousYearJob'", JSON.stringify(previousYearUrl))
   .replace("'@/lib/dispatch-save-feedback.mjs'", JSON.stringify(new URL('../src/lib/dispatch-save-feedback.mjs', import.meta.url).href))
   .replace("'@/lib/dispatch-user-message.mjs'", JSON.stringify(new URL('../src/lib/dispatch-user-message.mjs', import.meta.url).href))
   .replace("'@/lib/dispatch-document-identity.mjs'", JSON.stringify(new URL('../src/lib/dispatch-document-identity.mjs', import.meta.url).href));
@@ -16,6 +21,41 @@ const code = compiled.code.replaceAll('"react/jsx-runtime"', JSON.stringify(path
 const Dialog = (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default;
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
+
+test('previous-year confirmation shows the ERP year and binds the checkbox to the displayed item', async () => {
+  const Component = (await import(previousYearUrl)).default;
+  let fix = { jobCardNo: '1769', serialReference: '3436', previousYearEntryId: null, orderId: '454' };
+  const props = { fix, setFix: update => { fix = update(fix); }, row: {}, lookup: { jobCardNo: '1769', serialNumber: '3436',
+    previousYearCandidate: { id: 3709, jobNo: 1769, serialNumber: 3436, fiscalYear: '2025-26', itemName: 'DOT TO DOT', partyName: 'OM BOOKS INTERNATIONAL' } } };
+  const tree = Component(props);
+  assert.match(text(tree), /Confirm previous-year job \(2025-26\)/);
+  nodes(tree).find(node => node.type === 'input').props.onChange({ target: { checked: true } });
+  assert.equal(fix.previousYearEntryId, 3709);
+  assert.equal(fix.orderId, '');
+  nodes(Component({ ...props, fix })).find(node => node.type === 'input').props.onChange({ target: { checked: false } });
+  assert.equal(fix.previousYearEntryId, null);
+  const stale = Component({ ...props, fix, lookup: { ...props.lookup, serialNumber: 'wrong' } });
+  assert.equal(nodes(stale).find(node => node.type === 'input').props.disabled, true);
+  assert.match(text(stale), /Check ERP to find/);
+});
+
+test('previous-year option stays visible during missing, loading and failed lookups and offers an explicit retry', async () => {
+  const Component = (await import(previousYearUrl)).default;
+  const fix = { jobCardNo: '1769', serialReference: '3436', previousYearEntryId: null };
+  let retries = 0;
+  const props = { row: {}, fix, onCheck: () => { retries++; } };
+  for (const lookup of [undefined, { jobCardNo: '1769', serialNumber: '3436', loading: true },
+    { jobCardNo: '1769', serialNumber: '3436', error: 'ERP could not be reached.' },
+    { jobCardNo: '1769', serialNumber: '3436', status: 'fms_item_not_found' }]) {
+    const tree = Component({ ...props, lookup });
+    assert.match(text(tree), /Confirm previous-year job/);
+    assert.equal(nodes(tree).find(node => node.type === 'input').props.disabled, true);
+  }
+  const error = Component({ ...props, lookup: { jobCardNo: '1769', serialNumber: '3436', error: 'ERP could not be reached.' } });
+  assert.match(text(error), /Could not check the previous-year job/);
+  nodes(error).find(node => node.type === 'button').props.onClick();
+  assert.equal(retries, 1);
+});
 
 test('Keebo delivery displays its captured number instead of asking for a prerequisite DN', () => {
   const row = { processingState: 'REVIEW_REQUIRED', voucherTypeName: 'Delivery Challan', voucherNumber: 'POPL/1442/26-27', quantity: 3043 };

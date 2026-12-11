@@ -1,9 +1,10 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
+import { dispatchComponentAllocationIssue } from './dispatch-component-allocation.mjs';
 import { applyDispatchValuePolicy, equalDispatchSnapshotNumber } from './dispatch-value-policy.mjs';
 import { allocatePairedInvoiceValues } from './dispatch-invoice-billing.mjs';
 import { dispatchPartyKey } from './dispatch-party-name.mjs';
 import { matchingPostingRule, postingCapacity, postingPartyMatches, fmsPostingCapacity } from './dispatch-posting-rules.mjs';
-import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
+import { fmsEntriesForDispatchSource } from './dispatch-fiscal-year.mjs';
 const STOP_WORDS = new Set(["the", "and", "for", "with", "pvt", "ltd", "private", "limited", "printed", "sheets", "sheet", "nos", "pcs", "piece", "pieces"]);
 
 export const DISPATCH_FLAG_REASONS = Object.freeze({
@@ -179,7 +180,7 @@ export function matchingDispatchOrdersForFmsEntry(target, orders, entries, party
 export function fmsDispatchAllocation(source, entries, orders = []) {
   const job = integerReference(source.jobCardNo || source.jobReference), serials = sourceSerials(source);
   if (!job || serials.length !== 1 || !positiveNumber(source.quantity) || determineDispatchType(source) === 'Material Return') return null;
-  entries = fmsEntriesForVoucherYear(entries, source.voucherDate);
+  entries = fmsEntriesForDispatchSource(entries, source);
   const targets = entries.filter(entry => Number(entry.jobNo) === job && Number(entry.serialNumber) === serials[0]);
   if (targets.length !== 1) return null;
   // Tally compacts sheet dimensions (25X36/150), while FMS may store
@@ -188,6 +189,7 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
   const productText = value => normalizeDispatchText(String(value || '')
     .replace(/(\d)\s*[xX×]\s*(?=\d)/g, '$1 x '));
   const target = targets[0], title = normalizeDispatchText(target.itemName);
+  const legacyPreviousYear = target.jobCardId == null && Boolean(source.overrides?.previousYearJob);
   const productTitle = productText(target.itemName);
   // Printed retail price is optional title metadata. This comparison is only
   // used after a unique JC/S.No identifies the FMS item; retain its full ERP
@@ -195,11 +197,12 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
   const titleWithoutPrice = productText(String(target.itemName || '')
     .replace(/\s*\(\s*MRP\.?\s*:?\s*\d+(?:\.\d+)?\s*\)\s*$/i, ''));
   const evidence = productText([source.itemName, source.description, source.learnedProductName].filter(Boolean).join(' '));
-  const code = String(source.itemCode || String(source.description || '').match(/item\s*code\s*[:#\s-]*([A-Za-z0-9._/-]+)/i)?.[1] || '').trim().toUpperCase();
+  const code = String(source.itemCode || String(source.description || '').match(/item\s*code\s*[:#\s-]*([A-Za-z0-9._/-]+)/i)?.[1]
+    || (source.overrides?.previousYearJob && String(source.description || '').match(/\bISBN\s*[:#-]*\s*([\d-]+)/i)?.[1]?.replaceAll('-', '')) || '').trim().toUpperCase();
   const targetCode = String(target.itemCode || '').trim().toUpperCase();
   const codeMatch = code && targetCode && code === targetCode;
   const orderQty = Number(String(target.qty ?? '').replaceAll(',', ''));
-  if (!Number.isSafeInteger(Number(target.id)) || Number(target.id) <= 0 || !Number.isSafeInteger(Number(target.jobCardId)) || Number(target.jobCardId) <= 0
+  if (!Number.isSafeInteger(Number(target.id)) || Number(target.id) <= 0 || (!legacyPreviousYear && (!Number.isSafeInteger(Number(target.jobCardId)) || Number(target.jobCardId) <= 0))
     || !Number.isFinite(orderQty) || orderQty <= 0 || !title || (code && targetCode && !codeMatch)
     || (!codeMatch && ![productTitle, titleWithoutPrice].filter(Boolean).some(candidate => ` ${evidence} `.includes(` ${candidate} `)))
     || !clientMatches(source.partyName, target.partyName)) return null;
@@ -216,9 +219,10 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
     && !(verifiedFamily && order.orderQty != null && String(order.orderQty).trim() !== '' && Number(order.orderQty) === 0))) return null;
   const sharedProduct = entries.filter(entry => Number(entry.jobCardId) === Number(target.jobCardId)
     && normalizeDispatchText(entry.itemName) === title).length > 1;
-  const allocation = { id: Number(target.id), jobNo: job, jobCardId: Number(target.jobCardId), serialNumber: serials[0],
+  const allocation = { id: Number(target.id), jobNo: job, jobCardId: target.jobCardId == null ? null : Number(target.jobCardId), serialNumber: serials[0],
+    ...(legacyPreviousYear ? { legacyPreviousYear: true } : {}),
     itemName: target.itemName, partyName: target.partyName, qty: orderQty, sharedProduct };
-  return { jobCardNo: job, jobCardId: Number(target.jobCardId), itemName: target.itemName,
+  return { jobCardNo: job, jobCardId: allocation.jobCardId, itemName: target.itemName,
     partyName: postingPartyMatches(source.partyName, target.partyName) ? target.partyName : source.partyName,
     poNo: target.poNumber || source.poNumber || '', itemCode: target.itemCode || '', unit: source.unit || '',
     orderQty: allocation.qty, pendingQty: allocation.qty, _fmsAllocation: allocation };
@@ -228,7 +232,7 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
 // This is conflict evidence only: it cannot authorize posting or mark it done.
 export function existingInvoiceIdentityConflict(source, orders, entries, transactions) {
   if (!['Invoice', 'Only for Invoice'].includes(determineDispatchType(source))) return null;
-  entries = fmsEntriesForVoucherYear(entries, source.voucherDate);
+  entries = fmsEntriesForDispatchSource(entries, source);
   const job = integerReference(source.jobCardNo || source.jobReference);
   const serials = sourceSerials(source);
   if (!job || serials.length !== 1) return null;
@@ -402,6 +406,7 @@ function buildPayload(source, order, quantity) {
     jobCardId: order.jobCardId == null ? undefined : Number(order.jobCardId),
     dispatchOrderId: order.id == null ? undefined : Number(order.id),
     ...(order._fmsAllocation ? { _fmsAllocation: order._fmsAllocation } : {}),
+    ...(order._fmsAllocation?.legacyPreviousYear ? { serialNumber: String(order._fmsAllocation.serialNumber) } : {}),
     invoiceNo: dispatchType === "Invoice" || dispatchType === "Only for Invoice" ? identity.invoiceNo : "",
     dnNo: dispatchType === "Delivery Note" ? identity.dnNo : "",
     linkedDnNos: dispatchType === "Only for Invoice" ? String(source.linkedDnNos || "").trim() : "",
@@ -419,6 +424,10 @@ function buildPayload(source, order, quantity) {
 }
 
 export function evaluateDispatchRules({ source, orders = [], jobEntries = [], transactions = [], localConflicts = [], overrides = {}, missingJobInvoiceMode = "review", linkedDnQuantityVerified = false, strictDocument = false, siblingSources = null, postingRules = [] }) {
+  const componentIssue = dispatchComponentAllocationIssue(source);
+  if (componentIssue) return { outcome: 'REVIEW_REQUIRED', ruleResult: 'independent_source_components',
+    flags: [{ code: componentIssue.code, severity: 'block', reason: componentIssue.reason }],
+    payloads: [], matchedOrders: [], duplicate: false };
   const effective = { ...source, ...(overrides.values || {}) };
   const recorded = overrides.quantitySplits?.length ? null : recordedDispatchForSource(effective, transactions, { recoverMissingChallan: true })
     || recordedDeliveryForSource(effective, transactions, siblingSources);
@@ -466,6 +475,12 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
       `Invoice ${effective.voucherNumber}, JOB ${effective.jobReference || effective.jobCardNo} / S.No ${effective.serialReference}, quantity ${effective.quantity} already has ERP transaction #${identityConflict.transaction.id}${identityConflict.transaction.dnNo ? ` / DN ${identityConflict.transaction.dnNo}` : ''}. ${identityConflict.differences.join(' ')} Verify and reconcile the existing record; do not create another physical dispatch.`)],
     payloads: [], matchedOrders: [], duplicate: false, identityConflict };
   const flags = [];
+  if (effective.overrides?.previousYearJob) {
+    jobEntries = fmsEntriesForDispatchSource(jobEntries, effective);
+    if (jobEntries.length !== 1) return { outcome: 'REVIEW_REQUIRED', ruleResult: 'previous_year_job_changed',
+      flags: [makeFlag('previous_year_job_changed', 'block', 'The confirmed previous-year ERP item or source changed. Check the JC/S.No and confirm the previous-year job again.')],
+      payloads: [], matchedOrders: [], duplicate: false };
+  }
   const scope = serialOrderScope(effective, uniqueOrders(orders), jobEntries);
   const candidates = scope.orders;
   const fmsAllocation = !overrides.values?.orderId && !overrides.quantitySplits?.length ? fmsDispatchAllocation(effective, jobEntries, orders) : null;

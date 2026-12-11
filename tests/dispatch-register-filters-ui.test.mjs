@@ -79,6 +79,29 @@ test('buyer multi-selection reaches the server, resets pagination and clears wit
   params = new URL(url, 'http://local').searchParams;
   assert.deepEqual(params.getAll('party'), []);
 });
+
+test('Save & check sends the previous-year job confirmation even when no text fields changed', async () => {
+  setup();
+  const row = { id: 'old-year-item', voucherGuid: 'v1521', voucherNumber: 'POPL/1521/26-27',
+    itemName: 'PRINTED BOOKS', description: 'DOT TO DOT COLOURING BOOK LEVEL 1', partyName: 'Om Book International',
+    processingState: 'REVIEW_REQUIRED', version: 2, flags: [], challanNo: '2308', quantity: 1113,
+    jobReference: '1769', serialReference: '3436' };
+  request = async () => ({ rows: [row], page: 1, pages: 1, total: 1 });
+  await loadEntries();
+  await nodes(render()).find(node => node.type === 'button' && node.props['aria-pressed'] === false).props.onClick();
+  const confirmation = nodes(render()).find(node => node.type === 'DispatchPreviousYearJob');
+  assert.ok(confirmation);
+  confirmation.props.setFix(current => ({ ...current, previousYearEntryId: 3709 }));
+  let payload;
+  request = async (_url, options) => {
+    if (options?.method === 'POST') payload = JSON.parse(options.body);
+    return { ...row, state: 'READY_TO_POST', version: 3 };
+  };
+  await button('Save & check').props.onClick();
+  assert.equal(payload.action, 'override');
+  assert.equal(payload.previousYearEntryId, 3709);
+  assert.deepEqual(payload.values, {});
+});
 const entryQuery = () => { render(); const fn = effects.find(fn => fn.toString().includes('/api/dispatch/entries?')); return fn; };
 function setup() { state = []; pathname = '/dispatch/entries'; request = async url => ({ rows: [], page: Number(new URL(url, 'http://local').searchParams.get('page')), pages: 3, total: 120, states: {} }); render(); }
 test('automatic posting sidebar opens a separate read-only history screen without starting the review queue', () => {

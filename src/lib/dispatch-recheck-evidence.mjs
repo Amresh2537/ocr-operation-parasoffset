@@ -1,5 +1,5 @@
 import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
-import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
+import { fmsEntriesForDispatchSource } from './dispatch-fiscal-year.mjs';
 import { dispatchPartyKey } from './dispatch-party-name.mjs';
 
 const text = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toUpperCase();
@@ -34,7 +34,7 @@ export function legacyInvoiceRecheck(source, transactions, entries) {
   // issue, product number or other title token is discarded.
   const title = value => text(String(value || '').replace(/\s*\(MRP\s*(?:RS\.?|₹)?\s*\d+(?:\.\d+)?\s*\/?-?\s*\)\s*$/i, ''));
   const printed = title(String(source.description || '').split(/\r?\n/)[0] || source.itemName);
-  const targets = fmsEntriesForVoucherYear(entries, source.voucherDate).filter(entry =>
+  const targets = fmsEntriesForDispatchSource(entries, source).filter(entry =>
     Number(entry.jobNo) === job && Number(entry.serialNumber) === serial && Number(entry.id) > 0 && Number(entry.jobCardId) > 0
     && postingPartyMatches(source.partyName, entry.partyName) && title(entry.itemName) === printed);
   if (targets.length !== 1) return null;

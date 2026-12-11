@@ -2,6 +2,7 @@ import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
 import { challanReuseEvidence, savedDispatchPayloads } from './dispatch-challan-reuse.mjs';
 import { dispatchDuplicateConflictMessage } from './dispatch-user-message.mjs';
 import { manualDispatchPayloads, resolveManualDispatchTarget } from './dispatch-manual-submit.mjs';
+import { previousYearJobProof, fmsEntriesForDispatchSource } from './dispatch-fiscal-year.mjs';
 import { readDispatchItemBalance } from './dispatch-erp-client';
 import { inferLinkedInvoiceReferences, assertLinkedInvoiceReferencesCurrent } from './dispatch-linked-family';
 import { verifyLinkedNotes } from './dispatch-linked-notes';
@@ -297,7 +298,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       if (coarseDuplicate && evaluation.outcome !== "ALREADY_RECORDED") {
         const siblings = await db.collection("dispatch_lines").find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, _id: { $ne: line._id }, processingState: { $in: ["POSTED", "ALREADY_RECORDED"] } }, { projection: { proposedPayloads: 1, writePayloads: 1 } }).toArray();
         const knownPayloads = [...siblings.flatMap(savedDispatchPayloads), ...(strictDocument && linkedDnQuantityVerified ? verifiedLinkedDnPayloads : [])];
-        const reuse = challanReuseEvidence(first, transactions);
+        const reuse = challanReuseEvidence(first, transactions, knownPayloads);
         if (reuse.warning) evaluation.flags.push(reuse.warning);
         const knownSiblingTransactions = transactions.length > 0 && (reuse.remaining.length === 0 || (strictDocument
           ? reuse.remaining.every(transaction => knownPayloads.some(payload => transactionMatchesPayload(transaction, payload, { strictDocument: true })))
@@ -416,7 +417,7 @@ async function duplicateBeforeWrite(payloads, knownSiblingPayloads = [], options
       if (!existing.length && options.strictDocument && payload.dispatchType === 'Only for Invoice' && payload.invoiceNo && knownSiblingPayloads.length) {
         existing = await listDispatchTransactions({ invoiceNo: payload.invoiceNo });
       }
-      const reuse = challanReuseEvidence(payload, existing);
+      const reuse = challanReuseEvidence(payload, existing, knownSiblingPayloads);
       const accountedFor = existing.length > 0 && (reuse.remaining.length === 0 || (options.strictDocument
         ? reuse.remaining.every(transaction => [...payloads, ...knownSiblingPayloads].some(payload => transactionMatchesPayload(transaction, payload, options)))
         : transactionsCoveredByPayloads(reuse.remaining, [...payloads, ...knownSiblingPayloads])));
@@ -457,13 +458,17 @@ export async function submitManualDispatchLine(db, id, { version, corrections = 
       confirmQuantityException: true, note, by: actorValue(actor), at: new Date() };
     const reviewed = { ...line, overrides };
     const provenance = dispatchPostingProvenance(reviewed, actor, attemptId);
-    const source = effectiveSource(reviewed);
+    let source = effectiveSource(reviewed);
     if (!/^[1-9]\d*$/.test(String(source.jobReference || '')) || !/^[1-9]\d*$/.test(String(source.serialReference || '')))
       throw Object.assign(Error('Enter a valid JOB and S.No before submitting.'), { status: 409 });
     const [entries, orders] = await Promise.all([
-      findFmsEntries({ jobNo: source.jobReference, serialNumber: source.serialReference, voucherDate: source.voucherDate }),
+      findFmsEntries({ jobNo: source.jobReference, serialNumber: source.serialReference, voucherDate: source.voucherDate,
+        includePreviousYears: Boolean(corrections.previousYearEntryId || overrides.previousYearJob) }),
       listDispatchOrders({ jobCardNo: source.jobReference }),
     ]);
+    if (corrections.previousYearEntryId === null) delete overrides.previousYearJob;
+    if (corrections.previousYearEntryId) overrides.previousYearJob = previousYearJobProof(source, entries, corrections.previousYearEntryId, actorValue(actor));
+    source = effectiveSource(reviewed);
     const target = resolveManualDispatchTarget(source, entries, orders);
     const payloads = manualDispatchPayloads(source, reviewed, provenance, target);
     const balance = await readDispatchItemBalance(target);
@@ -528,7 +533,7 @@ export async function approveAndSubmitDispatchLine(db, id, { version, correction
   await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: 'MANUAL_REVIEW_APPROVED',
     message: note, flags: line.flags || [], resolved: false });
   const changed = Object.keys(corrections.values || {}).length || corrections.quantitySplits?.length
-    || corrections.sameCustomer || corrections.confirmQuantityException || corrections.confirmSourceReview;
+    || corrections.sameCustomer || corrections.confirmQuantityException || corrections.confirmSourceReview || corrections.previousYearEntryId !== undefined;
   if (changed || line.reviewHold) line = await saveDispatchOverride(db, id, { ...corrections,
     confirmSourceReview: Boolean(line.reviewHold || corrections.confirmSourceReview),
     version: line.version, note, processWithUpload: false }, actor);
@@ -679,13 +684,19 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
     const overrides = { confirmQuantityException: [...group.lines].every(line => line.overrides?.confirmQuantityException === true) };
     const [orders, transactions, entries] = await Promise.all([
       listDispatchOrders({ jobCardNo: group.payload.jobCardNo }), listDispatchTransactions({ jobCardNo: group.payload.jobCardNo }),
-      group.payload._fmsAllocation ? findFmsEntries({ jobNo: String(group.payload.jobCardNo), serialNumber: String(group.payload._fmsAllocation.serialNumber), voucherDate: group.source.voucherDate }) : [],
+      group.payload._fmsAllocation ? findFmsEntries({ jobNo: String(group.payload.jobCardNo), serialNumber: String(group.payload._fmsAllocation.serialNumber), voucherDate: group.source.voucherDate,
+        includePreviousYears: Boolean(group.source.overrides?.previousYearJob) }) : [],
     ]);
     let audit;
     if (group.payload._fmsAllocation) {
       const fresh = fmsDispatchAllocation(group.source, entries, orders)?._fmsAllocation;
       if (!fresh || JSON.stringify(fresh) !== JSON.stringify(group.payload._fmsAllocation))
         throw Object.assign(Error('The verified FMS allocation changed. Recheck this entry before posting.'), { status: 409 });
+      if (fresh.legacyPreviousYear) {
+        const balance = await readDispatchItemBalance(fresh);
+        if (!overrides.confirmQuantityException && (!Number.isFinite(Number(balance.pendingQty)) || group.quantity > Number(balance.pendingQty)))
+          throw Object.assign(Error('Dispatch quantity exceeds the verified previous-year ERP pending balance. Recheck this item.'), { status: 409 });
+      }
       audit = fmsPostingCapacity(group.source, fresh, group.quantity, rules, transactions, overrides);
     } else {
       const order = orders.find(order => String(order.id) === key);
@@ -931,7 +942,7 @@ export async function verifyDispatchLine(db, id, { actor } = {}) {
   return line;
 }
 
-export async function saveDispatchOverride(db, id, { version, values = {}, quantitySplits = [], confirmQuantityException = false, confirmSourceReview = false, sameCustomer, note = "", processWithUpload = false }, actor) {
+export async function saveDispatchOverride(db, id, { version, values = {}, quantitySplits = [], confirmQuantityException = false, confirmSourceReview = false, previousYearEntryId, sameCustomer, note = "", processWithUpload = false }, actor) {
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (!OPEN_STATES.has(line.processingState)) throw Object.assign(new Error("This row is locked and cannot accept a new override."), { status: 409 });
@@ -944,7 +955,7 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
     if (line.attemptId || line.erpTransactionId) throw Object.assign(Error('Verify the existing ERP write before changing quantity. A posted quantity needs reconciliation.'), { status: 409 });
   }
   if (Object.hasOwn(values, 'partyName')) throw Object.assign(Error('Use the same-customer confirmation to select an ERP buyer.'), { status: 400 });
-  if (!Object.keys(values).length && !quantitySplits.length && !confirmQuantityException && !confirmSourceReview && !sameCustomer) throw Object.assign(new Error("Enter a field correction, quantity split, or quantity confirmation before saving an override."), { status: 400 });
+  if (!Object.keys(values).length && !quantitySplits.length && !confirmQuantityException && !confirmSourceReview && !sameCustomer && previousYearEntryId === undefined) throw Object.assign(new Error("Enter a field correction, quantity split, or quantity confirmation before saving an override."), { status: 400 });
   if (confirmQuantityException) {
     if (!(line.flags || []).some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code))) throw Object.assign(new Error("This row has no quantity exception to confirm."), { status: 400 });
     if (String(note).trim().length < 10) throw Object.assign(new Error("Explain the quantity exception in the review note (at least 10 characters)."), { status: 400 });
@@ -958,6 +969,15 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
     if (!confirmed) throw Object.assign(new Error("The job card number was not confirmed by the live ERP."), { status: 409 });
   }
   const override = { values: { ...(line.overrides?.values || {}), ...values }, quantitySplits, confirmQuantityException, note: String(note || "").slice(0, 1000), by: actorValue(actor), at: new Date() };
+  if (previousYearEntryId !== null && line.overrides?.previousYearJob) override.previousYearJob = line.overrides.previousYearJob;
+  if (previousYearEntryId) {
+    if (line.attemptId || line.erpTransactionId) throw Object.assign(Error('Verify the existing ERP write before confirming another job.'), { status: 409 });
+    const source = effectiveSource({ ...line, overrides: override });
+    const entries = await findFmsEntries({ jobNo: source.jobReference, serialNumber: source.serialReference,
+      voucherDate: source.voucherDate, includePreviousYears: true });
+    override.previousYearJob = previousYearJobProof(source, entries, previousYearEntryId, actorValue(actor));
+    resolveManualDispatchTarget(effectiveSource({ ...line, overrides: override }), entries);
+  }
   if (line.overrides?.buyerConfirmation) override.buyerConfirmation = line.overrides.buyerConfirmation;
   if (sameCustomer) {
     if (actor?.type !== 'user' || !actor.userId || line.attemptId || line.erpTransactionId || quantitySplits.length)
@@ -967,7 +987,8 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
       throw Object.assign(Error('Check the JC and S.No before confirming the customer.'), { status: 409 });
     const [orders, entries] = await Promise.all([
       listDispatchOrders({ jobCardNo: source.jobReference }),
-      findFmsEntries({ jobNo: source.jobReference, serialNumber: source.serialReference, voucherDate: source.voucherDate }),
+      findFmsEntries({ jobNo: source.jobReference, serialNumber: source.serialReference, voucherDate: source.voucherDate,
+        includePreviousYears: Boolean(override.previousYearJob) }).then(entries => fmsEntriesForDispatchSource(entries, source)),
     ]);
     const order = orders.find(item => Number(item.id) === Number(sameCustomer.orderId)
       && Number(item.jobCardNo) === Number(source.jobReference) && item.partyName?.trim() === sameCustomer.partyName?.trim());
@@ -1003,6 +1024,7 @@ export async function saveDispatchOverride(db, id, { version, values = {}, quant
   line = { ...line, overrides: override, processingState: "UNPROCESSED", version: nextVersion, ...(sourceReviewApproval ? { sourceReviewApproval, reviewHold: undefined } : {}) };
   await appendDispatchAudit(db, line, { actor: actorValue(actor), outcome: "UNPROCESSED", message: sameCustomer
     ? `Reviewer confirmed the same customer: ${override.buyerConfirmation.sourcePartyName} -> ${override.buyerConfirmation.erpPartyName}, ERP order ${override.buyerConfirmation.orderId}. Original Tally buyer retained.`
+    : previousYearEntryId ? `Reviewer confirmed previous-year job: JC ${override.previousYearJob.jobNo} / S.No ${override.previousYearJob.serialNumber}, ERP item ${override.previousYearJob.entryId}, dated ${override.previousYearJob.date}.`
     : sourceReviewApproval ? "Reviewer confirmed source details and saved corrections for read-only ERP recheck. No posting authorization was granted." : "Human override saved separately from immutable source fields.", resolved: false });
   line = await evaluateDispatchLine(db, line._id, { actor, autoPost: false });
   if (processWithUpload && !confirmSourceReview && line.processingState === "READY_TO_POST") return postDispatchLine(db, line._id, { actor, expectedVersion: line.version });

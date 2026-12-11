@@ -21,6 +21,8 @@ export async function GET(request) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
         return Response.json({ error: 'A valid voucher date is required for the JC/S.No lookup.' }, { status: 400 });
       const result = await lookupDispatchOrderForSerial({ jobNo, serialNumber: String(Number(serialNumber)), date, partyName: params.get('partyName') || '',
+        previousYearEntryId: params.get('previousYearEntryId') || undefined,
+        description: (params.get('description') || '').slice(0, 2000),
         itemCode: (params.get('itemCode') || '').slice(0, 100), itemName: (params.get('itemName') || '').slice(0, 300) }, { findFmsEntries, listDispatchOrders });
       return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
     }

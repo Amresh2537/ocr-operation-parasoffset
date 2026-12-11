@@ -6,6 +6,7 @@ import { memorySaveDb } from './helpers/memory-save-db.mjs';
 import { saveStandingInstruction } from '../src/lib/dispatch-standing-instructions.mjs';
 import { dispatchAiSourceSignature } from '../src/lib/dispatch-ai-policy.mjs';
 import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
+import { previousYearJobProof } from '../src/lib/dispatch-fiscal-year.mjs';
 
 let writes = 0, verificationReads = 0, pauseAudit, beforeVerification, enabled = true, verificationOptions = [];
 const payload = { challanNo: '110', invoiceNo: '772/2026-27', jobCardNo: 900,
@@ -38,6 +39,50 @@ function setup() {
     syncMode: 'LIVE', reportOnly: false, partyName: 'School', proposedPayloads: [{ ...payload, jobCardNo: 900 + index, dispatchOrderId: 900 + index }] }));
   return memorySaveDb({ dispatch_lines: lines, dispatch_documents: [{ companyKey: 'paras', voucherGuid: '772' }] });
 }
+
+test('1521 posts only the pending previous-year book when its saved siblings also have invoice 2776 records', async () => {
+  const db = setup(), selected = db.state.dispatch_lines[0], sibling = db.state.dispatch_lines[1];
+  Object.assign(selected, { voucherNumber: 'POPL/1521/26-27', voucherTypeName: 'Delivery Challan', voucherDate: '2026-12-07',
+    challanNo: '2308', jobReference: '1769', serialReference: '3436', itemName: 'PRINTED BOOKS', quantity: 1113,
+    description: 'DOT TO DOT COLOURING BOOK LEVEL 1\nISBN:- 9789385273209\nJOB:- 1769', partyName: 'Om Book International',
+    reportOnly: true, sourceFingerprint: 'source-1521' });
+  const entry = { id: 3709, jobNo: 1769, jobCardId: null, serialNumber: 3436, date: '28/01/2026', qty: '3,000',
+    itemName: 'DO TO DOT COLOURING BOOK LEVEL 1 (OM-25-POR-4121)', itemCode: '9789385273209', partyName: 'OM BOOKS INTERNATIONAL' };
+  const actor = { type: 'user', userId: 'reviewer' };
+  selected.overrides = { previousYearJob: previousYearJobProof(selected, [entry], entry.id, actor) };
+  const saved = { id: 4313, challanNo: '2308', dispatchDate: '2026-12-07', dispatchType: 'Delivery Note',
+    invoiceNo: '', dnNo: 'POPL/1521/26-27', jobCardNo: 1023, jobCardId: 1107, dispatchOrderId: 2131,
+    itemName: '101 MORAL STORIES (PAPERBACK EDITION)', itemCode: '9789353765965', dispatchQty: '750', effectiveQty: '750',
+    partyName: entry.partyName, isAdhoc: false };
+  Object.assign(sibling, { processingState: 'POSTED', erpTransactionId: 4313, proposedPayloads: [], writePayloads: [saved] });
+  const transactions = [saved, { ...saved, id: 4315, invoiceNo: '2776/2026-27', dnNo: '', dispatchType: 'Invoice' }];
+  const { postDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', {
+    ...services, getDispatchTransaction: async () => null,
+    lookupCandidatesForLine: async () => ({ orders: [], jobCards: [], jobEntries: [entry] }),
+    listDispatchOrders: async () => [], findFmsEntries: async () => [entry],
+    readDispatchItemBalance: async () => ({ dispatchedQty: 0, pendingQty: '3000' }),
+    checkDispatchDuplicate: async () => ({ challanExists: true, dnExists: true }),
+    listDispatchTransactions: async () => transactions,
+    verifyDispatchPayloads: async (payloads, options) => {
+      const verified = payloads.map(item => transactions.find(row => transactionMatchesPayload(row, item, options))).filter(Boolean);
+      return { complete: verified.length === payloads.length, verified, missing: payloads.filter(item => !transactions.some(row => transactionMatchesPayload(row, item, options))) };
+    },
+    recordDispatchPayloads: async payloads => {
+      writes++; assert.equal(payloads.length, 1);
+      assert.equal(payloads[0].jobCardNo, 1769); assert.equal(payloads[0].dispatchQty, '1113');
+      transactions.push(...payloads.map(item => ({ ...item, id: 5000 })));
+      return { status: 200 };
+    },
+  }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
+  const result = await postDispatchLine(db, selected._id, { actor, expectedVersion: 1, manualPost: true });
+  assert.equal(result.processingState, 'POSTED');
+  assert.equal(writes, 1);
+  assert.equal(sibling.erpTransactionId, 4313);
+  assert.equal(transactions[1].id, 4315);
+  assert.ok(!result.flags.some(flag => flag.code === 'multi_chalan_dedup_gap'));
+  await postDispatchLine(db, selected._id, { actor, expectedVersion: result.version, manualPost: true });
+  assert.equal(writes, 1, 'A repeated click must not post the book twice');
+});
 
 test('voucher lock remains held until every line outcome and audit is persisted', async () => {
   const db = setup();

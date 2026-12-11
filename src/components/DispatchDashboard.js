@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import DispatchForceClose from "@/components/DispatchForceClose";
+import DispatchPreviousYearJob from "@/components/DispatchPreviousYearJob";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { dispatchViewPaths, dispatchViewForPath, dispatchStatusUrl } from "@/lib/dispatch-navigation.mjs";
@@ -408,6 +409,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const lookupParty = selectedRow?.partyName;
   const lookupItemCode = selectedRow?.description?.match(/item\s*code\s*[:#\s-]*([A-Za-z0-9._/-]+)/i)?.[1] || '';
   const lookupItemName = selectedRow?.itemName || '';
+  const lookupDescription = selectedRow?.description || '';
   useEffect(() => {
     if (!selectedLineId) return;
     const jobNo = fix.jobCardNo.trim(), serialNumber = (fix.serialReference || '').trim();
@@ -424,6 +426,8 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (serialNumber) { params.set('serialNumber', serialNumber); params.set('date', lookupDate || ''); params.set('partyName', lookupParty || ''); }
       if (serialNumber && lookupItemCode) params.set('itemCode', lookupItemCode);
       if (serialNumber && lookupItemName) params.set('itemName', lookupItemName);
+      if (serialNumber && lookupDescription) params.set('description', lookupDescription.slice(0, 2000));
+      if (serialNumber && fix.previousYearEntryId) params.set('previousYearEntryId', String(fix.previousYearEntryId));
       try {
         const body = await requestJson(`/api/dispatch/job-lookup?${params}`);
         if (!active) return;
@@ -439,12 +443,13 @@ export default function DispatchDashboard({ user, admin = false }) {
       }
     }, jobLookupRequest?.immediate ? 0 : 400);
     return () => { active = false; clearTimeout(timer); };
-  }, [selectedLineId, fix.jobCardNo, fix.serialReference, lookupDate, lookupParty, lookupItemCode, lookupItemName, jobLookupRequest]);
+  }, [selectedLineId, fix.jobCardNo, fix.serialReference, fix.previousYearEntryId, lookupDate, lookupParty, lookupItemCode, lookupItemName, lookupDescription, jobLookupRequest]);
   const reviewFields = selectedRow ? dispatchReviewFields(selectedRow) : {};
   const orderOptions = dispatchOrderOptions(selectedRow, fix, jobLookup);
   const chooseRow = (row) => {
     setSelectedLineId(row.id);
     const nextFix = { quantity: String(row.overrides?.values?.quantity ?? row.quantity ?? ""), challanNo: row.overrides?.values?.challanNo || displayedChallan(row), jobCardNo: String(row.overrides?.values?.jobCardNo || row.jobReference || row.automaticMatch?.jobCardNo || row.suggestedMatch?.jobCardNo || ""), orderId: String(row.overrides?.values?.orderId ?? row.suggestedMatch?.orderId ?? ""), confirmQuantityException: Boolean(row.overrides?.confirmQuantityException), confirmSourceReview: false, note: row.overrides?.note || "", reason: "", serialReference: row.overrides?.values?.serialReference ?? (row.serialReference || (!row.automaticMatch && row.suggestedMatch?.serialReference) || ""), linkedDnNos: row.overrides?.values?.linkedDnNos ?? row.linkedDnNos ?? "" };
+    nextFix.previousYearEntryId = row.overrides?.previousYearJob?.entryId || null;
     setFix(nextFix);
     setJobLookup(null);
     setJobLookupRequest(null);
@@ -591,6 +596,15 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (action === 'save_to_erp' && manualApproval) {
         payload.manualApproval = true;
         payload.corrections = { values, quantitySplits };
+      }
+      const previousYearChanged = (fix.previousYearEntryId || null) !== (selectedRow.overrides?.previousYearJob?.entryId || null);
+      if (['override', 'save_to_erp'].includes(action) && previousYearChanged) {
+        if (action === 'override') Object.assign(payload, { action: 'override', version: Number(selectedRow.version || 0), values, quantitySplits,
+          previousYearEntryId: fix.previousYearEntryId || null, note: fix.note });
+        else {
+          savingCorrections = true;
+          payload.corrections = { ...(payload.corrections || { values, quantitySplits, note: fix.note }), previousYearEntryId: fix.previousYearEntryId || null };
+        }
       }
       saveRequested = action === 'save_to_erp';
       let body = await requestJson(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), ...(payload.action === 'evaluate' ? { timeoutMs: 90_000 } : {}) });
@@ -822,6 +836,7 @@ export default function DispatchDashboard({ user, admin = false }) {
                 {selectedRow?.flags?.some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code)) ? <label className="dispatch-quantity-confirm"><input type="checkbox" checked={fix.confirmQuantityException} onChange={(event) => setFix((current) => ({ ...current, confirmQuantityException: event.target.checked }))} /><span>I confirm this quantity exceeds the ERP order or pending balance. Explain the decision in the review note before upload.</span></label> : null}
                 {buyerConfirmation && <div className="dispatch-actions"><button type="button" disabled={busyAction} onClick={confirmSameCustomer}>Yes, same customer - save it</button><span>Use ERP customer: {buyerConfirmation.partyName}</span></div>}
                 {selectedRow.reviewHold && <label className="dispatch-quantity-confirm"><input type="checkbox" checked={Boolean(fix.confirmSourceReview)} onChange={event => setFix(current => ({ ...current, confirmSourceReview: event.target.checked }))} /><span>I reviewed the imported source details and corrections. Confirm source review and recheck ERP without posting.</span></label>}
+                <DispatchPreviousYearJob row={selectedRow} lookup={jobLookup} fix={fix} setFix={setFix} busy={busyAction} onCheck={lookupJob} />
                 <label className="dispatch-review-note">Review note (optional for Approve & submit)<input value={fix.note} onChange={(event) => setFix((current) => ({ ...current, note: event.target.value }))} placeholder="Why this override is correct" /></label>
                 {busyAction && <p role="status">{busyMessage || 'Processing entry…'}</p>}
                 {lineFeedback?.id === selectedRow.id && <p role="alert" className="dispatch-inline-error">{lineFeedback.error}</p>}

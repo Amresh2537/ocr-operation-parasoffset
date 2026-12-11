@@ -2498,6 +2498,9 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .dispatch-force-close label { display:grid; gap:8px; font-weight:600; }
 .dispatch-force-close textarea { width:100%; box-sizing:border-box; resize:vertical; padding:10px; border:1px solid #b9ccd6; border-radius:8px; background:white; color:inherit; font:inherit; }
 .dispatch-force-close textarea:focus-visible { outline:3px solid #007b9a; outline-offset:2px; }
+.dispatch-previous-year-job { margin:12px 0; padding:12px; border:1px solid #b9ccd6; border-radius:8px; background:#f0f8fa; }
+.dispatch-previous-year-job p { margin:8px 0 0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.dispatch-previous-year-job small { display:block; margin-top:8px; }
 .dispatch-closure-comment { white-space:pre-wrap; }
 .dispatch-queue-page-controls button:focus-visible { outline:3px solid #007b9a; outline-offset:2px; }
 @media(min-width:1201px) {

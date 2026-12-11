@@ -5,10 +5,10 @@ export function dispatchReviewSummary(row) {
   const values = row.overrides?.values || {};
   row = { ...row, ...values, jobReference: values.jobCardNo ?? row.jobReference };
   const context = row.invoiceContext || {};
-  const evidence = row.tallyJsonEvidence?.references || row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
+  const evidence = row.tallySheetEvidence?.references || row.tallyJsonEvidence?.references || row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
   const charge = row.quantityRole === 'charge_only';
-  const jobs = unique([row.jobReference, ...(evidence.jobNumbers || []), ...(context.jobNumbers || [])]);
-  const serials = unique([row.serialReference, ...(evidence.serialNumbers || [])]);
+  const jobs = unique([row.jobReference, ...(evidence.jobNumbers || evidence.jobs || []), ...(context.jobNumbers || [])]);
+  const serials = unique([row.serialReference, ...(evidence.serialNumbers || evidence.serials || [])]);
   const source = [
     ['Invoice / DN number', row.voucherNumber, true], ['Document date', row.voucherDate, true],
     ['Buyer / party', row.partyName, true], ['Consignee', context.consignee, false],
@@ -26,7 +26,7 @@ export function dispatchReviewSummary(row) {
   const missing = source.filter(field => field.required && !field.available);
   if (missing.length) reasons.push({ category:'Missing source detail', reason:`Not supplied: ${missing.map(f=>f.label).join(', ')}.` });
   if (evidence.allocationRequired || (jobs.length > 1 && !row.jobReference) || (serials.length > 1 && !row.serialReference))
-    reasons.push({category:'Ambiguous allocation',reason:'Multiple JOB/S.No references need an item allocation; no first number was selected.'});
+    reasons.push({category:'Ambiguous allocation',reason:'Multiple JOB/S.No references require a verified item allocation.'});
   if (context.jobNumbersNeedingConfirmation?.length) reasons.push({category:'Source confirmation',reason:`Confirm printed JOB reference: ${context.jobNumbersNeedingConfirmation.join(', ')}.`});
   if (!charge && context.quantityVerification === 'source_verification_required')
     reasons.push({category:'Quantity verification',reason:'Physical quantity/unit has not reconciled with a unique linked DN in the source.'});

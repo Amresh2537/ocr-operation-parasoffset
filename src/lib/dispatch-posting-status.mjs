@@ -1,4 +1,5 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
+import { componentAllocationAction, dispatchComponentAllocationIssue } from './dispatch-component-allocation.mjs';
 import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
 import { dispatchUserMessage } from './dispatch-user-message.mjs';
 import { reviewedBlankChallan, onlyReviewedBlankChallanConflicts } from './dispatch-recheck-evidence.mjs';
@@ -9,8 +10,9 @@ const done = new Set(['POSTED', 'ALREADY_RECORDED']);
 export function dispatchSourceIssues(row) {
   const values = effectiveDispatchSource(row);
   if (row.quantityRole === 'charge_only') return [];
+  const componentIssue = dispatchComponentAllocationIssue(row);
   const detailed = Boolean(row.reviewHold || row.detailedSalesImportId || row.quantityRole || row.tallySheetEvidence || row.tallySheetPendingReconciliation);
-  if (!detailed) return [];
+  if (!detailed) return componentIssue ? [componentIssue] : [];
   const accounting = row.quantityRole === 'accounting_only';
   const missing = Object.entries({
     'Invoice / DN number': values.voucherNumber, 'Document date': values.voucherDate,
@@ -18,7 +20,7 @@ export function dispatchSourceIssues(row) {
     'Physical quantity': !accounting && Number(values.quantity) > 0 ? values.quantity : '',
     'ERP document identifier': dispatchDocumentIdentity(values).transactionKey,
   }).filter(([, value]) => !present(value)).map(([label]) => label);
-  const issues = [];
+  const issues = componentIssue ? [componentIssue] : [];
   if (row.tallySheetPendingReconciliation && !onlyReviewedBlankChallanConflicts(row)) issues.push({ code: 'source_identity_conflict',
     reason: row.tallySheetEvidence?.reason || 'Source items or document identity require reconciliation.',
     action: 'Resolve the stated item or document conflict before another ERP request.' });
@@ -30,8 +32,8 @@ export function dispatchSourceIssues(row) {
   if (missing.length) issues.push({ code: 'source_fields_missing', reason: `Missing from source: ${missing.join(', ')}.`,
     fields: missing, action: 'Add these details from the original invoice or delivery challan. Accounting amounts cannot replace physical quantities.' });
   const evidence = row.tallySheetEvidence?.references || row.tallyJsonEvidence?.references || row.tallyRecoEvidence?.references || row.detailedJsonMapping?.evidence || row.detailedJsonEvidence || {};
-  if (evidence.allocationRequired && !row.overrides?.quantitySplits?.length) issues.push({
-    code: 'source_allocation_missing', reason: `Item allocation is unresolved for JOB ${evidence.jobNumbers?.join(', ') || row.jobReference || 'not supplied'} / S.No ${evidence.serialNumbers?.join(', ') || row.serialReference || 'not supplied'}.`,
+  if (!componentIssue && evidence.allocationRequired && !row.overrides?.quantitySplits?.length) issues.push({
+    code: 'source_allocation_missing', reason: `Item allocation is unresolved for JOB ${(evidence.jobNumbers || evidence.jobs)?.join(', ') || row.jobReference || 'not supplied'} / S.No ${(evidence.serialNumbers || evidence.serials)?.join(', ') || row.serialReference || 'not supplied'}.`,
     action: 'Confirm the product and quantity for each JOB / S.No. For sets, confirm the BOX/TRAY or other component quantities.' });
   const uncertain = row.invoiceContext?.jobNumbersNeedingConfirmation || [];
   if (uncertain.length && !(row.overrides?.values?.jobCardNo && row.overrides?.note?.trim())) issues.push({
@@ -41,6 +43,7 @@ export function dispatchSourceIssues(row) {
 }
 
 const actions = {
+  source_component_allocation: componentAllocationAction,
   missing_chalan: 'Supply the invoice or delivery-note identity required by ERP.',
   missing_dispatch_order: 'Correct the JC/S.No and verify the FMS product. A dispatch order is not required for submitting a verified item.',
   existing_dispatch_billing_review: 'Open the existing ERP invoice and check its rate and amount. Do not create another dispatch.',

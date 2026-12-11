@@ -7,7 +7,7 @@ import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry, normalize
 import { dispatchPartyKey } from './dispatch-party-name.mjs';
 import { uniqueJobCards } from "./job-card-match.mjs";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
-import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
+import { fmsEntriesForVoucherYear, fmsEntriesForDispatchSource } from './dispatch-fiscal-year.mjs';
 
 const REQUEST_TIMEOUT_MS = 25_000;
 
@@ -178,13 +178,15 @@ export async function listDispatchTransactions(filters = {}, options = {}) {
 // Read the same aggregate displayed by the ERP dispatch form, not the raw FMS
 // dispatchQty field (which may not be the form's calculated balance).
 export async function readDispatchItemBalance(target) {
-  const { body } = await apiRequest(`/api/dispatch/all-items${queryString({ clientName: target.partyName })}`, { auth: 'service' });
+  const legacyPreviousYear = target.jobCardId == null;
+  const resource = legacyPreviousYear ? '/api/dispatch/pending' : '/api/dispatch/all-items';
+  const { body } = await apiRequest(`${resource}${queryString({ clientName: target.partyName })}`, { auth: 'service' });
   if (!Array.isArray(body)) throw new DispatchApiError('ERP item balances could not be read.', { code: 'ERP_BALANCE_INVALID' });
   const matches = body.filter(row => Number(row.job_card_id) === Number(target.jobCardId)
     && Number(row.job_card_number) === Number(target.jobNo)
     && String(row.item_name).trim() === String(target.itemName).trim()
     && String(row.party_name).trim() === String(target.partyName).trim()
-    && (!target.itemCode || String(row.item_code || '').trim() === String(target.itemCode).trim()));
+    && (!target.itemCode || (legacyPreviousYear && row.item_code == null) || String(row.item_code || '').trim() === String(target.itemCode).trim()));
   if (matches.length !== 1 || matches[0].dispatched_qty == null || String(matches[0].dispatched_qty).trim() === ''
     || !Number.isFinite(Number(matches[0].dispatched_qty)))
     throw new DispatchApiError('The selected ERP item balance is missing or ambiguous.', { code: 'ERP_BALANCE_INVALID' });
@@ -335,11 +337,11 @@ async function completeFmsYearByDate(fyYear) {
   return rows;
 }
 
-export async function findFmsEntries({ jobNo, serialNumber, voucherDate, itemName, partyName } = {}) {
+export async function findFmsEntries({ jobNo, serialNumber, voucherDate, itemName, partyName, includePreviousYears = false } = {}) {
   if (jobNo && /^\d+$/.test(String(jobNo))) {
     const result = await apiRequest(`/api/fms-service/entries/${encodeURIComponent(String(jobNo))}`);
     if (!Array.isArray(result.body)) throw new DispatchApiError('FMS returned an invalid job-entry response.', { code: 'FMS_LIST_INVALID' });
-    return fmsEntriesForVoucherYear(result.body, voucherDate);
+    return includePreviousYears ? result.body : fmsEntriesForVoucherYear(result.body, voucherDate);
   }
   if (!serialNumber && !(itemName && partyName)) return [];
   const year = Number(String(voucherDate || "").slice(0, 4));
@@ -469,14 +471,15 @@ export async function lookupCandidatesForLine(line) {
     // FMS is evidence for a printed serial, not a prerequisite for matching
     // an explicit JOB against its dispatch orders. Some valid dispatch JOBs
     // have no FMS entry and that endpoint returns 404 for them.
-    serial ? findFmsEntries({ jobNo: job, serialNumber: serial, voucherDate: line.voucherDate }) : [],
+    serial ? findFmsEntries({ jobNo: job, serialNumber: serial, voucherDate: line.voucherDate, includePreviousYears: Boolean(line.overrides?.previousYearJob) }) : [],
     job ? listDispatchOrders({ jobCardNo: job }) : [],
   ]);
   if (overrideOrder) add([overrideOrder]);
   add(jobOrders);
-  const serialTargets = serial ? jobEntries.filter(entry => Number(entry.serialNumber) === Number(serial) && (!job || Number(entry.jobNo) === Number(job))) : [];
+  const scopedEntries = fmsEntriesForDispatchSource(jobEntries, line);
+  const serialTargets = serial ? scopedEntries.filter(entry => Number(entry.serialNumber) === Number(serial) && (!job || Number(entry.jobNo) === Number(job))) : [];
   if (serialTargets.length === 1 && serialTargets[0].jobCardId != null
-    && !matchingDispatchOrdersForFmsEntry(serialTargets[0], orders, jobEntries, line.partyName).length) {
+    && !matchingDispatchOrdersForFmsEntry(serialTargets[0], orders, scopedEntries, line.partyName).length) {
     add(await listDispatchOrders({ jobCardId: serialTargets[0].jobCardId }));
   }
   if (!job) {
@@ -509,5 +512,5 @@ export async function lookupCandidatesForLine(line) {
     try { jobCards = await findErpJobCards(job); }
     catch (error) { if (error.status !== 404) throw error; }
   }
-  return { orders, jobCards, jobEntries };
+  return { orders, jobCards, jobEntries: scopedEntries };
 }
