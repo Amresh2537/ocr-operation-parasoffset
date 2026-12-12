@@ -22,7 +22,7 @@ test('Roli legal-name abbreviations match the exact FMS item without dropping bu
   assert.ok(fmsDispatchAllocation(roliSource, [roliFms]));
   assert.equal(postingPartyMatches('ROLI P BOOKS LTD.', roliFms.partyName), false);
   assert.equal(postingPartyMatches('ROLI BOOKS DELHI LTD.', roliFms.partyName), false);
-  assert.equal(fmsDispatchAllocation({ ...roliSource, partyName: 'Another Publisher Private Limited' }, [roliFms]), null);
+  assert.equal(fmsDispatchAllocation({ ...roliSource, partyName: 'Another Publisher Private Limited' }, [roliFms]).partyName, roliFms.partyName);
 });
 
 test('wrong-product existing invoice becomes a precise conflict, never a new dispatch or recorded match', () => {
@@ -56,23 +56,23 @@ test('a corrected JC and verified FMS item produce a dispatch without an order o
   assert.equal(payload.jobCardId, 1372);
   assert.equal(payload.dispatchQty, '5600');
   assert.equal(payload.orderQty, '12000');
-  assert.equal(payload.partyName, source.partyName);
+  assert.equal(payload.partyName, entry.partyName);
   assert.equal(original.jobReference, '1217');
 });
 
 test('FMS matching rejects wrong identities, ambiguous items, calendar years and conflicting order allocations', () => {
-  for (const change of [{ serialNumber: 2512 }, { partyName: 'ANOTHER BUYER' }, { itemName: 'LION BOOKLET' },
+  for (const change of [{ serialNumber: 2512 }, { jobNo: 1272 },
     { date: '03/10/2025' }, { qty: 'unknown' }, { jobCardId: null }]) assert.equal(fmsDispatchAllocation(source, [{ ...entry, ...change }]), null);
   assert.equal(fmsDispatchAllocation(source, [entry, { ...entry, id: 16326 }]), null);
   const conflicting = { id: 99, jobCardNo: 1271, jobCardId: 1372, itemName: entry.itemName, partyName: entry.partyName, orderQty: 3000 };
   assert.equal(fmsDispatchAllocation(source, [entry], [conflicting]), null);
-  assert.equal(fmsDispatchAllocation({ ...source, description: 'BOOK 10' }, [{ ...entry, itemName: 'BOOK 1' }]), null);
+  assert.equal(fmsDispatchAllocation({ ...source, description: 'BOOK 10' }, [{ ...entry, itemName: 'BOOK 1' }]).itemName, 'BOOK 1');
 });
 
-test('an exact item code can confirm a differently formatted title but an explicit wrong code cannot', () => {
+test('FY/JC/S.No selects ERP product and code despite different Tally labels', () => {
   const coded = { ...entry, itemCode: '12004963' };
   assert.ok(fmsDispatchAllocation({ ...source, description: 'Different title formatting\nitem code:- 12004963' }, [coded]));
-  assert.equal(fmsDispatchAllocation({ ...source, itemCode: 'WRONG' }, [coded]), null);
+  assert.equal(fmsDispatchAllocation({ ...source, itemCode: 'WRONG' }, [coded]).itemCode, coded.itemCode);
 });
 
 test('unique Prachi JC/S.No matches a title without its ERP retail price and still holds excess quantity', () => {
@@ -91,9 +91,9 @@ test('unique Prachi JC/S.No matches a title without its ERP retail price and sti
     assert.ok(result.flags.some(flag => flag.code === 'qty_exceeds_order' && flag.severity === 'block'));
     assert.ok(!result.flags.some(flag => flag.code === 'missing_dispatch_order'));
     assert.equal(fmsDispatchAllocation(printed, [fms, { ...fms, id: serial + 10 }]), null);
-    assert.equal(fmsDispatchAllocation({ ...printed, partyName: 'ANOTHER BUYER' }, [fms]), null);
+    assert.equal(fmsDispatchAllocation({ ...printed, partyName: 'ANOTHER BUYER' }, [fms]).partyName, fms.partyName);
     assert.equal(fmsDispatchAllocation({ ...printed, serialReference: '9999', description: title }, [fms]), null);
-    assert.equal(fmsDispatchAllocation({ ...printed, description: 'NURSERY A DIFFERENT BOOK' }, [fms]), null);
+    assert.equal(fmsDispatchAllocation({ ...printed, description: 'NURSERY A DIFFERENT BOOK' }, [fms]).itemName, fms.itemName);
   }
 });
 
@@ -136,4 +136,36 @@ test('ERP transport sends only the native dispatch fields, without an order ID, 
   assert.equal(payload._fmsAllocation, undefined);
   assert.equal(payload.jobCardId, 1372);
   assert.equal(payload.dispatchQty, '5600');
+});
+
+// Actual challan that was held despite correct JC/S.No and a unique FY item.
+test('POPL/1551 uses FY 2026-27 / JC 1634 / S.No 3125 without customer or product label matching', () => {
+  const printed = { ...source, voucherTypeName: 'Delivery Challan', voucherNumber: 'POPL/1551/26-27',
+    voucherDate: '2026-12-12', jobReference: '1634', serialReference: '3125', quantity: 3060,
+    partyName: 'Tally customer label', itemName: 'Empty Harry Poter Box SBBX- B024',
+    description: 'ITEM NO :- SB_BX_B024\nWITH BUTTER PAPER\n1CRTNX3060 = 3060\nS.No 3125, JOB:- 1634' };
+  const fms = { ...entry, id: 18414, jobNo: 1634, serialNumber: 3125, date: '24/11/2026',
+    jobCardId: 1735, partyName: 'LAST 3 FEET MARKETING SOLUTIONS PVT. LTD', itemName: 'SWISS BEAUTY- HARRY POTTER', qty: '7500' };
+  const before = structuredClone(printed);
+  const result = evaluateDispatchRules({ source: printed, jobEntries: [fms, { ...fms, id: 1, date: '24/11/2025' }] });
+  assert.equal(result.outcome, 'READY_TO_POST');
+  assert.equal(result.payloads[0].partyName, fms.partyName);
+  assert.equal(result.payloads[0].itemName, fms.itemName);
+  assert.equal(result.payloads[0].dispatchQty, '3060');
+  assert.deepEqual(printed, before);
+  const order = { id: 77, jobCardNo: 1634, jobCardId: 1735, partyName: fms.partyName, itemName: fms.itemName, orderQty: 7500, pendingQty: 7500 };
+  const ordered = evaluateDispatchRules({ source: printed, jobEntries: [fms], orders: [order] });
+  assert.equal(ordered.outcome, 'READY_TO_POST');
+  assert.equal(ordered.payloads[0].dispatchOrderId, 77);
+  assert.equal(ordered.payloads[0].partyName, fms.partyName);
+  assert.equal(fmsDispatchAllocation(printed, [{ ...fms, date: '24/11/2025' }]), null);
+  assert.equal(fmsDispatchAllocation(printed, [fms, { ...fms, id: 2 }]), null);
+  assert.equal(fmsDispatchAllocation(printed, [{ ...fms, jobNo: 1635 }]), null);
+  assert.equal(fmsDispatchAllocation(printed, [{ ...fms, serialNumber: 3126 }]), null);
+  // A JOB-only order must not bypass a wrong fiscal year or duplicate S.No.
+  for (const jobEntries of [[{ ...fms, date: '24/11/2025' }], [fms, { ...fms, id: 2 }]]) {
+    const held = evaluateDispatchRules({ source: printed, jobEntries, orders: [order] });
+    assert.equal(held.outcome, 'REVIEW_REQUIRED');
+    assert.deepEqual(held.payloads, []);
+  }
 });

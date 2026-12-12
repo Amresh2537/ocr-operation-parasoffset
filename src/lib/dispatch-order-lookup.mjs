@@ -33,7 +33,7 @@ export async function lookupDispatchOrderForSerial({ jobNo, serialNumber, date, 
   const target = targets[0];
   const filters = [{ jobCardNo: jobNo }, ...(target.jobCardId != null ? [{ jobCardId: target.jobCardId }] : [])];
   const allOrders = (await Promise.all(filters.map(filter => api.listDispatchOrders(filter)))).flat();
-  const orders = matchingDispatchOrdersForFmsEntry(target, allOrders, entries, partyName);
+  const orders = matchingDispatchOrdersForFmsEntry(target, allOrders, entries);
   return { confirmed: true, previousYearCandidate, status: orders.length === 1 ? 'matched' : orders.length ? 'ambiguous_orders' : 'order_not_found',
     matchedOrderId: orders.length === 1 ? orders[0].id : null, cards: [], orders,
     fmsItem: { id: target.id, jobNo: target.jobNo, serialNumber: target.serialNumber, itemName: target.itemName, partyName: target.partyName, orderQty: target.qty } };

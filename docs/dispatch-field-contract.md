@@ -1,6 +1,6 @@
 # Dispatch posting fields and verification
 
-Updated 30 November 2026. This contract applies to the shared dispatch writer used by the UI, automatic workers, Claude fallback and MCP. It defines future requests; it does not claim historical ERP records have been repaired.
+Updated 12 December 2026. This contract applies to the shared dispatch writer used by the UI, automatic workers, Claude fallback and MCP. It defines future requests; it does not claim historical ERP records have been repaired.
 
 ## Source, request and ERP response are different records
 
@@ -8,13 +8,18 @@ Updated 30 November 2026. This contract applies to the shared dispatch writer us
 
 The reviewer's **Approve & submit** action resolves the entered JOB and S.No
 against fresh fiscal-year FMS data before sending the displayed corrections.
-It requires one internal JOB/item identity with matching product and buyer,
-uses the canonical ERP product and internal job-card ID, and sends a non-adhoc
+It requires one ERP item identified by financial year + JC + S.No. Tally
+customer, product title and item-code differences do not block that unique
+identity. It uses the canonical ERP customer, product and internal job-card ID,
+and sends a non-adhoc
 entry. An explicitly selected order must belong to that item; a unique matching
 order is reused and an order is not created. Reviewer-approved business
 exceptions remain recorded with the authenticated reviewer, original hold flags,
 exact request and attempt ID.
-Ordinary Save, automatic workers and MCP processing keep their existing rules.
+Ordinary Save, automatic workers and MCP use the same financial year + JC +
+S.No identity rule when those references uniquely resolve an FMS item. Original
+Tally labels remain in the source/audit. Multiple FMS matches remain held, and
+quantity limits, duplicate prevention and ERP readback verification still apply.
 
 Manual approval and ERP completion have separate statuses. A rejected request
 remains **Manually approved — ERP rejected**; an uncertain request remains

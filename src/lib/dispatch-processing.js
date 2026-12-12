@@ -725,7 +725,12 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId) {
       if (!order) throw Object.assign(Error(`ERP order ${key} no longer exists. Recheck this dispatch.`), { status: 409 });
       if (String(order.jobCardNo) !== String(group.payload.jobCardNo) || String(order.itemName).trim() !== String(group.payload.itemName).trim())
         throw Object.assign(Error(`ERP order ${key} product or JOB changed. Recheck this dispatch.`), { status: 409 });
-      audit = postingCapacity(group.source, order, group.quantity, rules, transactions, overrides);
+      // Evaluation selected the ERP buyer from FY/JC/S.No. Recheck that
+      // identity against the fresh order rather than the original Tally label.
+      if (String(order.partyName || '').trim() !== String(group.payload.partyName || '').trim()
+        || (group.payload.jobCardId != null && Number(order.jobCardId) !== Number(group.payload.jobCardId)))
+        throw Object.assign(Error('The ERP order customer or job card changed. Recheck this entry.'), { status: 409 });
+      audit = postingCapacity({ ...group.source, partyName: group.payload.partyName }, order, group.quantity, rules, transactions, overrides);
     }
     for (const line of group.lines) {
       line.postingRuleAudit = [...(line.postingRuleAudit || []).filter(a => String(a.allocationKey || a.orderId) !== key), audit];

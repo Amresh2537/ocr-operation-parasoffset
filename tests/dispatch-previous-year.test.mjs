@@ -56,7 +56,7 @@ test('confirmation selects the old immutable item and preserves dispatch date, c
   assert.equal(manual.dispatchQty, '1113');
 });
 
-test('confirmation cannot be reused on another source, edited identity, future year, wrong ISBN or customer', () => {
+test('previous-year confirmation binds the ERP identity while source customer/product labels may differ', () => {
   const row = reviewed();
   for (const change of [{ _id: 'another-line' }, { sourceFingerprint: 'new-source' }, { voucherDate: '2026-12-08' },
     { jobReference: '1770' }, { serialReference: '3435' }]) {
@@ -67,8 +67,8 @@ test('confirmation cannot be reused on another source, edited identity, future y
     assert.deepEqual(fmsEntriesForDispatchSource([{ ...old, ...change }], row), []);
   assert.throws(() => previousYearJobProof(source, [{ ...old, date: '01/04/2027' }], old.id, actor), /Confirm/);
   assert.throws(() => previousYearJobProof(source, [old], old.id, { type: 'system' }), /Confirm/);
-  assert.throws(() => resolveManualDispatchTarget({ ...row, partyName: 'Other buyer' }, [old]), /customer/);
-  assert.throws(() => resolveManualDispatchTarget({ ...row, description: 'Other book ISBN: 9999999999999' }, [old]), /does not match/);
+  assert.equal(resolveManualDispatchTarget({ ...row, partyName: 'Other buyer' }, [old]).partyName, old.partyName);
+  assert.equal(resolveManualDispatchTarget({ ...row, description: 'Other book ISBN: 9999999999999' }, [old]).itemName, old.itemName);
   assert.deepEqual(fmsEntriesForDispatchSource([current, old], { ...row, overrides: {} }), [current]);
 });
 

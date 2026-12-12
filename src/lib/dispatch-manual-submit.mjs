@@ -1,7 +1,6 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { dispatchComponentAllocationIssue } from './dispatch-component-allocation.mjs';
 import { applyDispatchValuePolicy } from './dispatch-value-policy.mjs';
-import { tokenJobScore } from './job-card-match.mjs';
 import { postingPartyMatches } from './dispatch-posting-rules.mjs';
 import { fmsEntriesForDispatchSource } from './dispatch-fiscal-year.mjs';
 
@@ -17,17 +16,10 @@ export function resolveManualDispatchTarget(source, entries, orders = []) {
   if (targets.length !== 1 || (!legacyPreviousYear && (!Number.isSafeInteger(Number(targets[0].jobCardId)) || Number(targets[0].jobCardId) <= 0)))
     throw fail('JOB and S.No do not identify one ERP item. Correct them before submitting.');
   const target = targets[0];
-  if (!postingPartyMatches(source.partyName, target.partyName)) throw fail(`The selected ERP item belongs to ${target.partyName}. Confirm the correct customer before submitting.`);
-  // Packing, dimensions and JOB/S.No lines are not part of the product title.
-  // Compare individual title lines as well as wrapped descriptions, otherwise
-  // a correct short code loses its match score as source metadata grows.
-  const title = value => String(value || '').replace(/^\s*\d+[.)]\s+/, '').trim();
-  const evidence = [source.itemName, ...String(source.description || '').split(/\r?\n/), `${source.itemName || ''} ${source.description || ''}`];
-  const sourceCode = String(source.itemCode || String(source.description || '').match(/\bISBN\s*[:#-]*\s*([\d-]+)/i)?.[1] || '').replaceAll('-', '').trim();
-  const targetCode = String(target.itemCode || '').replaceAll('-', '').trim();
-  const confirmedCode = source.overrides?.previousYearJob && sourceCode && targetCode && sourceCode === targetCode;
-  if ((sourceCode && targetCode && sourceCode !== targetCode) || !target.itemName || (!confirmedCode && !evidence.some(value => tokenJobScore(title(target.itemName), title(value)) >= 0.8)))
-    throw fail(`JOB ${job} / S.No ${serial} is "${target.itemName}" in ERP. It does not match this source product.`);
+  // Use the uniquely selected ERP item's customer/product, regardless of
+  // Tally label differences. Original source fields remain available in audit.
+  if (!String(target.itemName || '').trim() || !String(target.partyName || '').trim())
+    throw fail('The selected ERP item is missing its customer or product.');
   const selectedIds = [...new Set((source.overrides?.quantitySplits?.length ? source.overrides.quantitySplits : [{ orderId: source.overrides?.values?.orderId }])
     .map(selection => selection.orderId).filter(value => value != null && value !== ''))];
   const matchingOrders = orders.filter(order => Number(order.jobCardNo) === job && Number(order.jobCardId) === Number(target.jobCardId)

@@ -118,9 +118,9 @@ test('invoice 2598 accepts corrected S.No 3085 with compact Tally sheet dimensio
   }
   const corrected = { ...source, serialReference: '3085', overrides };
   for (const description of ['20X30/150', '25X36/120', '125X36/150', '25X360/150']) {
-    assert.equal(fmsDispatchAllocation({ ...corrected, description }, [target]), null, description);
+    assert.equal(fmsDispatchAllocation({ ...corrected, description }, [target]).itemName, target.itemName, description);
   }
-  assert.equal(fmsDispatchAllocation({ ...corrected, partyName: 'Other buyer' }, [target]), null);
+  assert.equal(fmsDispatchAllocation({ ...corrected, partyName: 'Other buyer' }, [target]).partyName, target.partyName);
   assert.equal(evaluateDispatchRules({ source, jobEntries: [target] }).outcome, 'REVIEW_REQUIRED');
   assert.equal(source.serialReference, '3073');
 });

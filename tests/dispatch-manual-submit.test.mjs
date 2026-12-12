@@ -35,7 +35,7 @@ test('corrected JOB/S.No ignores stale cached proposals and validates the produc
   assert.equal(payload.jobCardId, 1810);
   assert.equal(payload.itemName, 'December News');
   assert.throws(() => resolveManualDispatchTarget(source, [target, target]), /one ERP item/);
-  assert.throws(() => resolveManualDispatchTarget({ ...source, description: 'Brandict Catalog' }, [{ ...target, itemName: 'T-Shirt Belly Wrap' }]), /does not match/);
+  assert.equal(resolveManualDispatchTarget({ ...source, description: 'Brandict Catalog' }, [{ ...target, itemName: 'T-Shirt Belly Wrap' }]).itemName, 'T-Shirt Belly Wrap');
   assert.throws(() => resolveManualDispatchTarget({ ...source, overrides: { values: { orderId: 55 } } }, [target], []), /selected dispatch order/);
 });
 
@@ -49,8 +49,8 @@ test('JOB 1628 product matches despite ERP list numbering and Tally packing meta
   assert.equal(payload.jobCardId, 1729);
   assert.equal(payload.itemName, entry.itemName);
   assert.equal(payload.isAdhoc, false);
-  assert.throws(() => resolveManualDispatchTarget({ ...source, description: source.description.replaceAll('VPKO5951', 'VPKO5954') }, [entry]), /does not match/);
-  assert.throws(() => resolveManualDispatchTarget({ ...source, partyName: 'Another buyer' }, [entry]), /customer/);
+  assert.equal(resolveManualDispatchTarget({ ...source, description: source.description.replaceAll('VPKO5951', 'VPKO5954') }, [entry]).itemName, entry.itemName);
+  assert.equal(resolveManualDispatchTarget({ ...source, partyName: 'Another buyer' }, [entry]).partyName, entry.partyName);
 });
 
 test('ERP readback rejects a saved transaction whose internal JOB or order mapping was lost', () => {

@@ -327,7 +327,7 @@ test('manual save rechecks a previously ready item and reports missing required 
   assert.equal(writes, 0);
 });
 
-test('rechecking a previously ready row holds an unapproved buyer label before any ERP write', async () => {
+test('rechecking a ready row uses the unique FY/JC/S.No ERP buyer for posting', async () => {
   const db = setup(), selected = db.state.dispatch_lines[0];
   db.state.dispatch_lines = [selected];
   Object.assign(selected, { voucherNumber: '2668/2026-27', voucherTypeName: 'GST SALE', voucherDate: '2026-11-24',
@@ -338,11 +338,12 @@ test('rechecking a previously ready row holds an unapproved buyer label before a
     ...services, getDispatchTransaction: async () => null,
     lookupCandidatesForLine: async () => ({ orders: await services.listDispatchOrders({ jobCardNo: 900 }), jobCards: [], jobEntries: [entry] }),
   }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
-  await assert.rejects(postDispatchLine(db, String(selected._id), { actor: { type: 'user', userId: 'reviewer' }, expectedVersion: 1, manualPost: true }),
-    /Buyer name needs checking/);
-  assert.equal(selected.processingState, 'REVIEW_REQUIRED');
-  assert.equal(selected.flags.find(flag => flag.code === 'party_name_mismatch').severity, 'block');
-  assert.equal(writes, 0);
+  const posted = await postDispatchLine(db, String(selected._id), { actor: { type: 'user', userId: 'reviewer' }, expectedVersion: 1, manualPost: true });
+  assert.equal(posted.processingState, 'POSTED');
+  assert.ok(!posted.flags.some(flag => flag.code === 'party_name_mismatch'));
+  assert.equal(posted.writePayloads[0].partyName, entry.partyName);
+  assert.equal(selected.partyName, 'School (U.P)');
+  assert.equal(writes, 1);
 });
 
 test('manual Save submits verified FMS directly without selecting or creating any dispatch order', async () => {

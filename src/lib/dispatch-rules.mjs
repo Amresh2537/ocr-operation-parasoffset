@@ -170,11 +170,10 @@ function serialOrderScope(source, orders, entries) {
 }
 
 // Share the posting allocation checks with the read-only JC/S.No picker.
-export function matchingDispatchOrdersForFmsEntry(target, orders, entries, partyName = '') {
+export function matchingDispatchOrdersForFmsEntry(target, orders, entries) {
   const scope = serialOrderScope({ jobReference: target.jobNo, serialReference: target.serialNumber }, uniqueOrders(orders), entries);
   return scope.orders.filter(order => orderMatchesFmsEntry(order, target)
-    && clientMatches(order.partyName, target.partyName)
-    && (!partyName || clientMatches(order.partyName, partyName)));
+    && clientMatches(order.partyName, target.partyName));
 }
 
 export function fmsDispatchAllocation(source, entries, orders = []) {
@@ -183,29 +182,13 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
   entries = fmsEntriesForDispatchSource(entries, source);
   const targets = entries.filter(entry => Number(entry.jobNo) === job && Number(entry.serialNumber) === serials[0]);
   if (targets.length !== 1) return null;
-  // Tally compacts sheet dimensions (25X36/150), while FMS may store
-  // "25 x 36/ 150". Normalize only numeric dimension separators so product
-  // words and every size/grade number still have to match.
-  const productText = value => normalizeDispatchText(String(value || '')
-    .replace(/(\d)\s*[xX×]\s*(?=\d)/g, '$1 x '));
+  // FY + JC + S.No select the ERP identity. Source labels are retained for
+  // audit, but do not override the selected ERP customer or product.
   const target = targets[0], title = normalizeDispatchText(target.itemName);
   const legacyPreviousYear = target.jobCardId == null && Boolean(source.overrides?.previousYearJob);
-  const productTitle = productText(target.itemName);
-  // Printed retail price is optional title metadata. This comparison is only
-  // used after a unique JC/S.No identifies the FMS item; retain its full ERP
-  // title for order conflicts, capacity history and the actual dispatch.
-  const titleWithoutPrice = productText(String(target.itemName || '')
-    .replace(/\s*\(\s*MRP\.?\s*:?\s*\d+(?:\.\d+)?\s*\)\s*$/i, ''));
-  const evidence = productText([source.itemName, source.description, source.learnedProductName].filter(Boolean).join(' '));
-  const code = String(source.itemCode || String(source.description || '').match(/item\s*code\s*[:#\s-]*([A-Za-z0-9._/-]+)/i)?.[1]
-    || (source.overrides?.previousYearJob && String(source.description || '').match(/\bISBN\s*[:#-]*\s*([\d-]+)/i)?.[1]?.replaceAll('-', '')) || '').trim().toUpperCase();
-  const targetCode = String(target.itemCode || '').trim().toUpperCase();
-  const codeMatch = code && targetCode && code === targetCode;
   const orderQty = Number(String(target.qty ?? '').replaceAll(',', ''));
   if (!Number.isSafeInteger(Number(target.id)) || Number(target.id) <= 0 || (!legacyPreviousYear && (!Number.isSafeInteger(Number(target.jobCardId)) || Number(target.jobCardId) <= 0))
-    || !Number.isFinite(orderQty) || orderQty <= 0 || !title || (code && targetCode && !codeMatch)
-    || (!codeMatch && ![productTitle, titleWithoutPrice].filter(Boolean).some(candidate => ` ${evidence} `.includes(` ${candidate} `)))
-    || !clientMatches(source.partyName, target.partyName)) return null;
+    || !Number.isFinite(orderQty) || orderQty <= 0 || !title || !String(target.partyName || '').trim()) return null;
   // A verified invoice family can use its fresh FMS allocation when ERP has
   // auto-created a zero-quantity placeholder order. Counted history still
   // governs capacity; never turn that placeholder into an excess override.
@@ -223,7 +206,7 @@ export function fmsDispatchAllocation(source, entries, orders = []) {
     ...(legacyPreviousYear ? { legacyPreviousYear: true } : {}),
     itemName: target.itemName, partyName: target.partyName, qty: orderQty, sharedProduct };
   return { jobCardNo: job, jobCardId: allocation.jobCardId, itemName: target.itemName,
-    partyName: postingPartyMatches(source.partyName, target.partyName) ? target.partyName : source.partyName,
+    partyName: target.partyName,
     poNo: target.poNumber || source.poNumber || '', itemCode: target.itemCode || '', unit: source.unit || '',
     orderQty: allocation.qty, pendingQty: allocation.qty, _fmsAllocation: allocation };
 }
@@ -429,6 +412,22 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
     flags: [{ code: componentIssue.code, severity: 'block', reason: componentIssue.reason }],
     payloads: [], matchedOrders: [], duplicate: false };
   const effective = { ...source, ...(overrides.values || {}) };
+  const identityJob = integerReference(effective.jobCardNo || effective.jobReference), identitySerials = sourceSerials(effective);
+  const scopedEntries = fmsEntriesForDispatchSource(jobEntries, effective);
+  if (identityJob && identitySerials.length === 1 && jobEntries.length) {
+    const targets = scopedEntries.filter(entry => Number(entry.jobNo) === identityJob && Number(entry.serialNumber) === identitySerials[0]);
+    if (targets.length !== 1) return { outcome: 'REVIEW_REQUIRED', ruleResult: 'fms_identity_unresolved',
+      flags: [makeFlag(targets.length ? 'ambiguous_split' : 'sno_discrepancy_doc_vs_erp', 'block',
+        `Financial year / JC ${identityJob} / S.No ${identitySerials[0]} must identify exactly one ERP FMS item; found ${targets.length}.`)],
+      payloads: [], matchedOrders: [], duplicate: false };
+  }
+  jobEntries = scopedEntries;
+  const identityAllocation = fmsDispatchAllocation(effective, jobEntries, []);
+  if (identityAllocation) {
+    effective.partyName = identityAllocation.partyName;
+    effective.itemName = identityAllocation.itemName;
+    effective.itemCode = identityAllocation.itemCode;
+  }
   const recorded = overrides.quantitySplits?.length ? null : recordedDispatchForSource(effective, transactions, { recoverMissingChallan: true })
     || recordedDeliveryForSource(effective, transactions, siblingSources);
   if (recorded) {
@@ -533,7 +532,7 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
       ruleResult = 'verified_fms_without_dispatch_order';
       automaticMatch = { jobCardNo: fmsAllocation.jobCardNo, fmsItemId: fmsAllocation._fmsAllocation.id,
         serialNumber: fmsAllocation._fmsAllocation.serialNumber, itemName: fmsAllocation.itemName, orderQty: fmsAllocation.orderQty,
-        reason: 'Verified FMS JC/S.No and product. A dispatch order is not required.' };
+        reason: 'Unique financial year + JC + S.No identifies the ERP customer and product. A dispatch order is not required.' };
     }
     const serial = serials[0] || integerReference(effective.serialReference);
     const serialEntries = serial ? jobEntries.filter((entry) => Number(entry.serialNumber) === serial) : [];
@@ -693,10 +692,10 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
       for (const payload of invoicePayloads) payload.jobValue = values.get(payload);
     } catch (error) { flags.push(makeFlag('invoice_value_mismatch', 'block', error.message)); }
   }
-  const mappedParties = [...new Set(payloads.filter(payload => payload.partyName !== effective.partyName
-    && postingPartyMatches(payload.partyName, effective.partyName)).map(payload => payload.partyName))];
+  const mappedParties = [...new Set(payloads.filter(payload => payload.partyName !== source.partyName
+    && (identityAllocation || postingPartyMatches(payload.partyName, source.partyName))).map(payload => payload.partyName))];
   if (mappedParties.length) flags.push(makeFlag('erp_party_name_mapped', 'visibility',
-    `Buyer name mapped to ERP: ${effective.partyName} -> ${mappedParties.join('; ')}. Original Tally buyer retained.`));
+    `Buyer name mapped to ERP: ${source.partyName} -> ${mappedParties.join('; ')}. Original Tally buyer retained.`));
   for (const payload of payloads) payload.isAdhoc = postingRuleAudit.some(audit => (payload._fmsAllocation
     ? audit.fmsItemId === payload._fmsAllocation.id : String(audit.orderId) === String(payload.dispatchOrderId)) && audit.isAdhoc);
   const usedTransactions = new Set();

@@ -500,7 +500,7 @@ async function lookupCandidatesWithAliases(line) {
   const scopedEntries = fmsEntriesForDispatchSource(jobEntries, line);
   const serialTargets = serial ? scopedEntries.filter(entry => Number(entry.serialNumber) === Number(serial) && (!job || Number(entry.jobNo) === Number(job))) : [];
   if (serialTargets.length === 1 && serialTargets[0].jobCardId != null
-    && !matchingDispatchOrdersForFmsEntry(serialTargets[0], orders, scopedEntries, line.partyName).length) {
+    && !matchingDispatchOrdersForFmsEntry(serialTargets[0], orders, scopedEntries).length) {
     add(await listDispatchOrders({ jobCardId: serialTargets[0].jobCardId }));
   }
   if (!job) {
