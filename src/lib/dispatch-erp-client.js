@@ -5,6 +5,7 @@ import { dispatchWirePayload, validateLinkedDnIds } from './dispatch-payload-con
 import { randomUUID } from "node:crypto";
 import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry, normalizeDispatchText } from "./dispatch-rules.mjs";
 import { dispatchPartyKey } from './dispatch-party-name.mjs';
+import { withClientAliases, clientAliasEvidence } from './dispatch-client-aliases.mjs';
 import { uniqueJobCards } from "./job-card-match.mjs";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { fmsEntriesForVoucherYear, fmsEntriesForDispatchSource } from './dispatch-fiscal-year.mjs';
@@ -27,7 +28,7 @@ function baseUrl() {
 }
 
 function dispatchKey() {
-  const key = String(process.env.ERP_DISPATCH_API_KEY || "").trim();
+  const key = String(process.env.ERP_DISPATCH_API_KEY || "").trim() || String(process.env.DISPATCH_API_KEY || "").trim();
   return key;
 }
 
@@ -39,7 +40,7 @@ function serviceKey() {
 
 async function executeRequest(path, { method = "GET", body, auth = "dispatch", idempotencyKey, signal } = {}) {
   const headers = { Accept: "application/json" };
-  if (auth === "dispatch" && dispatchKey()) headers.Authorization = `Bearer ${dispatchKey()}`;
+  if (['dispatch', 'dispatch-bearer'].includes(auth) && dispatchKey()) headers.Authorization = `Bearer ${dispatchKey()}`;
   else headers["x-service-key"] = serviceKey();
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
@@ -67,6 +68,13 @@ async function executeRequest(path, { method = "GET", body, auth = "dispatch", i
   } finally {
     clearTimeout(timeout);
   }
+
+  // The legacy ERP service credential has dispatch read access even where the
+  // newer bearer middleware rejects a key. Retry only an explicit GET 401;
+  // writes, forbidden responses and uncertain network outcomes are never replayed.
+  if (method === 'GET' && response.status === 401 && auth === 'dispatch'
+    && dispatchKey() && String(process.env.ERP_AUTH_SERVICE_KEY || '').trim())
+    return executeRequest(path, { method, auth: 'service', signal });
 
   let parsed = null;
   try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = raw ? { message: raw.slice(0, 500) } : null; }
@@ -152,6 +160,14 @@ async function pagedDispatchList(resource, filters = {}, options = {}) {
 
 export async function listDispatchOrders(filters = {}, options = {}) {
   return pagedDispatchList("/api/dispatch-service/orders", filters, options);
+}
+
+export async function getClientAliases(name) {
+  const key = dispatchKey();
+  if (!key) throw new DispatchApiError('Configure ERP_DISPATCH_API_KEY for client aliases lookup.', {
+    status: 503, code: 'ERP_CLIENT_ALIASES_KEY_MISSING',
+  });
+  return (await apiRequest(`/api/client-service/clients/aliases${queryString({ name })}`, { auth: 'dispatch-bearer' })).body;
 }
 
 export async function getDispatchOrder(id) {
@@ -460,6 +476,11 @@ export async function verifyDispatchPayloads(payloads, options = {}) {
 }
 
 export async function lookupCandidatesForLine(line) {
+  if (!dispatchKey()) return lookupCandidatesWithAliases(line);
+  return withClientAliases(line.partyName, getClientAliases, () => lookupCandidatesWithAliases(line));
+}
+
+async function lookupCandidatesWithAliases(line) {
   line = dispatchSourceReferences(line);
   const orders = [];
   const add = (items) => { for (const item of items || []) if (item && !orders.some((order) => String(order.id) === String(item.id))) orders.push(item); };
@@ -498,7 +519,7 @@ export async function lookupCandidatesForLine(line) {
     // not hide dispatch orders saved under the same client's shorter label.
     const full = String(line.partyName).trim();
     const core = full.split(',')[0].trim();
-    const labels = new Set([full, ...(core.length >= 4 ? [core] : [])]);
+    const labels = new Set([full, ...(clientAliasEvidence()?.aliases || []), ...(core.length >= 4 ? [core] : [])]);
     for (const label of [...labels]) {
       if (/\bbooks?\b/i.test(label)) labels.add(label.replace(/\bbooks?\b/gi, word => word.toLowerCase() === 'book' ? 'Books' : 'Book'));
     }

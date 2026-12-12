@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { dispatchPartyKey } from './dispatch-party-name.mjs';
+import { dispatchPartyKey, staticDispatchPartyKey } from './dispatch-party-name.mjs';
 
 const fail = message => Object.assign(new Error(message), { status: 409, code: 'POSTING_RULE_BLOCKED' });
 const partyKey = dispatchPartyKey;
@@ -15,7 +15,7 @@ function physicalLedgerQuantity(transaction) {
     throw fail(`ERP transaction ${transaction.id}: physical dispatch quantity ${transaction.dispatchQty} and effective quantity ${transaction.effectiveQty ?? 'unavailable'} do not reconcile. Correct the existing ERP entry before posting more on this order; do not dispatch it again.`);
   return number(transaction.effectiveQty ?? transaction.dispatchQty);
 }
-export const postingRuleId = rule => createHash('sha256').update(JSON.stringify([rule.companyKey, partyKey(rule.partyName), textKey(rule.itemName), String(rule.jobCardNo || '')])).digest('hex');
+export const postingRuleId = rule => createHash('sha256').update(JSON.stringify([rule.companyKey, staticDispatchPartyKey(rule.partyName), textKey(rule.itemName), String(rule.jobCardNo || '')])).digest('hex');
 function defaults(companyKey) {
   return [['Penguin Random House India Pvt. Ltd.', 5], ['Surbhi Agencies', 10]].map(([partyName, tolerancePercent]) => {
     const rule = { companyKey, partyName, tolerancePercent, active: true, version: 1, origin: 'business-instruction-2026-11-22' };

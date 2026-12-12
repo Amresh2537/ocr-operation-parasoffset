@@ -1,0 +1,3693 @@
+{
+  "checkedAt": "2026-12-12T11:37:33.344Z",
+  "scope": "Read-only saved-state action list. Actions are recommendations; fresh ERP validation is still required. No posting, source changes, alias writes or policy changes were performed.",
+  "totals": {
+    "Dreamland": 110,
+    "Prachi": 42
+  },
+  "items": [
+    {
+      "id": "6aec28869a87793599173d6d",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "70/2026-27",
+      "date": "2026-04-08",
+      "job": "2223",
+      "serial": "",
+      "item": "B.E.F.A.S.T",
+      "quantity": 1059,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "source_changed_after_post",
+          "reason": "The Tally voucher changed after an ERP write; reconcile the existing transaction before reposting."
+        }
+      ],
+      "actions": [
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec28899a87793599173d6f",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/54/26-27",
+      "date": "2026-04-08",
+      "job": "2223",
+      "serial": "",
+      "item": "B.E.F.A.S.T",
+      "quantity": 1059,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "source_changed_after_post",
+          "reason": "The Tally voucher changed after an ERP write; reconcile the existing transaction before reposting."
+        }
+      ],
+      "actions": [
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec28fc9a87793599173db2",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/68/26-27",
+      "date": "2026-04-10",
+      "job": "2222",
+      "serial": "",
+      "item": "LOVELY BOARD BOOK",
+      "quantity": 4910,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "source_changed_after_post",
+          "reason": "The Tally voucher changed after an ERP write; reconcile the existing transaction before reposting."
+        }
+      ],
+      "actions": [
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec6b689a877935991744c9",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "254/2026-27",
+      "date": "2026-04-24",
+      "job": "",
+      "serial": "",
+      "item": "Window Cut Board Book",
+      "quantity": 1090,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec6b6b9a877935991744cc",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/163/26-27",
+      "date": "2026-04-24",
+      "job": "",
+      "serial": "",
+      "item": "Window Cut Board Book",
+      "quantity": 1090,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed73399a87793599175273",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "286/2026-27",
+      "date": "2026-04-30",
+      "job": "",
+      "serial": "",
+      "item": "Window Cut Board Book",
+      "quantity": 1920,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed733d9a87793599175275",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/182/26-27",
+      "date": "2026-04-30",
+      "job": "",
+      "serial": "",
+      "item": "Window Cut Board Book",
+      "quantity": 1920,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed76c19a87793599175464",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "378/2026-27",
+      "date": "2026-05-08",
+      "job": "13",
+      "serial": "",
+      "item": "STYLE STUDIO FASHION SKETCH BOOK-1",
+      "quantity": 740,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed76c39a87793599175465",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "378/2026-27",
+      "date": "2026-05-08",
+      "job": "13",
+      "serial": "",
+      "item": "STYLE STUDIO FASHION BOOK-2",
+      "quantity": 525,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed78649a87793599175536",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "417/2026-27",
+      "date": "2026-05-14",
+      "job": "13",
+      "serial": "",
+      "item": "STYLE STUDIO FASHION SKETCH BOOK-1",
+      "quantity": 2075,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed78659a87793599175537",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "417/2026-27",
+      "date": "2026-05-14",
+      "job": "13",
+      "serial": "",
+      "item": "STYLE STUDIO FASHION BOOK-2",
+      "quantity": 1935,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed78c99a87793599175568",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "427/2026-27",
+      "date": "2026-05-15",
+      "job": "13",
+      "serial": "",
+      "item": "STYLE STUDIO FASHION SKETCH BOOK-1",
+      "quantity": 213,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed78ca9a8779359917556a",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "427/2026-27",
+      "date": "2026-05-15",
+      "job": "13",
+      "serial": "",
+      "item": "STYLE STUDIO FASHION BOOK-2",
+      "quantity": 545,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af58382ea05174a633eb007",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "703/2026-27",
+      "date": "2026-06-15",
+      "job": "261",
+      "serial": "",
+      "item": "SPARKLE BOARD-BOOKS",
+      "quantity": 280,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af58383ea05174a633eb008",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "703/2026-27",
+      "date": "2026-06-15",
+      "job": "261",
+      "serial": "",
+      "item": "sparkle board book",
+      "quantity": 280,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af58386ea05174a633eb00a",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/409/26-27",
+      "date": "2026-06-15",
+      "job": "261",
+      "serial": "",
+      "item": "SPARKLE BOARD-BOOKS",
+      "quantity": 280,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af58388ea05174a633eb00b",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/409/26-27",
+      "date": "2026-06-15",
+      "job": "261",
+      "serial": "",
+      "item": "sparkle board book",
+      "quantity": 280,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af5849cea05174a633eb0a5",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "729/2026-27",
+      "date": "2026-06-19",
+      "job": "261",
+      "serial": "",
+      "item": "SPARKLE BOARD-BOOKS",
+      "quantity": 1867,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af5849dea05174a633eb0a6",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "729/2026-27",
+      "date": "2026-06-19",
+      "job": "261",
+      "serial": "",
+      "item": "sparkle board book",
+      "quantity": 1899,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af5849eea05174a633eb0a7",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "729/2026-27",
+      "date": "2026-06-19",
+      "job": "261",
+      "serial": "",
+      "item": "SPARKLE BOARD BOOKS NUMBERS",
+      "quantity": 2155,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af584a0ea05174a633eb0a8",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "729/2026-27",
+      "date": "2026-06-19",
+      "job": "261",
+      "serial": "",
+      "item": "LOVELY BOARD BOOK",
+      "quantity": 1869,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af584a4ea05174a633eb0ab",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/428/26-27",
+      "date": "2026-06-19",
+      "job": "261",
+      "serial": "",
+      "item": "SPARKLE BOARD-BOOKS",
+      "quantity": 1867,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af584a5ea05174a633eb0ac",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/428/26-27",
+      "date": "2026-06-19",
+      "job": "261",
+      "serial": "",
+      "item": "sparkle board book",
+      "quantity": 1899,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af584a6ea05174a633eb0ad",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/428/26-27",
+      "date": "2026-06-19",
+      "job": "261",
+      "serial": "",
+      "item": "SPARKLE BOARD BOOKS NUMBERS",
+      "quantity": 2155,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af584a7ea05174a633eb0ae",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/428/26-27",
+      "date": "2026-06-19",
+      "job": "261",
+      "serial": "",
+      "item": "LOVELY BOARD BOOK",
+      "quantity": 1869,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af585d4ea05174a633eb164",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/440/26-27",
+      "date": "2026-06-22",
+      "job": "",
+      "serial": "",
+      "item": "MINI ENGLISH DICTIONARY",
+      "quantity": 1008,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af585e8ea05174a633eb174",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "748/2026-27",
+      "date": "2026-06-22",
+      "job": "",
+      "serial": "",
+      "item": "MINI ENGLISH DICTIONARY",
+      "quantity": 1008,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af58727ea05174a633eb23f",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "784/2026-27",
+      "date": "2026-06-25",
+      "job": "257",
+      "serial": "",
+      "item": "FIRST PADDED BOARD BOOK",
+      "quantity": 1496,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af58728ea05174a633eb240",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "784/2026-27",
+      "date": "2026-06-25",
+      "job": "257",
+      "serial": "",
+      "item": "FIRST PADDED BOARD BOOK",
+      "quantity": 607,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af5872aea05174a633eb241",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "784/2026-27",
+      "date": "2026-06-25",
+      "job": "257",
+      "serial": "",
+      "item": "FIRST PADDED BOARD BOOK",
+      "quantity": 532,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af5872bea05174a633eb242",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "784/2026-27",
+      "date": "2026-06-25",
+      "job": "257",
+      "serial": "",
+      "item": "FIRST PADDED BOARD BOOK",
+      "quantity": 1992,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af5872cea05174a633eb243",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "784/2026-27",
+      "date": "2026-06-25",
+      "job": "257",
+      "serial": "",
+      "item": "MINI ENGLISH DICTIONARY",
+      "quantity": 1944,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af58870ea05174a633eb2f8",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "817/2026-27",
+      "date": "2026-06-27",
+      "job": "285",
+      "serial": "",
+      "item": "MINI ENGLISH DICTIONARY",
+      "quantity": 3124,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "qty_exceeds_pending",
+          "reason": "Dispatch quantity 3124 exceeds pending quantity 0 on ERP order 972."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "actions": [
+        "Compare existing transaction primary keys, DN/challan, item and physical quantities before any resend.",
+        "Reread corrected ERP capacity and ledger; genuine excess needs documented business authorization, not an automatic guard bypass.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af7098fa7c8cc6c8aee743b",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/661/26-27",
+      "date": "2026-07-27",
+      "item": "",
+      "quantity": 1468,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": false,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af7098fa7c8cc6c8aee743c",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/661/26-27",
+      "date": "2026-07-27",
+      "item": "",
+      "quantity": 1559,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": false,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af7098fa7c8cc6c8aee743d",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/661/26-27",
+      "date": "2026-07-27",
+      "item": "",
+      "quantity": 528,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": false,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af7098fa7c8cc6c8aee743e",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/661/26-27",
+      "date": "2026-07-27",
+      "item": "",
+      "quantity": 96,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": false,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af7098fa7c8cc6c8aee74fd",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/727/26-27",
+      "date": "2026-08-03",
+      "item": "FANCY STORY BOARD BOOK- PINOCCHIO",
+      "quantity": 3116,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af7098fa7c8cc6c8aee74fe",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/727/26-27",
+      "date": "2026-08-03",
+      "item": "FANCY STORY BOARD BOOK- UGLY DUCKLING",
+      "quantity": 3077,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe815614d4709681f85540",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1314/2026-27",
+      "date": "2026-08-03",
+      "job": "587",
+      "serial": "1419",
+      "item": "FANCY STORY BOARD BOOK- PINOCCHIO",
+      "quantity": 3116,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe815614d4709681f85541",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1314/2026-27",
+      "date": "2026-08-03",
+      "job": "587",
+      "serial": "1418",
+      "item": "FANCY STORY BOARD BOOK- UGLY DUCKLING",
+      "quantity": 3077,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af7098fa7c8cc6c8aee7525",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/744/26-27",
+      "date": "2026-08-04",
+      "serial": "w",
+      "item": "Fancy Story Board Book - Snow White",
+      "quantity": 2998,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe815d14d4709681f8557a",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1332/2026-27",
+      "date": "2026-08-04",
+      "job": "587",
+      "serial": "",
+      "item": "Fancy Story Board Book - Snow White",
+      "quantity": 2998,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "tally_sheet_review",
+          "reason": "Sheet source changed; review source evidence and recheck ERP before posting."
+        }
+      ],
+      "actions": [
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816314d4709681f8559a",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1347/2026-27",
+      "date": "2026-08-05",
+      "job": "",
+      "serial": "",
+      "item": "HARD CASE BINDING",
+      "quantity": 9,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816314d4709681f8559b",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1347/2026-27",
+      "date": "2026-08-05",
+      "job": "",
+      "serial": "",
+      "item": "HARD CASE BINDING WITH",
+      "quantity": 9,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af70990a7c8cc6c8aee7566",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/768/26-27",
+      "date": "2026-08-07",
+      "job": "588",
+      "serial": "1420",
+      "item": "SPARKLE BOARD-BOOKS",
+      "quantity": 3228,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816c14d4709681f855f0",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1370/2026-27",
+      "date": "2026-08-07",
+      "job": "588",
+      "serial": "1420",
+      "item": "SPARKLE BOARD-BOOKS",
+      "quantity": 3228,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816c14d4709681f855f1",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1370/2026-27",
+      "date": "2026-08-07",
+      "job": "590",
+      "serial": "1422",
+      "item": "LOVELY BOARD BOOK- ABC",
+      "quantity": 4755,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe817314d4709681f8564b",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1396/2026-27",
+      "date": "2026-08-10",
+      "job": "589",
+      "serial": "1421",
+      "item": "Wheel Board Book",
+      "quantity": 2084,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afecb295628c673c149b364",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "1959/2026-27",
+      "date": "2026-09-24",
+      "job": "1111",
+      "serial": "2279",
+      "item": "B.E.F.A.S.T BE A SUPER HERO",
+      "quantity": 2040,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af70997a7c8cc6c8aee7aa2",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1266/26-27",
+      "date": "2026-10-23",
+      "item": "Lovely Board Book- Colours",
+      "quantity": 685,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af70997a7c8cc6c8aee7aa3",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1266/26-27",
+      "date": "2026-10-23",
+      "item": "In the Ocean",
+      "quantity": 1575,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afd65b295b94d8504e7ab44",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2280/2026-27",
+      "date": "2026-10-23",
+      "job": "",
+      "serial": "",
+      "item": "Lovely Board Book- Colours",
+      "quantity": 685,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afd65b295b94d8504e7aba0",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2318/2026-27",
+      "date": "2026-10-27",
+      "job": "1079",
+      "serial": "2238",
+      "item": "WINDOW CUT BOARD BOOK: JUNGLE BOOK",
+      "quantity": 3040,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afd65b295b94d8504e7aba1",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2318/2026-27",
+      "date": "2026-10-27",
+      "job": "1079",
+      "serial": "2239",
+      "item": "WINDOW CUT BOARD BOOK: IN THE OCEAN",
+      "quantity": 3015,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe811214d4709681f85270",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2390/2026-27",
+      "date": "2026-10-30",
+      "job": "1344",
+      "serial": "2628",
+      "item": "?? ????? ???",
+      "quantity": 1073,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe811214d4709681f85271",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2390/2026-27",
+      "date": "2026-10-30",
+      "job": "1344",
+      "serial": "2629",
+      "item": "????? ??",
+      "quantity": 1052,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af70997a7c8cc6c8aee7b3e",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1330/26-27",
+      "date": "2026-11-03",
+      "job": "1448",
+      "serial": "2783",
+      "item": "B.E.F.A.S.T BE A SUPER HERO PART -1",
+      "quantity": 2690,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af70997a7c8cc6c8aee7b3f",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1330/26-27",
+      "date": "2026-11-03",
+      "job": "1449",
+      "serial": "2784",
+      "item": "B.E.F.A.S.T BE A SUPER HERO PART- 2",
+      "quantity": 2703,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe811d14d4709681f852ce",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2425/2026-27",
+      "date": "2026-11-03",
+      "job": "1448",
+      "serial": "2783",
+      "item": "B.E.F.A.S.T BE A SUPER HERO PART -1",
+      "quantity": 2690,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe811d14d4709681f852cf",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2425/2026-27",
+      "date": "2026-11-03",
+      "job": "1449",
+      "serial": "2784",
+      "item": "B.E.F.A.S.T BE A SUPER HERO PART- 2",
+      "quantity": 2703,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af70998a7c8cc6c8aee7ba3",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1357/26-27",
+      "date": "2026-11-06",
+      "job": "1281",
+      "serial": "2537",
+      "item": "LOVELY BOARD BOOK- ABC",
+      "quantity": 2010,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af70998a7c8cc6c8aee7ba4",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1357/26-27",
+      "date": "2026-11-06",
+      "job": "1069",
+      "serial": "2217",
+      "item": "LOVELY BOARD BOOK- NUMBERS",
+      "quantity": 2942,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe812d14d4709681f8535b",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2466/2026-27",
+      "date": "2026-11-06",
+      "job": "1281",
+      "serial": "2537",
+      "item": "LOVELY BOARD BOOK- ABC",
+      "quantity": 2010,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe812d14d4709681f8535c",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2466/2026-27",
+      "date": "2026-11-06",
+      "job": "1069",
+      "serial": "2217",
+      "item": "LOVELY BOARD BOOK- NUMBERS",
+      "quantity": 2942,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe813114d4709681f85378",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2473/2026-27",
+      "date": "2026-11-07",
+      "job": "1281",
+      "serial": "2537",
+      "item": "LOVELY BOARD BOOK- ABC",
+      "quantity": 2010,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe813114d4709681f8537a",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2474/2026-27",
+      "date": "2026-11-07",
+      "job": "",
+      "serial": "",
+      "item": "FIRST PADDED BOARD BOOK",
+      "quantity": 2942,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The referenced DN is present in Tally but has not yet been verified in the ERP."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe813114d4709681f8537e",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2476/2026-27",
+      "date": "2026-11-07",
+      "job": "",
+      "serial": "",
+      "item": "MINI ENGLISH DICTIONARY",
+      "quantity": 2280,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af70998a7c8cc6c8aee7bd6",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1377/26-27",
+      "date": "2026-11-12",
+      "job": "1281",
+      "serial": "2537",
+      "item": "LOVELY BOARD BOOK- ABC",
+      "quantity": 4070,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe813a14d4709681f853c5",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2504/2026-27",
+      "date": "2026-11-12",
+      "job": "1442",
+      "serial": "2773",
+      "item": "MINI ENGLISH DICTIONARY",
+      "quantity": 420,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe813a14d4709681f853c7",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2505/2026-27",
+      "date": "2026-11-12",
+      "job": "1281",
+      "serial": "2537",
+      "item": "LOVELY BOARD BOOK- ABC",
+      "quantity": 4070,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe814714d4709681f85475",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2550/2026-27",
+      "date": "2026-11-17",
+      "job": "",
+      "serial": "",
+      "item": "FIRST PADDED BOARD BOOK",
+      "quantity": 2908,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe814714d4709681f85476",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2550/2026-27",
+      "date": "2026-11-17",
+      "job": "",
+      "serial": "",
+      "item": "FIRST PADDED BOARD BOOK",
+      "quantity": 2894,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016acf585217aa3737198b",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1404/26-27",
+      "date": "2026-11-18",
+      "job": "",
+      "serial": "",
+      "item": "FANCY STORY BOARD BOOK- CINDERELLA",
+      "quantity": 3125,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016acf585217aa3737198d",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1404/26-27",
+      "date": "2026-11-18",
+      "job": "",
+      "serial": "",
+      "item": "WHEEL BOARD BOOK- A CITY TOUR ON THE BUS",
+      "quantity": 1872,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016ac9585217aa373718f3",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2577/2026-27",
+      "date": "2026-11-19",
+      "job": "148",
+      "serial": "262",
+      "item": "FANCY STORY BOARD BOOK- CINDERELLA",
+      "quantity": 3125,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016ac9585217aa373718f6",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2577/2026-27",
+      "date": "2026-11-19",
+      "job": "1279",
+      "serial": "2535",
+      "item": "WHEEL BOARD BOOK- A CITY TOUR ON THE BUS",
+      "quantity": 1872,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016acc585217aa37371948",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1411/26-27",
+      "date": "2026-11-19",
+      "job": "1080",
+      "serial": "2242",
+      "item": "FANCY STORY BOARD BOOK- LITTLE MERMAID",
+      "quantity": 3080,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016acc585217aa3737194a",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1411/26-27",
+      "date": "2026-11-19",
+      "job": "1279",
+      "serial": "2535",
+      "item": "WHEEL BOARD BOOK- A CITY TOUR ON THE BUS",
+      "quantity": 1137,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016acd585217aa37371954",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2576/2026-27",
+      "date": "2026-11-19",
+      "job": "1080",
+      "serial": "2242",
+      "item": "FANCY STORY BOARD BOOK- LITTLE MERMAID",
+      "quantity": 3080,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016aca585217aa37371919",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2592/2026-27",
+      "date": "2026-11-20",
+      "job": "1082",
+      "serial": "2249",
+      "item": "WONDERFUL STORY BOOK",
+      "quantity": 1980,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016acb585217aa37371920",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1415/26-27",
+      "date": "2026-11-20",
+      "job": "",
+      "serial": "",
+      "item": "WONDERFUL STORY BOOK",
+      "quantity": 1980,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016acb585217aa37371922",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2593/2026-27",
+      "date": "2026-11-20",
+      "job": "1442",
+      "serial": "2773",
+      "item": "MINI ENGLISH DICTIONARY",
+      "quantity": 1020,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016ac7585217aa373718cb",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1421/26-27",
+      "date": "2026-11-21",
+      "job": "1082",
+      "serial": "2249",
+      "item": "WONDERFUL STORY BOOK",
+      "quantity": 1100,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016ac7585217aa373718ce",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1421/26-27",
+      "date": "2026-11-21",
+      "job": "1082",
+      "serial": "2248",
+      "item": "WONDERFUL STORY BOARD BOOK- THE PIED PIPER OF HAMELIN",
+      "quantity": 3147,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b029180585217aa3737199e",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1424/26-27",
+      "date": "2026-11-21",
+      "job": "1080",
+      "serial": "2241",
+      "item": "FANCY STORY BOARD BOOK- PETER PAN",
+      "quantity": 3010,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b029180585217aa373719a2",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2611/2026-27",
+      "date": "2026-11-21",
+      "job": "1080",
+      "serial": "2241",
+      "item": "FANCY STORY BOARD BOOK- PETER PAN",
+      "quantity": 3010,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b0413f8de42aecce9dae77f",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1430/26-27",
+      "date": "2026-11-23",
+      "job": "1082",
+      "serial": "2250",
+      "item": "WONDERFUL STORY BOOK",
+      "quantity": 3085,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b11050807e246040b63ee4a",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2736/2026-27",
+      "date": "2026-12-02",
+      "job": "",
+      "serial": "",
+      "item": "Wheel Board Book",
+      "quantity": 1104,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": 4195,
+      "savedBlockers": [
+        {
+          "code": "tally_sheet_changed_after_post",
+          "reason": "New Sheet source differs from a protected ERP record. Original fields and posting references retained."
+        }
+      ],
+      "actions": [
+        "Verify the existing ERP attempt before sending another write.",
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b11050807e246040b63ee4d",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2736/2026-27",
+      "date": "2026-12-02",
+      "job": "",
+      "serial": "",
+      "item": "WHEEL BOARD BOOK",
+      "quantity": 1200,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": 4197,
+      "savedBlockers": [
+        {
+          "code": "tally_sheet_changed_after_post",
+          "reason": "New Sheet source differs from a protected ERP record. Original fields and posting references retained."
+        }
+      ],
+      "actions": [
+        "Verify the existing ERP attempt before sending another write.",
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1145da8a5ed9b2cc7133e5",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2741/2026-27",
+      "date": "2026-12-03",
+      "job": "",
+      "serial": "",
+      "item": "Wheel Board Book",
+      "quantity": 168,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": 4129,
+      "savedBlockers": [
+        {
+          "code": "tally_sheet_changed_after_post",
+          "reason": "New Sheet source differs from a protected ERP record. Original fields and posting references retained."
+        }
+      ],
+      "actions": [
+        "Verify the existing ERP attempt before sending another write.",
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1145da8a5ed9b2cc7133e7",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2741/2026-27",
+      "date": "2026-12-03",
+      "job": "",
+      "serial": "",
+      "item": "WHEEL BOARD BOOK",
+      "quantity": 48,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": 4152,
+      "savedBlockers": [
+        {
+          "code": "tally_sheet_changed_after_post",
+          "reason": "New Sheet source differs from a protected ERP record. Original fields and posting references retained."
+        }
+      ],
+      "actions": [
+        "Verify the existing ERP attempt before sending another write.",
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1145da8a5ed9b2cc7133e9",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2741/2026-27",
+      "date": "2026-12-03",
+      "job": "",
+      "serial": "",
+      "item": "WHEEL BOARD BOOK",
+      "quantity": 960,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": 4154,
+      "savedBlockers": [
+        {
+          "code": "tally_sheet_changed_after_post",
+          "reason": "New Sheet source differs from a protected ERP record. Original fields and posting references retained."
+        }
+      ],
+      "actions": [
+        "Verify the existing ERP attempt before sending another write.",
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b138e5ece71818caf7a136e",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2756/2026-27",
+      "date": "2026-12-04",
+      "job": "1279",
+      "serial": "2533",
+      "item": "WHEEL BOARD BOOK",
+      "quantity": 48,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b138e5fce71818caf7a1371",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2756/2026-27",
+      "date": "2026-12-04",
+      "job": "1279",
+      "serial": "2532",
+      "item": "WHEEL BOARD BOOK",
+      "quantity": 1152,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b13c17cde42aecce9dae7df",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2763/2026-27",
+      "date": "2026-12-05",
+      "job": "1279",
+      "serial": "2533",
+      "item": "WHEEL BOARD BOOK",
+      "quantity": 1694,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b13c17cde42aecce9dae7e4",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1514/26-27",
+      "date": "2026-12-05",
+      "job": "1279",
+      "serial": "2533",
+      "item": "WHEEL BOARD BOOK",
+      "quantity": 1694,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b13c17cde42aecce9dae7e6",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1514/26-27",
+      "date": "2026-12-05",
+      "job": "1279",
+      "serial": "2532",
+      "item": "WHEEL BOARD BOOK",
+      "quantity": 1916,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b13c17cde42aecce9dae7e8",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1514/26-27",
+      "date": "2026-12-05",
+      "job": "1279",
+      "serial": "2534",
+      "item": "WHEEL BOARD BOOK- A MUSIC PARTY ON THE BUS",
+      "quantity": 936,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b13c17cde42aecce9dae7ea",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1514/26-27",
+      "date": "2026-12-05",
+      "job": "1079",
+      "serial": "2239",
+      "item": "WINDOW CUT BOARD BOOK: IN THE OCEAN",
+      "quantity": 1160,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166440d73d82e1122fefd0",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2773/2026-27",
+      "date": "2026-12-07",
+      "job": "1279",
+      "serial": "2534",
+      "item": "WHEEL BOARD BOOK- A MUSIC PARTY ON THE BUS",
+      "quantity": 763,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "qty_exceeds_pending",
+          "reason": "Dispatch quantity 763 exceeds pending quantity 0 on ERP order 2125."
+        },
+        {
+          "code": "sno_reuse_different_dn",
+          "reason": "The same S.No, job and quantity appear on another delivery document."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The referenced DN is present in Tally but has not yet been verified in the ERP."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Every physical invoice item needs its own linked DN and positive invoiced quantity."
+        }
+      ],
+      "actions": [
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "Compare existing transaction primary keys, DN/challan, item and physical quantities before any resend.",
+        "Reread corrected ERP capacity and ledger; genuine excess needs documented business authorization, not an automatic guard bypass.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166440d73d82e1122fefd1",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1519/26-27",
+      "date": "2026-12-07",
+      "job": "1279",
+      "serial": "2534",
+      "item": "WHEEL BOARD BOOK- A MUSIC PARTY ON THE BUS",
+      "quantity": 763,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166440d73d82e1122fefd2",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2773/2026-27",
+      "date": "2026-12-07",
+      "job": "1079",
+      "serial": "2239",
+      "item": "WINDOW CUT BOARD BOOK: IN THE OCEAN",
+      "quantity": 913,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "qty_exceeds_pending",
+          "reason": "Dispatch quantity 913 exceeds pending quantity 400 on ERP order 1929."
+        },
+        {
+          "code": "sno_reuse_different_dn",
+          "reason": "The same S.No, job and quantity appear on another delivery document."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Every physical invoice item needs its own linked DN and positive invoiced quantity."
+        }
+      ],
+      "actions": [
+        "Compare existing transaction primary keys, DN/challan, item and physical quantities before any resend.",
+        "Reread corrected ERP capacity and ledger; genuine excess needs documented business authorization, not an automatic guard bypass.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166440d73d82e1122fefd3",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1519/26-27",
+      "date": "2026-12-07",
+      "job": "1079",
+      "serial": "2239",
+      "item": "WINDOW CUT BOARD BOOK: IN THE OCEAN",
+      "quantity": 913,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166440d73d82e1122fefd4",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2773/2026-27",
+      "date": "2026-12-07",
+      "job": "1069",
+      "serial": "2221",
+      "item": "LOVELY BOARD BOOK- FOOD",
+      "quantity": 1560,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "sno_reuse_different_dn",
+          "reason": "The same S.No, job and quantity appear on another delivery document."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Every physical invoice item needs its own linked DN and positive invoiced quantity."
+        }
+      ],
+      "actions": [
+        "Compare existing transaction primary keys, DN/challan, item and physical quantities before any resend.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166440d73d82e1122fefd5",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1519/26-27",
+      "date": "2026-12-07",
+      "job": "1069",
+      "serial": "2221",
+      "item": "LOVELY BOARD BOOK- FOOD",
+      "quantity": 1560,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166440d73d82e1122fefd6",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2773/2026-27",
+      "date": "2026-12-07",
+      "job": "1069",
+      "serial": "2219",
+      "item": "LOVELY BOARD BOOK- COLOURS",
+      "quantity": 2299,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "sno_reuse_different_dn",
+          "reason": "The same S.No, job and quantity appear on another delivery document."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Every physical invoice item needs its own linked DN and positive invoiced quantity."
+        }
+      ],
+      "actions": [
+        "Compare existing transaction primary keys, DN/challan, item and physical quantities before any resend.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166440d73d82e1122fefd7",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1519/26-27",
+      "date": "2026-12-07",
+      "job": "1069",
+      "serial": "2219",
+      "item": "LOVELY BOARD BOOK- COLOURS",
+      "quantity": 2299,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166441d73d82e1122fefd8",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "2773/2026-27",
+      "date": "2026-12-07",
+      "job": "1069",
+      "serial": "2220",
+      "item": "LOVELY BOARD BOOK- TOYS",
+      "quantity": 1548,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "sno_reuse_different_dn",
+          "reason": "The same S.No, job and quantity appear on another delivery document."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Every physical invoice item needs its own linked DN and positive invoiced quantity."
+        }
+      ],
+      "actions": [
+        "Compare existing transaction primary keys, DN/challan, item and physical quantities before any resend.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b166441d73d82e1122fefd9",
+      "client": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "voucher": "POPL/1519/26-27",
+      "date": "2026-12-07",
+      "job": "1069",
+      "serial": "2220",
+      "item": "LOVELY BOARD BOOK- TOYS",
+      "quantity": 1548,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec27669a87793599173cd6",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/32/26-27",
+      "date": "2026-04-06",
+      "job": "",
+      "serial": "",
+      "item": "HANDWRITING SKILLS",
+      "quantity": 5019,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec28f99a87793599173db0",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/67/26-27",
+      "date": "2026-04-10",
+      "job": "1054",
+      "serial": "",
+      "item": "U K G Accesseries",
+      "quantity": 778,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "qty_exceeds_pending",
+          "reason": "Dispatch quantity 778 exceeds pending quantity 50 on ERP order 1669."
+        },
+        {
+          "code": "multi_chalan_dedup_gap",
+          "reason": "The ERP duplicate response could not be tied safely to this individual line."
+        }
+      ],
+      "actions": [
+        "Compare existing transaction primary keys, DN/challan, item and physical quantities before any resend.",
+        "Reread corrected ERP capacity and ledger; genuine excess needs documented business authorization, not an automatic guard bypass.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec29829a87793599173dfd",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/77/26-27",
+      "date": "2026-04-11",
+      "job": "1054",
+      "serial": "",
+      "item": "U K G Accesseries ENGLISH",
+      "quantity": 1640,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "qty_exceeds_pending",
+          "reason": "Dispatch quantity 1640 exceeds pending quantity 50 on ERP order 1669."
+        }
+      ],
+      "actions": [
+        "Reread corrected ERP capacity and ledger; genuine excess needs documented business authorization, not an automatic guard bypass.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec6baf9a877935991744ed",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/168/26-27",
+      "date": "2026-04-25",
+      "job": "",
+      "serial": "",
+      "item": "GENERAL AWARNESS",
+      "quantity": 1014,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aec6bb09a877935991744ee",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/168/26-27",
+      "date": "2026-04-25",
+      "job": "",
+      "serial": "",
+      "item": "SWAR GYAAN BAALGEET SAHIT",
+      "quantity": 740,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed75ca9a877935991753da",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/216/26-27",
+      "date": "2026-05-05",
+      "job": "",
+      "serial": "",
+      "item": "AKSHER GYAAN BAALGEET SAHIT",
+      "quantity": 657,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed75cb9a877935991753db",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/216/26-27",
+      "date": "2026-05-05",
+      "job": "",
+      "serial": "",
+      "item": "SERIES U.K.G",
+      "quantity": 1640,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed75cc9a877935991753dc",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/216/26-27",
+      "date": "2026-05-05",
+      "job": "",
+      "serial": "",
+      "item": "SHABD GYAAN",
+      "quantity": 23,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed76fe9a8779359917547b",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/241/26-27",
+      "date": "2026-05-09",
+      "job": "",
+      "serial": "",
+      "item": "ALPHABET , NUMBERS",
+      "quantity": 282,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed76ff9a8779359917547c",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/241/26-27",
+      "date": "2026-05-09",
+      "job": "",
+      "serial": "",
+      "item": "U.K.G ENGLISH",
+      "quantity": 1336,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed78d19a8779359917556e",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/277/26-27",
+      "date": "2026-05-15",
+      "job": "",
+      "serial": "",
+      "item": "HINDI (L.K.G)",
+      "quantity": 129,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed78d29a8779359917556f",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/277/26-27",
+      "date": "2026-05-15",
+      "job": "",
+      "serial": "",
+      "item": "L.K.G EGLISH",
+      "quantity": 36,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed78d49a87793599175570",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/277/26-27",
+      "date": "2026-05-15",
+      "job": "",
+      "serial": "",
+      "item": "U.K.G ENGLISH",
+      "quantity": 386,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed78d59a87793599175571",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/277/26-27",
+      "date": "2026-05-15",
+      "job": "",
+      "serial": "",
+      "item": "U.K.G HINDI",
+      "quantity": 224,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed79649a877935991755c5",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/292/26-27",
+      "date": "2026-05-18",
+      "job": "",
+      "serial": "",
+      "item": "NUMERACY SKILL",
+      "quantity": 2280,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6aed7c8d9a87793599175782",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/332/26-27",
+      "date": "2026-05-25",
+      "job": "",
+      "serial": "",
+      "item": "HINDI (NURSURY)",
+      "quantity": 733,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af59088ea05174a633eb7d3",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "1032/2026-27",
+      "date": "2026-07-16",
+      "job": "",
+      "serial": "",
+      "item": "GENERAL AWARNESS",
+      "quantity": 6400,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_chalan",
+          "reason": "The Tally voucher does not contain a dispatch/challan number."
+        },
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The invoice references a delivery note that is not present in the ERP dispatch ledger."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Delivery note POPL/1481/25-26 is missing, cancelled or not identifiable."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6af59094ea05174a633eb7dd",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "1033/2026-27",
+      "date": "2026-07-16",
+      "job": "",
+      "serial": "",
+      "item": "SWAR GYAN BAAL GEET",
+      "quantity": 6400,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_chalan",
+          "reason": "The Tally voucher does not contain a dispatch/challan number."
+        },
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No unique ERP dispatch order could be resolved for this source line."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The invoice references a delivery note that is not present in the ERP dispatch ledger."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Delivery note POPL/1481/25-26 is missing, cancelled or not identifiable."
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816114d4709681f85582",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "1336/2026-27",
+      "date": "2026-08-05",
+      "job": "",
+      "serial": "",
+      "item": "AKSHAR GYAN BALL GEET SAHIT",
+      "quantity": 3372,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The invoice references a delivery note that is not present in the ERP dispatch ledger."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816114d4709681f85584",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "1337/2026-27",
+      "date": "2026-08-05",
+      "job": "",
+      "serial": "",
+      "item": "MY SECOND BOOK OF PHONICS-2",
+      "quantity": 6400,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The invoice references a delivery note that is not present in the ERP dispatch ledger."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816114d4709681f85586",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "1338/2026-27",
+      "date": "2026-08-05",
+      "job": "",
+      "serial": "",
+      "item": "HANDWRITING SKILLS",
+      "quantity": 6459,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The invoice references a delivery note that is not present in the ERP dispatch ledger."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816114d4709681f85588",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "1339/2026-27",
+      "date": "2026-08-05",
+      "job": "",
+      "serial": "",
+      "item": "SHABDA GYAN BAAL GEET SAHIT",
+      "quantity": 6864,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The invoice references a delivery note that is not present in the ERP dispatch ledger."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816214d4709681f8558a",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "1340/2026-27",
+      "date": "2026-08-05",
+      "job": "",
+      "serial": "",
+      "item": "MY THIRD BOOK OF STORY AND RHYMES",
+      "quantity": 6419,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_referenced_never_written",
+          "reason": "The invoice references a delivery note that is not present in the ERP dispatch ledger."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6afe816214d4709681f8558c",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "1341/2026-27",
+      "date": "2026-08-05",
+      "job": "",
+      "serial": "",
+      "item": "NUMERACY SKILL",
+      "quantity": 2280,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_invoice_qty_mismatch",
+          "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016ac8585217aa373718df",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1417/26-27",
+      "date": "2026-11-20",
+      "job": "1483",
+      "serial": "2846",
+      "item": "SWAR GYAN UKG",
+      "quantity": 7506,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "tally_sheet_identity_review",
+          "reason": "Repeated item lines changed without unique matching JOB/S.No evidence; manual allocation required"
+        }
+      ],
+      "actions": [
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b016ac8585217aa373718e2",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1417/26-27",
+      "date": "2026-11-20",
+      "job": "1483",
+      "serial": "2843",
+      "item": "UKG GENERAL AWARENESS",
+      "quantity": 5080,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "sno_discrepancy_doc_vs_erp",
+          "reason": "Cannot post due to an S.No mismatch: JC 1483 / S.No 2843 does not match the ERP FMS items for this JC. Please correct it here and recheck."
+        },
+        {
+          "code": "missing_dispatch_order",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "tally_sheet_identity_review",
+          "reason": "Repeated item lines changed without unique matching JOB/S.No evidence; manual allocation required"
+        }
+      ],
+      "actions": [
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "Read current ERP JOB/S.No, product and document references; correct only source-verified mismatches.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b03d3e1de42aecce9dae766",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1429/26-27",
+      "date": "2026-11-23",
+      "job": "1483",
+      "serial": "2846",
+      "item": "NUMERACY SKILLS UKG",
+      "quantity": 8659,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b052c62de42aecce9dae7a5",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1431/26-27",
+      "date": "2026-11-24",
+      "job": "1483",
+      "serial": "2846",
+      "item": "NUMERACY SKILLS UKG",
+      "quantity": 1680,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": 3930,
+      "savedBlockers": [
+        {
+          "code": "source_changed_after_post",
+          "reason": "Tally source changed; update the existing ERP transaction after fresh verification."
+        }
+      ],
+      "actions": [
+        "Verify the existing ERP attempt before sending another write.",
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b052c62de42aecce9dae7a6",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1431/26-27",
+      "date": "2026-11-24",
+      "job": "1483",
+      "serial": "2847",
+      "item": "UKG GENERAL AWARENESS",
+      "quantity": 2940,
+      "savedState": "SOURCE_CHANGED_AFTER_POST",
+      "reportOnly": true,
+      "existingTransaction": 3986,
+      "savedBlockers": [
+        {
+          "code": "source_changed_after_post",
+          "reason": "Tally source changed; update the existing ERP transaction after fresh verification."
+        }
+      ],
+      "actions": [
+        "Verify the existing ERP attempt before sending another write.",
+        "Reconcile original source/revision with the existing ERP transaction.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1104fe07e246040b63ed23",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1450/26-27",
+      "date": "2026-11-27",
+      "job": "1483",
+      "serial": "2848",
+      "item": "UKG MY SECOND BOOK OF PHONIC",
+      "quantity": 10462,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b19068f036765b54a4b904c",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1533/26-27",
+      "date": "2026-12-09",
+      "job": "1552",
+      "serial": "2966",
+      "item": "NURSERY LITERACY SKILLS",
+      "quantity": 3000,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b192bc4036765b54a4b906e",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1534/26-27",
+      "date": "2026-12-09",
+      "job": "1558",
+      "serial": "2987",
+      "item": "LKG MY FIRST BOOK OF PHONIC",
+      "quantity": 8485,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b192f1c036765b54a4b907c",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1536/26-27",
+      "date": "2026-12-09",
+      "job": "1483",
+      "serial": "2845",
+      "item": "UKG LITERACY SKILLS",
+      "quantity": 5200,
+      "savedState": "ERROR",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1ba722e8cc39b2f63245d5",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "2821/2026-27",
+      "date": "2026-12-11",
+      "job": "1483",
+      "serial": "2847",
+      "item": "UKG GENERAL AWARENESS",
+      "quantity": 10460,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1ba722e8cc39b2f63245d6",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "2820/2026-27",
+      "date": "2026-12-11",
+      "job": "1483",
+      "serial": "2846",
+      "item": "NUMERACY SKILLS UKG",
+      "quantity": 10339,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Delivery note POPL/1429/26-27 has no verified invoice allocation."
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1ba722e8cc39b2f63245d7",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "2819/2026-27",
+      "date": "2026-12-11",
+      "job": "1483",
+      "serial": "2845",
+      "item": "UKG LITERACY SKILLS",
+      "quantity": 10400,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1bdf6ae8cc39b2f63245e4",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "2826/2026-27",
+      "date": "2026-12-11",
+      "job": "1483",
+      "serial": "2850",
+      "item": "UKG SWAR GYAN BAAL GEET (???? ?????- ??????)",
+      "quantity": 10433,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Delivery note POPL/1417/26-27 has no verified invoice allocation."
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1bdf6ae8cc39b2f63245e5",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "2823/2026-27",
+      "date": "2026-12-11",
+      "job": "1483",
+      "serial": "2848",
+      "item": "UKG MY SECOND BOOK OF PHONIC",
+      "quantity": 10462,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1bdf6be8cc39b2f63245f0",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "2827/2026-27",
+      "date": "2026-12-11",
+      "job": "1483",
+      "serial": "2852",
+      "item": "UKG MY SECOND BOOK OF ACTIVITY",
+      "quantity": 10453,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1bdf6be8cc39b2f63245f1",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "2828/2026-27",
+      "date": "2026-12-11",
+      "job": "1483",
+      "serial": "2853",
+      "item": "UKG MY THIRD BOOK OF ART & CRAFT",
+      "quantity": 10444,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1bdf6be8cc39b2f63245f3",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "2829/2026-27",
+      "date": "2026-12-11",
+      "job": "1483",
+      "serial": "2854",
+      "item": "UKG TABLE BOOK",
+      "quantity": 10439,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "integration_not_configured",
+          "reason": "Unauthorized"
+        },
+        {
+          "code": "received_push_review",
+          "reason": "Unauthorized"
+        }
+      ],
+      "actions": [
+        "Recheck using repaired GET authentication; saved Unauthorized errors are stale evidence.",
+        "Verify referenced DNs and exact item allocations before attaching invoice billing with zero additional physical quantity.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    },
+    {
+      "id": "6b1cfe24420c24d74d34b97d",
+      "client": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "voucher": "POPL/1552/26-27",
+      "date": "2026-12-12",
+      "job": "1552",
+      "serial": "2963",
+      "item": "NURSERY AKSHAR GYAN BAAL GEET",
+      "quantity": 10410,
+      "savedState": "REVIEW_REQUIRED",
+      "reportOnly": true,
+      "existingTransaction": null,
+      "savedBlockers": [
+        {
+          "code": "qty_exceeds_order",
+          "reason": "FMS JC 1552 / S.No 2963: ordered 10400, dispatched 0, requested 10410, projected 10410; allowed 10400."
+        }
+      ],
+      "actions": [
+        "Reread corrected ERP capacity and ledger; genuine excess needs documented business authorization, not an automatic guard bypass.",
+        "After blockers are resolved, use an explicitly authorized client-scoped received-data run; preserve source flags."
+      ]
+    }
+  ]
+}

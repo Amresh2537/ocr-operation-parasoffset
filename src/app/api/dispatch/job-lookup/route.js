@@ -1,5 +1,6 @@
 import { canAccessDispatch } from "@/lib/mode";
-import { findErpJobCards, findFmsEntries, listDispatchOrders } from "@/lib/dispatch-erp-client";
+import { findErpJobCards, findFmsEntries, listDispatchOrders, getClientAliases } from "@/lib/dispatch-erp-client";
+import { withClientAliases, clientAliasEvidence } from '@/lib/dispatch-client-aliases.mjs';
 import { lookupDispatchOrderForSerial } from "@/lib/dispatch-order-lookup.mjs";
 import { errorResponse } from "@/lib/http";
 
@@ -20,11 +21,13 @@ export async function GET(request) {
         return Response.json({ error: 'Enter a positive numeric JC and S.No.' }, { status: 400 });
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
         return Response.json({ error: 'A valid voucher date is required for the JC/S.No lookup.' }, { status: 400 });
-      const result = await lookupDispatchOrderForSerial({ jobNo, serialNumber: String(Number(serialNumber)), date, partyName: params.get('partyName') || '',
-        previousYearEntryId: params.get('previousYearEntryId') || undefined,
-        description: (params.get('description') || '').slice(0, 2000),
-        itemCode: (params.get('itemCode') || '').slice(0, 100), itemName: (params.get('itemName') || '').slice(0, 300) }, { findFmsEntries, listDispatchOrders });
-      return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
+      return await withClientAliases(params.get('partyName') || '', getClientAliases, async () => {
+        const result = await lookupDispatchOrderForSerial({ jobNo, serialNumber: String(Number(serialNumber)), date, partyName: params.get('partyName') || '',
+          previousYearEntryId: params.get('previousYearEntryId') || undefined,
+          description: (params.get('description') || '').slice(0, 2000),
+          itemCode: (params.get('itemCode') || '').slice(0, 100), itemName: (params.get('itemName') || '').slice(0, 300) }, { findFmsEntries, listDispatchOrders });
+        return Response.json({ ...result, clientAliasEvidence: clientAliasEvidence() }, { headers: { 'Cache-Control': 'no-store' } });
+      });
     }
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20000)]);
     const options = { signal };

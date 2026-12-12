@@ -1,4 +1,4 @@
-import { dispatchPartyKey } from '../lib/dispatch-party-name.mjs';
+import { dispatchPartyKey, dispatchPartyMatchesEvidence } from '../lib/dispatch-party-name.mjs';
 
 export default function DispatchErpPreview({ row, lookup }) {
   const payloads = row.proposedPayloads || [];
@@ -6,8 +6,9 @@ export default function DispatchErpPreview({ row, lookup }) {
   const existing = row.existingDispatch || row.erpTransactions?.[0];
   const job = lookup?.jobCardNo || row.overrides?.values?.jobCardNo || row.jobReference;
   const party = dispatchPartyKey(row.partyName);
+  const aliasEvidence = lookup?.clientAliasEvidence || row.clientAliasEvidence;
   const sameScope = (number, buyer) => (!job || Number(number) === Number(job))
-    && (!party || (buyer && dispatchPartyKey(buyer) === party));
+    && (!party || (buyer && dispatchPartyMatchesEvidence(row.partyName, buyer, aliasEvidence)));
   const candidates = (lookup ? lookup.orders || [] : row.candidateOrders || []).filter(order => order.id != null && sameScope(order.jobCardNo, order.partyName));
   const cards = (lookup ? lookup.cards || [] : row.jobCardLookup || []).filter(card => sameScope(card.jobCardNumber ?? card.jobCardNo, card.clientName || card.partyName));
   const fmsCandidate = lookup ? lookup.fmsItem : row.erpOrderEvidence?.fmsItem;

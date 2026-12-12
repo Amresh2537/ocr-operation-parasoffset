@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { withClientAliases, parseClientAliases, clientAliasEvidence } from '../src/lib/dispatch-client-aliases.mjs';
+import { postingPartyMatches, postingCapacity, postingRuleId } from '../src/lib/dispatch-posting-rules.mjs';
+import { evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
+import { applicationModule } from './helpers/phase10-module-loader.mjs';
+
+const buyer = 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD., DELHI';
+const erpBuyer = 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD.';
+const aliases = async () => ({ aliases: [erpBuyer, buyer] });
+
+test('only API verified names match and original buyer, quantities and rule IDs remain intact', async () => {
+  const source = { partyName: buyer, voucherTypeName: 'Delivery Note', voucherNumber: 'DN/1',
+    voucherDate: '2026-12-01', jobReference: '840', serialReference: '1821', quantity: 10, itemName: 'Specific Book', challanNo: 'DN/1' };
+  const order = { id: 1, jobCardNo: 840, jobCardId: 893, partyName: erpBuyer, itemName: source.itemName, orderQty: 10, pendingQty: 10 };
+  const fms = { id: 1, jobNo: 840, serialNumber: 1821, jobCardId: 893, partyName: erpBuyer,
+    itemName: source.itemName, qty: 10, date: '01/12/2026' };
+  const rule = { companyKey: 'company', partyName: buyer };
+  const id = postingRuleId(rule);
+  assert.equal(postingPartyMatches(buyer, erpBuyer), false);
+  await withClientAliases(buyer, aliases, async () => {
+    assert.equal(postingPartyMatches(buyer, erpBuyer), true);
+    assert.equal(postingPartyMatches(buyer, `${erpBuyer} MUMBAI`), false);
+    assert.equal(postingRuleId(rule), id);
+    assert.equal(postingCapacity(source, order, 10, []).projectedQty, 10);
+    assert.throws(() => postingCapacity(source, order, 11, []), /allowed/);
+    const evaluation = evaluateDispatchRules({ source, orders: [order], jobEntries: [fms] });
+    assert.equal(evaluation.outcome, 'READY_TO_POST');
+    assert.equal(evaluation.payloads[0].partyName, erpBuyer);
+    assert.equal(source.partyName, buyer);
+    assert.equal(clientAliasEvidence().status, 'verified');
+  });
+  assert.equal(postingPartyMatches(buyer, erpBuyer), false);
+});
+
+test('parallel requests cannot inherit another client alias group', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const first = withClientAliases(buyer, aliases, async () => {
+    await gate;
+    assert.equal(postingPartyMatches(buyer, erpBuyer), true);
+    assert.equal(postingPartyMatches('Other Buyer', 'Other Alias'), false);
+  });
+  await withClientAliases('Other Buyer', async () => ['Other Alias'], async () => {
+    assert.equal(postingPartyMatches('Other Buyer', 'Other Alias'), true);
+    assert.equal(postingPartyMatches(buyer, erpBuyer), false);
+    release();
+  });
+  await first;
+});
+
+test('write-time refresh rejects an alias removed after evaluation', async () => {
+  await withClientAliases(buyer, aliases, async () => {
+    assert.equal(postingPartyMatches(buyer, erpBuyer), true);
+    await withClientAliases(buyer, async () => ({ aliases: [] }), () => {
+      assert.equal(postingPartyMatches(buyer, erpBuyer), false);
+    }, { fresh: true });
+  });
+});
+
+test('unavailable or malformed alias data retains exact buyer guards', async () => {
+  for (const load of [async () => { throw Error('Unauthorized'); }, async () => ({ aliases: [{ name: erpBuyer }] })]) {
+    await withClientAliases(buyer, load, () => {
+      assert.equal(postingPartyMatches(buyer, erpBuyer), false);
+      assert.equal(postingPartyMatches(buyer, buyer), true);
+      assert.equal(clientAliasEvidence().status, 'unavailable');
+    });
+  }
+  assert.deepEqual(parseClientAliases({ aliases: [buyer, ` ${buyer} `] }), [buyer]);
+  assert.throws(() => parseClientAliases({ data: [] }), /invalid/);
+  assert.throws(() => parseClientAliases({ aliases: [''] }), /invalid/);
+});
+
+test('alias endpoint URL encodes the full buyer and uses dispatch bearer authentication', async t => {
+  const before = process.env.ERP_DISPATCH_API_KEY;
+  process.env.ERP_DISPATCH_API_KEY = 'test-alias-key';
+  t.after(() => { if (before === undefined) delete process.env.ERP_DISPATCH_API_KEY; else process.env.ERP_DISPATCH_API_KEY = before; });
+  const { getClientAliases } = await applicationModule('src/lib/dispatch-erp-client.js', {}, new Set());
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname, '/api/client-service/clients/aliases');
+    assert.equal(parsed.searchParams.get('name'), buyer);
+    assert.equal(options.headers.Authorization, 'Bearer test-alias-key');
+    assert.equal(options.headers['x-service-key'], undefined);
+    return Response.json({ aliases: [erpBuyer] });
+  });
+  assert.deepEqual(await getClientAliases(buyer), { aliases: [erpBuyer] });
+});
+
+test('a rejected bearer credential never returns alias grants', async t => {
+  const before = process.env.ERP_DISPATCH_API_KEY;
+  process.env.ERP_DISPATCH_API_KEY = 'rejected-test-key';
+  t.after(() => { if (before === undefined) delete process.env.ERP_DISPATCH_API_KEY; else process.env.ERP_DISPATCH_API_KEY = before; });
+  const { getClientAliases } = await applicationModule('src/lib/dispatch-erp-client.js', {}, new Set());
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ message: 'Unauthorized' }, { status: 401 }));
+  await assert.rejects(getClientAliases(buyer), error => error.status === 401 && error.code === 'DISPATCH_HTTP_401');
+});
+
+test('current ERP alias response includes the canonical name and only the declared alias names', async () => {
+  const response = { id: 59, canonicalClientId: 59, canonicalClientName: erpBuyer,
+    aliasNames: [buyer], aliases: [{ id: 60, name: buyer }], contactPerson: 'Unrelated Person' };
+  assert.deepEqual(parseClientAliases(response), [erpBuyer, buyer]);
+  await withClientAliases(buyer, async () => response, () => {
+    assert.equal(postingPartyMatches(buyer, erpBuyer), true);
+    assert.equal(postingPartyMatches(buyer, 'Unrelated Person'), false);
+  });
+  assert.throws(() => parseClientAliases({ ...response, aliasNames: [{ name: buyer }] }), /invalid/);
+  assert.throws(() => parseClientAliases({ ...response, canonicalClientName: {} }), /invalid/);
+});
+
+test('manual JC/S.No lookup applies the same verified aliases and returns evidence to the ERP preview', async () => {
+  const entry = { id: 11, jobNo: 900, jobCardId: 100, serialNumber: 2850, date: '28/10/2026',
+    partyName: erpBuyer, itemName: 'Specific Printed Book', qty: 100 };
+  const order = { id: 99, jobCardNo: 900, jobCardId: 100, partyName: erpBuyer,
+    itemName: entry.itemName, orderQty: 100, pendingQty: 100 };
+  const { GET } = await applicationModule('src/app/api/dispatch/job-lookup/route.js', {
+    canAccessDispatch: async () => true, getClientAliases: aliases,
+    findFmsEntries: async () => [entry], listDispatchOrders: async () => [order, { ...order, id: 100, partyName: 'Unrelated buyer' }],
+  }, new Set(['src/lib/mode.js', 'src/lib/dispatch-erp-client.js']));
+  const url = new URL('http://localhost/api/dispatch/job-lookup');
+  for (const [key, value] of Object.entries({ jobNo: '900', serialNumber: '2850', date: '2026-11-24', partyName: buyer })) url.searchParams.set(key, value);
+  const response = await GET(new Request(url));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.status, 'matched');
+  assert.equal(body.matchedOrderId, 99);
+  assert.equal(body.orders.length, 1);
+  assert.equal(body.clientAliasEvidence.status, 'verified');
+  assert.equal(body.clientAliasEvidence.query, buyer);
+});

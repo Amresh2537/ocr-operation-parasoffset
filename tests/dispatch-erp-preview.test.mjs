@@ -26,6 +26,20 @@ test('ERP preview excludes other customers and jobs while handling the legal buy
   assert.doesNotMatch(result, /Unrelated VPKO|Wrong buyer item/);
 });
 
+test('ERP preview retains server-verified alias matches but never treats failed evidence as a buyer grant', () => {
+  const partyName = 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD., DELHI';
+  const alias = 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD.';
+  const row = { jobReference: '900', partyName, candidateOrders: [
+    { id: 1, jobCardNo: 900, partyName: alias, itemName: 'Verified alias item' },
+    { id: 2, jobCardNo: 900, partyName: 'Another client', itemName: 'Unrelated item' },
+  ], clientAliasEvidence: { status: 'verified', query: partyName, aliases: [alias] } };
+  assert.match(text(Preview({ row })), /Verified alias item/);
+  assert.doesNotMatch(text(Preview({ row })), /Unrelated item/);
+  assert.doesNotMatch(text(Preview({ row: { ...row, clientAliasEvidence: { ...row.clientAliasEvidence, status: 'unavailable' } } })), /Verified alias item/);
+  const lookup = { jobCardNo: '900', orders: row.candidateOrders, clientAliasEvidence: { status: 'unavailable' } };
+  assert.doesNotMatch(text(Preview({ row, lookup })), /Verified alias item/);
+});
+
 test('verified FMS item stays visible without an order while an existing invoice conflict holds posting', () => {
   const row = { jobReference: '757', serialReference: '1694', partyName: 'Roli Books Private Limited', processingState: 'REVIEW_REQUIRED',
     erpOrderEvidence: { fmsItem: { jobNo: 757, serialNumber: 1694, partyName: 'ROLI BOOKS (P)LTD.', itemName: 'INDIA FIVE SENSES', orderQty: 1500 } } };

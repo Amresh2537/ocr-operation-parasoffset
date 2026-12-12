@@ -20,6 +20,8 @@ import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
 import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { applyStandingInstructions, listStandingInstructions } from './dispatch-standing-instructions.mjs';
+import { withClientAliases, clientAliasEvidence } from './dispatch-client-aliases.mjs';
+import { getClientAliases } from './dispatch-erp-client';
 import { dispatchAiPostingAllowed } from './dispatch-ai-policy.mjs';
 import { dispatchPostingProvenance, signedDispatchPayload } from './dispatch-payload-contract.mjs';
 import { linkedDispatchConflicts } from './dispatch-linked-conflicts.mjs';
@@ -149,6 +151,14 @@ function integrationFlag(error) {
 }
 
 export async function evaluateDispatchLine(db, id, { actor, autoPost = false, linkedDnQuantityVerified = false, strictDocument = false, verifiedLinkedDnPayloads = [] } = {}) {
+  const line = await lineRecord(db, id);
+  if (!line) throw Object.assign(Error('Dispatch line not found.'), { status: 404 });
+  if (TERMINAL_STATES.has(line.processingState)) return line;
+  return withClientAliases(line.partyName, getClientAliases, () => evaluateDispatchLineWithAliases(db, id,
+    { actor, autoPost, linkedDnQuantityVerified, strictDocument, verifiedLinkedDnPayloads }));
+}
+
+async function evaluateDispatchLineWithAliases(db, id, { actor, autoPost, linkedDnQuantityVerified, strictDocument, verifiedLinkedDnPayloads }) {
   let line = await lineRecord(db, id);
   if (!line) throw Object.assign(new Error("Dispatch line not found."), { status: 404 });
   if (TERMINAL_STATES.has(line.processingState)) return line;
@@ -317,6 +327,9 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
       if (policy.flags.length) { evaluation.outcome = 'REVIEW_REQUIRED'; evaluation.automaticMatch = null; }
     }
     const now = new Date();
+    const aliasEvidence = clientAliasEvidence();
+    if (aliasEvidence?.status === 'unavailable') evaluation.flags.push({ code: 'client_alias_lookup_unavailable', severity: 'visibility',
+      reason: 'ERP client aliases could not be verified. Exact buyer matching remains required; check the aliases API connection.' });
     const verifiedFms = fmsDispatchAllocation(source, jobEntries, []);
     const evaluationChanged = !line.evaluatedAt || line.processingState !== evaluation.outcome
       || line.ruleResult !== evaluation.ruleResult || Boolean(line.lastTechnicalError)
@@ -327,6 +340,7 @@ export async function evaluateDispatchLine(db, id, { actor, autoPost = false, li
     line = await transition(db, line, {
       existingDocumentCandidates,
       appliedLearningRules: learning.applied,
+      clientAliasEvidence: aliasEvidence,
       appliedStandingInstructions: evaluation.appliedStandingInstructions || [],
       postingRuleAudit: evaluation.postingRuleAudit || [],
       serialAllocation: evaluation.serialAllocation || null,
@@ -621,6 +635,14 @@ function pairedIo(db, actor, manualPost = false) {
 }
 
 export async function postDispatchVoucher(db, companyKey, voucherGuid, options = {}) {
+  const selected = await db.collection('dispatch_lines').findOne({ companyKey, voucherGuid,
+    ...(options.expectedLineId ? { _id: options.expectedLineId } : {}) });
+  if (!selected) throw Object.assign(Error('Dispatch line not found.'), { status: 404 });
+  return withClientAliases(selected.partyName, getClientAliases,
+    () => postDispatchVoucherWithAliases(db, companyKey, voucherGuid, options), { fresh: true });
+}
+
+async function postDispatchVoucherWithAliases(db, companyKey, voucherGuid, options = {}) {
   const aiReview = options.actor?.type === 'automatic-ai-review';
   if (aiReview) {
     const selected = options.expectedLineId && await db.collection('dispatch_lines').findOne({ _id: options.expectedLineId, companyKey, voucherGuid });
@@ -856,10 +878,11 @@ async function postDispatchVoucherLocked(db, companyKey, voucherGuid, { actor, e
       if (policy.flags.length) throw Object.assign(Error(policy.flags.map(flag => flag.reason).join(' ')), { status: 409, code: 'STANDING_INSTRUCTION_BLOCKED' });
       line.proposedPayloads = policy.payloads;
       line.appliedStandingInstructions = policy.applied;
+      line.clientAliasEvidence = clientAliasEvidence();
       line.postingProvenance = dispatchPostingProvenance(line, actor, attemptId);
       line.writePayloads = policy.payloads.map(payload => signedDispatchPayload(payload, line.postingProvenance));
       const saved = await db.collection('dispatch_lines').updateOne({ _id: line._id, attemptId, processingState: 'POSTING' },
-        { $set: { proposedPayloads: policy.payloads, writePayloads: line.writePayloads, postingProvenance: line.postingProvenance, appliedStandingInstructions: policy.applied } });
+        { $set: { proposedPayloads: policy.payloads, writePayloads: line.writePayloads, postingProvenance: line.postingProvenance, appliedStandingInstructions: policy.applied, clientAliasEvidence: line.clientAliasEvidence } });
       if (saved.matchedCount !== 1) throw Object.assign(Error('The posting intent changed before standing instructions were saved.'), { status: 409 });
     }
     const freshPayloads = claimed.flatMap(line => line.writePayloads || []);

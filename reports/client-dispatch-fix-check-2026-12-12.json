@@ -1,0 +1,123 @@
+{
+  "checkedAt": "2026-12-12T10:14:32.731Z",
+  "scope": "Read-only ERP GET requests and saved application statuses. No evaluation transitions, ERP posting or database writes.",
+  "authentication": {
+    "localDispatchBearer": 401,
+    "existingServiceKey": 200,
+    "dreamlandAliases": 401,
+    "prachiAliases": 401
+  },
+  "dreamlandOrder2125": {
+    "id": 2125,
+    "jobCardNo": 1279,
+    "orderQty": "3000",
+    "dispatchQty": "936",
+    "pendingQty": "2064"
+  },
+  "dreamland763QuantityOnlyCheck": {
+    "passes": true,
+    "projectedQty": 1699,
+    "limitQty": 3000,
+    "warning": "This checks order capacity only, not DN links, duplicates, source amendments or posting eligibility."
+  },
+  "balances": [
+    {
+      "client": "DREAMLAND PUBLICATIONS",
+      "status": 200,
+      "rows": 65,
+      "verifiedNumericRows": 62,
+      "missingOrderQuantityRows": 3,
+      "missingPendingQuantityRows": 3,
+      "zeroOrderQuantityRows": 0,
+      "inconsistentPendingRows": 0
+    },
+    {
+      "client": "PRACHI (INDIA) PRIVATE LIMITED",
+      "status": 200,
+      "rows": 33,
+      "verifiedNumericRows": 33,
+      "missingOrderQuantityRows": 0,
+      "missingPendingQuantityRows": 0,
+      "zeroOrderQuantityRows": 0,
+      "inconsistentPendingRows": 0
+    }
+  ],
+  "clients": [
+    {
+      "client": "DREAMLAND",
+      "totalStoredItems": 164,
+      "pendingStoredItems": 110,
+      "reportOnlyPending": 106,
+      "storedBlockers": {
+        "source_changed_after_post": 3,
+        "missing_dispatch_order": 39,
+        "qty_exceeds_pending": 4,
+        "multi_chalan_dedup_gap": 8,
+        "integration_not_configured": 49,
+        "sno_reuse_different_dn": 10,
+        "item_written_under_different_dn": 5,
+        "dn_referenced_never_written": 2,
+        "received_push_review": 8,
+        "qty_exceeds_order": 3,
+        "tally_sheet_review": 1,
+        "tally_sheet_changed_after_post": 5
+      }
+    },
+    {
+      "client": "PRACHI",
+      "totalStoredItems": 74,
+      "pendingStoredItems": 42,
+      "reportOnlyPending": 42,
+      "storedBlockers": {
+        "missing_dispatch_order": 24,
+        "qty_exceeds_pending": 2,
+        "multi_chalan_dedup_gap": 1,
+        "missing_chalan": 2,
+        "dn_referenced_never_written": 7,
+        "received_push_review": 16,
+        "dn_invoice_qty_mismatch": 1,
+        "sno_discrepancy_doc_vs_erp": 1,
+        "tally_sheet_identity_review": 2,
+        "integration_not_configured": 14,
+        "source_changed_after_post": 2
+      }
+    }
+  ],
+  "prachiOrder2120": {
+    "id": 2120,
+    "jobCardNo": 1558,
+    "jobCardId": 1659,
+    "partyName": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+    "poNo": "333, 330, 327, 328, 329, 332, 331, 334, 325",
+    "itemName": "LKG MY FIRST BOOK OF ACTIVITY (MRP. 300)",
+    "jobName": "LKG MY FIRST BOOK OF ACTIVITY (MRP. 300)",
+    "itemCode": "",
+    "unit": "",
+    "orderQty": "10400",
+    "dispatchQty": "15664",
+    "pendingQty": "0",
+    "plannedDeliveryDate": "",
+    "status": "Completed",
+    "createdAt": "2026-12-03T10:41:30.976Z"
+  },
+  "dreamlandMissingQuantities": [
+    {
+      "job": 1658,
+      "item": "FRUITS",
+      "orderQty": "",
+      "pendingQty": ""
+    },
+    {
+      "job": 1658,
+      "item": "ANIMAL",
+      "orderQty": "",
+      "pendingQty": ""
+    },
+    {
+      "job": 1658,
+      "item": "MY BODY PADDED",
+      "orderQty": "",
+      "pendingQty": ""
+    }
+  ]
+}
