@@ -1,6 +1,6 @@
 # Dispatch posting fields and verification
 
-Updated 12 December 2026. This contract applies to the shared dispatch writer used by the UI, automatic workers, Claude fallback and MCP. It defines future requests; it does not claim historical ERP records have been repaired.
+Updated 14 December 2026. This contract applies to the shared dispatch writer used by the UI, automatic workers, Claude fallback and MCP. It defines future requests; it does not claim historical ERP records have been repaired.
 
 ## Source, request and ERP response are different records
 
@@ -32,6 +32,14 @@ resent. Request concurrency, authentication and the ERP write switch remain
 effective. Delivery financial fields still follow the field contract below.
 
 The original Tally document is retained unchanged. Matching produces an internal candidate containing ERP evidence, including the order quantity. The final outbound request contains the dispatch fields actually sent. ERP readback may also include existing order data and ERP-controlled workflow fields.
+
+Repeated JC/S.No and equal quantities are not alone proof of a duplicate
+delivery. Two DNs in the same financial year with different business DN numbers
+and different explicit challan numbers are separate delivery candidates. The
+same DN, a shared challan, or missing challan evidence retains duplicate review.
+Fresh ERP duplicate, allocation and cumulative capacity checks still apply.
+An invoice referencing both deliveries must verify both ERP transaction IDs and
+their combined item quantity, then post billing with zero effective quantity.
 
 The audit distinguishes the initial `prepared_not_sent` candidate from the final request. A candidate is not evidence that an HTTP request occurred. Multiple preparation/audit events sharing one attempt ID do not establish multiple ERP dispatches. Only fresh transaction readback confirms a completed write.
 

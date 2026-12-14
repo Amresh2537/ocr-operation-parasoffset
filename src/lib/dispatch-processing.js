@@ -19,6 +19,7 @@ import { conflictingVoucherNumber } from './dispatch-voucher-identity.mjs';
 import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
 import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
+import { distinctDeliveryDocuments } from './dispatch-delivery-identity.mjs';
 import { applyStandingInstructions, listStandingInstructions } from './dispatch-standing-instructions.mjs';
 import { withClientAliases, clientAliasEvidence } from './dispatch-client-aliases.mjs';
 import { getClientAliases } from './dispatch-erp-client';
@@ -89,11 +90,12 @@ async function localConflictsForLine(db, line, source) {
       quantity: source.quantity,
       voucherGuid: { $ne: line.voucherGuid },
       processingState: { $nin: ["FORCE_CLOSED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"] },
-    }, { projection: { _id: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, linkedDnNos: 1, serialReference: 1, jobReference: 1, 'overrides.values': 1 } }).limit(101).toArray();
+    }, { projection: { _id: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, linkedDnNos: 1, serialReference: 1, jobReference: 1, challanNo: 1, dispatchDocumentNumber: 1, invoiceContext: 1, 'overrides.values': 1 } }).limit(101).toArray();
     const reused = reusedRows.find(other => {
       const effective = effectiveSource(other);
       return String(effective.serialReference) === String(source.serialReference)
-        && String(effective.jobCardNo || effective.jobReference) === String(source.jobCardNo || source.jobReference) && !linkedPair(other);
+        && String(effective.jobCardNo || effective.jobReference) === String(source.jobCardNo || source.jobReference)
+        && !linkedPair(other) && !distinctDeliveryDocuments(source, effective);
     }) || (reusedRows.length === 101 ? reusedRows[0] : null);
     if (reused) {
       conflicts.push({ kind: "SNO_REUSE", lineId: reused._id, voucherNumber: reused.voucherNumber });

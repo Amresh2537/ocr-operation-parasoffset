@@ -424,7 +424,12 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   jobEntries = scopedEntries;
   const identityAllocation = fmsDispatchAllocation(effective, jobEntries, []);
   if (identityAllocation) {
-    effective.partyName = identityAllocation.partyName;
+    // FMS and its dispatch order can retain different customer labels. Once
+    // the exact FMS allocation selects one order, use that order's identity
+    // for posting/capacity instead of rechecking the FMS label as a source buyer.
+    const target = jobEntries.find(entry => Number(entry.id) === identityAllocation._fmsAllocation.id);
+    const identityOrders = matchingDispatchOrdersForFmsEntry(target, orders, jobEntries);
+    effective.partyName = identityOrders.length === 1 ? identityOrders[0].partyName : identityAllocation.partyName;
     effective.itemName = identityAllocation.itemName;
     effective.itemCode = identityAllocation.itemCode;
   }
