@@ -10,6 +10,29 @@ function credentials(t) {
   t.after(() => { if (before === undefined) delete process.env.ERP_AUTH_SERVICE_KEY; else process.env.ERP_AUTH_SERVICE_KEY = before; });
 }
 
+test('ERP HTML errors show a readable HTTP message and keep write outcomes uncertain without replay', async t => {
+  credentials(t);
+  const enabled = process.env.DISPATCH_WRITE_ENABLED;
+  const mode = process.env.DISPATCH_WRITE_MODE;
+  process.env.DISPATCH_WRITE_ENABLED = 'true';
+  process.env.DISPATCH_WRITE_MODE = 'service';
+  t.after(() => {
+    if (enabled === undefined) delete process.env.DISPATCH_WRITE_ENABLED; else process.env.DISPATCH_WRITE_ENABLED = enabled;
+    if (mode === undefined) delete process.env.DISPATCH_WRITE_MODE; else process.env.DISPATCH_WRITE_MODE = mode;
+  });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    return new Response('<html><title>500 Server Error</title><body>Upstream failure</body></html>', { status: 500 });
+  });
+  await assert.rejects(listDispatchTransactions({ challanNo: 'html-error' }), error =>
+    error.message === 'Dispatch ERP returned HTTP 500.' && error.code === 'DISPATCH_HTTP_500' && error.unknownOutcome === false);
+  const { patchDispatchTransaction } = await applicationModule('src/lib/dispatch-erp-client.js', {}, new Set());
+  await assert.rejects(patchDispatchTransaction(4451, { invoiceNo: '2819/2026-27' }), error =>
+    error.message === 'Dispatch ERP returned HTTP 500.' && error.status === 500 && error.unknownOutcome === true);
+  assert.equal(calls, 2, 'Each explicit operation sends one request; errors do not replay writes');
+});
+
 test('overlapping identical ERP reads share a request but later verification reads fresh data', async t => {
   credentials(t);
   let release, started, calls = 0;

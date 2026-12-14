@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requestJson } from '../src/lib/client-request.mjs';
 
+test('superseded reference usage reads discard late bodies without aborting transport', async t => {
+  let active = true, finish, started, networkSignal;
+  const ready = new Promise(resolve => { started = resolve; });
+  t.mock.method(globalThis, 'fetch', async (_url, { signal }) => {
+    networkSignal = signal;
+    return { ok: true, json: () => new Promise(resolve => { finish = resolve; started(); }) };
+  });
+  const request = requestJson('/api/dispatch/reference-usage?challanNo=2329', { isActive: () => active });
+  await ready;
+  active = false;
+  finish({ references: [{ value: '2329', count: 1 }] });
+  assert.equal(await request, undefined);
+  assert.equal(networkSignal.aborted, false);
+});
+
 test('HTML error responses retain session/HTTP status and never echo server content or replay a save', async t => {
   for (const status of [401, 403, 502, 503]) {
     let calls = 0;

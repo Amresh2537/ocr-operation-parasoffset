@@ -474,3 +474,47 @@ test('a source-held linked invoice sibling cannot be silently excluded from its 
   assert.equal(writes.length, 0);
   assert.ok(db.state.dispatch_lines[2].reviewHold);
 });
+
+test('automatic admission retries an old technical DN failure before later invoices in the same run', async () => {
+  const failed = line('failed-dn', { processingState: 'ERROR', evaluatedAt: new Date(Date.now() - 10 * 60_000),
+    flags: [{ code: 'integration_not_configured', severity: 'technical', reason: 'Unauthorized' }] });
+  const invoice = line('later-invoice', { voucherTypeName: 'GST SALE' });
+  const db = setup([failed, invoice]);
+  const started = await startReceivedPush(db, { type: 'system' }, { key: 'technical-retry', automatic: true });
+  const stored = db.state.dispatch_push_runs[0];
+  stored.cursor = 1;
+  const prefix = structuredClone(stored.queue[0]);
+  const admitted = await startReceivedPush(db, { type: 'system' }, { key: 'technical-retry', automatic: true });
+  assert.equal(admitted.totalVouchers, 3);
+  assert.deepEqual(stored.queue[0], prefix);
+  assert.equal(stored.queue[1].voucherGuid, 'failed-dn');
+  assert.equal(stored.queue[1].technicalRetry, 1);
+  const result = await stepReceivedPush(db, started.runId, 'technical-retry');
+  assert.equal(result.lastResult.voucherNumber, 'failed-dn');
+  assert.equal(result.totals.posted, 1);
+  assert.deepEqual(writes, ['failed-dn']);
+});
+
+test('retry preview excludes uncertain writes, recently checked errors and known ERP identities', async () => {
+  const stale = { processingState: 'ERROR', evaluatedAt: new Date(Date.now() - 10 * 60_000),
+    flags: [{ code: 'integration_not_configured', severity: 'technical', reason: 'Read timed out' }] };
+  const db = setup([line('safe', stale), line('attempted', { ...stale, attemptId: 'pending-write' }),
+    line('recent', { ...stale, evaluatedAt: new Date() }), line('known', { ...stale, erpTransactionId: 123 }),
+    line('review', { ...stale, processingState: 'REVIEW_REQUIRED', flags: [{ code: 'qty_exceeds_pending', severity: 'block' }] })]);
+  const preview = await receivedPushPreview(db, { automatic: true });
+  assert.deepEqual(preview.queue.filter(row => row.retryableTechnical).map(row => row.voucherGuid), ['safe']);
+  assert.ok(!preview.queue.some(row => ['attempted', 'recent'].includes(row.voucherGuid)));
+  assert.ok(!preview.queue.find(row => row.voucherGuid === 'known').retryableTechnical);
+  const manual = await receivedPushPreview(db);
+  assert.ok(manual.queue.every(row => !row.retryableTechnical));
+});
+
+test('a source-held voucher reports the missing source detail instead of asking for already granted approval', async () => {
+  const db = setup([line('missing-quantity', { quantity: null, quantityRole: 'physical_item' })]);
+  const run = await startReceivedPush(db, { type: 'user', userId: 'reviewer' });
+  const result = await stepReceivedPush(db, run.runId);
+  assert.equal(result.totals.posted, 0);
+  assert.match(result.lastResult.message, /Physical quantity/);
+  assert.doesNotMatch(result.lastResult.message, /explicit posting approval/);
+  assert.equal(writes.length, 0);
+});

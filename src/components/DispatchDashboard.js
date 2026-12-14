@@ -17,6 +17,7 @@ import DispatchMcpConnections from "@/components/DispatchMcpConnections";
 import DispatchPartyFilter from "@/components/DispatchPartyFilter";
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
+import DispatchReferenceUsage from "@/components/DispatchReferenceUsage";
 import DispatchFetchHistory from "@/components/DispatchFetchHistory";
 import DispatchAutomaticPosted from "@/components/DispatchAutomaticPosted";
 import DispatchSyncHistory from "@/components/DispatchSyncHistory";
@@ -894,6 +895,7 @@ export default function DispatchDashboard({ user, admin = false }) {
             </div>
 
             <DispatchForceClose key={selectedRow.id} row={selectedRow} busy={busyAction} onClose={forceCloseReview} />
+            <DispatchReferenceUsage key={`${selectedRow.id}:${selectedRow.version}:${selectedRow.processingState}`} challanNo={fix.challanNo || ''} dnNo={dispatchDocumentIdentity(selectedRow).dnNo} linkedDnNos={fix.linkedDnNos || ''} />
             <details className={missingJobView ? "dispatch-missing-evidence dispatch-review-evidence" : "dispatch-review-evidence"}><summary>Detailed ERP evidence</summary><DispatchErpPreview row={selectedRow} lookup={jobLookup} /></details>
               {(['POSTED', 'ALREADY_RECORDED'].includes(selectedRow.processingState) || selectedRow.entryEdit?.status === 'VERIFICATION_REQUIRED') && <footer className="dispatch-review-actionbar" aria-label="Edit selected entry"><DispatchEntryEditor key={`${selectedRow.id}:${selectedRow.version}`} row={selectedRow} onComplete={async () => { const latest = await requestJson(`/api/dispatch/lines/${selectedRow.id}`); setFocusedRow(latest); await loadStatus({ quiet: true }); }} /></footer>}
             {(reviewCanSave || reviewNeedsVerification) && <footer className="dispatch-review-actionbar" aria-label="Selected item actions" aria-busy={busyAction}>

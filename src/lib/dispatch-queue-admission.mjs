@@ -18,7 +18,27 @@ export function admitReceivedVouchers(run, incoming) {
   // Defer admission until that claim settles rather than changing its outcome.
   if (run.status === 'BUSY' && run.cursor + 1 >= run.queue.length) return null;
   const known = new Set(run.queue.map(identity));
-  const added = incoming.filter(row => !known.has(identity(row))).slice(0, Math.max(0, 50000 - run.queue.length));
+  const pending = new Set(run.queue.slice(run.cursor).map(identity));
+  const completed = new Map(run.queue.slice(0, run.cursor).map(row => [identity(row), row]));
+  let retries = 0;
+  const added = [];
+  for (const row of incoming) {
+    if (run.queue.length + added.length >= 50000) break;
+    const key = identity(row);
+    if (!known.has(key)) {
+      added.push(row);
+      known.add(key);
+    } else if (row.retryableTechnical === true && !pending.has(key)
+      && completed.has(key) && !completed.get(key).technicalRetry && retries < 20) {
+      // A failed GET before any write must not wait for every later invoice
+      // to fail on its missing DN. The fresh preview admits only stale ERROR
+      // rows without an attempt/ERP ID. Requeue once per run, preserving the
+      // completed prefix, current claim and all ordinary write verification.
+      added.push({ ...row, technicalRetry: 1 });
+      pending.add(key);
+      retries++;
+    }
+  }
   if (!added.length) return null;
   const anchor = run.cursor + (run.status === 'BUSY' ? 1 : 0);
   return { added: added.length, queue: [...run.queue.slice(0, anchor), ...[...run.queue.slice(anchor), ...added].sort(compareReceivedVouchers)] };

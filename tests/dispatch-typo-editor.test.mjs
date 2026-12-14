@@ -12,6 +12,7 @@ const previousYearCode = previousYearCompiled.code.replaceAll('"react/jsx-runtim
 const previousYearUrl = `data:text/javascript;base64,${Buffer.from(previousYearCode).toString('base64')}`;
 let source = await readFile(new URL('../src/components/DispatchErpSaveDialog.js', import.meta.url), 'utf8');
 source = source.replace("import { useEffect, useRef } from 'react';", 'const useEffect = () => {}; const useRef = () => ({ current: null });')
+  .replace("import DispatchReferenceUsage from '@/components/DispatchReferenceUsage';", 'const DispatchReferenceUsage = () => null;')
   .replace("'@/components/DispatchPreviousYearJob'", JSON.stringify(previousYearUrl))
   .replace("'@/lib/dispatch-save-feedback.mjs'", JSON.stringify(new URL('../src/lib/dispatch-save-feedback.mjs', import.meta.url).href))
   .replace("'@/lib/dispatch-user-message.mjs'", JSON.stringify(new URL('../src/lib/dispatch-user-message.mjs', import.meta.url).href))

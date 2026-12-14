@@ -58,13 +58,17 @@ export async function receivedPushPreview(db, { scope = {}, automatic = false } 
     voucherDate: { $gte: dispatchProgressFrom, $lte: to }, processingState: { $in: OPEN },
     $or: [{ attemptId: { $exists: false } }, { attemptId: null }],
     ...(automatic ? { $and: [...(scope.$and || []), { $or: [{ processingState: 'UNPROCESSED' }, { evaluatedAt: { $exists: false } }, { evaluatedAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] }] } : {}),
-  }, { projection: { companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, sourceAlterId: 1, sourceFingerprint: 1 }, maxTimeMS: 10000 }).limit(50001).toArray();
+  }, { projection: { companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, sourceAlterId: 1, sourceFingerprint: 1,
+    processingState: 1, flags: 1, erpTransactionId: 1 }, maxTimeMS: 10000 }).limit(50001).toArray();
   if (rows.length > 50000) throw failure('The received-data queue is too large for one run. Narrow the source scope before pushing.', 400);
   const groups = new Map();
   for (const row of rows) {
     const key = JSON.stringify([row.companyKey, row.voucherGuid]);
     if (!groups.has(key)) groups.set(key, { companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherTypeName: row.voucherTypeName, voucherNumber: row.voucherNumber, voucherDate: row.voucherDate, lines: [] });
     groups.get(key).lines.push({ id: String(row._id), sourceAlterId: row.sourceAlterId, sourceFingerprint: row.sourceFingerprint || null });
+    if (automatic && row.processingState === 'ERROR' && !row.erpTransactionId
+      && (row.flags || []).some(flag => flag.severity === 'technical' || flag.code === 'integration_not_configured'))
+      groups.get(key).retryableTechnical = true;
   }
   const queue = [...groups.values()].sort(compareReceivedVouchers);
   return { from: dispatchProgressFrom, to, candidates: rows.length, vouchers: queue.length,
@@ -116,7 +120,11 @@ async function processVoucher(db, run, item) {
   if (run.actor?.type === 'automatic-backfill' && physical.some(row => row.reportOnly || row.syncMode !== 'BACKFILL')) {
     return { posted: 0, alreadyRecorded: 0, held: physical.length, errors: 0, message: 'Automatic posting paused: the voucher is now report-only or belongs to the current-data worker.' };
   }
-  if (!candidates.length && sourceHeld.length) return { posted: 0, alreadyRecorded: 0, held: sourceHeld.length, errors: 0, message: 'Detailed source review awaits explicit posting approval. No ERP request sent.' };
+  if (!candidates.length && sourceHeld.length) {
+    const reasons = [...new Set(sourceHeld.map(dispatchSourcePostingBlock).filter(Boolean))].slice(0, 3);
+    return { posted: 0, alreadyRecorded: 0, held: sourceHeld.length, errors: 0,
+      message: `Source details need correction: ${reasons.map(reason => reason.slice(0, 250)).join(' ')} No ERP request sent.` };
+  }
   if (!candidates.length && rows.some(row => row.quantityRole === 'charge_only' && !DONE.includes(row.processingState))) return { posted: 0, alreadyRecorded: rows.filter(row => DONE.includes(row.processingState)).length, held: 0, errors: 0, message: 'Charge context retained; no physical dispatch quantity to post.' };
   if (!candidates.length) return { posted: 0, alreadyRecorded: rows.length, held: 0, errors: 0, message: 'Already completed; no resend.' };
   const snapshot = new Map(item.lines.map(line => [line.id, line]));

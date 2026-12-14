@@ -5,6 +5,7 @@ import { dispatchSaveFeedback, dispatchOrderLookupMessage, dispatchHasMismatch }
 import { dispatchUserMessages, dispatchSaveIssueTitle } from '@/lib/dispatch-user-message.mjs';
 import { dispatchDocumentIdentity } from '@/lib/dispatch-document-identity.mjs';
 import DispatchPreviousYearJob from '@/components/DispatchPreviousYearJob';
+import DispatchReferenceUsage from '@/components/DispatchReferenceUsage';
 
 export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lookup, orders, searchJob, checkJob, busy, onSave, onApprove, approvalEnabled = false, postingEnabled = true, buyerConfirmation, onConfirmSameCustomer }) {
   const dialog = useRef(null);
@@ -21,6 +22,7 @@ export default function DispatchErpSaveDialog({ result, onClose, fix, setFix, lo
       <strong>{row?.voucherNumber || result?.voucher}</strong><p>{row?.description || row?.itemName}</p><p>{row?.partyName}</p>
       {row && <dl><div><dt>JOB / S.No</dt><dd>{row.jobReference || 'Missing'} / {row.serialReference || 'Missing'}</dd></div><div><dt>Quantity</dt><dd>{row.quantity} {row.unit}</dd></div><div><dt>Date</dt><dd>{row.voucherDate}</dd></div></dl>}
     </section>
+    {result && row && <DispatchReferenceUsage key={`${row.id}:${row.version}:${row.processingState}`} challanNo={fix.challanNo ?? row.challanNo ?? ''} dnNo={dispatchDocumentIdentity(row).dnNo} linkedDnNos={fix.linkedDnNos ?? row.linkedDnNos ?? ''} />}
     {row?.serialAllocation && <section className="dispatch-save-item"><h3>Verified ERP allocation</h3><p>JOB {row.serialAllocation.jobNo} / S.No {row.serialAllocation.serialNumber}: <strong>{row.serialAllocation.orderQty} ordered</strong></p><p>{row.serialAllocation.itemName}</p>{row.serialAllocation.excludedOrders?.map(order => <p key={order.id}>Order #{order.id}: {order.orderQty} ordered / {order.pendingQty} pending — excluded because it does not match this S.No allocation.</p>)}</section>}
     <section className="dispatch-save-issues" aria-live="polite"><h3>{result?.canEdit ? 'What needs fixing' : 'ERP result'}</h3><ul>{dispatchUserMessages(feedback.issues).map((issue, index) => <li key={index}>{issue}</li>)}</ul></section>
     {editable && <form className="dispatch-save-manual" onSubmit={event => { event.preventDefault(); onSave(); }}>

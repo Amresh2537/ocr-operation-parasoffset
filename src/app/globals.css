@@ -2502,6 +2502,30 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .dispatch-previous-year-job p { margin:8px 0 0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
 .dispatch-previous-year-job small { display:block; margin-top:8px; }
 .dispatch-closure-comment { white-space:pre-wrap; }
+.dispatch-reference-usage { min-width:0; margin:16px; padding:16px; border:1px solid #d6e3e9; border-radius:12px; background:#f8fbfc; }
+.dispatch-reference-usage .dispatch-reference-title { margin:0 0 12px; color:#294b60; font-size:14px; font-weight:650; line-height:1.5; }
+.dispatch-reference-usage .dispatch-reference-card { min-width:0; padding:12px 14px; border:1px solid #dce7e8; border-radius:8px; background:#fff; }
+.dispatch-reference-card + .dispatch-reference-card { margin-top:10px; }
+.dispatch-reference-usage .dispatch-reference-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; }
+.dispatch-reference-heading > strong { min-width:0; color:#294b60; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.dispatch-reference-usage .dispatch-reference-badge { flex-shrink:0; padding:4px 9px; border-radius:6px; background:#e1f2e8; color:#276748; font-size:11px; font-weight:650; line-height:1.5; white-space:nowrap; }
+.dispatch-reference-usage .dispatch-reference-details { margin-top:8px; }
+.dispatch-reference-details > summary { width:fit-content; padding:4px 0; color:#365e72; font-size:12px; line-height:1.5; cursor:pointer; }
+.dispatch-reference-details > summary:focus-visible { outline:2px solid #007b9a; outline-offset:3px; border-radius:3px; }
+.dispatch-reference-entries { display:grid; gap:10px; margin-top:10px; }
+.dispatch-reference-usage .dispatch-reference-entry { min-width:0; padding:12px; border:1px solid #e1e9ed; border-radius:6px; background:#f8fafb; }
+.dispatch-reference-usage .dispatch-reference-item { display:block; color:#294b60; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.dispatch-reference-usage .dispatch-reference-buyer { margin:4px 0 10px; color:#607785; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.dispatch-reference-usage .dispatch-reference-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:10px 16px; margin:10px 0 0; }
+.dispatch-reference-facts > div { min-width:0; }
+.dispatch-reference-facts dt { margin:0 0 3px; color:#6a8090; font-size:11px; line-height:1.5; }
+.dispatch-reference-facts dd { margin:0; color:#294b60; font-size:12px; font-weight:600; line-height:1.5; overflow-wrap:anywhere; }
+.dispatch-reference-usage .dispatch-reference-note { margin:10px 0 0; color:#637b89; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.dispatch-save-dialog .dispatch-reference-usage { margin:16px 0; }
+@media(max-width:650px) {
+  .dispatch-reference-usage { margin:12px; padding:12px; }
+  .dispatch-reference-usage .dispatch-reference-card { padding:10px; }
+}
 .dispatch-queue-page-controls button:focus-visible { outline:3px solid #007b9a; outline-offset:2px; }
 @media(min-width:1201px) {
   .dispatch-item-queue { position:sticky; top:calc(var(--dispatch-header-height) + 12px); max-height:calc(100dvh - var(--dispatch-header-height) - 24px); }

@@ -77,7 +77,11 @@ async function executeRequest(path, { method = "GET", body, auth = "dispatch", i
     return executeRequest(path, { method, auth: 'service', signal });
 
   let parsed = null;
-  try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = raw ? { message: raw.slice(0, 500) } : null; }
+  try { parsed = raw ? JSON.parse(raw) : null; } catch {
+    // Gateways can return HTML error pages. Keep the HTTP outcome without
+    // showing markup in the review UI or saving it as a business error.
+    parsed = raw && !/^\s*</.test(raw) ? { message: raw.slice(0, 500) } : null;
+  }
   if (!response.ok) {
     const message = parsed?.error || parsed?.message || `Dispatch ERP returned HTTP ${response.status}.`;
     throw new DispatchApiError(String(message).slice(0, 1000), {
