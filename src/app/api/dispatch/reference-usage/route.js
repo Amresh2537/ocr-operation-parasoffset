@@ -26,7 +26,7 @@ export async function GET(request) {
         } catch (error) {
           // Concurrent ERP posting can change the total between pages. Start
           // one fresh scan; never combine pages from different attempts.
-          if (error.code !== 'ERP_LIST_INCOMPLETE' || attempt >= 1 || request.signal.aborted) throw error;
+          if (error.code !== 'ERP_LIST_INCOMPLETE' || error.paginationRetried || attempt >= 1 || request.signal.aborted) throw error;
         }
       }
     }

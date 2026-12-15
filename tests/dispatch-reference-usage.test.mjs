@@ -42,12 +42,12 @@ test('usage route requires access, bounds input and propagates failed ERP reads 
 });
 
 test('usage lookup retries a changing ERP ledger once and never reports incomplete scans as unused', async () => {
-  let calls = 0, alwaysIncomplete = false;
+  let calls = 0, alwaysIncomplete = false, paginationRetried = false;
   const app = await applicationModule('src/app/api/dispatch/reference-usage/route.js', {
     canAccessDispatch: async () => true,
     listDispatchTransactions: async () => {
       calls++;
-      if (alwaysIncomplete || calls === 1) throw Object.assign(new Error('Ledger changed during pagination'), { code: 'ERP_LIST_INCOMPLETE' });
+      if (alwaysIncomplete || calls === 1) throw Object.assign(new Error('Ledger changed during pagination'), { code: 'ERP_LIST_INCOMPLETE', paginationRetried });
       return [{ id: 4450, dnNo: 'POPL/1536/26-27', invoiceNo: '2819/2026-27' }];
     },
     errorResponse: error => Response.json({ error: error.message }, { status: 502 }),
@@ -62,4 +62,7 @@ test('usage lookup retries a changing ERP ledger once and never reports incomple
   assert.equal(failed.status, 502);
   assert.equal(calls, 2);
   assert.equal((await failed.json()).references, undefined);
+  calls = 0; paginationRetried = true;
+  assert.equal((await get()).status, 502);
+  assert.equal(calls, 1, 'An exhausted shared retry must not start another pair of full ledger scans');
 });

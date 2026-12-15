@@ -518,3 +518,37 @@ test('a source-held voucher reports the missing source detail instead of asking 
   assert.doesNotMatch(result.lastResult.message, /explicit posting approval/);
   assert.equal(writes.length, 0);
 });
+
+test('a thrown pre-write ERP failure stays technical and is retried ahead of invoices after cooldown', async () => {
+  const dn = line('failed-read'), invoice = line('next-invoice', { voucherTypeName: 'GST SALE' });
+  const db = setup([dn, invoice]);
+  evaluationError = Object.assign(Error('ERP list total changed during pagination'), { code: 'ERP_LIST_INCOMPLETE' });
+  const run = await startReceivedPush(db, { type: 'system' }, { key: 'caught-read-retry', automatic: true });
+  await stepReceivedPush(db, run.runId, 'caught-read-retry');
+  const failed = db.state.dispatch_lines.find(row => row.voucherGuid === 'failed-read');
+  assert.equal(failed.processingState, 'ERROR');
+  assert.equal(failed.flags[0].severity, 'technical');
+  assert.match(failed.lastTechnicalError, /total changed/);
+  assert.equal(writes.length, 0);
+  failed.evaluatedAt = new Date(Date.now() - 6 * 60_000);
+  evaluationError = null;
+  const resumed = await startReceivedPush(db, { type: 'system' }, { key: 'caught-read-retry', automatic: true });
+  assert.equal(resumed.totalVouchers, 3);
+  const checked = await stepReceivedPush(db, run.runId, 'caught-read-retry');
+  assert.equal(checked.lastResult.voucherNumber, 'failed-read');
+  assert.deepEqual(writes, ['failed-read']);
+});
+
+test('business holds and unknown ERP writes cannot become retryable technical failures', async () => {
+  for (const error of [Object.assign(Error('Linked DN quantities differ'), { code: 'DISPATCH_REVIEW_HOLD' }),
+    Object.assign(Error('ERP write result unknown'), { code: 'DISPATCH_TIMEOUT', unknownOutcome: true })]) {
+    const db = setup([line('held')]);
+    evaluationError = error;
+    const run = await startReceivedPush(db, { type: 'user', userId: 'reviewer' });
+    await stepReceivedPush(db, run.runId);
+    assert.equal(db.state.dispatch_lines[0].processingState, 'REVIEW_REQUIRED');
+    assert.equal(db.state.dispatch_lines[0].flags[0].severity, 'block');
+    assert.equal(db.state.dispatch_lines[0].lastTechnicalError, '');
+    assert.equal(writes.length, 0);
+  }
+});

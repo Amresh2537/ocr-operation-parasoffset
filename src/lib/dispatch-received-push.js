@@ -200,12 +200,21 @@ export async function stepReceivedPush(db, runId, key = 'received-push') {
   try { result = await processVoucher(db, run, item); }
   catch (error) {
     const message = String(error.message || 'Voucher processing failed').slice(0, 1000);
+    const technicalFailure = !error.unknownOutcome && (
+      /^DISPATCH_(?:TIMEOUT|UNREACHABLE|HTTP_(?:401|403|408|429|5\d\d))$/.test(error.code || '')
+      || ['ERP_LIST_INCOMPLETE', 'ERP_LIST_INVALID', 'ERP_SERVICE_KEY_MISSING'].includes(error.code));
     const rows = await db.collection('dispatch_lines').find({ companyKey: item.companyKey, voucherGuid: item.voucherGuid, sourcePresent: true, processingState: { $in: OPEN } }).toArray();
-    for (const row of rows.filter(row => !row.attemptId)) {
-      const flags = [...(row.flags || []).filter(flag => flag.code !== 'received_push_review'), { code: 'received_push_review', severity: 'block', reason: message }];
-      const set = { processingState: 'REVIEW_REQUIRED', flags, evaluatedAt: new Date(), version: Number(row.version || 0) + 1, updatedAt: new Date() };
+    for (const row of rows.filter(row => !row.attemptId && !row.erpTransactionId)) {
+      // Preserve known/uncertain write outcomes. A failed pre-write ERP read is
+      // retryable technical work, not a business approval request. Automatic
+      // admission applies its normal cooldown and once-per-run retry bound.
+      const flags = [{ code: technicalFailure ? 'integration_not_configured' : 'received_push_review',
+        severity: technicalFailure ? 'technical' : 'block', reason: message },
+      ...(row.flags || []).filter(flag => !['received_push_review', 'integration_not_configured'].includes(flag.code))];
+      const set = { processingState: technicalFailure ? 'ERROR' : 'REVIEW_REQUIRED', flags,
+        lastTechnicalError: technicalFailure ? message : '', evaluatedAt: new Date(), version: Number(row.version || 0) + 1, updatedAt: new Date() };
       const changed = await db.collection('dispatch_lines').updateOne({ _id: row._id, version: row.version === undefined ? { $exists: false } : row.version }, { $set: set });
-      if (changed.modifiedCount) await appendDispatchAudit(db, { ...row, ...set }, { actor: { ...run.actor, type: 'received-push', runId }, outcome: 'REVIEW_REQUIRED', flags, message, resolved: false });
+      if (changed.modifiedCount) await appendDispatchAudit(db, { ...row, ...set }, { actor: { ...run.actor, type: 'received-push', runId }, outcome: set.processingState, flags, message, resolved: false });
     }
     result = { posted: 0, alreadyRecorded: 0, held: item.lines.length, errors: error.code === 'DISPATCH_REVIEW_HOLD' ? 0 : 1, message };
   }

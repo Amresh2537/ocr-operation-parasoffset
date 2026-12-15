@@ -127,6 +127,21 @@ function queryString(values) {
 }
 
 async function pagedDispatchList(resource, filters = {}, options = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await readPagedDispatchList(resource, filters, options); }
+    catch (error) {
+      // Only a changing total is a transient snapshot failure. Repeated IDs,
+      // malformed pages, transport failures and writes are never replayed here.
+      if (!error.retryableRead || options.signal?.aborted) throw error;
+      if (attempt >= 1) {
+        error.paginationRetried = true;
+        throw error;
+      }
+    }
+  }
+}
+
+async function readPagedDispatchList(resource, filters = {}, options = {}) {
   const pageSize = Math.min(500, Number(filters.pageSize ?? 500));
   const startPage = Number(filters.page ?? 1);
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || !Number.isSafeInteger(startPage) || startPage < 1 || startPage > 20) {
@@ -144,7 +159,9 @@ async function pagedDispatchList(resource, filters = {}, options = {}) {
       throw new DispatchApiError('ERP returned an invalid list total.', { code: 'ERP_LIST_INVALID' });
     }
     if (total !== null && total > 20 * pageSize) throw new DispatchApiError('ERP list exceeds the safe pagination limit.', { status: 503, code: 'ERP_LIST_LIMIT' });
-    if (expectedTotal !== undefined && expectedTotal !== total) throw new DispatchApiError('ERP list total changed during pagination; absence cannot be established.', { code: 'ERP_LIST_INCOMPLETE' });
+    if (expectedTotal !== undefined && expectedTotal !== total) throw Object.assign(
+      new DispatchApiError('ERP list total changed during pagination; absence cannot be established.', { code: 'ERP_LIST_INCOMPLETE' }),
+      { retryableRead: true });
     expectedTotal = total;
     if (result.body.page != null && Number(result.body.page) !== page) throw new DispatchApiError('ERP returned the wrong page; absence cannot be established.', { code: 'ERP_LIST_INCOMPLETE' });
     for (const row of data) {

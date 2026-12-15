@@ -182,6 +182,31 @@ test('an ERP that repeats pages cannot make a partial ledger look complete', asy
   assert.equal(calls, 2);
 });
 
+test('background ERP reads recover a changing total with one complete fresh scan', async t => {
+  credentials(t);
+  const pages = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const page = Number(new URL(url).searchParams.get('page'));
+    pages.push(page);
+    return Response.json({ data: [{ id: page }], page, total: pages.length === 1 ? 2 : 3 });
+  });
+  assert.deepEqual((await listDispatchTransactions({ pageSize: 1 })).map(row => row.id), [1, 2, 3]);
+  assert.deepEqual(pages, [1, 2, 1, 2, 3]);
+});
+
+test('persistently changing totals remain held after one fresh retry', async t => {
+  credentials(t);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls++;
+    const page = Number(new URL(url).searchParams.get('page'));
+    return Response.json({ data: [{ id: page }], page, total: page === 1 ? 2 : 3 });
+  });
+  await assert.rejects(listDispatchTransactions({ pageSize: 1 }), error =>
+    error.code === 'ERP_LIST_INCOMPLETE' && error.paginationRetried === true);
+  assert.equal(calls, 4);
+});
+
 test('changed totals, wrong pages, duplicate IDs and inconsistent row counts fail closed', async t => {
   credentials(t);
   let responses;
