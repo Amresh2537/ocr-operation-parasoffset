@@ -117,8 +117,9 @@ test('source references display the selected item challan without borrowing a si
     }));
     const cleanup = h.effects()[0](); await flush();
     const metadata = nodes(h.render()).find(node => node.props?.['aria-label'] === 'References received from Tally');
-    assert.match(text(metadata), selectedLineIndex === 0 ? /2103/ : /2104/);
-    assert.doesNotMatch(text(metadata), selectedLineIndex === 0 ? /2104/ : /2103/);
+    const usage = nodes(metadata).find(node => node.type === 'DispatchReferenceUsage');
+    assert.equal(usage.props.challanNo, selectedLineIndex === 0 ? '2103' : '2104');
+    assert.equal(usage.props.inline, true);
     cleanup();
   }
 });

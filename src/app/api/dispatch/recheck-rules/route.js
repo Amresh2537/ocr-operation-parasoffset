@@ -12,7 +12,8 @@ export const runtime = 'nodejs';
 export const maxDuration = 300;
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i);
-const schema = z.object({ id: objectId, after: objectId.optional(), through: objectId.optional() }).strict();
+const schema = z.object({ id: objectId, after: objectId.optional(), through: objectId.optional(),
+  phase: z.enum(['deliveries', 'invoices']).optional() }).strict();
 
 export async function POST(request) {
   if (!(await canAccessDispatch())) return Response.json({ error: 'Dispatch access required.' }, { status: 403 });

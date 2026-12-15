@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { requestJson } from '@/lib/client-request.mjs';
+import { dispatchUsageReferences } from '@/lib/dispatch-reference-usage.mjs';
 
-export default function DispatchReferenceUsage({ challanNo = '', dnNo = '', linkedDnNos = '' }) {
+export default function DispatchReferenceUsage({ challanNo = '', dnNo = '', linkedDnNos = '', inline = false }) {
   const params = new URLSearchParams({ challanNo, dnNo, linkedDnNos }).toString();
   const hasReferences = Boolean(`${challanNo}${dnNo}${linkedDnNos}`.trim());
   const [result, setResult] = useState(null);
@@ -25,6 +26,14 @@ export default function DispatchReferenceUsage({ challanNo = '', dnNo = '', link
   }, [params, hasReferences, revision]);
   if (!hasReferences) return null;
   const current = result?.params === params && result?.revision === revision ? result : null;
+  if (inline) return <span className="dispatch-reference-inline" aria-live="polite">
+    {(current?.references || dispatchUsageReferences({ challanNo, dnNo, linkedDnNos })).map(reference => <span className="dispatch-reference-inline-row" key={`${reference.type}:${reference.value}`}>
+      <span>{reference.value}</span>
+      {reference.count > 0 ? <span className="dispatch-reference-badge" title={reference.entries.map(entry => `ERP #${entry.id}${entry.invoiceNo ? ` · Invoice ${entry.invoiceNo}` : ''}`).join('\n')}><span aria-hidden="true">✓ </span>Already used</span>
+        : <span className="dispatch-reference-inline-status">{!current ? 'Checking…' : current.error ? 'Check unavailable' : 'Not found in ERP'}</span>}
+    </span>)}
+    {current?.error && <button type="button" className="dispatch-reference-inline-retry" title={current.error} onClick={() => setRevision(value => value + 1)}>Retry usage check</button>}
+  </span>;
   return <section className="dispatch-reference-usage" aria-label="Challan and delivery note usage" aria-live="polite">
     <h3 className="dispatch-reference-title">Challan / D/N usage</h3>
     {!current ? <p className="dispatch-reference-note">Checking challan / D/N usage…</p> : current.error ? <p className="dispatch-reference-note">Usage check unavailable: {current.error} <button type="button" onClick={() => setRevision(value => value + 1)}>Retry</button></p> : current.references.map(reference => <article className="dispatch-reference-card" key={`${reference.type}:${reference.value}`}>

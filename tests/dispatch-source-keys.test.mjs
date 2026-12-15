@@ -16,6 +16,7 @@ let source = readFileSync(new URL('../src/components/DispatchSource.js', import.
   .replace('import PdfPageViewer from "@/components/PdfPageViewer";', "const PdfPageViewer = 'PdfPageViewer';")
   .replace('import DispatchInvoiceContext from "@/components/DispatchInvoiceContext";', "const DispatchInvoiceContext = 'DispatchInvoiceContext';")
   .replace('import DispatchSourceDialog from "@/components/DispatchSourceDialog";', "const DispatchSourceDialog = 'DispatchSourceDialog';")
+  .replace('import DispatchReferenceUsage from "@/components/DispatchReferenceUsage";', "const DispatchReferenceUsage = 'DispatchReferenceUsage';")
   .replace("'@/lib/client-request.mjs'", JSON.stringify(new URL('../src/lib/client-request.mjs', import.meta.url).href));
 source = source.replace(/['"]@\/lib\/([^'"\n]+\.mjs)['"]/g, (_, name) => JSON.stringify(new URL(`../src/lib/${name}`, import.meta.url).href));
 const compiled = await transform(source, { filename: 'DispatchSource.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });

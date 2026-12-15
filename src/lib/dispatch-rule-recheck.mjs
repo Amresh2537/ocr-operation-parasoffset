@@ -5,7 +5,8 @@ const retryable = new Set(['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'E
 
 // Scan the whole client scope with a stable cursor, independently of UI filters.
 // Keep requests small enough for live ERP validation and never replay unknown writes.
-export async function recheckClientRules(db, { id, after, through }, actor, { prepare, evaluate, post, writesEnabled = false }) {
+export async function recheckClientRules(db, { id, after, through, phase }, actor, { prepare, evaluate, post, writesEnabled = false }) {
+  if (phase !== undefined && !['deliveries', 'invoices'].includes(phase)) throw Object.assign(Error('Invalid client rule check phase.'), { status: 400 });
   const collection = db.collection('dispatch_lines');
   const selected = await collection.findOne({ _id: new ObjectId(id) });
   if (!selected) throw Object.assign(Error('Dispatch item not found.'), { status: 404 });
@@ -20,6 +21,9 @@ export async function recheckClientRules(db, { id, after, through }, actor, { pr
     _id: { $lte: new ObjectId(through), ...(after ? { $gt: new ObjectId(after) } : {}) },
     processingState: { $in: dispatchPendingStates },
     quantityRole: { $nin: ['charge_only', 'accounting_only'] },
+    // Finish the entire delivery pass before invoices, including when invoice
+    // IDs are older than their pending DNs. Each pass has its own stable cursor.
+    ...(phase ? { voucherTypeName: phase === 'deliveries' ? /delivery|^dn$/i : { $not: /delivery|^dn$/i } } : {}),
   }, { projection: { _id: 1 }, maxTimeMS: 8000 }).sort({ _id: 1 }).limit(3).toArray();
   const results = [];
   for (const row of rows) {
@@ -35,7 +39,7 @@ export async function recheckClientRules(db, { id, after, through }, actor, { pr
       await prepare(db, row._id, actor);
       // Post only this checked item. Voucher-wide automatic posting can consume
       // ready siblings before the cursor reaches them, losing their results.
-      let line = await evaluate(db, row._id, { actor, autoPost: false });
+      let line = await evaluate(db, row._id, { actor, autoPost: false, strictDocument: true });
       if (writesEnabled && !line.reportOnly && line.syncMode === 'LIVE' && line.processingState === 'READY_TO_POST')
         line = await post(db, row._id, { actor, expectedVersion: line.version, manualPost: true });
       results.push({ id: String(row._id), state: line.processingState,
@@ -48,6 +52,11 @@ export async function recheckClientRules(db, { id, after, through }, actor, { pr
       results.push({ id: String(row._id), state: 'ERROR', error: message, blockers: [message] });
     }
   }
-  return { partyName: selected.partyName, through, after: rows.length ? String(rows.at(-1)._id) : after,
-    done: rows.length < 3, results };
+  const nextPhase = phase === 'deliveries' && rows.length < 3;
+  return { partyName: selected.partyName, through,
+    phase: nextPhase ? 'invoices' : phase,
+    after: nextPhase ? undefined : rows.length ? String(rows.at(-1)._id) : after,
+    // Older open browser tabs omit phase and retain their original single-pass
+    // cursor contract. New clicks explicitly start the delivery-first pass.
+    done: phase !== 'deliveries' && rows.length < 3, results };
 }

@@ -2,20 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
 import { recheckClientRules } from '../src/lib/dispatch-rule-recheck.mjs';
+import { memorySaveDb } from './helpers/memory-save-db.mjs';
+import { listPostingRules, setPostingRule, postingCapacity } from '../src/lib/dispatch-posting-rules.mjs';
 
 const oid = n => new ObjectId(n.toString(16).padStart(24, '0'));
 const row = (n, patch = {}) => ({ _id: oid(n), companyKey: 'company', partyName: 'Client',
-  processingState: 'REVIEW_REQUIRED', sourcePresent: true, syncMode: 'LIVE', ...patch });
+  processingState: 'REVIEW_REQUIRED', sourcePresent: true, syncMode: 'LIVE', voucherTypeName: 'Delivery Challan', ...patch });
 const actor = { type: 'user', userId: 'reviewer' };
 function fixture(rows) {
   const matches = (row, query) => Object.entries(query).every(([key, value]) => {
     const actual = row[key];
     if (value instanceof ObjectId) return String(actual) === String(value);
+    if (value instanceof RegExp) return value.test(String(actual || ''));
     if (value && typeof value === 'object') return Object.entries(value).every(([op, expected]) => {
       if (op === '$in') return expected.includes(actual);
       if (op === '$nin') return !expected.includes(actual);
       if (op === '$lte') return String(actual) <= String(expected);
       if (op === '$gt') return String(actual) > String(expected);
+      if (op === '$not') return !expected.test(String(actual || ''));
       throw Error(`Unexpected query operator ${op}`);
     });
     return actual === value;
@@ -119,4 +123,73 @@ test('a live item that becomes report-only during evaluation cannot use the expl
   });
   assert.equal(result.results[0].state, 'READY_TO_POST');
   assert.equal(result.results[0].reportOnly, true);
+});
+
+test('new-rule click finishes all delivery batches before an older-ID invoice and excludes later uploads', async () => {
+  const rows = [row(1, { voucherTypeName: 'GST SALE' }), row(2), row(3), row(4), row(5)];
+  const db = fixture(rows), posted = [];
+  const io = { writesEnabled: true, prepare: async () => {},
+    evaluate: async (_db, id, options) => {
+      assert.equal(options.strictDocument, true);
+      if (String(id) === String(oid(1))) assert.deepEqual(posted, [2, 3, 4, 5]);
+      return { processingState: 'READY_TO_POST', version: 2, syncMode: 'LIVE' };
+    },
+    post: async (_db, id) => {
+      const current = rows.find(row => String(row._id) === String(id));
+      current.processingState = 'POSTED'; posted.push(parseInt(String(id), 16));
+      return { ...current };
+    },
+  };
+  let cursor = { phase: 'deliveries' }, batches = 0;
+  for (;;) {
+    assert.ok(++batches <= 5, 'cursor must finish after bounded delivery and invoice passes');
+    const batch = await recheckClientRules(db, { id: String(oid(1)), ...cursor }, actor, io);
+    if (batches === 1) rows.push(row(6));
+    if (batch.done) break;
+    cursor = { phase: batch.phase, after: batch.after, through: batch.through };
+  }
+  assert.deepEqual(posted, [2, 3, 4, 5, 1]);
+  assert.equal(rows.at(-1).processingState, 'REVIEW_REQUIRED');
+});
+
+test('a client with no pending deliveries advances to invoices without looping', async () => {
+  const db = fixture([row(1, { voucherTypeName: 'GST SALE' })]);
+  const io = { prepare: async () => {}, evaluate: async () => ({ processingState: 'REVIEW_REQUIRED' }) };
+  const first = await recheckClientRules(db, { id: String(oid(1)), phase: 'deliveries' }, actor, io);
+  assert.equal(first.phase, 'invoices'); assert.equal(first.after, undefined); assert.equal(first.done, false);
+  const second = await recheckClientRules(db, { id: String(oid(1)), through: first.through, phase: first.phase }, actor, io);
+  assert.equal(second.done, true); assert.equal(second.results.length, 1);
+});
+
+test('an MCP-saved tolerance takes effect on the next click without code changes and remains cumulative', async () => {
+  const rows = [row(1, { quantity: 105 }), row(2, { quantity: 1 })];
+  const lines = fixture(rows), rules = memorySaveDb(), ledger = [];
+  const db = { collection: name => name === 'dispatch_lines' ? lines.collection(name) : rules.collection(name) };
+  const order = () => ({ id: 42, partyName: 'Client', itemName: 'Book', jobCardNo: 42, orderQty: 100,
+    pendingQty: Math.max(0, 100 - ledger.reduce((sum, tx) => sum + tx.effectiveQty, 0)) });
+  const io = { writesEnabled: true, prepare: async () => {},
+    evaluate: async (_db, id) => {
+      const current = rows.find(row => String(row._id) === String(id));
+      try {
+        postingCapacity(current, order(), current.quantity, await listPostingRules(db, { companyKey: current.companyKey }), ledger);
+        return { ...current, processingState: 'READY_TO_POST', version: 1 };
+      } catch (error) { return { ...current, flags: [{ severity: 'block', reason: error.message }] }; }
+    },
+    post: async (_db, id) => {
+      const current = rows.find(row => String(row._id) === String(id));
+      postingCapacity(current, order(), current.quantity, await listPostingRules(db, { companyKey: current.companyKey }), ledger);
+      ledger.push({ id: ledger.length + 1, dispatchOrderId: 42, effectiveQty: current.quantity });
+      return { ...current, processingState: 'POSTED' };
+    },
+  };
+  const before = await recheckClientRules(db, { id: String(oid(1)), phase: 'deliveries' }, actor, io);
+  assert.equal(before.results[0].state, 'REVIEW_REQUIRED');
+  assert.match(before.results[0].blockers[0], /allowed 100/);
+  ledger.length = 0;
+  await setPostingRule(db, { companyKey: 'company', partyName: 'Client', tolerancePercent: 5,
+    active: true, version: 0, note: 'User taught Claude a 5% cumulative client tolerance.' }, { type: 'mcp', userId: 'claude-operator' });
+  const after = await recheckClientRules(db, { id: String(oid(1)), phase: 'deliveries' }, actor, io);
+  assert.deepEqual(after.results.map(result => result.state), ['POSTED', 'REVIEW_REQUIRED']);
+  assert.match(after.results[1].blockers[0], /projected 106; allowed 105/);
+  assert.equal(ledger.reduce((sum, tx) => sum + tx.effectiveQty, 0), 105);
 });

@@ -546,10 +546,10 @@ export default function DispatchDashboard({ user, admin = false }) {
     setBusyAction(true); setError(''); setActionMessage(''); setResultNotice(null);
     const totals = { checked: 0, posted: 0, recorded: 0, pending: 0, errors: 0, skipped: 0, aliasesUnavailable: 0, reportOnly: 0 };
     const blockers = new Map();
-    let cursor = {};
+    let cursor = { phase: 'deliveries' };
     try {
       for (;;) {
-        setBusyMessage(`Checking current rules for ${partyName}: ${totals.checked} items checked. Eligible live items will be posted…`);
+        setBusyMessage(`Checking latest saved MCP rules for ${partyName}: ${totals.checked} items checked. ${cursor.phase === 'invoices' ? 'Checking invoices after deliveries' : 'Checking delivery notes first'}…`);
         const batch = await requestJson('/api/dispatch/recheck-rules', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...cursor }),
         });
@@ -565,7 +565,7 @@ export default function DispatchDashboard({ user, admin = false }) {
           else totals.pending++;
         }
         if (batch.done) break;
-        cursor = { after: batch.after, through: batch.through };
+        cursor = { after: batch.after, through: batch.through, phase: batch.phase };
       }
       const reasons = [...blockers].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([reason, count]) => `${count} items: ${reason}`).join(' ');
       setResultNotice({ title: 'Client rule check finished', tone: totals.pending || totals.errors || totals.skipped || totals.aliasesUnavailable ? 'warning' : 'success',
@@ -580,7 +580,14 @@ export default function DispatchDashboard({ user, admin = false }) {
     } catch (error) {
       setActionMessage(`${partyName}: checking stopped after ${totals.checked} confirmed results (${totals.posted} posted). ${error.message} Refresh to check the latest item statuses before retrying.`);
     } finally {
-      try { await loadStatus({ quiet: true }); }
+      try {
+        const [latest, status] = await Promise.allSettled([
+          requestJson(`/api/dispatch/lines/${id}`), loadStatus({ quiet: true }),
+        ]);
+        if (latest.status === 'fulfilled') setFocusedRow(current => current?.id === id ? latest.value : current);
+        if (latest.status === 'rejected' || status.status === 'rejected')
+          setActionMessage(current => `${current ? `${current} ` : ''}The latest screen status could not be refreshed. Refresh before starting another rule check.`);
+      }
       finally { lineActionPending.current = false; setBusyAction(false); setBusyMessage(''); }
     }
   };
@@ -844,7 +851,7 @@ export default function DispatchDashboard({ user, admin = false }) {
               <div><p className="dispatch-eyebrow">{missingJobView ? 'ASSIGN THIS JOB' : 'SELECTED ITEM'}</p><h2>{dispatchItemTitle(selectedRow)}</h2><p>{selectedRow.partyName || 'Client not supplied'} · {selectedRow.voucherTypeName} {selectedRow.voucherNumber} · {selectedRow.voucherDate || 'Date not supplied'}</p></div>
               <div className="dispatch-selected-facts"><strong>{selectedRow.quantityText || [selectedRow.quantity, selectedRow.unit].filter(value => value !== undefined && value !== null && value !== '').join(' ')}</strong><span className={`dispatch-status ${stateTone(selectedRow.processingState)}`}>{stateLabel(selectedRow.processingState)}</span><span className={`dispatch-mode-label ${selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? '' : 'live'}`}>{selectedRow.reportOnly || selectedRow.syncMode !== 'LIVE' || !data.configured.writesEnabled ? selectedRow.reviewHold ? 'Missing source details / allocation — see reasons below' : !data.configured.writesEnabled ? 'Server ERP posting disabled' : 'Historical source · automatic matching queue' : 'Live · ERP posting enabled'}</span></div>
             </header>
-            <div className="dispatch-actions"><button type="button" disabled={busyAction || !selectedRow.companyKey || !selectedRow.partyName?.trim()} onClick={checkAgainstNewRule}>Check against new rule</button><span>Check all pending items for {selectedRow.partyName || 'this client'} using current saved MCP rules and post eligible live items.</span></div>
+            <div className="dispatch-actions"><button type="button" disabled={busyAction || !selectedRow.companyKey || !selectedRow.partyName?.trim()} onClick={checkAgainstNewRule}>Check against new rule</button><span>Apply the latest rules saved through Claude MCP to all pending items for {selectedRow.partyName || 'this client'}, across all pages. Delivery notes first, then invoices. Eligible live items will post automatically.</span></div>
             {missingJobView && <div className={`dispatch-assignment-focus ${missingJobSuggestion(selectedRow) ? 'suggested' : 'manual'}`}><span className="dispatch-assignment-focus-icon"><AppIcon name={missingJobSuggestion(selectedRow) ? 'review' : 'document'} /></span><div><strong>{missingJobSuggestion(selectedRow) ? `ERP suggests ${missingJobSuggestion(selectedRow)}` : 'This item needs a manual JC match'}</strong><p>{missingJobSuggestion(selectedRow) ? 'Check the suggested JC and choose its ERP order below.' : 'Enter the JC number below and check ERP to load its orders.'}</p></div></div>}
             {(selectedRow.processingState === 'SOURCE_CHANGED_AFTER_POST' || selectedRow.amendment?.status === 'VERIFICATION_REQUIRED') && <DispatchAmendment key={`${selectedRow.id}:${selectedRow.version}`} row={selectedRow} writesEnabled={!selectedRow.reportOnly && selectedRow.syncMode === 'LIVE' && data.configured.writesEnabled} onComplete={async () => {
               await loadStatus({ quiet: true });

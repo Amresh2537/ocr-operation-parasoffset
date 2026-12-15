@@ -2522,6 +2522,12 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .dispatch-reference-facts dd { margin:0; color:#294b60; font-size:12px; font-weight:600; line-height:1.5; overflow-wrap:anywhere; }
 .dispatch-reference-usage .dispatch-reference-note { margin:10px 0 0; color:#637b89; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
 .dispatch-save-dialog .dispatch-reference-usage { margin:16px 0; }
+.dispatch-reference-inline { display:grid; gap:8px; min-width:0; }
+.dispatch-reference-inline-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; min-width:0; }
+.dispatch-reference-inline-row > span:first-child { overflow-wrap:anywhere; }
+.dispatch-reference-inline .dispatch-reference-badge { display:inline-flex; align-items:center; gap:3px; padding:3px 7px; border-radius:5px; background:#e1f2e8; color:#276748; font-size:11px; font-weight:650; line-height:1.5; white-space:nowrap; }
+.dispatch-reference-inline .dispatch-reference-inline-status { color:#637b89; font-size:11px; font-weight:400; line-height:1.5; }
+.dispatch-reference-inline .dispatch-reference-inline-retry { justify-self:start; padding:3px 0; border:0; background:transparent; color:#365e72; font-size:12px; text-decoration:underline; cursor:pointer; }
 @media(max-width:650px) {
   .dispatch-reference-usage { margin:12px; padding:12px; }
   .dispatch-reference-usage .dispatch-reference-card { padding:10px; }

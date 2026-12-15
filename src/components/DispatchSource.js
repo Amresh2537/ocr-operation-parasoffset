@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import PdfPageViewer from "@/components/PdfPageViewer";
 import DispatchInvoiceContext from "@/components/DispatchInvoiceContext";
 import DispatchSourceDialog from "@/components/DispatchSourceDialog";
+import DispatchReferenceUsage from "@/components/DispatchReferenceUsage";
 import { requestJson } from '@/lib/client-request.mjs';
 import { dispatchSourceView, sourceNumber, sourceQuantity } from '@/lib/dispatch-source-view.mjs';
 
@@ -75,7 +76,7 @@ export default function DispatchSource({ lineId, itemHeading }) {
         {description && <p className="dispatch-source-description">{description}</p>}
         {item.quantityRole === 'charge_only' && <p className="dispatch-source-charge">Charge line · excluded from physical dispatch</p>}
         <dl className="dispatch-source-metrics">{[[item.quantityRole === 'charge_only' ? 'Charge quantity' : 'Quantity from Tally', view.quantity], ['Rate', sourceNumber(item.rate)], ['Amount', sourceNumber(item.amount)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        {view.received.length > 0 && <dl className="dispatch-source-references dispatch-source-received" aria-label="References received from Tally">{view.received.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}{label === 'Challan' && !item.challanNo && !source.challanNo ? <small>ERP history</small> : null}</dd></div>)}</dl>}
+        {view.received.length > 0 && <dl className="dispatch-source-references dispatch-source-received" aria-label="References received from Tally">{view.received.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{label === 'Against DN' ? <DispatchReferenceUsage key={`${lineId}:${value}`} linkedDnNos={value} inline /> : label === 'Challan' ? <DispatchReferenceUsage key={`${lineId}:${value}`} challanNo={value} inline /> : value}{label === 'Challan' && !item.challanNo && !source.challanNo ? <small>ERP history</small> : null}</dd></div>)}</dl>}
         {missingReferences.length > 0 && <div className="dispatch-source-absent">
           <span>Missing from Tally <b>{missingReferences.length} fields</b></span>
           {view.missing.length > 0 && <div aria-label="Missing matching references">{view.missing.map(label => <span key={label} className="dispatch-absent-chip">{label}</span>)}</div>}
