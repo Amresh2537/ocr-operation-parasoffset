@@ -32,6 +32,7 @@ const bodySchema = z.object({
   deferSaveWarnings: z.boolean().default(false),
   resolutions: z.array(z.object({ code: z.string().max(2000), remark: z.string().max(1000), confirmed: z.boolean(), action: z.string().max(40).optional(), override: z.boolean().optional() })).max(100).default([]),
   jobNumber: z.number().int().positive().nullable(),
+  jobNumberCorrectionConfirmedFor: z.number().int().positive().optional(),
   jobCardNumber: z.number().int().positive(),
   jobCardKey: z.string().max(1000).optional(),
   clientName: nullableText,
@@ -72,10 +73,11 @@ export async function POST(request, { params }) {
     objectId = new ObjectId(id);
     entry = await db.collection("entries").findOne({ _id: objectId }, { projection: productionEntryProjection });
     if (!entry) throw new Error("Extracted entry not found.");
-    if (["QUEUED", "RUNNING"].includes(entry.saveQueue?.status) || entry.attemptId || ["SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "CANCELLED", "IGNORED", "SUPERSEDED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
-    const { deferSaveWarnings, resolutions, reviewNote, warningAccepted, jobNumberMatchConfirmed, conflictResolutionNote, ...editable } = input;
+    if (["QUEUED", "RUNNING"].includes(entry.saveQueue?.status) || entry.attemptId || ["SAVED", "ALREADY_SAVED", "TRIAL_SAVED", "SENDING", "VERIFICATION_REQUIRED", "REJECTED", "CANCELLED", "IGNORED", "SUPERSEDED", "DUPLICATE"].includes(entry.status)) throw new Error("This entry is locked after a save, ERP write attempt, rejection, or duplicate detection.");
+    const { deferSaveWarnings, resolutions, reviewNote, warningAccepted, jobNumberMatchConfirmed, conflictResolutionNote, jobNumberCorrectionConfirmedFor, ...editable } = input;
     const visibleJobNumber = sourceJobNumber(entry);
-    if (visibleJobNumber && Number(editable.jobNumber) !== visibleJobNumber) throw new Error(`PDF row says Job No. ${visibleJobNumber}, but selected PDF Job No. is ${editable.jobNumber || "missing"}. Correct the row before matching ERP.`);
+    const correctingJobNumber = Boolean(visibleJobNumber && Number(editable.jobNumber) !== visibleJobNumber);
+    if (correctingJobNumber && (!editable.jobNumber || jobNumberCorrectionConfirmedFor !== editable.jobNumber)) throw new Error(`PDF row says Job No. ${visibleJobNumber}. Confirm the correction to ${editable.jobNumber || "a valid Job No."} and explain why in the source verification note.`);
     // Only schema-approved review fields belong in the canonical ERP payload.
     // Spreading the stored entry here also copied workflow fields such as
     // pendingWarnings into $set while the update below was unsetting them.
@@ -90,6 +92,17 @@ export async function POST(request, { params }) {
     const preliminary = stampResolutions(initialIssues, resolutions, sourceForIssues, actor);
     const { canonical, warnings: liveWarnings, selectedCard } = await assessCanonicalEntry({ ...editable, issueResolutions: preliminary, fileName: entry.fileName, sourceGroup: entry.sourceGroup, sourceParty: entry.sourceParty || entry.originalSource?.clientName || entry.clientName, originalSource: entry.originalSource, extractedQuantity: entry.extractedQuantity, page: entry.page, sourceRow: entry.sourceRow, rawText: entry.rawText, rawHeaderText: entry.rawHeaderText, shiftConfirmedByReviewer: true, dateNeedsConfirmation: entry.dateNeedsConfirmation, dateSourceText: entry.dateSourceText, createdAt: entry.createdAt, shift: sourceForIssues.shift, sourceOperationMissing: sourceOperationMissing(entry), operationConfirmedByReviewer: true }, { manualMachineCorrection: true, freshOperations: true, confirmJobNumberMatch: jobNumberMatchConfirmed, conflictResolutionNote, measure: timer.measure });
     const { manualMachineCorrection, ...candidate } = canonical;
+    if (correctingJobNumber) {
+      candidate.localJobNumber = editable.jobNumber;
+      candidate.originalSource = { jobNumber: visibleJobNumber, ...entry.originalSource };
+    }
+    const now = new Date();
+    const jobNumberCorrection = correctingJobNumber ? {
+      code: 'job_number_corrected', title: `Job No corrected: ${visibleJobNumber} → ${candidate.jobNumber}`,
+      remark: reviewNote, confirmed: true, reviewer: String(actor.id), reviewerName: actor.name,
+      at: now, snapshot: resolutionSnapshot(candidate),
+      confirmedValues: { jobNumber: candidate.jobNumber, previousJobNumber: visibleJobNumber },
+    } : null;
     timer.mark("erp-read-and-validate");
     const sameSubmission = findMongoDuplicate(await db.collection("entries").find({
       _id: { $ne: objectId },
@@ -100,7 +113,7 @@ export async function POST(request, { params }) {
       status: { $in: ["MATCHED", "SENDING", "VERIFICATION_REQUIRED", "SAVED"] },
     }, { projection: completionProjection }).toArray(), candidate);
     if (sameSubmission) {
-      const already = await recordAlreadySaved(db, entry, candidate, sameSubmission);
+      const already = await recordAlreadySaved(db, entry, candidate, sameSubmission, { jobNumberCorrection });
       if (already) return Response.json(already);
       throw new Error(duplicateMessage(sameSubmission, candidate));
     }
@@ -125,9 +138,9 @@ export async function POST(request, { params }) {
         warnings,
       }, { status: 409 });
     }
-    const now = new Date();
     const problems = reviewSourceProblems(entry, { ...entry, ...candidate }, { card: selectedCard, warnings });
     const issueResolutions = stampResolutions(deferSaveWarnings ? problems.filter(sourceReviewIssue) : problems, resolutions, candidate, actor, now);
+    if (jobNumberCorrection) issueResolutions.push(jobNumberCorrection);
     const updated = await db.collection("entries").updateOne(
       { _id: objectId, updatedAt: entry.updatedAt, "saveQueue.status": { $nin: ["QUEUED", "RUNNING"] }, attemptId: { $exists: false } },
       { $set: { ...candidate, issueResolutions, sourceReviewApproval: deferSaveWarnings ? { reviewer: String(actor.id), snapshot: resolutionSnapshot(candidate), at: now } : null, savePrevalidation: createPrevalidation(candidate, selectedCard, warnings, session.user.userId, now), semanticKey: semanticKey(candidate), reviewed: true, reviewNote, jobIdentityResolution: candidate.jobIdentityConflict ? { conflict: candidate.jobIdentityConflict, note: conflictResolutionNote, resolvedBy: String(session.user.userId), resolvedAt: now } : null, jobNumberMatchReview: candidate.jobNumberMatchRequired ? { sourceJobNumber: candidate.jobNumber, jobCardNumber: candidate.jobCardNumber, jobCardKey: candidate.jobCardKey, confirmedBy: String(session.user.userId), confirmedAt: now } : null, machineSelectionReview: machineSelectionReview(candidate, session.user.userId, reviewNote, now), matchEvidence: { sourceJobNumber: editable.jobNumber, sourceJobName: editable.jobName, selectedJobCardNumber: candidate.jobCardNumber, method: "manual_source_review", reviewedBy: String(session.user.userId), at: now }, acceptedWarnings: deferSaveWarnings ? [] : warnings, warningAcceptedAt: !deferSaveWarnings && warnings.length ? now : null, status: "MATCHED", error: null, updatedAt: now }, $unset: { groupConfirmation: "", groupReviewHolds: "", lastValidationError: "", lastValidationAt: "", lastValidationReasonCode: "", pendingWarnings: "", duplicateBlockedReason: "", duplicateBlockedAt: "" }, $push: { resolutionHistory: { $each: issueResolutions }, events: { at: now, status: "MATCHED", message: warnings.length ? `Source matched after reviewer accepted ${warnings.length} caution(s).` : "Source reviewed and live ERP mapping validated." } } },

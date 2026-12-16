@@ -782,7 +782,7 @@ export default function Dashboard({ session }) {
       setCardSearchMessage('Source changed. Find Job Card again to verify the mapping.');
       setBusy(false);
     }
-    setDraft(current => ({ ...(identityChanged ? { ...selectReviewCard(current, null), previousJobCardNumber: '', previousJobCardKey: '' } : current), [key]: value, reviewSequence: reviewSequence.current }));
+    setDraft(current => ({ ...(identityChanged ? { ...selectReviewCard(current, null), previousJobCardNumber: '', previousJobCardKey: '' } : current), [key]: value, ...(key === 'jobNumber' ? { jobNumberCorrectionConfirmedFor: undefined, reviewNote: '' } : {}), reviewSequence: reviewSequence.current }));
     setReviewError('');
   }
 
@@ -851,6 +851,8 @@ export default function Dashboard({ session }) {
     const selectionIssue = reviewSelectionIssue(draft, { requireExplicit: true, card: options.card, operations: options.operations, machines: reviewMachines });
     if (selectionIssue) return failReview(selectionIssue.reason);
     if (!draft.quantity || Number(draft.quantity) <= 0) return failReview("Completed quantity must be greater than zero.");
+    const pdfJobNumber = sourceJobNumber(selected);
+    if (pdfJobNumber && Number(draft.jobNumber) !== pdfJobNumber && (!Number(draft.jobNumber) || draft.jobNumberCorrectionConfirmedFor !== Number(draft.jobNumber))) return failReview("Confirm the Job No. correction and explain the reason in the source verification note.");
     if ((draft.reviewNote || resolutions[0]?.remark || "").trim().length < 8) return failReview("Enter a source verification note of at least 8 characters.");
     if (jobIdentityConflict(draft, options.card) && conflictNote.trim().length < 3) return failReview("Needs resolution: enter a short note resolving the job name/party conflict.");
     if (jobNumberMatch(draft, options.card) && !confirmedNumber) return failReview("Explicitly confirm the PDF/ERP job-number match before approving.");
@@ -858,6 +860,7 @@ export default function Dashboard({ session }) {
     const payload = {
       ...Object.fromEntries(editableFields.map(([key, , type]) => [key, type === "number" ? numberOrNull(draft[key]) : (draft[key] || null)])),
       jobCardKey: draft.jobCardKey || undefined,
+      jobNumberCorrectionConfirmedFor: draft.jobNumberCorrectionConfirmedFor || undefined,
       jobCardNumber: Number(draft.jobCardNumber), selectedOperationId: Number(draft.selectedOperationId),
       actualMachineId: Number(draft.actualMachineId), remarks: draft.remarks || "", reviewNote: draft.reviewNote || resolutions[0]?.remark || "", resolutions, warningAccepted, deferSaveWarnings: true, conflictResolutionNote: conflictNote, jobNumberMatchConfirmed: confirmedNumber,
     };
@@ -1199,7 +1202,8 @@ export default function Dashboard({ session }) {
             {laminationSource(draft) ? <div className="review-gaps" role="status">Lamination is treated as the prior AUTO step. Manual lamination machines are excluded.</div> : null}
             {extractedQuantityWarning({ ...draft, originalSource: selected.originalSource, extractedQuantity: selected.extractedQuantity }).map(note => <p className="field-help error" key={note}>{note}</p>)}
             {jobIdentityConflict(draft, options.card) ? <label>Job name/party conflict resolution note<textarea className="input textarea" maxLength={1000} value={draft.conflictResolutionNote || ""} onChange={event => setDraft(value => ({ ...value, conflictResolutionNote: event.target.value }))} /></label> : null}
-            <div className="source-review-checks"><strong>Confirm these checks with your source note</strong><ul>{rowIssues({ ...selected, ...draft }, { card: options.card }).filter(sourceReviewIssue).map(problem => <li key={problem.code}>{problem.title}: {problem.reason}</li>)}</ul></div><label>Source verification note<textarea className="input textarea" value={draft.reviewNote || ""} onChange={(event) => setDraft((value) => ({ ...value, reviewNote: event.target.value }))} placeholder="Verify the PDF page and ERP selection, then enter a note of at least 8 characters" /></label>
+            {sourceJobNumber(selected) && Number(draft.jobNumber) > 0 && Number(draft.jobNumber) !== sourceJobNumber(selected) ? <label className="issue-checkbox"><input type="checkbox" checked={draft.jobNumberCorrectionConfirmedFor === Number(draft.jobNumber)} onChange={event => setDraft(value => ({ ...value, jobNumberCorrectionConfirmedFor: event.target.checked ? Number(value.jobNumber) : undefined }))} /> I confirm Job No. {sourceJobNumber(selected)} is incorrect and should be {draft.jobNumber}. Explain the correction in the source verification note below.</label> : null}
+            <div className="source-review-checks"><strong>Confirm these checks with your source note</strong><ul>{rowIssues({ ...selected, ...draft }, { card: options.card }).filter(sourceReviewIssue).map(problem => <li key={problem.code}>{problem.title}: {problem.reason}</li>)}</ul></div><label>Source verification note<textarea className="input textarea" value={draft.reviewNote || ""} onChange={(event) => setDraft((value) => ({ ...value, reviewNote: event.target.value }))} placeholder="Verify the PDF page and ERP selection; explain any Job No. correction (minimum 8 characters)" /></label>
             <div className="safety-note">Confirm once to save this quantity directly to ERP. Warnings and excess overrides are recorded in history.</div>
           </section>
         </div>

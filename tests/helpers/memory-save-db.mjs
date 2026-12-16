@@ -67,7 +67,8 @@ function update(row, change) {
   for (const key of Object.keys(change.$unset || {})) { const parts = key.split('.'); const leaf = parts.pop(); const parent = parts.reduce((object, part) => object?.[part], row); if (parent) delete parent[leaf]; }
   for (const [key, value] of Object.entries(change.$push || {})) {
     const items = valueAt(row, key) || [];
-    items.push(cloneDocument(value));
+    if (Array.isArray(value?.$each)) items.push(...cloneDocument(value.$each));
+    else items.push(cloneDocument(value));
     set(row, key, items);
   }
 }

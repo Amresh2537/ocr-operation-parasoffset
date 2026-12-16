@@ -1,5 +1,6 @@
 import { rowIssues } from '../src/lib/review-issues.mjs';
 import { sourceReviewInputs } from '../src/lib/review-flow.mjs';
+import { sourceJobNumber } from '../src/lib/production-auto-match.js';
 import { mockResolutionInputs } from './helpers/review-resolution-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,6 +24,38 @@ test('review accepts an audited source digit correction but rejects an unaudited
  const rejected = await call({ jobNumber: 1118, jobCardNumber: 1118 });
  assert.equal(rejected.status, 400);
  assert.match((await rejected.json()).error, /PDF row says Job No\. 118/);
+});
+test('review explicitly corrects a wrong printed Job No and preserves original evidence', async () => {
+ const rawText = 'Header: Job No - 1417 | Row: 100';
+ rows = [{ ...base, jobNumber: 1417, rawText, originalSource: { jobNumber: 1417, jobName: 'Book', rawText } }]; warnings = [];
+ const response = await call({ jobNumber: 1754, jobCardNumber: 1754, jobNumberMatchConfirmed: true,
+  jobNumberCorrectionConfirmedFor: 1754, reviewNote: 'PDF has wrong Job No 1417; verified correct job is 1754.' });
+ assert.equal(response.status, 200, JSON.stringify(await response.json()));
+ assert.equal(rows[0].jobNumber, 1754);assert.equal(rows[0].localJobNumber, 1754);
+ assert.equal(sourceJobNumber(rows[0]),1754,'Reopening review must retain the corrected number');
+ assert.equal(rows[0].rawText,rawText);assert.equal(rows[0].originalSource.jobNumber,1417);
+ const audit=rows[0].issueResolutions.find(value=>value.code==='job_number_corrected');
+ assert.deepEqual(audit.confirmedValues,{jobNumber:1754,previousJobNumber:1417});
+ assert.equal(audit.reviewer,'reviewer');assert.match(audit.remark,/wrong Job No 1417/);
+});
+test('correction confirmation cannot authorize a different number or erase the number',async()=>{
+ for(const jobNumber of [1755,null]) {
+  rows=[{...base,jobNumber:1417,rawText:'Job No - 1417'}];warnings=[];
+  const response=await call({jobNumber,jobCardNumber:1754,jobNumberCorrectionConfirmedFor:1754});
+  assert.equal(response.status,400);assert.equal(rows[0].jobNumber,1417);assert.equal(rows[0].localJobNumber,undefined);
+ }
+});
+test('correction is not applied before remaining review checks succeed',async()=>{
+ rows=[{...base,jobNumber:1417,rawText:'Job No - 1417'}];warnings=['ERP caution'];
+ const response=await call({jobNumber:1754,jobCardNumber:1754,jobNumberCorrectionConfirmedFor:1754});
+ assert.equal(response.status,409);assert.equal(rows[0].jobNumber,1417);assert.equal(rows[0].localJobNumber,undefined);
+});
+test('confirmed correction cannot change a saved or queued entry',async()=>{
+ for(const changes of [{status:'SAVED'},{status:'ALREADY_SAVED'},{attemptId:'attempt'},{saveQueue:{status:'QUEUED'}}]) {
+  rows=[{...base,jobNumber:1417,rawText:'Job No - 1417',...changes}];warnings=[];
+  const response=await call({jobNumber:1754,jobCardNumber:1754,jobNumberCorrectionConfirmedFor:1754});
+  assert.equal(response.status,400);assert.equal(rows[0].jobNumber,1417);
+ }
 });
 for (const [name, changes, blocked] of [['same date', {}, true], ['different shift', { shift: 'Night' }, false], ['different date', { workDate: '2026-09-01' }, false], ['different machine', { actualMachineId: 99 }, true], ['different quantity', { quantity: 101 }, false]]) {
  test(`review duplicate: ${name}`, async () => {

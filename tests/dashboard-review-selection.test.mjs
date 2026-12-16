@@ -188,6 +188,38 @@ test('top group match becomes selected after fresh lookup even when its runner-u
  assert.ok(!nodes(h.render()).some(node => node.type === 'option' && node.props.value === '__suggested__'));
  assert.ok(!calls.some(url => /\/review|\/save/.test(url)), 'Displaying and selecting a suggestion never saves the row');
 });
+test('correcting a printed Job No requires a fresh confirmation and explanation', async () => {
+ const h=harness();await open(h,{...row,jobNumber:1417,rawText:'Job No - 1417'});
+ const numberInput=()=>nodes(nodes(h.render()).find(node=>node.type==='label'&&text(node).startsWith('PDF Job No.'))).find(node=>node.type==='input');
+ numberInput().props.onChange({target:{value:'1754'}});
+ const correction=()=>nodes(nodes(h.render()).find(node=>node.type==='label'&&text(node).includes('I confirm Job No. 1417'))).find(node=>node.type==='input');
+ assert.equal(correction().props.checked,false);
+ const note=nodes(nodes(h.render()).find(node=>node.type==='label'&&text(node).startsWith('Source verification note'))).find(node=>node.type==='textarea');
+ assert.equal(note.props.value,'');
+ correction().props.onChange({target:{checked:true}});assert.equal(correction().props.checked,true);
+ numberInput().props.onChange({target:{value:'1755'}});assert.equal(correction().props.checked,false);
+ numberInput().props.onChange({target:{value:'1754'}});assert.equal(correction().props.checked,false);
+});
+test('confirmed correction is submitted with the corrected number and reviewer explanation', async () => {
+ const h=harness();h.render();h.state[0]={...h.state[0],configured:{erpLoggedIn:true}};
+ await open(h,{...row,jobNumber:1417,rawText:'Job No - 1417'});
+ const labelInput=label=>nodes(nodes(h.render()).find(node=>node.type==='label'&&text(node).startsWith(label))).find(node=>node.type==='input'||node.type==='textarea');
+ labelInput('PDF Job No.').props.onChange({target:{value:'60'}});
+ const combo=()=>nodes(h.render()).find(node=>node.type==='ErpJobCardSelect');
+ await combo().props.onSearch('60');combo().props.onChange({target:{value:'jc60'}});await flush();
+ nodes(h.render()).find(node=>node.type==='select'&&nodes(node).some(child=>child.type==='option'&&child.props.value===3183)).props.onChange({target:{value:'3183'}});
+ nodes(h.render()).find(node=>node.type==='select'&&nodes(node).some(child=>text(child)==='Select machine used')).props.onChange({target:{value:'7'}});
+ labelInput('Source verification note').props.onChange({target:{value:'PDF has wrong number 1417; verified correct job is 60.'}});
+ const submissions=[];const reads=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>{if(url.endsWith('/review')){submissions.push(JSON.parse(options.body));return Response.json({message:'Matched'});}return reads(url,options);};
+ await button(h,'Confirm ERP mapping').props.onClick();assert.equal(submissions.length,0);
+ assert.match(text(h.render()),/Confirm the Job No. correction/);
+ nodes(nodes(h.render()).find(node=>node.type==='label'&&text(node).includes('I confirm Job No. 1417'))).find(node=>node.type==='input').props.onChange({target:{checked:true}});
+ await button(h,'Confirm ERP mapping').props.onClick();
+ assert.equal(submissions.length,1);assert.equal(submissions[0].jobNumber,60);
+ assert.equal(submissions[0].jobNumberCorrectionConfirmedFor,60);assert.match(submissions[0].reviewNote,/wrong number 1417/);
+ assert.equal(submissions[0].jobCardNumber,60);assert.equal(submissions[0].selectedOperationId,3183);
+});
 test('editing PDF Job No invalidates the mapping and ignores a late old operation response', async () => {
  const h=harness();await open(h);
  let resolveOptions;

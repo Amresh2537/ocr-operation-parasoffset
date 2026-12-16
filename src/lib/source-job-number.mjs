@@ -1,4 +1,4 @@
-// Local source corrections are written by the authenticated annotation route
+// Local source corrections are written by authenticated annotation/review routes
 // with reviewer history. A saved row's local note must not change ERP identity.
 export function correctedSourceJobNumber(entry) {
   const number = Number(entry?.localJobNumber);

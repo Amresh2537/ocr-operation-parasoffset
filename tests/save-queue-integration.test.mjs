@@ -61,6 +61,38 @@ async function review(changes = {}) {
 }
 const queueRequest = input => enqueue(new Request('http://mock/queue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }));
 
+test('a confirmed printed Job No correction passes live validation and saves once', async () => {
+  reset();
+  const entry=state.entries[0];
+  entry.jobNumber=1417;entry.rawText='Header: Job No - 1417 | Row: Example Book';
+  entry.originalSource={jobNumber:1417,jobName:'Example Book'};
+  await review({jobNumberCorrectionConfirmedFor:269,reviewNote:'PDF printed wrong Job No 1417; verified correct Job No 269.'});
+  assert.equal(entry.jobNumber,269);assert.equal(entry.originalSource.jobNumber,1417);
+  assert.equal(entry.localJobNumber,269);
+  assert.equal(entry.resolutionHistory.find(value=>value.code==='job_number_corrected').confirmedValues.previousJobNumber,1417);
+  await review();
+  assert.equal(entry.jobNumber,269);assert.equal(entry.localJobNumber,269);
+  assert.equal(entry.originalSource.jobNumber,1417);
+  assert.equal(entry.resolutionHistory.filter(value=>value.code==='job_number_corrected').length,1);
+  await queueRequest({ids:[rowId]});await callbacks.shift()();
+  assert.equal(entry.status,'SAVED');
+  assert.equal(calls.filter(call=>call.method==='POST').length,1);
+  assert.equal(entry.jobCardNumber,269);assert.equal(entry.payload.operationId,8268);
+});
+
+test('correction history is retained when the corrected job has already been saved', async () => {
+  reset();
+  const entry=state.entries[0];
+  state.entries.push({...entry,_id:new ObjectId(),shift:'Day',status:'SAVED',completionId:901,savedBy:'previous-reviewer'});
+  entry.jobNumber=1417;entry.rawText='Header: Job No - 1417 | Row: Example Book';
+  await review({shift:'Day',jobNumberCorrectionConfirmedFor:269,reviewNote:'PDF printed wrong Job No 1417; correct Job No is 269.'});
+  assert.equal(entry.status,'ALREADY_SAVED');assert.equal(entry.existingCompletion.completionId,901);
+  assert.equal(entry.jobNumber,269);assert.equal(entry.localJobNumber,269);assert.equal(entry.originalSource.jobNumber,1417);
+  const audit=entry.resolutionHistory.find(value=>value.code==='job_number_corrected');
+  assert.equal(audit.confirmedValues.previousJobNumber,1417);assert.equal(audit.reviewer,'reviewer');
+  assert.equal(calls.filter(call=>call.method==='POST').length,0);
+});
+
 for (const note of [undefined, '', 'ok']) test(`single save confirmation accepts optional note: ${note ?? 'omitted'}`, async () => {
   reset(); await review({deferSaveWarnings:true}); scenario='reduced-pending'; calls=[];
   await queueRequest({ids:[rowId]}); await callbacks.shift()();

@@ -67,7 +67,7 @@ export function resolveCompletedRows(rows, savedRows = rows) {
     return reference ? { ...row, status: 'ALREADY_SAVED', existingCompletion: reference } : row;
   });
 }
-export async function recordAlreadySaved(db, row, candidate, duplicate) {
+export async function recordAlreadySaved(db, row, candidate, duplicate, { jobNumberCorrection = null } = {}) {
   const reference = existingCompletion(candidate, duplicate);
   if (!reference) return null;
   const now = new Date();
@@ -75,12 +75,13 @@ export async function recordAlreadySaved(db, row, candidate, duplicate) {
     status: { $in: ['MATCHED', 'PENDING_REVIEW'] }, updatedAt: row.updatedAt,
     attemptId: { $exists: false },
   }, { $set: { status: 'ALREADY_SAVED', existingCompletion: reference,
+    ...(jobNumberCorrection ? { jobNumber: candidate.jobNumber, localJobNumber: candidate.localJobNumber, originalSource: candidate.originalSource } : {}),
     jobCardNumber: candidate.jobCardNumber, selectedOperationId: candidate.selectedOperationId,
     quantity: candidate.quantity, workDate: candidate.workDate, shift: localShift(candidate),
     duplicateBlockedAt: now, updatedAt: now,
   }, $unset: { error: '', duplicateBlockedReason: '', lastValidationError: '', lastValidationReasonCode: '',
     pendingWarnings: '', pendingSaveWarnings: '', pendingSaveWarningToken: '', pendingSaveWarningIssuedAt: '' },
-  $push: { events: { at: now, status: 'ALREADY_SAVED', completionId: reference.completionId,
+  $push: { ...(jobNumberCorrection ? { resolutionHistory: jobNumberCorrection } : {}), events: { at: now, status: 'ALREADY_SAVED', completionId: reference.completionId,
     sourceEntryId: reference.sourceEntryId, message: 'Existing ERP completion verified; no new write.' } } });
   if (!changed.modifiedCount) throw Object.assign(new Error('Row changed while checking its existing completion. Refresh before continuing.'), { reasonCode: 'row_changed', status: 409 });
   return { status: 'ALREADY_SAVED', completionId: reference.completionId, existingCompletion: reference,
