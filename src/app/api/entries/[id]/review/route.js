@@ -24,6 +24,8 @@ import { confirmReviewerCorrections } from "@/lib/learned-rules-store";
 import { after } from "next/server";
 
 export const runtime = "nodejs";
+// Review can perform consecutive fresh ERP reads, each with a bounded retry.
+export const maxDuration = 300;
 
 const nullableText = z.string().max(1000).nullable();
 const bodySchema = z.object({

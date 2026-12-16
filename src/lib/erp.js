@@ -208,15 +208,37 @@ export async function erpRequest(method, path, payload) {
   const headers = { Accept: "application/json" };
   if (schedule) headers.Authorization = `Bearer ${key}`;
   else headers["x-service-key"] = key;
-  const options = { method, headers, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) };
+  const read = method === "GET";
+  const options = { method, headers, redirect: "manual", cache: "no-store" };
   if (payload !== undefined) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
-  let response;
-  try { response = await fetch(`${baseUrl()}${path}`, options); }
-  catch (error) { throw Object.assign(new Error(error.name === "TimeoutError" || error.name === "AbortError" ? (method === 'GET' ? 'ERP read timed out.' : "ERP request timed out; a write may have completed. Verify before retrying.") : "Paras Offset ERP could not be reached."), { reasonCode: 'erp_transport_failed', retryable: method === 'GET' }); }
-  return parseResponse(response);
+  // Allow slow ERP reads to recover once. Never replay a write: ERP may have
+  // committed it even when the response was lost. Each attempt has a fresh
+  // deadline covering both response headers and the complete response body.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(`${baseUrl()}${path}`, {
+        ...options, signal: AbortSignal.timeout(read ? 30_000 : 20_000),
+      });
+      return await parseResponse(response);
+    } catch (error) {
+      const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+      // Fetch reports connection failures as TypeError. Other exceptions (for
+      // example parser/programming errors) must not trigger another request.
+      const transportFailure = timedOut || error instanceof TypeError;
+      if (!transportFailure) throw error;
+      console.warn(JSON.stringify({ event: "erp_transport_failed", method, path: path.split("?")[0], attempt, timedOut }));
+      if (read && attempt === 1) continue;
+      throw Object.assign(new Error(timedOut
+        ? (read ? "ERP read timed out after two attempts. Check the latest row status before retrying." : "ERP request timed out; a write may have completed. Verify before retrying.")
+        : "Paras Offset ERP could not be reached. Check the latest row status before retrying."), {
+        reasonCode: "erp_transport_failed", retryable: read,
+        ...(read ? { status: timedOut ? 504 : 503 } : {}),
+      });
+    }
+  }
 }
 
 export function erpError(result, context = "ERP request") {
