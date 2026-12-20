@@ -316,6 +316,43 @@ export function recordedDispatchForSource(source, transactions, { recoverMissing
   return matches.length === 1 ? matches[0] : null;
 }
 
+// Saved invoice evidence is checked before today's FMS and pending balances.
+// This path only recognizes a unique existing write; it never creates payloads
+// or changes source references to make a new dispatch eligible.
+function recordedInvoiceAllocation(source, orders, entries, transactions) {
+  const type = determineDispatchType(source);
+  if (!['Invoice', 'Only for Invoice'].includes(type)) return null;
+  const identity = dispatchDocumentIdentity(source);
+  const job = integerReference(source.jobCardNo || source.jobReference);
+  if (!identity.invoiceNo || !positiveNumber(source.quantity) || !source.partyName || !source.voucherDate) return null;
+  const references = splitChallanNumbers(source.linkedDnNos).map(normalizeDispatchText);
+  const matches = transactions.filter(tx => {
+    const title = normalizeDispatchText(tx.itemName);
+    const specific = title.split(' ').some(word => /\p{L}/u.test(word) && !GENERIC_DELIVERY_WORDS.has(word) && !STOP_WORDS.has(word));
+    if (tx.id == null || !['Invoice', 'Only for Invoice'].includes(tx.dispatchType) || !tx.challanNo
+      || normalizeDispatchText(tx.invoiceNo) !== normalizeDispatchText(identity.invoiceNo)
+      || String(tx.dispatchDate || '').slice(0, 10) !== String(source.voucherDate).slice(0, 10)
+      || !(Number(tx.jobCardNo) > 0) || (job && Number(tx.jobCardNo) !== job) || !clientMatches(source.partyName, tx.partyName)
+      || !sameNumber(tx.dispatchQty, source.quantity) || !specific
+      || !sourceTitleLines(source).some(line => ` ${line} `.includes(` ${title} `))
+      || (source.orderId && String(source.orderId) !== String(tx.dispatchOrderId))) return false;
+    if (type === 'Invoice' && (tx.dispatchType !== 'Invoice' || !sameNumber(tx.effectiveQty ?? tx.dispatchQty, source.quantity))) return false;
+    if (type === 'Only for Invoice' && (references.length !== 1 || references[0] !== normalizeDispatchText(tx.dnNo)
+      || (tx.dispatchType === 'Only for Invoice' && Number(tx.effectiveQty) !== 0))) return false;
+    // Where fresh allocation evidence is available, it must agree. Missing or
+    // changed FMS serials do not invalidate a fully identified historical write.
+    if (orders.length && !orders.some(order => String(order.id) === String(tx.dispatchOrderId)
+      && Number(order.jobCardNo) === Number(tx.jobCardNo) && normalizeDispatchText(order.itemName) === title
+      && (order.jobCardId == null || Number(order.jobCardId) === Number(tx.jobCardId)))) return false;
+    return true;
+  });
+  if (matches.length !== 1) return null;
+  const tx = matches[0];
+  const allocations = entries.filter(entry => Number(entry.jobNo) === Number(tx.jobCardNo)
+    && Number(entry.jobCardId) === Number(tx.jobCardId) && normalizeDispatchText(entry.itemName) === normalizeDispatchText(tx.itemName));
+  return { transaction: tx, serialNumber: tx.serialNumber || tx.serialReference || (allocations.length === 1 ? allocations[0].serialNumber : null) };
+}
+
 const GENERIC_DELIVERY_WORDS = new Set(['book', 'books', 'box', 'boxes', 'sheet', 'sheets', 'card', 'cards',
   'shade', 'printed', 'material', 'tag', 'tags', 'label', 'labels', 'ctp', 'old', 'new']);
 
@@ -414,6 +451,25 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
   const effective = { ...source, ...(overrides.values || {}) };
   const identityJob = integerReference(effective.jobCardNo || effective.jobReference), identitySerials = sourceSerials(effective);
   const scopedEntries = fmsEntriesForDispatchSource(jobEntries, effective);
+  const savedInvoice = !overrides.quantitySplits?.length
+    ? recordedInvoiceAllocation(effective, orders, scopedEntries, transactions) : null;
+  if (savedInvoice) {
+    const tx = savedInvoice.transaction;
+    const flags = identitySerials.length && (!savedInvoice.serialNumber || String(identitySerials[0]) !== String(savedInvoice.serialNumber)) ? [makeFlag('recorded_invoice_serial_discrepancy', 'visibility',
+      `Invoice ${dispatchDocumentIdentity(effective).invoiceNo} is already saved in ERP transaction #${tx.id}. Source S.No ${identitySerials[0]}; ERP S.No ${savedInvoice.serialNumber || 'not stored'}. Invoice, date, buyer, product, quantity and any supplied JOB match. Source references are retained; do not dispatch again.`)] : [];
+    if (normalizeDispatchText(dispatchDocumentIdentity(effective).transactionKey) !== normalizeDispatchText(tx.challanNo))
+      flags.push(makeFlag('existing_challan_number_difference', 'visibility',
+        `Source challan ${dispatchDocumentIdentity(effective).transactionKey}; saved ERP challan ${tx.challanNo}. The existing invoice allocation is verified; no new dispatch is needed.`));
+    const expectedRate = positiveNumber(effective.rate);
+    const expectedValue = positiveNumber(effective.invoiceBilling?.jobValue ?? effective.amount);
+    if ((!positiveNumber(tx.rate) && !positiveNumber(tx.jobValue))
+      || (expectedRate && Math.abs(expectedRate - (positiveNumber(tx.rate) || 0)) > 0.0001)
+      || (expectedValue && Math.abs(expectedValue - (positiveNumber(tx.jobValue) || 0)) > 0.01))
+      flags.push(makeFlag('recorded_invoice_billing_discrepancy', 'visibility',
+        `Physical dispatch is already saved in ERP transaction #${tx.id}; its invoice rate or amount is missing or different. Review billing on that existing transaction without creating another dispatch.`));
+    return { outcome: 'ALREADY_RECORDED', ruleResult: 'existing_verified_invoice_allocation',
+      flags, payloads: [], matchedOrders: [], duplicate: true, existingTransaction: tx };
+  }
   if (identityJob && identitySerials.length === 1 && jobEntries.length) {
     const targets = scopedEntries.filter(entry => Number(entry.jobNo) === identityJob && Number(entry.serialNumber) === identitySerials[0]);
     if (targets.length !== 1) return { outcome: 'REVIEW_REQUIRED', ruleResult: 'fms_identity_unresolved',
@@ -464,10 +520,10 @@ export function evaluateDispatchRules({ source, orders = [], jobEntries = [], tr
       ? ['Invoice', 'Only for Invoice'].includes(tx.dispatchType)
       : tx.dispatchType === 'Invoice' && sameNumber(tx.effectiveQty ?? tx.dispatchQty, effective.quantity);
     if (correctDate && correctDn && invoiceType) {
-      if (billingMissing) return { outcome: 'REVIEW_REQUIRED', ruleResult: 'existing_dispatch_billing_review',
-        flags: [makeFlag('existing_dispatch_billing_review', 'block',
+      if (billingMissing) return { outcome: 'ALREADY_RECORDED', ruleResult: 'existing_verified_fms_invoice',
+        flags: [makeFlag('recorded_invoice_billing_discrepancy', 'visibility',
           `Dispatch already saved in ERP: ${effective.quantity} units, invoice ${effective.voucherNumber}${tx.dnNo ? `, DN ${tx.dnNo}` : ''}. The invoice rate or amount is missing or different in ERP. Check billing on the existing entry; do not dispatch again.`)],
-        payloads: [], matchedOrders: [], duplicate: false, identityConflict };
+        payloads: [], matchedOrders: [], duplicate: true, existingTransaction: tx };
       return { outcome: 'ALREADY_RECORDED', ruleResult: 'existing_verified_fms_invoice',
         flags: [makeFlag('existing_challan_number_difference', 'visibility',
           `Already saved in ERP. Invoice, buyer, product, quantity and billing match. Tally challan ${effective.challanNo}; ERP challan ${tx.challanNo}. No new dispatch was sent.`)],

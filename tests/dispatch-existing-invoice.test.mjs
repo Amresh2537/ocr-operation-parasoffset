@@ -35,21 +35,23 @@ test('a uniquely verified invoice with matching billing is completed despite a d
   assert.ok(result.flags.every(flag => flag.severity === 'visibility'));
 });
 
-test('an existing dispatch with missing or different billing stays visible with a clear billing-only message', () => {
+test('an existing dispatch with missing or different billing stays recorded with a visible billing note', () => {
   for (const changes of [{ rate: 0, jobValue: 0 }, { rate: 99 }, { jobValue: 24999 }]) {
     const result = penguinEvaluation({ ...penguinTx, ...changes });
-    assert.equal(result.outcome, 'REVIEW_REQUIRED');
-    assert.equal(result.ruleResult, 'existing_dispatch_billing_review');
-    assert.match(result.flags[0].reason, /Dispatch already saved.*Check billing on the existing entry; do not dispatch again/);
+    assert.equal(result.outcome, 'ALREADY_RECORDED');
+    assert.equal(result.existingTransaction.id, penguinTx.id);
+    assert.ok(result.flags.some(flag => flag.code === 'recorded_invoice_billing_discrepancy' && flag.severity === 'visibility'));
     assert.deepEqual(result.payloads, []);
   }
 });
 
-test('a challan difference never hides wrong product, party, date, internal card, order, serial or DN', () => {
+test('a challan difference never hides wrong product, party, date, internal card, order or DN', () => {
   for (const changes of [{ itemName: 'ANOTHER BOOK' }, { partyName: 'ANOTHER BUYER' }, { dispatchDate: '2026-06-08' },
     { jobCardId: 999 }, { dispatchOrderId: 999 }, { invoiceNo: '1862/2025-26' }, { dispatchQty: 251 }])
     assert.notEqual(penguinEvaluation({ ...penguinTx, ...changes }).outcome, 'ALREADY_RECORDED', JSON.stringify(changes));
-  assert.notEqual(penguinEvaluation(penguinTx, { serialReference: '1944' }).outcome, 'ALREADY_RECORDED');
+  const serialDifference = penguinEvaluation(penguinTx, { serialReference: '1944' });
+  assert.equal(serialDifference.outcome, 'ALREADY_RECORDED');
+  assert.ok(serialDifference.flags.some(flag => flag.code === 'recorded_invoice_serial_discrepancy'));
   assert.notEqual(penguinEvaluation(penguinTx, { linkedDnNos: 'POPL/OTHER/26-27' }).outcome, 'ALREADY_RECORDED');
   assert.equal(evaluateDispatchRules({ source: penguinSource, orders: [penguinOrder], jobEntries: [penguinEntry],
     transactions: [penguinTx, { ...penguinTx, id: 3076 }] }).outcome, 'REVIEW_REQUIRED');

@@ -5,6 +5,30 @@ import { postingPartyMatches } from './dispatch-posting-rules.mjs';
 import { fmsEntriesForDispatchSource } from './dispatch-fiscal-year.mjs';
 
 const fail = message => Object.assign(Error(message), { status: 409, code: 'MANUAL_DISPATCH_IDENTITY_REQUIRED' });
+
+// Manual business approval cannot count an existing delivery a second time.
+// Compare the resolved ERP allocation rather than customer display labels,
+// which can differ between FMS and a historical order.
+export function assertManualDispatchNotRecorded(payloads, transactions) {
+  const text = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toUpperCase();
+  const references = value => text(value).split(/[,;\n]+/).map(value => value.trim()).filter(Boolean);
+  for (const payload of payloads) {
+    if (!(Number(payload.effectiveQty) > 0)) continue;
+    const existing = transactions.find(tx => {
+      if (Number(tx.jobCardNo) !== Number(payload.jobCardNo) || text(tx.itemName) !== text(payload.itemName)
+        || (tx.jobCardId != null && payload.jobCardId != null && Number(tx.jobCardId) !== Number(payload.jobCardId))) return false;
+      const sameDocument = ['invoiceNo', 'dnNo'].some(key => text(payload[key]) && text(tx[key]) === text(payload[key]));
+      const sameChallan = references(payload.challanNo).some(value => references(tx.challanNo).includes(value));
+      const rawQuantity = tx.effectiveQty ?? tx.dispatchQty;
+      const quantity = Number(String(rawQuantity ?? '').replaceAll(',', ''));
+      const physicalOrUnknown = rawQuantity == null || String(rawQuantity).trim() === '' || !Number.isFinite(quantity) || quantity > 0;
+      return sameDocument || (sameChallan && ['Invoice', 'Delivery Note'].includes(tx.dispatchType) && physicalOrUnknown);
+    });
+    if (existing) throw Object.assign(Error(`ERP transaction #${existing.id} already records this invoice / delivery allocation (challan ${existing.challanNo}). Manual approval cannot dispatch it again. Reconcile or link the invoice to the existing delivery; physical quantity must be counted once.`),
+      { status: 409, code: 'MANUAL_DUPLICATE_DISPATCH', transactionId: existing.id });
+  }
+}
+
 export function resolveManualDispatchTarget(source, entries, orders = []) {
   const components = dispatchComponentAllocationIssue(source);
   if (components) throw fail(components.reason);
