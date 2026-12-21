@@ -27,24 +27,24 @@ test('different deliveries and products remain separate; zero-physical billing a
   assert.doesNotThrow(() => assertManualDispatchNotRecorded([{ ...invoice, dispatchType: 'Only for Invoice', effectiveQty: '0' }], [dn]));
 });
 
-test('CBS manual invoice is blocked before write intent and ERP transport; allocation locks are released', async () => {
+test('CBS mismatched invoice/DN quantity is blocked before write intent; allocation locks are released', async () => {
   const row = { _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'cbs2901', sourcePresent: true,
     version: 1, processingState: 'REVIEW_REQUIRED', voucherNumber: invoice.invoiceNo, voucherTypeName: 'GST SALE',
     voucherDate: '2026-12-18', challanNo: '2450', jobReference: '1668', serialReference: '3169',
-    partyName: invoice.partyName, itemName: 'PRINTED BOOKS', description: base.itemName, quantity: 2400 };
+    partyName: invoice.partyName, itemName: 'PRINTED BOOKS', description: base.itemName, quantity: 2399 };
   const db = memorySaveDb({ dispatch_lines: [row], dispatch_documents: [{ companyKey: row.companyKey, voucherGuid: row.voucherGuid }] });
   let writes = 0;
   const app = await applicationModule('src/lib/dispatch-processing.js', {
     findFmsEntries: async () => [{ id: 18957, jobNo: 1668, jobCardId: 1769, serialNumber: 3169,
       partyName: 'CBS PUBLISHERS', itemName: base.itemName, qty: 7700, date: '01/12/2026' }],
-    listDispatchOrders: async () => [{ id: 2225, jobCardNo: 1668, jobCardId: 1769, partyName: 'CBS PUBLISHERS', itemName: base.itemName }],
+    listDispatchOrders: async () => [{ id: 2225, jobCardNo: 1668, jobCardId: 1769, partyName: 'CBS PUBLISHERS', itemName: base.itemName, orderQty: 7700, pendingQty: 5300 }],
     listDispatchTransactions: async query => { assert.deepEqual(query, { jobCardNo: '1668' }); return [dn]; },
     recordManualDispatchPayloads: async () => { writes++; assert.fail('Must not send a duplicate'); },
-    readDispatchItemBalance: async () => assert.fail('Duplicate must stop before balance/write preparation'),
+    readDispatchItemBalance: async () => ({ dispatchedQty: 2400, pendingQty: 5300 }),
     appendDispatchAudit: async () => assert.fail('No write approval should be persisted'),
   }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
   await assert.rejects(app.submitManualDispatchLine(db, row._id, { version: 1 }, { type: 'user', userId: 'reviewer' }),
-    error => error.code === 'MANUAL_DUPLICATE_DISPATCH');
+    error => error.code === 'MANUAL_QUANTITY_BLOCKED');
   assert.equal(writes, 0);
   assert.equal(row.processingState, 'REVIEW_REQUIRED');
   assert.equal(row.attemptId, undefined);

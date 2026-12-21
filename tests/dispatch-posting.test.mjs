@@ -100,7 +100,7 @@ test('voucher lock remains held until every line outcome and audit is persisted'
   assert.equal(writes, 1);
 });
 
-test('final ERP write honors the selected row quantity approval and sends the full physical quantity as adhoc', async () => {
+test('final ERP write blocks a quantity approval that exceeds the saved client allowance', async () => {
   const db = setup();
   db.state.dispatch_lines = [db.state.dispatch_lines[0]];
   const selected = db.state.dispatch_lines[0];
@@ -114,11 +114,9 @@ test('final ERP write honors the selected row quantity approval and sends the fu
     recordDispatchPayloads: async payloads => { sent = payloads; writes++; return { status: 200 }; },
   }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
   await post(db, 'paras', '772');
-  assert.equal(sent[0].dispatchQty, '26400');
-  assert.equal(sent[0].effectiveQty, '26400');
-  assert.equal(sent[0].isAdhoc, true);
-  assert.equal(selected.postingRuleAudit[0].manualQuantityException, true);
-  assert.equal(selected.processingState, 'POSTED');
+  assert.equal(sent, undefined);
+  assert.notEqual(selected.processingState, 'POSTED');
+  assert.ok((selected.flags || []).some(flag => /allowed|quantity|order|projected/i.test(flag.reason)));
 });
 
 test('a quantity approval on one row cannot waive capacity for an unapproved sibling allocation', async () => {

@@ -2539,3 +2539,8 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 @media(max-width:1200px) {
   .dispatch-item-queue { max-height:420px; border-right:0; border-bottom:1px solid #d6e3e9; }
 }
+
+.dispatch-manual-summary-table { width:100%; border-collapse:collapse; margin:16px 0; }
+.dispatch-manual-summary-table th,.dispatch-manual-summary-table td { padding:10px 8px; border-bottom:1px solid #dce6ed; text-align:left; }
+.dispatch-manual-summary-table th { font-weight:500; }
+.dispatch-manual-summary-table td { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }

@@ -14,6 +14,7 @@ export function matches(row, query) {
     if (key === '$or') return wanted.some(part => matches(row, part));
     if (key === '$and') return wanted.every(part => matches(row, part));
     const value = valueAt(row, key);
+    if (wanted instanceof RegExp) return wanted.test(String(value ?? ''));
     if (wanted && typeof wanted === 'object' && !wanted.toHexString && !(wanted instanceof Date)) {
       return Object.entries(wanted).every(([op, arg]) => {
         if (op === '$exists') return (value !== undefined) === arg;

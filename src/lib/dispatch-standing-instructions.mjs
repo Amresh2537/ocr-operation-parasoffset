@@ -26,6 +26,8 @@ const action = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('omit_fields'), fields: z.array(z.enum(optionalFields)).min(1).max(30) }).strict(),
   z.object({ kind: z.literal('require_fields'), target: z.enum(['source', 'payload']).default('source'), fields: z.array(field).min(1).max(30), message: z.string().trim().min(1).max(500) }).strict(),
   z.object({ kind: z.literal('hold'), message: z.string().trim().min(1).max(500) }).strict(),
+  z.object({ kind: z.literal('non_job_dispatch'), partyName: z.string().trim().min(1).max(300),
+    itemName: z.string().trim().min(1).max(300) }).strict(),
 ]);
 export const standingInstructionInput = {
   companyKey: z.string().trim().min(1).max(200), ruleId: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,99}$/),
@@ -38,6 +40,10 @@ const inputSchema = z.object(standingInstructionInput).strict().superRefine((inp
   if (input.mode === 'enforced' && !input.actions.length) context.addIssue({ code: 'custom', message: 'An enforced instruction needs executable actions; save arbitrary prose as guidance.' });
   if (input.mode === 'guidance' && input.actions.length) context.addIssue({ code: 'custom', message: 'Guidance has no backend actions; use enforced mode to execute actions.' });
   if (input.match === 'any' && !input.conditions.length) context.addIssue({ code: 'custom', message: 'Any-match needs at least one condition.' });
+  if (input.actions.some(action => action.kind === 'non_job_dispatch') && input.companyKey === '*')
+    context.addIssue({ code: 'custom', message: 'Non-job dispatch requires an exact company, client and item; it cannot be global.' });
+  if (input.actions.some(action => action.kind === 'non_job_dispatch') && input.conditions.some(condition => condition.target === 'payload'))
+    context.addIssue({ code: 'custom', message: 'Non-job dispatch selection uses source conditions; payload requirements must be separate actions.' });
 });
 export const invoiceValuesInstruction = { ruleId: 'system.invoice-values-only', version: 1, companyKey: '*', active: true,
   mode: 'enforced', builtIn: true, instruction: 'Delivery notes/challans without an invoice carry physical quantities only. Do not send rate, amount, job value, taxable value or taxes from a DN or job card. Invoice values are attached only from a verified invoice, without another physical dispatch.' };
@@ -104,14 +110,18 @@ function matchesCondition(condition, source, payload) {
   }
 }
 
+export function standingInstructionMatches(rule, source, payload = {}) {
+  return rule.active && [source.companyKey, '*'].includes(rule.companyKey)
+    && (rule.match === 'any' ? rule.conditions.some(condition => matchesCondition(condition, source, payload))
+      : rule.conditions.every(condition => matchesCondition(condition, source, payload)));
+}
+
 export function applyStandingInstructions(source, payloads, rules) {
   const flags = [], applied = new Map(), guidance = new Map();
   const addFlag = (rule, message) => flags.push({ code: 'standing_instruction_hold', severity: 'block', reason: `${rule.ruleId}: ${message}` });
   const next = payloads.map(original => {
     const payload = applyDispatchValuePolicy(original);
-    const matching = rules.filter(rule => rule.active && [source.companyKey, '*'].includes(rule.companyKey)
-      && (rule.match === 'any' ? rule.conditions.some(condition => matchesCondition(condition, source, original))
-        : rule.conditions.every(condition => matchesCondition(condition, source, original))));
+    const matching = rules.filter(rule => standingInstructionMatches(rule, source, original));
     for (const rule of matching) {
       const key = `${rule.companyKey}:${rule.ruleId}`;
       if (rule.mode === 'guidance') { guidance.set(key, standingInstructionView(rule)); continue; }

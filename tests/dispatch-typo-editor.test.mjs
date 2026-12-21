@@ -68,19 +68,14 @@ test('Keebo delivery displays its captured number instead of asking for a prereq
   assert.ok(!nodes(tree).some(node => node.type === 'label' && text(node).includes('Linked DN references')));
 });
 
-test('invoice 2654 correction dialog exposes an explicit excess approval without reducing its quantity', () => {
+test('an excess quantity remains unchanged and cannot be approved through a checkbox', () => {
   const row = { processingState: 'REVIEW_REQUIRED', voucherNumber: '2654/2026-27', quantity: 26400,
     flags: [{ code: 'qty_exceeds_pending', severity: 'block' }] };
-  let fix = { quantity: '26400', confirmQuantityException: false };
-  const tree = Dialog({ result: { row, canEdit: true, issues: [] }, fix, orders: [], setFix: update => { fix = update(fix); } });
-  const label = nodes(tree).find(node => node.type === 'label' && text(node).includes('approve this dispatch quantity'));
-  assert.ok(label);
-  const checkbox = nodes(label).find(node => node.type === 'input');
-  assert.equal(checkbox.props.checked, false);
-  checkbox.props.onChange({ target: { checked: true } });
-  assert.equal(fix.confirmQuantityException, true);
-  assert.equal(fix.quantity, '26400');
-  assert.equal(row.quantity, 26400);
+  const fix = { quantity: '26400', confirmQuantityException: false };
+  const tree = Dialog({ result: { row, canEdit: true, issues: [] }, fix, orders: [] });
+  assert.match(text(tree), /Manual approval cannot override the quantity limit/);
+  assert.ok(!nodes(tree).some(node => node.type === 'input' && node.props.type === 'checkbox'));
+  assert.equal(fix.quantity, '26400'); assert.equal(row.quantity, 26400);
 });
 
 test('the correction dialog shows the mismatch and changes the draft only when the ERP serial is explicitly confirmed', () => {

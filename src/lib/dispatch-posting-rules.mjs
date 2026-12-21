@@ -96,6 +96,10 @@ export function postingCapacity(source, order, requestedQty, rules, transactions
 }
 
 export function postingAllocationKey(payload) {
+  if (payload._nonJobPolicy && payload.isAdhoc === true && !Number(payload.jobCardNo)
+    && partyKey(payload.partyName) === partyKey(payload._nonJobPolicy.partyName)
+    && itemKey(payload.itemName) === itemKey(payload._nonJobPolicy.itemName))
+    return `non-job:${partyKey(payload.partyName)}:${itemKey(payload.itemName)}`;
   if (payload.dispatchOrderId) return String(payload.dispatchOrderId);
   const fms = payload._fmsAllocation;
   const legacyPreviousYear = fms?.legacyPreviousYear === true && fms.jobCardId == null && payload.jobCardId == null;
@@ -134,8 +138,10 @@ export function fmsPostingCapacity(source, fms, requestedQty, rules, transaction
 
 // Serialize capacity checks and ERP writes across vouchers sharing an order.
 export async function withPostingOrderLocks(db, companyKey, payloads, work) {
-  const keys = [...new Set(payloads.filter(p => p.dispatchType !== 'Only for Invoice').flatMap(p => {
-    const allocation = `${companyKey}:${postingAllocationKey(p)}`;
+  const keys = [...new Set(payloads.flatMap(p => {
+    const key = p.dispatchType === 'Only for Invoice' && !p.dispatchOrderId && !p._fmsAllocation
+      ? `billing:${p.invoiceNo}` : postingAllocationKey(p);
+    const allocation = `${companyKey}:${key}`;
     // The same FMS product can also have an order-backed posting elsewhere.
     return p.jobCardNo && p.itemName ? [allocation, `${companyKey}:item:${Number(p.jobCardNo)}:${itemKey(p.itemName)}`] : [allocation];
   }))].sort();

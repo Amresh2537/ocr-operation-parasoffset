@@ -118,18 +118,12 @@ test('same-customer confirmation is audited, retains the Tally buyer and allows 
   assert.equal(postingPartyMatches(buyer, request.partyName), false, 'no global alias was created');
 });
 
-test('explicit manual approval resolves buyer and excess quantity together, audits the reviewer and verifies the save', async () => {
-  const h = await harness();
-  h.row.quantity = 1001;
-  const posted = await h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), { version: 1 }, actor);
-  assert.equal(posted.processingState, 'POSTED');
-  assert.equal(h.writes(), 1);
-  assert.equal(h.sent[0].dispatchQty, '1001');
-  assert.equal(h.sent[0].partyName, request.partyName);
-  assert.equal(h.row.partyName, buyer);
-  assert.equal(h.row.overrides.confirmQuantityException, true);
+test('manual approval audits the reviewer but cannot override the quantity limit', async () => {
+  const h = await harness(); h.row.quantity = 1001;
+  await assert.rejects(h.app.approveAndSubmitDispatchLine(h.db, h.row._id, { version: 1 }, actor), /quantity|pending|order/i);
+  assert.equal(h.writes(), 0);
+  assert.notEqual(h.row.overrides?.confirmQuantityException, true);
   assert.ok(h.audit.some(event => event.outcome === 'MANUAL_REVIEW_APPROVED' && event.actor.userId === actor.userId));
-  assert.ok(h.row.overrideHistory.every(review => review.note.length >= 10));
 });
 
 test('manual approval rejects automated actors, stale reviews and unresolved ERP allocation without sending a write', async () => {
@@ -149,28 +143,21 @@ test('a manually corrected JOB still requires live ERP confirmation before posti
   assert.equal(h.writes(), 0);
 });
 
-test('one manual approval completes source review before resolving buyer and quantity exceptions', async () => {
-  const h = await harness();
-  h.row.quantity = 1001;
+test('source review can be approved while an excess quantity stays blocked', async () => {
+  const h = await harness(); h.row.quantity = 1001;
   h.row.reviewHold = { manualApprovalRequired: true, importId: 'reviewed-import' };
-  const posted = await h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), { version: 1 }, actor);
-  assert.equal(posted.processingState, 'POSTED');
+  await assert.rejects(h.app.approveAndSubmitDispatchLine(h.db, h.row._id, { version: 1 }, actor), /quantity|pending|order/i);
   assert.equal(h.row.reviewHold, undefined);
   assert.equal(h.row.sourceReviewApproval.actor.userId, actor.userId);
-  assert.equal(h.row.overrides.confirmQuantityException, true);
-  assert.equal(h.writes(), 1);
+  assert.notEqual(h.row.overrides.confirmQuantityException, true);
+  assert.equal(h.writes(), 0);
 });
 
-test('a brief OK note still records a complete manual quantity approval and submits the item', async () => {
-  const h = await harness();
-  h.row.quantity = 1001;
-  const posted = await h.app.approveAndSubmitDispatchLine(h.db, String(h.row._id), {
-    version: 1, corrections: { note: 'OK' },
-  }, actor);
-  assert.equal(posted.processingState, 'POSTED');
-  assert.equal(h.writes(), 1);
-  assert.match(h.row.overrides.note, /OK/);
-  assert.ok(h.row.overrides.note.length >= 10);
+test('a brief OK note cannot approve an over-entry', async () => {
+  const h = await harness(); h.row.quantity = 1001;
+  await assert.rejects(h.app.approveAndSubmitDispatchLine(h.db, h.row._id, { version: 1, corrections: { note: 'OK' } }, actor), /quantity|pending|order/i);
+  assert.equal(h.writes(), 0);
+  assert.ok(h.audit.some(event => /OK/.test(event.message || '')));
 });
 
 test('confirmation expires when source identity or selected allocation changes', async () => {

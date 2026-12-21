@@ -6,6 +6,7 @@ import DispatchPreviousYearJob from "@/components/DispatchPreviousYearJob";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { dispatchViewPaths, dispatchViewForPath, dispatchStatusUrl } from "@/lib/dispatch-navigation.mjs";
+import DispatchManualSummary from "@/components/DispatchManualSummary";
 import DispatchErpSaveDialog from "@/components/DispatchErpSaveDialog";
 import DispatchSaveOutcomeDialog from "@/components/DispatchSaveOutcomeDialog";
 import DispatchLoading from "@/components/DispatchLoading";
@@ -175,6 +176,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [lineFeedback, setLineFeedback] = useState(null);
   const [erpSaveResult, setErpSaveResult] = useState(null);
   const [erpSaveOutcome, setErpSaveOutcome] = useState(null);
+  const [manualSummary, setManualSummary] = useState(null);
   const [saveNotification, setSaveNotification] = useState(null);
   useEffect(() => {
     if (!saveNotification) return;
@@ -449,7 +451,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const orderOptions = dispatchOrderOptions(selectedRow, fix, jobLookup);
   const chooseRow = (row) => {
     setSelectedLineId(row.id);
-    const nextFix = { quantity: String(row.overrides?.values?.quantity ?? row.quantity ?? ""), challanNo: row.overrides?.values?.challanNo || displayedChallan(row), jobCardNo: String(row.overrides?.values?.jobCardNo || row.jobReference || row.automaticMatch?.jobCardNo || row.suggestedMatch?.jobCardNo || ""), orderId: String(row.overrides?.values?.orderId ?? row.suggestedMatch?.orderId ?? ""), confirmQuantityException: Boolean(row.overrides?.confirmQuantityException), confirmSourceReview: false, note: row.overrides?.note || "", reason: "", serialReference: row.overrides?.values?.serialReference ?? (row.serialReference || (!row.automaticMatch && row.suggestedMatch?.serialReference) || ""), linkedDnNos: row.overrides?.values?.linkedDnNos ?? row.linkedDnNos ?? "" };
+    const nextFix = { quantity: String(row.overrides?.values?.quantity ?? row.quantity ?? ""), challanNo: row.overrides?.values?.challanNo || displayedChallan(row), jobCardNo: String(row.overrides?.values?.jobCardNo || row.jobReference || row.automaticMatch?.jobCardNo || row.suggestedMatch?.jobCardNo || ""), orderId: String(row.overrides?.values?.orderId ?? row.suggestedMatch?.orderId ?? ""), confirmQuantityException: false, confirmSourceReview: false, note: row.overrides?.note || "", reason: "", serialReference: row.overrides?.values?.serialReference ?? (row.serialReference || (!row.automaticMatch && row.suggestedMatch?.serialReference) || ""), linkedDnNos: row.overrides?.values?.linkedDnNos ?? row.linkedDnNos ?? "" };
     nextFix.previousYearEntryId = row.overrides?.previousYearJob?.entryId || null;
     setFix(nextFix);
     setJobLookup(null);
@@ -592,12 +594,12 @@ export default function DispatchDashboard({ user, admin = false }) {
     }
   };
 
-  const lineAction = async (action, { fromDialog = false, sameCustomer, manualApproval = false } = {}) => {
+  const lineAction = async (action, { fromDialog = false, sameCustomer, manualApproval = false, confirmedManual } = {}) => {
     if (!selectedRow || busyAction || lineActionPending.current) return;
     lineActionPending.current = true;
     setLineFeedback(null); setActionMessage(''); setResultNotice(null);
     setBusyAction(true);
-    setBusyMessage(action === 'save_to_erp' ? 'Checking required data and saving the selected item in ERP…' : action === 'evaluate' ? 'Rechecking Tally data against live ERP…' : 'Saving your review and verifying the result…');
+    setBusyMessage(action === 'save_to_erp' ? confirmedManual ? 'Saving the confirmed entry and verifying ERP quantities…' : 'Checking existing ERP entries and preparing the quantity summary…' : action === 'evaluate' ? 'Rechecking Tally data against live ERP…' : 'Saving your review and verifying the result…');
     setError("");
     let saveRequested = false;
     let savingCorrections = false;
@@ -637,7 +639,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (!manualApproval && quantitySplits.length && Math.abs(quantitySplits.reduce((sum, item) => sum + item.quantity, 0) - Number(selectedRow.quantity)) > 0.000001) throw new Error(`Split quantities must total ${selectedRow.quantity}.`);
       const uploadEnabled = !fromDialog && !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled;
       const recheckOnly = action === "override" && !Object.keys(values).length && !quantitySplits.length && !fix.confirmQuantityException && !fix.confirmSourceReview;
-      const payload = recheckOnly ? { action: "evaluate" } : action === "override" ? { action, version: Number(selectedRow.version || 0), values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, confirmSourceReview: Boolean(fix.confirmSourceReview), note: fix.note, processWithUpload: !fromDialog && !fix.confirmSourceReview && !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled } :
+      let payload = recheckOnly ? { action: "evaluate" } : action === "override" ? { action, version: Number(selectedRow.version || 0), values, quantitySplits, confirmQuantityException: fix.confirmQuantityException, confirmSourceReview: Boolean(fix.confirmSourceReview), note: fix.note, processWithUpload: !fromDialog && !fix.confirmSourceReview && !selectedRow.reportOnly && selectedRow.syncMode === "LIVE" && data.configured.writesEnabled } :
         action === "post" || action === "save_to_erp" || action === "reject" ? { action, version: Number(selectedRow.version || 0), ...(action === "reject" ? { reason: fix.reason } : {}) } : { action };
       if (action === 'save_to_erp' && draftChanged && (Object.keys(values).length || quantitySplits.length || fix.confirmQuantityException || fix.confirmSourceReview)) {
         savingCorrections = true;
@@ -659,6 +661,22 @@ export default function DispatchDashboard({ user, admin = false }) {
           savingCorrections = true;
           payload.corrections = { ...(payload.corrections || { values, quantitySplits, note: fix.note }), previousYearEntryId: fix.previousYearEntryId || null };
         }
+      }
+      if (action === 'save_to_erp') {
+        if (!confirmedManual) {
+          const previewPayload = { ...payload, action: 'preview_manual', manualApproval: true,
+            corrections: payload.corrections || { values, quantitySplits } };
+          const preview = await requestJson(`/api/dispatch/lines/${selectedRow.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(previewPayload), timeoutMs: 90_000 });
+          setErpSaveOutcome(null); setErpSaveResult(null);
+          setManualSummary({ ...preview.summary, rowId: selectedRow.id, draft: JSON.stringify({ fix, splits }), payload: { ...payload, corrections: previewPayload.corrections }, fromDialog });
+          return;
+        }
+        if (confirmedManual.rowId !== selectedRow.id || confirmedManual.draft !== JSON.stringify({ fix, splits })) {
+          setManualSummary(null);
+          throw new Error('The entry details changed. Review a fresh quantity summary before saving.');
+        }
+        payload = { ...confirmedManual.payload, version: confirmedManual.version, summaryToken: confirmedManual.token };
+        setManualSummary(null);
       }
       saveRequested = action === 'save_to_erp';
       let body = await requestJson(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), ...(payload.action === 'evaluate' ? { timeoutMs: 90_000 } : {}) });
@@ -730,6 +748,7 @@ export default function DispatchDashboard({ user, admin = false }) {
 
   return <div className={`dispatch-app-shell dispatch-icon-navigation${['entries', 'missing-job'].includes(activeView) ? ' dispatch-readable' : ''}${missingJobView ? ' dispatch-missing-workspace' : ''}`}>
     {saveNotification && <div className="dispatch-save-notification" role="status" aria-live="polite"><span className="dispatch-save-notification-icon" aria-hidden="true">✓</span><div><strong>{saveNotification.title}</strong><p>{saveNotification.voucher}{saveNotification.transactionId ? ` · ERP transaction #${saveNotification.transactionId}` : ' · ERP readback verified'}</p></div><button type="button" onClick={() => setSaveNotification(null)} aria-label="Dismiss save notification">×</button></div>}
+    <DispatchManualSummary summary={manualSummary} busy={busyAction} onClose={() => setManualSummary(null)} onConfirm={() => lineAction('save_to_erp', { manualApproval: Boolean(manualSummary?.payload.manualApproval), fromDialog: Boolean(manualSummary?.fromDialog), confirmedManual: manualSummary })} />
     <DispatchErpSaveDialog result={erpSaveOutcome ? null : erpSaveResult} onClose={() => setErpSaveResult(null)} fix={fix} setFix={setFix} lookup={jobLookup} orders={orderOptions} searchJob={searchJob} checkJob={lookupJob} busy={busyAction} onRecheck={() => lineAction("override", { fromDialog: true })} onSave={saveReview} onApprove={approveReview} postingEnabled={reviewPostsToErp} approvalEnabled={Boolean(data.configured.writesEnabled)} buyerConfirmation={buyerConfirmation} onConfirmSameCustomer={confirmSameCustomer} />
     <DispatchSaveOutcomeDialog result={erpSaveOutcome} buyerConfirmation={buyerConfirmation} onConfirmSameCustomer={confirmSameCustomer} busy={busyAction} onFix={() => setErpSaveOutcome(null)} onClose={() => { setErpSaveOutcome(null); setErpSaveResult(null); }} />
     <aside id="dispatch-navigation" className="dispatch-sidebar" aria-label="Main navigation">
@@ -888,7 +907,7 @@ export default function DispatchDashboard({ user, admin = false }) {
                 {(reviewFields.serial || showAllCorrections) && <label>Serial / S.No <span className="dispatch-field-tag">{!fix.serialReference ? "Missing" : fix.serialReference !== selectedRow.serialReference ? "Entered" : "From document"}</span><input value={fix.serialReference || ""} onChange={event => { setFix(current => ({ ...current, serialReference: event.target.value, orderId: '' })); setSplits({}); }} /></label>}
                 {dispatchDocumentIdentity(selectedRow).delivery ? <label>Delivery note number<input value={dispatchDocumentIdentity(selectedRow).dnNo} readOnly /><span>Captured from this delivery document. No earlier delivery note is required.</span></label> : (reviewFields.dn || showAllCorrections) && <label>Against delivery note<input value={fix.linkedDnNos || ""} onChange={event => setFix(current => ({ ...current, linkedDnNos: event.target.value }))} placeholder="DN reference from invoice" /></label>}
                 {selectedRow?.flags?.some((flag) => flag.code === "ambiguous_split") && orderOptions.length ? <fieldset className="dispatch-split-fields"><legend>Quantity split by ERP order</legend>{orderOptions.map((order) => <label key={order.id}>{order.itemName} · PO {order.poNo || "—"}<input type="number" min="0" step="any" value={splits[String(order.id)] || ""} onChange={(event) => setSplits((current) => ({ ...current, [String(order.id)]: event.target.value }))} /></label>)}<p>Total {Object.values(splits).reduce((sum, value) => sum + (Number(value) || 0), 0)} / {selectedRow.quantity}</p></fieldset> : null}
-                {selectedRow?.flags?.some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code)) ? <label className="dispatch-quantity-confirm"><input type="checkbox" checked={fix.confirmQuantityException} onChange={(event) => setFix((current) => ({ ...current, confirmQuantityException: event.target.checked }))} /><span>I confirm this quantity exceeds the ERP order or pending balance. Explain the decision in the review note before upload.</span></label> : null}
+                {selectedRow?.flags?.some((flag) => ["qty_exceeds_pending", "qty_exceeds_order"].includes(flag.code)) ? <p className="dispatch-quantity-confirm">Resolve the quantity difference or update the approved client tolerance before saving. Manual approval cannot override the quantity limit.</p> : null}
                 {buyerConfirmation && <div className="dispatch-actions"><button type="button" disabled={busyAction} onClick={confirmSameCustomer}>Yes, same customer - save it</button><span>Use ERP customer: {buyerConfirmation.partyName}</span></div>}
                 {selectedRow.reviewHold && <label className="dispatch-quantity-confirm"><input type="checkbox" checked={Boolean(fix.confirmSourceReview)} onChange={event => setFix(current => ({ ...current, confirmSourceReview: event.target.checked }))} /><span>I reviewed the imported source details and corrections. Confirm source review and recheck ERP without posting.</span></label>}
                 <DispatchPreviousYearJob row={selectedRow} lookup={jobLookup} fix={fix} setFix={setFix} busy={busyAction} onCheck={lookupJob} />

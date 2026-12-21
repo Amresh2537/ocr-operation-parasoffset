@@ -120,6 +120,7 @@ test('the authenticated save route carries the selected old item through guarded
   const id = new ObjectId().toString(), calls = [];
   const { POST } = await applicationModule('src/app/api/dispatch/lines/[id]/route.js', {
     canAccessDispatch: async () => true, erpSession: async () => ({ user: { userId: 'reviewer' } }), database: async () => ({}),
+    previewManualDispatchLine: async () => ({ token: 'a'.repeat(64), canSubmit: true, mode: 'NEW_INVOICE', issues: [] }),
     prepareReviewedInvoiceBilling: async () => ({ version: 1 }),
     saveDispatchOverride: async (_db, _id, input, reviewer) => {
       assert.equal(input.previousYearEntryId, 3709); assert.equal(reviewer.userId, 'reviewer');
@@ -131,7 +132,7 @@ test('the authenticated save route carries the selected old item through guarded
     errorResponse: error => Response.json({ error: error.message }, { status: 400 }),
   }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/http.js', 'src/lib/erp.js', 'src/lib/dispatch-processing.js', 'src/lib/dispatch-invoice-billing.js']));
   const response = await POST(new Request('http://test/line', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'save_to_erp', version: 1, corrections: { values: {}, previousYearEntryId: 3709 } }) }), { params: Promise.resolve({ id }) });
+    body: JSON.stringify({ action: 'save_to_erp', summaryToken: 'a'.repeat(64), version: 1, corrections: { values: {}, previousYearEntryId: 3709 } }) }), { params: Promise.resolve({ id }) });
   assert.equal(response.status, 200);
   assert.deepEqual(calls, ['confirm', 'post']);
 });

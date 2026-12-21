@@ -23,7 +23,12 @@ const services = {
   checkDispatchDuplicate: async input => ({ challanExists: ledger.some(tx => String(input.challanNo || '').split(/[,\s]+/).includes(tx.challanNo)),
     invoiceExists: Boolean(input.invoiceNo && ledger.some(tx => tx.invoiceNo === input.invoiceNo)), dnExists: Boolean(input.dnNo && ledger.some(tx => tx.dnNo === input.dnNo)) }),
   recordDispatchPayloads: async payloads => { writes.push(structuredClone(payloads)); ledger.push(...payloads.map(payload => ({ ...payload, id: 100 + ledger.length }))); return { status: 200 }; },
-  recordManualDispatchPayloads: async payloads => services.recordDispatchPayloads(payloads),
+  recordManualDispatchPayloads: async payloads => {
+    const result = await services.recordDispatchPayloads(payloads);
+    for (const payload of payloads) for (const id of payload.linkedDnIds || []) ledger.find(tx => tx.id === id).invoiceNo = payload.invoiceNo;
+    return result;
+  },
+  getDispatchTransactionById: async id => structuredClone(ledger.find(tx => tx.id === id)),
   verifyDispatchPayloads: async (payloads, options) => {
     if (uncertainInvoice && payloads.some(payload => payload.dispatchType === 'Only for Invoice')) return { complete: false, verified: [], missing: payloads };
     const verified = payloads.map(payload => ledger.find(tx => transactionMatchesPayload(tx, payload, options))).filter(Boolean);
@@ -105,7 +110,7 @@ test('received queue recovers both physical DNs and automatically counts 25070 o
 });
 test('manual bill approval cannot bypass unposted delivery notes or count the invoice as another physical dispatch', async () => {
   const { db, invoice } = fixture();
-  await assert.rejects(processing.submitManualDispatchLine(db, invoice._id, { version: invoice.version, corrections: {} }, actor), /Delivery note|allocation/);
+  await assert.rejects(processing.submitManualDispatchLine(db, invoice._id, { version: invoice.version, corrections: {} }, actor), /Delivery note|allocation|JOB and S.No/);
   assert.equal(writes.length, 0);
 });
 test('manual approvals of both DNs followed by the bill retain 25070 physical quantity and one billing value', async () => {

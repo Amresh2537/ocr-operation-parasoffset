@@ -48,7 +48,7 @@ async function harness({ linked = false, ambiguous = false, verifiedDn = false }
     getDispatchTransaction: async () => null, checkDispatchDuplicate: async () => null,
     readDispatchTransactionDetails: async tx => tx,
     patchDispatchTransaction: async (id, patch) => { patches.push({ id, patch }); Object.assign(transactions.find(tx => tx.id === id), patch); },
-    readDispatchItemBalance: async () => ({ dispatchedQty: sent.reduce((sum, payload) => sum + Number(payload.effectiveQty), 0) }),
+    readDispatchItemBalance: async () => ({ dispatchedQty: transactions.reduce((sum, tx) => sum + Number(tx.effectiveQty), 0) + sent.reduce((sum, payload) => sum + Number(payload.effectiveQty), 0) }),
     recordManualDispatchPayloads: async payloads => { directWrites++; sent.push(...payloads); return { status: 200 }; },
     recordDispatchPayloads: async payloads => { sent.push(...payloads); return { status: 200 }; },
     verifyDispatchPayloads: async payloads => ({ complete: sent.length > 0, verified: sent.length ? payloads.map(p => ({ ...p, id: 91 })) : [], missing: sent.length ? [] : payloads }),
@@ -57,7 +57,13 @@ async function harness({ linked = false, ambiguous = false, verifiedDn = false }
     'src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/erp.js', 'src/lib/http.js',
     'src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js',
   ]));
-  const action = async (input, index = 0) => {
+  const action = async (input, index = 0, previewed = false) => {
+    if (input.action === 'save_to_erp' && !previewed && !['POSTED', 'ALREADY_RECORDED'].includes(rows[index].processingState)) {
+      const preview = await action({ ...input, action: 'preview_manual', manualApproval: true }, index, true);
+      if (preview.status !== 200) return preview;
+      if (!preview.body.summary.canSubmit) return { status: 409, body: { error: preview.body.summary.issues.map(issue => issue.reason).join(' ') } };
+      input = { ...input, version: preview.body.summary.version, summaryToken: preview.body.summary.token };
+    }
     const response = await app.POST(new Request('http://local/api/dispatch/lines/test', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }), { params: Promise.resolve({ id: String(rows[index]._id) }) });
     return { status: response.status, body: await response.json() };

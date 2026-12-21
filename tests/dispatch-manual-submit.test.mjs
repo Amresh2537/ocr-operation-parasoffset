@@ -100,3 +100,18 @@ test('a rejected or uncertain manual submission shows approval separately from E
     assert.equal(result.reason, 'ERP response needs attention');
   }
 });
+
+test('an explicitly selected ERP service credential performs one PATCH without bearer fallback or replay',async t=>{
+  const keys=['DISPATCH_WRITE_ENABLED','ERP_AUTH_SERVICE_KEY','ERP_DISPATCH_API_KEY'];
+  const old=Object.fromEntries(keys.map(key=>[key,process.env[key]]));
+  t.after(()=>{for(const [key,value] of Object.entries(old))value===undefined?delete process.env[key]:process.env[key]=value;});
+  process.env.DISPATCH_WRITE_ENABLED='true';process.env.ERP_AUTH_SERVICE_KEY='test-service';process.env.ERP_DISPATCH_API_KEY='test-dispatch';
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async(_url,options)=>{
+    calls++;assert.equal(options.method,'PATCH');assert.equal(options.headers['x-service-key'],'test-service');assert.equal(options.headers.Authorization,undefined);
+    return Response.json({id:3,invoiceNo:'2901/2026-27'});
+  });
+  const api=await applicationModule('src/lib/dispatch-erp-client.js',{},new Set());
+  await api.patchDispatchTransaction(3,{invoiceNo:'2901/2026-27'},{auth:'service',idempotencyKey:'mapping-test'});
+  assert.equal(calls,1);
+});

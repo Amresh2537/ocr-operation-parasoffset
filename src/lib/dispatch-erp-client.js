@@ -455,8 +455,9 @@ export async function recordManualDispatchPayloads(entries, { idempotencyKey } =
 }
 
 // Developer reference: dispatch-api.md §6.4, primary-key PATCH (never POST).
-export async function patchDispatchTransaction(id, patch, { idempotencyKey } = {}) {
+export async function patchDispatchTransaction(id, patch, { idempotencyKey, auth = 'dispatch' } = {}) {
   if (!dispatchWritesEnabled()) throw new DispatchApiError('Dispatch ERP writes are disabled.', { status: 503 });
+  if (!['dispatch', 'service'].includes(auth)) throw new DispatchApiError('Unsupported ERP update authentication mode.', { status: 400 });
   id = positiveId(id);
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new DispatchApiError('A dispatch update object is required.', { status: 400 });
   const identity = new Set(['challanNo', 'jobCardNo', 'jobCardId']);
@@ -470,7 +471,7 @@ export async function patchDispatchTransaction(id, patch, { idempotencyKey } = {
     throw new DispatchApiError(`${key} must be a positive integer.`, { status: 400 });
   if ('challanNo' in patch && (typeof patch.challanNo !== 'string' || !patch.challanNo.trim() || patch.challanNo.length > 300))
     throw new DispatchApiError('challanNo must be a nonempty string of at most 300 characters.', { status: 400 });
-  return apiRequest(`/api/dispatch-service/transactions/${id}`, { method: 'PATCH', body: patch, idempotencyKey });
+  return apiRequest(`/api/dispatch-service/transactions/${id}`, { method: 'PATCH', body: patch, idempotencyKey, auth });
 }
 
 export async function verifyDispatchPayloads(payloads, options = {}) {
