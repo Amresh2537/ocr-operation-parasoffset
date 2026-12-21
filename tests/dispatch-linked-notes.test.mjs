@@ -24,6 +24,20 @@ function setup() {
   const line = { ...source, proposedPayloads: evaluateDispatchRules({ source, orders: [order] }).payloads };
   return { db, line };
 }
+test('a recorded multi-product DN allocates only the current invoice products, preserving another invoice ownership', async () => {
+  const { db, line } = setup();
+  const unrelated = { ...ledger[0], id: 9999, itemName: 'Another product', invoiceNo: 'OTHER/26-27' };
+  ledger.push(unrelated);
+  for (const [index, row] of db.state.dispatch_lines.entries()) {
+    row.processingState = 'POSTED';
+    row.proposedPayloads = [ledger[index], ...(index === 0 ? [unrelated] : [])];
+  }
+  line.proposedPayloads = evaluateDispatchRules({ source, orders: [order], linkedDnQuantityVerified: true }).payloads;
+  const verified = await verifyLinkedNotes(db, [line], { attachTransactionIds: true });
+  assert.equal(verified.length, 3, 'retain fresh sibling evidence for shared-challan duplicate checks');
+  assert.deepEqual(line.proposedPayloads[0].linkedDnIds, [1094, 1334]);
+  assert.equal(unrelated.invoiceNo, 'OTHER/26-27');
+});
 test('bill 812 verifies 4 + 1015 ERP deliveries despite unresolved local DN rows, then bills with zero physical quantity', async () => {
   const { db, line } = setup();
   const verified = await verifyLinkedNotes(db, [line]);

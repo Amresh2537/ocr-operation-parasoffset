@@ -2,10 +2,12 @@ import "server-only";
 import { ObjectId } from 'mongodb';
 import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
 import { expandDispatchSources } from './dispatch-source-compression.mjs';
-import { linkedFamilyReferences, linkedFamilyMemberSnapshot, planLinkedInvoiceFamily } from './dispatch-linked-family.mjs';
+import { linkedFamilyReferences, linkedFamilyMemberSnapshot, planLinkedInvoiceFamily, sameChallanInvoiceDelivery } from './dispatch-linked-family.mjs';
+import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
 import { findFmsEntries } from './dispatch-erp-client';
 
 export async function inferLinkedInvoiceReferences(db, line, actor) {
+  line = await inferChallanInvoiceReferences(db, line, actor);
   const raw = dispatchSourceReferences({ ...line, linkedInvoiceMatch: undefined });
   if (!line.sourceFingerprint || line.quantityRole !== 'physical_item' || (raw.jobReference && raw.serialReference)
     || line.attemptId || line.erpTransactionId || line.linkedInvoiceMatch?.sourceFingerprint === line.sourceFingerprint) return line;
@@ -41,9 +43,47 @@ export async function inferLinkedInvoiceReferences(db, line, actor) {
   return expandDispatchSources(result);
 }
 
+async function inferChallanInvoiceReferences(db, line, actor) {
+  const source = row => dispatchSourceReferences(normalizeStoredDispatchLine({ ...row, linkedInvoiceMatch: undefined }));
+  const current = source(line);
+  if (!line.sourceFingerprint || !current.challanNo || !current.jobReference || !current.serialReference
+    || line.attemptId || line.erpTransactionId || line.linkedInvoiceMatch || current.linkedDnNos) return line;
+  const rows = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, sourcePresent: true,
+    $or: [{ challanNo: current.challanNo }, { dispatchDocumentNumber: current.challanNo },
+      { 'invoiceContext.dispatchDocumentNumber': current.challanNo }, { 'overrides.values.challanNo': current.challanNo }] }).limit(101).toArray();
+  if (rows.length > 100) return line;
+  const invoices = rows.filter(row => !/delivery|^dn$/i.test(row.voucherTypeName || ''));
+  const notes = rows.filter(row => /delivery|^dn$/i.test(row.voucherTypeName || ''));
+  const pairs = invoices.flatMap(invoice => notes.filter(note => sameChallanInvoiceDelivery(source(invoice), source(note)))
+    .map(note => ({ invoice, note })));
+  const pair = pairs.find(pair => [pair.invoice, pair.note].some(row => String(row._id) === String(line._id)));
+  if (!pair || pairs.filter(value => String(value.invoice._id) === String(pair.invoice._id)).length !== 1
+    || pairs.filter(value => String(value.note._id) === String(pair.note._id)).length !== 1
+    || [pair.invoice, pair.note].some(row => !row.sourceFingerprint || row.attemptId || row.erpTransactionId
+      || !['UNPROCESSED', 'REVIEW_REQUIRED', 'READY_TO_POST', 'ERROR'].includes(row.processingState))) return line;
+  const refs = linkedFamilyReferences(source(pair.invoice));
+  if (refs.length && (refs.length !== 1 || refs[0] !== pair.note.voucherNumber)) return line;
+  const members = [pair.invoice, pair.note].map(row => ({ id: String(row._id), voucherGuid: row.voucherGuid,
+    sourceFingerprint: row.sourceFingerprint, sourceSnapshot: linkedFamilyMemberSnapshot(expandDispatchSources(row)) }));
+  for (const row of [pair.invoice, pair.note]) {
+    const match = { sourceFingerprint: row.sourceFingerprint, inferredDnNo: pair.note.voucherNumber,
+      jobCardNo: current.jobReference, serialReference: current.serialReference, members, at: new Date(), actor };
+    const updated = await db.collection('dispatch_lines').findOneAndUpdate({ _id: row._id, version: row.version,
+      sourceFingerprint: row.sourceFingerprint, processingState: row.processingState,
+      $or: [{ attemptId: { $exists: false } }, { attemptId: null }] },
+    { $set: { linkedInvoiceMatch: match }, $inc: { version: 1 } }, { returnDocument: 'after' });
+    if (!updated) throw Object.assign(Error('Invoice/DN changed during automatic linking. Recheck.'), { status: 409 });
+    if (String(row._id) === String(line._id)) line = expandDispatchSources(updated);
+  }
+  return line;
+}
+
 export async function assertLinkedInvoiceReferencesCurrent(db, line) {
   const proof = line.linkedInvoiceMatch;
   if (!proof) return;
+  if (proof.inferredDnNo && !/delivery|^dn$/i.test(line.voucherTypeName || '')
+    && dispatchSourceReferences(line).linkedDnNos !== proof.inferredDnNo)
+    throw Object.assign(Error('The inferred invoice/DN link changed. Reconcile the family before posting.'), { status: 409 });
   const ids = proof.members.map(member => new ObjectId(member.id));
   const [rows, documents] = await Promise.all([
     db.collection('dispatch_lines').find({ _id: { $in: ids }, companyKey: line.companyKey, sourcePresent: true }).toArray(),

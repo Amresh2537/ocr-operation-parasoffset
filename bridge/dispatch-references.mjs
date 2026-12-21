@@ -17,6 +17,8 @@ export function effectiveDispatchSource(row) {
   const match = row.linkedInvoiceMatch;
   if (match?.sourceFingerprint && match.sourceFingerprint === row.sourceFingerprint) row = { ...row,
     jobReference: row.jobReference || match.jobCardNo, serialReference: row.serialReference || match.serialReference,
+    ...(!/delivery|^dn$/i.test(row.voucherTypeName || '') && match.inferredDnNo && !row.linkedDnNos
+      ? { linkedDnNos: match.inferredDnNo } : {}),
     learnedProductName: match.itemName };
   const dispatchDocumentNumber = String(row.dispatchDocumentNumber || row.invoiceContext?.dispatchDocumentNumber
     || row.source?.invoice?.dispatchDocumentNumber || row.sourceOriginal?.dispatchDocumentNumber || '').trim();

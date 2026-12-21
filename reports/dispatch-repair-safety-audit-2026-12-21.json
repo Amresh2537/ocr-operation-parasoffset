@@ -1,0 +1,561 @@
+{
+  "checkedAt": "2026-12-21T11:16:17.359Z",
+  "readOnly": true,
+  "databaseWrites": 0,
+  "erpWrites": 0,
+  "checks": [
+    {
+      "voucher": "9/2026-27",
+      "state": "POSTED",
+      "transactionId": 4590,
+      "issues": [],
+      "erp": {
+        "id": 4590,
+        "invoiceNo": "9/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5010",
+        "effectiveQty": "5010",
+        "jobValue": "100200.00"
+      }
+    },
+    {
+      "voucher": "130/2026-27",
+      "state": "ALREADY_RECORDED",
+      "transactionId": 1672,
+      "issues": [],
+      "erp": {
+        "id": 1672,
+        "invoiceNo": "130/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5130",
+        "effectiveQty": "5130",
+        "jobValue": "102600"
+      }
+    },
+    {
+      "voucher": "8/2026-27",
+      "state": "POSTED",
+      "transactionId": 4589,
+      "issues": [],
+      "erp": {
+        "id": 4589,
+        "invoiceNo": "8/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4790",
+        "effectiveQty": "4790",
+        "jobValue": "95800.00"
+      }
+    },
+    {
+      "voucher": "64/2026-27",
+      "state": "POSTED",
+      "transactionId": 4592,
+      "issues": [],
+      "erp": {
+        "id": 4592,
+        "invoiceNo": "64/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4890",
+        "effectiveQty": "4890",
+        "jobValue": "97800.00"
+      }
+    },
+    {
+      "voucher": "63/2026-27",
+      "state": "POSTED",
+      "transactionId": 4591,
+      "issues": [],
+      "erp": {
+        "id": 4591,
+        "invoiceNo": "63/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4930",
+        "effectiveQty": "4930",
+        "jobValue": "98600.00"
+      }
+    },
+    {
+      "voucher": "1077/2026-27",
+      "state": "POSTED",
+      "transactionId": 4593,
+      "issues": [],
+      "erp": {
+        "id": 4593,
+        "invoiceNo": "1077/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4980",
+        "effectiveQty": "4980",
+        "jobValue": "99600.00"
+      }
+    },
+    {
+      "voucher": "1115/2026-27",
+      "state": "POSTED",
+      "transactionId": 4595,
+      "issues": [],
+      "erp": {
+        "id": 4595,
+        "invoiceNo": "1115/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5070",
+        "effectiveQty": "5070",
+        "jobValue": "101400.00"
+      }
+    },
+    {
+      "voucher": "1095/2026-27",
+      "state": "POSTED",
+      "transactionId": 4594,
+      "issues": [],
+      "erp": {
+        "id": 4594,
+        "invoiceNo": "1095/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4930",
+        "effectiveQty": "4930",
+        "jobValue": "98600.00"
+      }
+    },
+    {
+      "voucher": "1137/2026-27",
+      "state": "POSTED",
+      "transactionId": 4596,
+      "issues": [],
+      "erp": {
+        "id": 4596,
+        "invoiceNo": "1137/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4830",
+        "effectiveQty": "4830",
+        "jobValue": "96600.00"
+      }
+    },
+    {
+      "voucher": "2205/2026-27",
+      "state": "POSTED",
+      "transactionId": 4600,
+      "issues": [],
+      "erp": {
+        "id": 4600,
+        "invoiceNo": "2205/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5065",
+        "effectiveQty": "5065",
+        "jobValue": "101300"
+      }
+    },
+    {
+      "voucher": "2268/2026-27",
+      "state": "POSTED",
+      "transactionId": 4601,
+      "issues": [],
+      "erp": {
+        "id": 4601,
+        "invoiceNo": "2268/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4990",
+        "effectiveQty": "4990",
+        "jobValue": "99800"
+      }
+    },
+    {
+      "voucher": "2163/2026-27",
+      "state": "POSTED",
+      "transactionId": 4599,
+      "issues": [],
+      "erp": {
+        "id": 4599,
+        "invoiceNo": "2163/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5130",
+        "effectiveQty": "5130",
+        "jobValue": "102600"
+      }
+    },
+    {
+      "voucher": "2299/2026-27",
+      "state": "POSTED",
+      "transactionId": 4604,
+      "issues": [],
+      "erp": {
+        "id": 4604,
+        "invoiceNo": "2299/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4905",
+        "effectiveQty": "4905",
+        "jobValue": "98100"
+      }
+    },
+    {
+      "voucher": "2295/2026-27",
+      "state": "POSTED",
+      "transactionId": 4603,
+      "issues": [],
+      "erp": {
+        "id": 4603,
+        "invoiceNo": "2295/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4870",
+        "effectiveQty": "4870",
+        "jobValue": "97400"
+      }
+    },
+    {
+      "voucher": "2289/2026-27",
+      "state": "POSTED",
+      "transactionId": 4602,
+      "issues": [],
+      "erp": {
+        "id": 4602,
+        "invoiceNo": "2289/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5110",
+        "effectiveQty": "5110",
+        "jobValue": "102200"
+      }
+    },
+    {
+      "voucher": "2359/2026-27",
+      "state": "POSTED",
+      "transactionId": 4606,
+      "issues": [],
+      "erp": {
+        "id": 4606,
+        "invoiceNo": "2359/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4840",
+        "effectiveQty": "4840",
+        "jobValue": "96800"
+      }
+    },
+    {
+      "voucher": "2331/2026-27",
+      "state": "POSTED",
+      "transactionId": 4605,
+      "issues": [],
+      "erp": {
+        "id": 4605,
+        "invoiceNo": "2331/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5035",
+        "effectiveQty": "5035",
+        "jobValue": "100700"
+      }
+    },
+    {
+      "voucher": "2363/2026-27",
+      "state": "POSTED",
+      "transactionId": 4607,
+      "issues": [],
+      "erp": {
+        "id": 4607,
+        "invoiceNo": "2363/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4990",
+        "effectiveQty": "4990",
+        "jobValue": "99800"
+      }
+    },
+    {
+      "voucher": "2395/2026-27",
+      "state": "POSTED",
+      "transactionId": 4608,
+      "issues": [],
+      "erp": {
+        "id": 4608,
+        "invoiceNo": "2395/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "4875",
+        "effectiveQty": "4875",
+        "jobValue": "97500"
+      }
+    },
+    {
+      "voucher": "1634/2026-27",
+      "state": "POSTED",
+      "transactionId": 4597,
+      "issues": [],
+      "erp": {
+        "id": 4597,
+        "invoiceNo": "1634/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5205",
+        "effectiveQty": "5205",
+        "jobValue": "104100"
+      }
+    },
+    {
+      "voucher": "2043/2026-27",
+      "state": "POSTED",
+      "transactionId": 4598,
+      "issues": [],
+      "erp": {
+        "id": 4598,
+        "invoiceNo": "2043/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5070",
+        "effectiveQty": "5070",
+        "jobValue": "101400"
+      }
+    },
+    {
+      "voucher": "2918/2026-27",
+      "state": "POSTED",
+      "transactionId": 4615,
+      "issues": [],
+      "erp": {
+        "id": 4615,
+        "invoiceNo": "2918/2026-27",
+        "dnNo": "",
+        "dispatchType": "Only for Invoice",
+        "dispatchQty": "3085",
+        "effectiveQty": "0",
+        "jobValue": "37143.40"
+      }
+    },
+    {
+      "voucher": "2918/2026-27",
+      "state": "POSTED",
+      "transactionId": 4616,
+      "issues": [],
+      "erp": {
+        "id": 4616,
+        "invoiceNo": "2918/2026-27",
+        "dnNo": "",
+        "dispatchType": "Only for Invoice",
+        "dispatchQty": "3048",
+        "effectiveQty": "0",
+        "jobValue": "36697.92"
+      }
+    },
+    {
+      "voucher": "2915/2026-27",
+      "state": "POSTED",
+      "transactionId": 4609,
+      "issues": [],
+      "erp": {
+        "id": 4609,
+        "invoiceNo": "2915/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5205",
+        "effectiveQty": "5205",
+        "jobValue": "104100"
+      }
+    },
+    {
+      "voucher": "POPL/1588/26-27",
+      "state": "POSTED",
+      "transactionId": 4586,
+      "issues": [],
+      "erp": {
+        "id": 4586,
+        "invoiceNo": "2918/2026-27",
+        "dnNo": "POPL/1588/26-27",
+        "dispatchType": "Delivery Note",
+        "dispatchQty": "3085",
+        "effectiveQty": "3085",
+        "jobValue": "0"
+      }
+    },
+    {
+      "voucher": "POPL/1588/26-27",
+      "state": "POSTED",
+      "transactionId": 4588,
+      "issues": [],
+      "erp": {
+        "id": 4588,
+        "invoiceNo": "",
+        "dnNo": "POPL/1588/26-27",
+        "dispatchType": "Delivery Note",
+        "dispatchQty": "117",
+        "effectiveQty": "117",
+        "jobValue": "0"
+      }
+    },
+    {
+      "voucher": "POPL/1588/26-27",
+      "state": "POSTED",
+      "transactionId": 4587,
+      "issues": [],
+      "erp": {
+        "id": 4587,
+        "invoiceNo": "2918/2026-27",
+        "dnNo": "POPL/1588/26-27",
+        "dispatchType": "Delivery Note",
+        "dispatchQty": "3048",
+        "effectiveQty": "3048",
+        "jobValue": "0"
+      }
+    },
+    {
+      "voucher": "2926/2026-27",
+      "state": "POSTED",
+      "transactionId": 4610,
+      "issues": [],
+      "erp": {
+        "id": 4610,
+        "invoiceNo": "2926/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5130",
+        "effectiveQty": "5130",
+        "jobValue": "102600"
+      }
+    },
+    {
+      "voucher": "2937/2026-27",
+      "state": "POSTED",
+      "transactionId": 4612,
+      "issues": [],
+      "erp": {
+        "id": 4612,
+        "invoiceNo": "2937/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5080",
+        "effectiveQty": "5080",
+        "jobValue": "101600"
+      }
+    },
+    {
+      "voucher": "2930/2026-27",
+      "state": "POSTED",
+      "transactionId": 4611,
+      "issues": [],
+      "erp": {
+        "id": 4611,
+        "invoiceNo": "2930/2026-27",
+        "dnNo": "",
+        "dispatchType": "Invoice",
+        "dispatchQty": "5220",
+        "effectiveQty": "5220",
+        "jobValue": "104400"
+      }
+    }
+  ],
+  "problems": [],
+  "dnPhysical": {
+    "rows": 3,
+    "effectiveQuantity": 6250,
+    "invoiceOwners": [
+      {
+        "id": 4588,
+        "invoiceNo": "",
+        "quantity": "117"
+      },
+      {
+        "id": 4587,
+        "invoiceNo": "2918/2026-27",
+        "quantity": "3048"
+      },
+      {
+        "id": 4586,
+        "invoiceNo": "2918/2026-27",
+        "quantity": "3085"
+      }
+    ]
+  },
+  "worker": {
+    "_id": "automatic-worker",
+    "heartbeatAt": "2026-12-21T11:16:21.909Z",
+    "lastError": null,
+    "pid": 18032,
+    "status": "IDLE",
+    "lastCompletedAt": "2026-12-21T11:16:21.909Z"
+  },
+  "policy": {
+    "_id": "received-automation",
+    "enabled": true
+  },
+  "states": [
+    {
+      "_id": "ALREADY_RECORDED",
+      "count": 1280
+    },
+    {
+      "_id": "SOURCE_CANCELLED",
+      "count": 47
+    },
+    {
+      "_id": "ERROR",
+      "count": 5
+    },
+    {
+      "_id": "FORCE_CLOSED",
+      "count": 120
+    },
+    {
+      "_id": "REVIEW_REQUIRED",
+      "count": 6909
+    },
+    {
+      "_id": "SOURCE_CHANGED_AFTER_POST",
+      "count": 90
+    },
+    {
+      "_id": "POSTED",
+      "count": 805
+    },
+    {
+      "_id": "UNPROCESSED",
+      "count": 98
+    },
+    {
+      "_id": "VERIFICATION_REQUIRED",
+      "count": 16
+    }
+  ],
+  "recentErrors": [
+    {
+      "_id": "6af865173482432ca485082b",
+      "voucherNumber": "1746/2026-27",
+      "lastTechnicalError": "ERP list total changed during pagination; absence cannot be established.",
+      "evaluatedAt": "2026-12-21T10:53:39.173Z"
+    },
+    {
+      "_id": "6af865173482432ca48507e5",
+      "voucherNumber": "1711/2026-27",
+      "lastTechnicalError": "ERP list total changed during pagination; absence cannot be established.",
+      "evaluatedAt": "2026-12-21T10:52:08.777Z"
+    },
+    {
+      "_id": "6afe81a414d4709681f857e9",
+      "voucherNumber": "1532/2026-27",
+      "lastTechnicalError": "ERP list total changed during pagination; absence cannot be established."
+    },
+    {
+      "_id": "6af865173482432ca4850937",
+      "voucherNumber": "1881/2026-27",
+      "lastTechnicalError": "Dispatch ERP could not be reached."
+    },
+    {
+      "_id": "6b1f9b6801f7c2c5028f7119",
+      "voucherNumber": "2842/2026-27",
+      "lastTechnicalError": "Dispatch ERP lookup timed out. Try again shortly."
+    }
+  ],
+  "verificationRequired": 16,
+  "finishedAt": "2026-12-21T11:16:37.318Z"
+}

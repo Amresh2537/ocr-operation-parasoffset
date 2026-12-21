@@ -56,8 +56,8 @@ export async function receivedPushPreview(db, { scope = {}, automatic = false } 
   const rows = await db.collection('dispatch_lines').find({ ...scope, sourcePresent: true,
     quantityRole: { $nin: ['charge_only', 'accounting_only'] },
     voucherDate: { $gte: dispatchProgressFrom, $lte: to }, processingState: { $in: OPEN },
-    $or: [{ attemptId: { $exists: false } }, { attemptId: null }],
-    ...(automatic ? { $and: [...(scope.$and || []), { $or: [{ processingState: 'UNPROCESSED' }, { evaluatedAt: { $exists: false } }, { evaluatedAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] }] } : {}),
+    $and: [...(scope.$and || []), { $or: [{ attemptId: { $exists: false } }, { attemptId: null }] },
+      ...(automatic ? [{ $or: [{ processingState: 'UNPROCESSED' }, { evaluatedAt: { $exists: false } }, { evaluatedAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] }] : [])],
   }, { projection: { companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, sourceAlterId: 1, sourceFingerprint: 1,
     processingState: 1, flags: 1, erpTransactionId: 1, policyRecheckToken: 1 }, maxTimeMS: 10000 }).limit(50001).toArray();
   if (rows.length > 50000) throw failure('The received-data queue is too large for one run. Narrow the source scope before pushing.', 400);

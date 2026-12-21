@@ -30,9 +30,16 @@ export async function verifyLinkedNotes(db, lines, { attachTransactionIds = fals
       noteKeys.add(noteKey);
       if (!notesByIdentity.has(noteKey)) {
         const dnLines = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: document.voucherGuid, sourcePresent: true }).toArray();
-        let payloads;
+        let payloads, evidencePayloads;
         if (dnLines.length && dnLines.every(row => DONE.includes(row.processingState) && row.proposedPayloads?.length)) {
-          payloads = dnLines.flatMap(row => row.proposedPayloads);
+          const targets = lines.filter(other => String(dispatchSourceReferences(other).linkedDnNos || '').split(/[\s,]+/).includes(reference))
+            .flatMap(other => other.proposedPayloads || []);
+          evidencePayloads = dnLines.flatMap(row => row.proposedPayloads);
+          payloads = evidencePayloads.filter(dn => targets.some(target =>
+            String(dn.jobCardNo) === String(target.jobCardNo)
+            && normalizeDispatchText(dn.itemName) === normalizeDispatchText(target.itemName)
+            && normalizeDispatchText(dn.partyName) === normalizeDispatchText(target.partyName)));
+          if (!payloads.length) throw reviewHold(`Delivery note ${reference} has no matching invoice products.`);
         } else {
           // A local parser/matching failure does not erase a delivery already
           // recorded in ERP. Verify this invoice's exact product allocations
@@ -58,12 +65,12 @@ export async function verifyLinkedNotes(db, lines, { attachTransactionIds = fals
           if (!payloads.length) throw reviewHold(`Delivery note ${reference} has no verified invoice allocation.`);
         }
         const used = new Set();
-        for (const payload of payloads) {
+        for (const payload of evidencePayloads || payloads) {
           if (!ledgerByChallan.has(payload.challanNo)) ledgerByChallan.set(payload.challanNo, await listDispatchTransactions({ challanNo: payload.challanNo }));
           const matches = ledgerByChallan.get(payload.challanNo).filter(tx => transactionMatchesPayload(tx, payload, { strictDocument: true }));
           if (matches.length !== 1 || matches[0].id == null || used.has(String(matches[0].id))) throw reviewHold(`Delivery note ${reference} has missing, ambiguous or repeated ERP identity.`);
           if (!Number.isSafeInteger(Number(matches[0].id)) || Number(matches[0].id) <= 0
-            || matches[0].invoiceNo && String(matches[0].invoiceNo).trim() !== String(line.voucherNumber).trim())
+            || payloads.includes(payload) && matches[0].invoiceNo && String(matches[0].invoiceNo).trim() !== String(line.voucherNumber).trim())
             throw reviewHold(`Delivery note ${reference} has an invalid transaction ID or belongs to another invoice.`);
           used.add(String(matches[0].id));
           transactionForPayload.set(payload, matches[0]);

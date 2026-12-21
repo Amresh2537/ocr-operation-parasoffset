@@ -39,6 +39,12 @@ export async function postPairedInvoice(db, rows, options, io) {
   const note = notes[0];
   let dnRows = await db.collection('dispatch_lines').find({ companyKey: note.companyKey, voucherGuid: note.voucherGuid, sourcePresent: true }).toArray();
   if (!dnRows.length || note.voucherDate > rows[0].voucherDate) throw fail('Delivery items are missing or dated after the invoice.');
+  // A recorded DN may supply separate invoices for different products. Use
+  // the invoice-only writer and its verified per-item DN IDs for that case.
+  const physicalNotes = dnRows.filter(row => row.quantityRole !== 'charge_only');
+  if (physicalNotes.every(done) && items.every(row => row.proposedPayloads?.length)
+    && items.flatMap(row => row.proposedPayloads).length < physicalNotes.flatMap(row => row.proposedPayloads || []).length)
+    return null;
   const evaluated = [];
   for (const row of items) evaluated.push(await io.evaluate(row._id));
   const allowed = new Set(['dn_referenced_never_written', 'qty_exceeds_pending', 'qty_exceeds_order', 'multi_chalan_dedup_gap']);

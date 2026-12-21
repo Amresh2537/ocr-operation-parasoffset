@@ -1,0 +1,416 @@
+{
+  "checkedAt": "2026-12-21T11:11:14.122Z",
+  "affected": [
+    {
+      "_id": "6aec2b4d9a87793599173f09",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "ALREADY_RECORDED",
+      "quantity": 5130,
+      "serialReference": "",
+      "voucherNumber": "130/2026-27",
+      "erpTransactionId": 1672,
+      "verifiedAt": "2026-11-05T07:08:31.508Z"
+    },
+    {
+      "_id": "6aec25de9a87793599173c02",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "POSTED",
+      "quantity": 4790,
+      "serialReference": "",
+      "voucherNumber": "8/2026-27",
+      "erpTransactionId": 4589,
+      "verifiedAt": "2026-12-21T10:53:44.452Z"
+    },
+    {
+      "_id": "6aec25e19a87793599173c04",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "POSTED",
+      "quantity": 5010,
+      "serialReference": "",
+      "voucherNumber": "9/2026-27",
+      "erpTransactionId": 4590,
+      "verifiedAt": "2026-12-21T10:53:51.733Z"
+    },
+    {
+      "_id": "6aec28379a87793599173d47",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "POSTED",
+      "quantity": 4930,
+      "serialReference": "",
+      "voucherNumber": "63/2026-27",
+      "erpTransactionId": 4591,
+      "verifiedAt": "2026-12-21T10:53:58.972Z"
+    },
+    {
+      "_id": "6aec283b9a87793599173d49",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "POSTED",
+      "quantity": 4890,
+      "serialReference": "",
+      "voucherNumber": "64/2026-27",
+      "erpTransactionId": 4592,
+      "verifiedAt": "2026-12-21T10:54:06.332Z"
+    },
+    {
+      "_id": "6af5925fea05174a633eb8d4",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "POSTED",
+      "quantity": 4980,
+      "serialReference": "",
+      "voucherNumber": "1077/2026-27",
+      "erpTransactionId": 4593,
+      "verifiedAt": "2026-12-21T10:54:13.917Z"
+    },
+    {
+      "_id": "6af592f3ea05174a633eb928",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "POSTED",
+      "quantity": 4930,
+      "serialReference": "",
+      "voucherNumber": "1095/2026-27",
+      "erpTransactionId": 4594,
+      "verifiedAt": "2026-12-21T10:54:22.350Z"
+    },
+    {
+      "_id": "6af593ddea05174a633eb9a2",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "POSTED",
+      "quantity": 5070,
+      "serialReference": "",
+      "voucherNumber": "1115/2026-27",
+      "erpTransactionId": 4595,
+      "verifiedAt": "2026-12-21T10:54:29.427Z"
+    },
+    {
+      "_id": "6af5948fea05174a633eba06",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "processingState": "POSTED",
+      "quantity": 4830,
+      "serialReference": "",
+      "voucherNumber": "1137/2026-27",
+      "erpTransactionId": 4596,
+      "verifiedAt": "2026-12-21T10:54:37.161Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7aa4a",
+      "voucherNumber": "2163/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5130,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4599,
+      "verifiedAt": "2026-12-21T10:54:58.258Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7aa9c",
+      "voucherNumber": "2205/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5065,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4600,
+      "verifiedAt": "2026-12-21T10:55:05.791Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7ab13",
+      "voucherNumber": "2268/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 4990,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4601,
+      "verifiedAt": "2026-12-21T10:55:14.155Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7ab61",
+      "voucherNumber": "2289/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5110,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4602,
+      "verifiedAt": "2026-12-21T10:55:21.647Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7ab74",
+      "voucherNumber": "2295/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 4870,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4603,
+      "verifiedAt": "2026-12-21T10:55:28.869Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7ab7c",
+      "voucherNumber": "2299/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 4905,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4604,
+      "verifiedAt": "2026-12-21T10:55:35.809Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7aba7",
+      "voucherNumber": "2331/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5035,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4605,
+      "verifiedAt": "2026-12-21T10:55:43.287Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7abe3",
+      "voucherNumber": "2359/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 4840,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4606,
+      "verifiedAt": "2026-12-21T10:55:50.398Z"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7abec",
+      "voucherNumber": "2363/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 4990,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4607,
+      "verifiedAt": "2026-12-21T10:55:57.435Z"
+    },
+    {
+      "_id": "6afe811314d4709681f8527e",
+      "voucherNumber": "2395/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 4875,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4608,
+      "verifiedAt": "2026-12-21T10:56:04.781Z"
+    },
+    {
+      "_id": "6afe81c714d4709681f85928",
+      "voucherNumber": "1634/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5205,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4597,
+      "verifiedAt": "2026-12-21T10:54:44.511Z"
+    },
+    {
+      "_id": "6afecb445628c673c149b47f",
+      "voucherNumber": "2043/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5070,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4598,
+      "verifiedAt": "2026-12-21T10:54:51.410Z"
+    },
+    {
+      "_id": "6b26411d43ca46e3e5d3e273",
+      "voucherNumber": "2915/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5205,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4609,
+      "verifiedAt": "2026-12-21T10:56:14.239Z"
+    },
+    {
+      "_id": "6b26411e43ca46e3e5d3e27c",
+      "voucherNumber": "2918/2026-27",
+      "partyName": "Om Book International",
+      "quantity": 3085,
+      "serialReference": "1970",
+      "processingState": "POSTED",
+      "erpTransactionId": 4615,
+      "verifiedAt": "2026-12-21T11:09:38.383Z"
+    },
+    {
+      "_id": "6b26411e43ca46e3e5d3e27f",
+      "voucherNumber": "2918/2026-27",
+      "partyName": "Om Book International",
+      "quantity": 3048,
+      "serialReference": "1972",
+      "processingState": "POSTED",
+      "erpTransactionId": 4616,
+      "verifiedAt": "2026-12-21T11:09:38.445Z"
+    },
+    {
+      "_id": "6b26411e43ca46e3e5d3e28b",
+      "voucherNumber": "POPL/1588/26-27",
+      "partyName": "Om Book International",
+      "quantity": 3085,
+      "serialReference": "1970",
+      "processingState": "POSTED",
+      "erpTransactionId": 4586,
+      "verifiedAt": "2026-12-21T10:53:36.688Z"
+    },
+    {
+      "_id": "6b26411e43ca46e3e5d3e28d",
+      "voucherNumber": "POPL/1588/26-27",
+      "partyName": "Om Book International",
+      "quantity": 3048,
+      "serialReference": "1972",
+      "processingState": "POSTED",
+      "erpTransactionId": 4587,
+      "verifiedAt": "2026-12-21T10:53:36.767Z"
+    },
+    {
+      "_id": "6b26411e43ca46e3e5d3e28f",
+      "voucherNumber": "POPL/1588/26-27",
+      "partyName": "Om Book International",
+      "quantity": 117,
+      "serialReference": "2662",
+      "processingState": "POSTED",
+      "erpTransactionId": 4588,
+      "verifiedAt": "2026-12-21T10:53:36.835Z"
+    },
+    {
+      "_id": "6b26796b43ca46e3e5d3e2b6",
+      "voucherNumber": "2926/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5130,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4610,
+      "verifiedAt": "2026-12-21T10:58:04.904Z"
+    },
+    {
+      "_id": "6b28d7091dde5a39fab5da3f",
+      "voucherNumber": "2930/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5220,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4611,
+      "verifiedAt": "2026-12-21T10:58:12.200Z"
+    },
+    {
+      "_id": "6b28d70b1dde5a39fab5da5a",
+      "voucherNumber": "2937/2026-27",
+      "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+      "quantity": 5080,
+      "serialReference": "",
+      "processingState": "POSTED",
+      "erpTransactionId": 4612,
+      "verifiedAt": "2026-12-21T10:58:19.188Z"
+    }
+  ],
+  "jaiStates": {
+    "ALREADY_RECORDED": 1,
+    "POSTED": 24
+  },
+  "checks": [
+    {
+      "voucher": "2918/2026-27",
+      "sourceQty": 3085,
+      "sourceSerial": "1970",
+      "erp": {
+        "id": 4615,
+        "dispatchType": "Only for Invoice",
+        "invoiceNo": "2918/2026-27",
+        "dnNo": "",
+        "linkedDnNos": "POPL/1588/26-27",
+        "dispatchQty": "3085",
+        "effectiveQty": "0",
+        "jobValue": "37143.40",
+        "partyName": "OM BOOKS INTERNATIONAL"
+      }
+    },
+    {
+      "voucher": "2918/2026-27",
+      "sourceQty": 3048,
+      "sourceSerial": "1972",
+      "erp": {
+        "id": 4616,
+        "dispatchType": "Only for Invoice",
+        "invoiceNo": "2918/2026-27",
+        "dnNo": "",
+        "linkedDnNos": "POPL/1588/26-27",
+        "dispatchQty": "3048",
+        "effectiveQty": "0",
+        "jobValue": "36697.92",
+        "partyName": "OM BOOKS INTERNATIONAL"
+      }
+    },
+    {
+      "voucher": "POPL/1588/26-27",
+      "sourceQty": 3085,
+      "sourceSerial": "1970",
+      "erp": {
+        "id": 4586,
+        "dispatchType": "Delivery Note",
+        "invoiceNo": "2918/2026-27",
+        "dnNo": "POPL/1588/26-27",
+        "linkedDnNos": "",
+        "dispatchQty": "3085",
+        "effectiveQty": "3085",
+        "jobValue": "0",
+        "partyName": "OM BOOKS INTERNATIONAL"
+      }
+    },
+    {
+      "voucher": "POPL/1588/26-27",
+      "sourceQty": 3048,
+      "sourceSerial": "1972",
+      "erp": {
+        "id": 4587,
+        "dispatchType": "Delivery Note",
+        "invoiceNo": "2918/2026-27",
+        "dnNo": "POPL/1588/26-27",
+        "linkedDnNos": "",
+        "dispatchQty": "3048",
+        "effectiveQty": "3048",
+        "jobValue": "0",
+        "partyName": "OM BOOKS INTERNATIONAL"
+      }
+    },
+    {
+      "voucher": "POPL/1588/26-27",
+      "sourceQty": 117,
+      "sourceSerial": "2662",
+      "erp": {
+        "id": 4588,
+        "dispatchType": "Delivery Note",
+        "invoiceNo": "",
+        "dnNo": "POPL/1588/26-27",
+        "linkedDnNos": "",
+        "dispatchQty": "117",
+        "effectiveQty": "117",
+        "jobValue": "0",
+        "partyName": "OM BOOKS INTERNATIONAL"
+      }
+    },
+    {
+      "voucher": "2937/2026-27",
+      "sourceQty": 5080,
+      "sourceSerial": "",
+      "erp": {
+        "id": 4612,
+        "dispatchType": "Invoice",
+        "invoiceNo": "2937/2026-27",
+        "dnNo": "",
+        "linkedDnNos": "",
+        "dispatchQty": "5080",
+        "effectiveQty": "5080",
+        "jobValue": "101600",
+        "partyName": "JAI SANTOSHI MATA WASTE PAPERS"
+      }
+    }
+  ],
+  "worker": {
+    "_id": "automatic-worker",
+    "heartbeatAt": "2026-12-21T11:10:52.086Z",
+    "lastError": null,
+    "pid": 18032,
+    "status": "IDLE",
+    "lastCompletedAt": "2026-12-21T11:10:52.086Z"
+  },
+  "verificationRequiredCount": 16
+}

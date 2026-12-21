@@ -9,6 +9,21 @@ const text = value => String(value || '').normalize('NFKC').toUpperCase().replac
 const title = value => text(String(value || '').split(/\?{2,}/)[0]).replace(/\bWEKLY\b/g, 'WEEKLY').split(/\s+/).sort().join(' ');
 const sources = rows => rows.map(row => dispatchSourceReferences({ ...row, linkedInvoiceMatch: undefined }));
 const active = row => row.sourcePresent !== false && !['FORCE_CLOSED', 'REJECTED','SOURCE_CANCELLED','SOURCE_REMOVED','SOURCE_CHANGED_AFTER_POST'].includes(row.processingState);
+export function sameChallanInvoiceDelivery(invoice, note) {
+  const days = (Date.parse(invoice.voucherDate) - Date.parse(note.voucherDate)) / 86400000;
+  return active(invoice) && active(note) && invoice.companyKey === note.companyKey
+    && invoice.quantityRole === 'physical_item' && note.quantityRole === 'physical_item'
+    && invoice.voucherGuid !== note.voucherGuid
+    && !/delivery|^dn$/i.test(invoice.voucherTypeName || '') && /delivery|^dn$/i.test(note.voucherTypeName || '')
+    && Boolean(invoice.partyName) && dispatchPartyKey(invoice.partyName) === dispatchPartyKey(note.partyName)
+    && Boolean(invoice.challanNo) && text(invoice.challanNo) === text(note.challanNo)
+    && Boolean(invoice.jobReference) && String(invoice.jobReference) === String(note.jobReference)
+    && Boolean(invoice.serialReference) && String(invoice.serialReference) === String(note.serialReference)
+    && Number(invoice.quantity) > 0 && Number(invoice.quantity) === Number(note.quantity)
+    && Boolean(invoice.description) && text(invoice.description) === text(note.description)
+    && Boolean(invoice.unit) && text(invoice.unit) === text(note.unit)
+    && days >= 0 && days <= 7;
+}
 export function linkedFamilyMemberSnapshot(row) {
   const current = dispatchSourceReferences({ ...row, linkedInvoiceMatch: undefined });
   return JSON.stringify(['voucherGuid','voucherNumber','voucherTypeName','voucherDate','partyName','itemName','description','quantity','unit',

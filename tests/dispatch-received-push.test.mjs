@@ -46,6 +46,13 @@ function setup(rows) {
   enabled = true; writes = []; evaluations = []; hold = false; pauseEvaluation = null; wrongDn = false; maintenanceCalls = 0; evaluationError = null;
   return memorySaveDb({ dispatch_lines: rows, dispatch_documents: rows.map(row => ({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherNumber: row.voucherNumber, voucherDate: row.voucherDate, voucherTypeName: row.voucherTypeName, documentState: 'RECEIVED' })) });
 }
+test('explicit OR scope is preserved alongside attempt guards in automatic and manual previews', async () => {
+  const db = setup([line('selected'), line('other'), line('attempted', { attemptId: 'uncertain' })]);
+  for (const automatic of [false, true]) {
+    const result = await receivedPushPreview(db, { automatic, scope: { $or: [{ voucherNumber: 'selected' }, { voucherNumber: 'attempted' }] } });
+    assert.deepEqual(result.queue.map(row => row.voucherNumber), ['selected']);
+  }
+});
 
 test('a saved tolerance wakes a recently held voucher in the running automatic queue once', async () => {
   const held = line('held', { processingState: 'REVIEW_REQUIRED', evaluatedAt: new Date() });
