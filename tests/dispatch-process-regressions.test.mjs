@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb, matches } from './helpers/memory-save-db.mjs';
 import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
+import { saveStandingInstruction } from '../src/lib/dispatch-standing-instructions.mjs';
 
 const payload = { challanNo: '110', invoiceNo: '772/2026-27', jobCardNo: 900,
   itemName: 'History 6', dispatchQty: '100', dispatchDate: '2026-04-01', partyName: 'School', dispatchOrderId: 900 };
@@ -41,6 +42,19 @@ function setup(extra = {}) {
   db.collection = name => ({ ...collection(name), countDocuments: async query => (db.state[name] || []).filter(row => matches(row, query)).length });
   return db;
 }
+
+test('guidance saved after an entry becomes ready blocks its cached posting before any ERP write', async () => {
+  const db = setup();
+  await saveStandingInstruction(db, { companyKey: 'paras', ruleId: 'unsupported-client-rule', version: 0,
+    active: true, mode: 'guidance', instruction: 'New dispatch behavior requires a backend implementation.',
+    conditions: [], actions: [], note: 'Explicit user instruction' }, { type: 'mcp', userId: 'owner' });
+  const result = await postDispatchLine(db, db.state.dispatch_lines[0]._id, { actor: { type: 'mcp', userId: 'owner' } });
+  assert.equal(result.processingState, 'REVIEW_REQUIRED');
+  assert.match(result.flags.map(flag => flag.reason).join(' '), /First add support/);
+  assert.equal(result.attemptId, null, 'a refused, unsent intent must not become an uncertain ERP write');
+  assert.equal(result.writePayloads, null);
+  assert.equal(writes, 0);
+});
 
 test('uncertain received-data writes keep strict document verification after a later retry', async () => {
   const db = setup({ processingState: 'VERIFICATION_REQUIRED', attemptId: 'old', writePayloads: [payload], reportOnly: true });

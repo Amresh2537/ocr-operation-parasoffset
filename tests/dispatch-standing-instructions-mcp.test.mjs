@@ -40,14 +40,32 @@ test('MCP saves, lists, previews and disables standing instructions with version
   assert.equal((await call(db, 'dispatch_preview_standing_instructions', { id })).structuredContent.flags.length, 0);
 });
 
-test('MCP can save instructions outside all existing categories and reports guidance honestly', async () => {
+test('MCP advertises support and tells Claude to add backend support before processing unsupported instructions', async () => {
   const db = memorySaveDb();
+  const capabilities = await call(db, 'dispatch_rule_capabilities', {});
+  assert.ok(capabilities.structuredContent.standingInstructionActions.includes('non_job_dispatch'));
+  assert.equal(capabilities.structuredContent.dedicatedRuleTools.quantityTolerance, 'dispatch_set_posting_rule');
+  assert.equal(capabilities.structuredContent.unsupported.processingBlocked, true);
   const instruction = 'For new school launches, include a short explanation of any unusual packaging in the review.';
   const saved = await call(db, 'dispatch_set_standing_instruction', { companyKey: '*', ruleId: 'school-launch-guidance', version: 0,
     instruction, mode: 'guidance', active: true, note: 'Explicit instruction from the user' });
   assert.equal(saved.structuredContent.execution, 'assistant_guidance_only');
+  assert.equal(saved.structuredContent.requiresBackendSupport, true);
+  assert.equal(saved.structuredContent.processingBlocked, true);
+  assert.match(saved.structuredContent.nextAction, /First add support/);
   const listed = await call(db, 'dispatch_list_standing_instructions', {});
   assert.equal(listed.structuredContent.rules.find(rule => rule.ruleId === 'school-launch-guidance').instruction, instruction);
+});
+
+test('MCP preview holds matching unsupported guidance even before a payload exists', async () => {
+  const id = '123456789012345678901234';
+  const db = memorySaveDb({ dispatch_lines: [{ _id: id, companyKey: 'paras', partyName: 'Client', proposedPayloads: [] }] });
+  await call(db, 'dispatch_set_standing_instruction', { companyKey: 'paras', ruleId: 'unsupported-packing', version: 0,
+    instruction: 'Apply a new packing rule that needs backend support.', mode: 'guidance', active: true,
+    conditions: [{ field: 'partyName', operator: 'equals', value: 'Client' }], note: 'User requested processing rule' });
+  const preview = await call(db, 'dispatch_preview_standing_instructions', { id });
+  assert.equal(preview.structuredContent.flags[0].code, 'unsupported_standing_instruction');
+  assert.match(preview.structuredContent.flags[0].reason, /First add support/);
 });
 
 test('MCP cannot enable automatic ERP fallback without posting permission, and an editor can stop it', async t => {

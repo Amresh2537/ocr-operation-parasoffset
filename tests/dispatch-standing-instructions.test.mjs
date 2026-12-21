@@ -25,16 +25,34 @@ test('new business rules persist, apply on the next read, audit revisions and ca
   assert.equal((await listStandingInstructions(db, { companyKey: 'paras', includeInactive: true }))[0].history.length, 2);
 });
 
-test('any free-form instruction can be saved and returned as guidance without pretending it is backend executable', async () => {
+test('unsupported prose is recorded as guidance and holds matching processing until backend support exists', async () => {
   const db = memorySaveDb();
   const saved = await saveStandingInstruction(db, { ...input, mode: 'guidance', actions: [],
     instruction: 'When reviewing a seasonal launch, explain the customer context and ask me about unusual packing.' }, actor);
   assert.equal(saved.execution, 'assistant_guidance_only');
+  assert.equal(saved.requiresBackendSupport, true);
+  assert.equal(saved.processingBlocked, true);
+  assert.match(saved.nextAction, /First add support.*then save an enforced rule/);
   const policy = applyStandingInstructions(source, [payload], await listStandingInstructions(db));
   assert.equal(policy.guidance.length, 1);
-  assert.deepEqual(policy.flags, []);
+  assert.equal(policy.flags[0].code, 'unsupported_standing_instruction');
+  assert.equal(policy.flags[0].severity, 'block');
   assert.deepEqual(policy.applied, []);
   await assert.rejects(saveStandingInstruction(db, { ...input, actions: [] }, actor), /executable actions/);
+});
+
+test('unsupported guidance is scoped and a versioned executable replacement or disable releases the hold', async () => {
+  const db = memorySaveDb();
+  const guidance = { ...input, mode: 'guidance', actions: [] };
+  await saveStandingInstruction(db, guidance, actor);
+  let rules = await listStandingInstructions(db);
+  assert.deepEqual(applyStandingInstructions({ ...source, partyName: 'Other customer' }, [payload], rules).flags, []);
+  assert.deepEqual(applyStandingInstructions({ ...source, companyKey: 'other' }, [payload], rules).flags, []);
+  await saveStandingInstruction(db, { ...input, version: 1 }, actor);
+  rules = await listStandingInstructions(db);
+  assert.deepEqual(applyStandingInstructions({ ...source, poNumber: 'PO1' }, [payload], rules).flags, []);
+  await saveStandingInstruction(db, { ...guidance, version: 2, active: false }, actor);
+  assert.deepEqual(applyStandingInstructions(source, [payload], await listStandingInstructions(db)).flags, []);
 });
 
 test('field omissions run before requirements regardless of rule order and never alter source or quantities', async () => {

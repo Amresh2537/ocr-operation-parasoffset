@@ -1,6 +1,6 @@
 # Executable non-job invoice rules
 
-An instruction saved as `mode: guidance` with no actions is returned to the connected assistant. It cannot change backend posting decisions. The `non_job_dispatch` action selects ERP's existing ad-hoc invoice contract instead of trying to resolve a production JOB, S.No or order quota.
+An instruction saved as `mode: guidance` with no actions records behavior that still needs backend support. Active matching guidance holds affected posting and tells the assistant to add backend support first, then save an enforced rule before processing. The `non_job_dispatch` action selects ERP's existing ad-hoc invoice contract instead of trying to resolve a production JOB, S.No or order quota.
 
 ## Scope and behavior
 
@@ -12,7 +12,7 @@ New invoices use `isAdhoc: true`, `jobCardNo: 0`, no production master/order IDs
 
 Manual submission requires a fresh quantity summary. The summary is scoped to this invoice, with no invented production order limit. Its confirmation token is invalidated by changed source data, ERP history or policy version. Saving a rule does not itself post an entry or change report-only import flags.
 
-Saving, updating or disabling an executable standing instruction invalidates pending, unattempted evaluations in its company scope. Quantity-tolerance changes do the same. The next authorized worker pass uses the latest saved rules; a running queue can re-admit a previously held voucher once for each new policy token (at most 20 retries per admission). Guidance-only saves do not trigger backend re-evaluation. Posted rows, uncertain attempts, known ERP transaction IDs and source-absent rows are excluded. This does not start a paused worker or grant posting permission.
+Saving, updating or disabling a standing instruction invalidates pending, unattempted evaluations in its company scope. Quantity-tolerance changes do the same. The next authorized worker pass uses the latest saved rules; a running queue can re-admit a previously held voucher once for each new policy token (at most 20 retries per admission). Guidance saves and disables also trigger re-evaluation so support holds appear or release on the next authorized worker pass. Posted rows, uncertain attempts, known ERP transaction IDs and source-absent rows are excluded. This does not start a paused worker or grant posting permission.
 
 ## Activate JAI SANTOSHI MATA WASTE PAPERS
 

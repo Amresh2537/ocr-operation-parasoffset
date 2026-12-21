@@ -29,14 +29,16 @@ test('saving an executable rule invalidates only open unattempted company work a
   assert.notEqual(rows[0].policyRecheckToken, previous);
 });
 
-test('guidance alone does not invalidate backend evaluation; tolerance updates do', async () => {
+test('guidance holds wake pending evaluations, as do tolerance updates', async () => {
   const current = row();
   const db = memorySaveDb({ dispatch_lines: [current] });
   await saveStandingInstruction(db, { ...instruction, mode: 'guidance', actions: [] }, actor);
-  assert.equal(current.policyRecheckToken, undefined);
+  assert.ok(current.policyRecheckToken);
+  const guidanceToken = current.policyRecheckToken;
   await setPostingRule(db, { companyKey: 'paras', partyName: 'Book International', tolerancePercent: 5,
     active: true, version: 0, note: 'Owner tolerance' }, actor);
   assert.ok(current.policyRecheckToken);
+  assert.notEqual(current.policyRecheckToken, guidanceToken);
 });
 
 test('changed policy re-admits a held voucher once per token while preserving the active claim', () => {

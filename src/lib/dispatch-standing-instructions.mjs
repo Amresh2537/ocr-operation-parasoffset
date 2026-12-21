@@ -4,6 +4,13 @@ import { requestDispatchPolicyRecheck } from './dispatch-policy-recheck.mjs';
 import { applyDispatchValuePolicy, dispatchValueFields } from './dispatch-value-policy.mjs';
 
 const fail = message => Object.assign(Error(message), { status: 409, code: 'STANDING_INSTRUCTION_BLOCKED' });
+export const backendSupportRequiredMessage = 'First add support for this instruction to the existing backend rule system, then save an enforced rule, preview and recheck before processing. Guidance alone cannot authorize processing.';
+export function dispatchRuleCapabilities() {
+  return { standingInstructionActions: ['omit_fields', 'require_fields', 'hold', 'non_job_dispatch'],
+    dedicatedRuleTools: { quantityTolerance: 'dispatch_set_posting_rule', parsingLearning: 'dispatch_teach_learning_rule' },
+    unsupported: { saveAs: 'guidance', processingBlocked: true, nextAction: backendSupportRequiredMessage },
+    safeguards: ['No arbitrary code execution', 'No fabricated billing or identity', 'Duplicate, buyer and linked-DN checks remain required'] };
+}
 const scalar = z.union([z.string().max(1000), z.number().finite(), z.boolean(), z.null()]);
 export const instructionFields = ['companyKey', 'voucherNumber', 'voucherTypeName', 'voucherDate', 'partyName', 'itemName',
   'description', 'quantity', 'unit', 'rate', 'amount', 'jobReference', 'serialReference', 'lotReference', 'poNumber',
@@ -38,7 +45,7 @@ export const standingInstructionInput = {
   actions: z.array(action).max(20).default([]), note: z.string().trim().min(1).max(1000),
 };
 const inputSchema = z.object(standingInstructionInput).strict().superRefine((input, context) => {
-  if (input.mode === 'enforced' && !input.actions.length) context.addIssue({ code: 'custom', message: 'An enforced instruction needs executable actions; save arbitrary prose as guidance.' });
+  if (input.mode === 'enforced' && !input.actions.length) context.addIssue({ code: 'custom', message: `An enforced instruction needs supported executable actions. ${backendSupportRequiredMessage}` });
   if (input.mode === 'guidance' && input.actions.length) context.addIssue({ code: 'custom', message: 'Guidance has no backend actions; use enforced mode to execute actions.' });
   if (input.match === 'any' && !input.conditions.length) context.addIssue({ code: 'custom', message: 'Any-match needs at least one condition.' });
   if (input.actions.some(action => action.kind === 'non_job_dispatch') && input.companyKey === '*')
@@ -60,7 +67,9 @@ export async function listStandingInstructions(db, { companyKey, includeInactive
 export function standingInstructionView(rule) {
   const { ruleId, companyKey, version, instruction, active, mode, match, conditions, actions, builtIn } = rule;
   return { ruleId, companyKey, version, instruction, active, mode, match, conditions, actions, ...(builtIn ? { builtIn } : {}),
-    execution: mode === 'guidance' ? 'assistant_guidance_only' : 'backend_enforced' };
+    execution: mode === 'guidance' ? 'assistant_guidance_only' : 'backend_enforced',
+    requiresBackendSupport: mode === 'guidance', processingBlocked: Boolean(active && mode === 'guidance'),
+    ...(mode === 'guidance' ? { nextAction: backendSupportRequiredMessage } : {}) };
 }
 
 export async function saveStandingInstruction(db, raw, actor) {
@@ -85,8 +94,7 @@ export async function saveStandingInstruction(db, raw, actor) {
     try { await collection.insertOne({ _id, ...next, history: [event] }); }
     catch (error) { if (error.code === 11000) throw fail('Standing instruction changed. Read its latest version before saving.'); throw error; }
   }
-  if (input.mode === 'enforced' || before?.mode === 'enforced')
-    await requestDispatchPolicyRecheck(db, { companyKey: input.companyKey });
+  await requestDispatchPolicyRecheck(db, { companyKey: input.companyKey });
   return standingInstructionView(next);
 }
 
@@ -122,12 +130,25 @@ export function standingInstructionMatches(rule, source, payload = {}) {
 export function applyStandingInstructions(source, payloads, rules) {
   const flags = [], applied = new Map(), guidance = new Map();
   const addFlag = (rule, message) => flags.push({ code: 'standing_instruction_hold', severity: 'block', reason: `${rule.ruleId}: ${message}` });
+  const holdGuidance = rule => {
+    const key = `${rule.companyKey}:${rule.ruleId}`;
+    if (guidance.has(key)) return;
+    guidance.set(key, standingInstructionView(rule));
+    flags.push({ code: 'unsupported_standing_instruction', severity: 'block', reason: `${rule.ruleId}: ${backendSupportRequiredMessage}` });
+  };
+  // Show source-scoped support requirements even before ERP matching produces
+  // a payload. Payload-dependent conditions are checked against real payloads.
+  for (const rule of rules) if (rule.mode === 'guidance' && rule.conditions.every(condition => condition.target !== 'payload')
+    && standingInstructionMatches(rule, source)) holdGuidance(rule);
   const next = payloads.map(original => {
     const payload = applyDispatchValuePolicy(original);
     const matching = rules.filter(rule => standingInstructionMatches(rule, source, original));
     for (const rule of matching) {
       const key = `${rule.companyKey}:${rule.ruleId}`;
-      if (rule.mode === 'guidance') { guidance.set(key, standingInstructionView(rule)); continue; }
+      if (rule.mode === 'guidance') {
+        holdGuidance(rule);
+        continue;
+      }
       applied.set(key, { ruleId: rule.ruleId, version: rule.version, companyKey: rule.companyKey });
       for (const action of rule.actions) if (action.kind === 'omit_fields') for (const field of action.fields) delete payload[field];
     }
