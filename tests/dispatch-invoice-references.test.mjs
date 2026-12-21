@@ -7,6 +7,15 @@ import { tallyExportForRequest } from './helpers/tally-export.mjs';
 import { evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
 
 const dns = 'POPL/1124/26-27, POPL/1160/26-27, POPL/1168/26-27, POPL/1251/26-27';
+test('slashed D/N labels recover invoice links without changing challan identity', () => {
+  for (const label of ['D/N', 'D / N No.', 'D.N.', 'DN']) {
+    const refs = dispatchSourceReferences({ voucherNumber: '2918/2026-27',
+      source: { orderTerms: `Against ${label}: POPL/1588/26-27` }, challanNo: '1870' });
+    assert.equal(refs.linkedDnNos, 'POPL/1588/26-27');
+    assert.equal(refs.challanNo, '1870');
+  }
+  assert.equal(dispatchReferences('D/N Date: 21 December').linkedDnNos, '');
+});
 test('invoice 2415 punctuation preserves serial 1903, job 891 and all four delivery notes', () => {
   const refs = dispatchReferences(`AGAINST DELIVERY NOTE, ${dns}\nS.NO:- 1903, JOB:- 891`);
   assert.equal(refs.jobReference, '891');

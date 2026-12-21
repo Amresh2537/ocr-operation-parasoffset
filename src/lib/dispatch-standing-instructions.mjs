@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { requestDispatchPolicyRecheck } from './dispatch-policy-recheck.mjs';
 import { applyDispatchValuePolicy, dispatchValueFields } from './dispatch-value-policy.mjs';
 
 const fail = message => Object.assign(Error(message), { status: 409, code: 'STANDING_INSTRUCTION_BLOCKED' });
@@ -84,6 +85,8 @@ export async function saveStandingInstruction(db, raw, actor) {
     try { await collection.insertOne({ _id, ...next, history: [event] }); }
     catch (error) { if (error.code === 11000) throw fail('Standing instruction changed. Read its latest version before saving.'); throw error; }
   }
+  if (input.mode === 'enforced' || before?.mode === 'enforced')
+    await requestDispatchPolicyRecheck(db, { companyKey: input.companyKey });
   return standingInstructionView(next);
 }
 

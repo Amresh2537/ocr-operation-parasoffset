@@ -98,7 +98,7 @@ async function localConflictsForLine(db, line, source) {
       quantity: source.quantity,
       voucherGuid: { $ne: line.voucherGuid },
       processingState: { $nin: ["FORCE_CLOSED", "REJECTED", "SOURCE_CANCELLED", "SOURCE_OPTIONAL", "SOURCE_REMOVED"] },
-    }, { projection: { _id: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, linkedDnNos: 1, serialReference: 1, jobReference: 1, challanNo: 1, dispatchDocumentNumber: 1, invoiceContext: 1, 'overrides.values': 1 } }).limit(101).toArray();
+    }, { projection: { _id: 1, voucherNumber: 1, voucherTypeName: 1, voucherDate: 1, description: 1, itemName: 1, source: 1, linkedDnNos: 1, serialReference: 1, jobReference: 1, challanNo: 1, dispatchDocumentNumber: 1, invoiceContext: 1, 'overrides.values': 1 } }).limit(101).toArray();
     const reused = reusedRows.find(other => {
       const effective = effectiveSource(other);
       return String(effective.serialReference) === String(source.serialReference)
@@ -114,7 +114,7 @@ async function localConflictsForLine(db, line, source) {
     const sameChallan = await db.collection("dispatch_lines").find({
       _id: { $ne: line._id }, companyKey: line.companyKey, voucherGuid: { $ne: line.voucherGuid },
       $or: [{ challanNo: source.challanNo }, { 'overrides.values.challanNo': source.challanNo }, { dispatchDocumentNumber: source.challanNo }, { 'invoiceContext.dispatchDocumentNumber': source.challanNo }],
-    }, { projection: { voucherDate: 1, voucherNumber: 1, voucherTypeName: 1, linkedDnNos: 1, challanNo: 1, dispatchDocumentNumber: 1, invoiceContext: 1, 'overrides.values': 1 } }).limit(10).toArray();
+    }, { projection: { voucherDate: 1, voucherNumber: 1, voucherTypeName: 1, description: 1, itemName: 1, source: 1, linkedDnNos: 1, challanNo: 1, dispatchDocumentNumber: 1, invoiceContext: 1, 'overrides.values': 1 } }).limit(10).toArray();
     for (const item of sameChallan) {
       if (String(effectiveSource(item).challanNo) !== String(source.challanNo)) continue;
       if (linkedPair(item)) continue;

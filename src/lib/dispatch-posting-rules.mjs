@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { requestDispatchPolicyRecheck } from './dispatch-policy-recheck.mjs';
 import { dispatchPartyKey, staticDispatchPartyKey } from './dispatch-party-name.mjs';
 
 const fail = message => Object.assign(new Error(message), { status: 409, code: 'POSTING_RULE_BLOCKED' });
@@ -52,6 +53,7 @@ export async function setPostingRule(db, input, actor) {
     const changed = await db.collection('dispatch_posting_rules').updateOne({ _id, version: saved.version }, { $set: fields });
     if (!changed.modifiedCount) throw fail('Posting rule changed. Read its current version before updating.');
   }
+  await requestDispatchPolicyRecheck(db, { companyKey: input.companyKey });
   return next;
 }
 export function matchingPostingRule(rules, source, order) {

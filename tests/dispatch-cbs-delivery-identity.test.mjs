@@ -9,7 +9,7 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 const party = 'CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI';
 const title = 'CLINICAL METHODS IN PEDIATRICS, 6/E, 4TH REPRINT';
 
-async function recheck(t, { quantity = 2400, challan = '2450', pendingQty = 5300, sameDn = false } = {}) {
+async function recheck(t, { quantity = 2400, challan = '2450', pendingQty = 5300, sameDn = false, invoiceSibling = false } = {}) {
   const oldCompany = process.env.TALLY_COMPANY_NAME;
   process.env.TALLY_COMPANY_NAME = 'paras';
   t.after(() => {
@@ -35,6 +35,9 @@ async function recheck(t, { quantity = 2400, challan = '2450', pendingQty = 5300
     flags: [{ code: 'sno_reuse_different_dn', severity: 'block', reason: 'Previous duplicate suspicion' },
       { code: 'item_written_under_different_dn', severity: 'block', reason: 'Previous duplicate suspicion' }] };
   const db = memorySaveDb({ dispatch_lines: [previous, current] });
+  if (invoiceSibling) Object.assign(previous, { voucherNumber: '2918/2026-27', voucherTypeName: 'GST SALE',
+    voucherDate: current.voucherDate, challanNo: current.challanNo,
+    source: { orderTerms: `Against D/N ${current.voucherNumber}` } });
   const entry = { id: 18957, jobNo: 1668, serialNumber: 3169, jobCardId: 1769,
     date: '01/12/2026', partyName: party, itemName: title, qty: 7700 };
   const orders = [{ id: 2225, jobCardNo: 1668, jobCardId: 1769,
@@ -54,6 +57,12 @@ async function recheck(t, { quantity = 2400, challan = '2450', pendingQty = 5300
   return api.evaluateDispatchLine(db, current._id, { autoPost: false, strictDocument: true,
     actor: { type: 'automatic-received' } });
 }
+
+test('a stored invoice D/N reference prevents its delivery being held as competing quantity', async t => {
+  const row = await recheck(t, { invoiceSibling: true });
+  assert.equal(row.processingState, 'READY_TO_POST', JSON.stringify(row.flags));
+  assert.ok(!row.flags.some(flag => ['sno_reuse_different_dn', 'item_written_under_different_dn'].includes(flag.code)));
+});
 
 for (const quantity of [2400, 1500]) {
   test(`CBS different DN and challan clears the duplicate hold for quantity ${quantity}`, async t => {

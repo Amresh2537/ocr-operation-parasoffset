@@ -33,7 +33,7 @@ function reference(text, pattern) {
 // Shared by the standalone bridge and server-side rechecks of stored evidence.
 export function dispatchReferences(text) {
   const value = String(text || '');
-  const dn = value.match(/\b(?:AGAINST\s+)?(?:DELIVERY\s*(?:NOTE|CHALLAN)|D\.?N\.?)\s*(?:(?:NO\.?|REF(?:ERENCE)?\.?)\s*)?[:,#-]*\s*((?=[A-Z0-9/-]*\d)[A-Z0-9][A-Z0-9/-]*)/i);
+  const dn = value.match(/\b(?:AGAINST\s+)?(?:DELIVERY\s*(?:NOTE|CHALLAN)|D\s*[./]?\s*N\.?)\s*(?:(?:NO\.?|REF(?:ERENCE)?\.?)\s*)?[:,#-]*\s*((?=[A-Z0-9/-]*\d)[A-Z0-9][A-Z0-9/-]*)/i);
   const linked = dn ? [dn[1]] : [];
   if (dn) {
     const prefix = dn[1].match(/^[A-Z][A-Z0-9._-]*\//i)?.[0].toUpperCase();

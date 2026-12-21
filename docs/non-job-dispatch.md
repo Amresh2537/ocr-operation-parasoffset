@@ -12,6 +12,8 @@ New invoices use `isAdhoc: true`, `jobCardNo: 0`, no production master/order IDs
 
 Manual submission requires a fresh quantity summary. The summary is scoped to this invoice, with no invented production order limit. Its confirmation token is invalidated by changed source data, ERP history or policy version. Saving a rule does not itself post an entry or change report-only import flags.
 
+Saving, updating or disabling an executable standing instruction invalidates pending, unattempted evaluations in its company scope. Quantity-tolerance changes do the same. The next authorized worker pass uses the latest saved rules; a running queue can re-admit a previously held voucher once for each new policy token (at most 20 retries per admission). Guidance-only saves do not trigger backend re-evaluation. Posted rows, uncertain attempts, known ERP transaction IDs and source-absent rows are excluded. This does not start a paused worker or grant posting permission.
+
 ## Activate JAI SANTOSHI MATA WASTE PAPERS
 
 Deploy this application version first and refresh the MCP connector's tools. Do not save the new action against an older server that lacks its implementation.

@@ -164,7 +164,10 @@ test('a client with no pending deliveries advances to invoices without looping',
 test('an MCP-saved tolerance takes effect on the next click without code changes and remains cumulative', async () => {
   const rows = [row(1, { quantity: 105 }), row(2, { quantity: 1 })];
   const lines = fixture(rows), rules = memorySaveDb(), ledger = [];
-  const db = { collection: name => name === 'dispatch_lines' ? lines.collection(name) : rules.collection(name) };
+  const mutableLines = memorySaveDb({ dispatch_lines: rows });
+  const db = { collection: name => name === 'dispatch_lines'
+    ? { ...lines.collection(name), updateMany: mutableLines.collection(name).updateMany }
+    : rules.collection(name) };
   const order = () => ({ id: 42, partyName: 'Client', itemName: 'Book', jobCardNo: 42, orderQty: 100,
     pendingQty: Math.max(0, 100 - ledger.reduce((sum, tx) => sum + tx.effectiveQty, 0)) });
   const io = { writesEnabled: true, prepare: async () => {},

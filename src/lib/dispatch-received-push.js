@@ -59,13 +59,17 @@ export async function receivedPushPreview(db, { scope = {}, automatic = false } 
     $or: [{ attemptId: { $exists: false } }, { attemptId: null }],
     ...(automatic ? { $and: [...(scope.$and || []), { $or: [{ processingState: 'UNPROCESSED' }, { evaluatedAt: { $exists: false } }, { evaluatedAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] }] } : {}),
   }, { projection: { companyKey: 1, voucherGuid: 1, voucherTypeName: 1, voucherNumber: 1, voucherDate: 1, sourceAlterId: 1, sourceFingerprint: 1,
-    processingState: 1, flags: 1, erpTransactionId: 1 }, maxTimeMS: 10000 }).limit(50001).toArray();
+    processingState: 1, flags: 1, erpTransactionId: 1, policyRecheckToken: 1 }, maxTimeMS: 10000 }).limit(50001).toArray();
   if (rows.length > 50000) throw failure('The received-data queue is too large for one run. Narrow the source scope before pushing.', 400);
   const groups = new Map();
   for (const row of rows) {
     const key = JSON.stringify([row.companyKey, row.voucherGuid]);
     if (!groups.has(key)) groups.set(key, { companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherTypeName: row.voucherTypeName, voucherNumber: row.voucherNumber, voucherDate: row.voucherDate, lines: [] });
     groups.get(key).lines.push({ id: String(row._id), sourceAlterId: row.sourceAlterId, sourceFingerprint: row.sourceFingerprint || null });
+    if (row.policyRecheckToken && !row.erpTransactionId) {
+      const group = groups.get(key);
+      group.policyRecheckTokens = [...new Set([...(group.policyRecheckTokens || []), row.policyRecheckToken])].sort();
+    }
     if (automatic && row.processingState === 'ERROR' && !row.erpTransactionId
       && (row.flags || []).some(flag => flag.severity === 'technical' || flag.code === 'integration_not_configured'))
       groups.get(key).retryableTechnical = true;

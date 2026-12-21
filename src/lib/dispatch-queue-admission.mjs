@@ -28,6 +28,12 @@ export function admitReceivedVouchers(run, incoming) {
     if (!known.has(key)) {
       added.push(row);
       known.add(key);
+    } else if (row.policyRecheckTokens?.length && !pending.has(key) && completed.has(key)
+      && row.policyRecheckTokens.some(token => !completed.get(key).policyRecheckTokens?.includes(token))
+      && retries < 20) {
+      added.push(row);
+      pending.add(key);
+      retries++;
     } else if (row.retryableTechnical === true && !pending.has(key)
       && completed.has(key) && !completed.get(key).technicalRetry && retries < 20) {
       // A failed GET before any write must not wait for every later invoice

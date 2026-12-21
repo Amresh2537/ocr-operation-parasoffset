@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 import { transactionMatchesPayload, evaluateDispatchRules } from '../src/lib/dispatch-rules.mjs';
+import { setPostingRule } from '../src/lib/dispatch-posting-rules.mjs';
 
 let enabled = true, writes = [], evaluations = [], hold = false, pauseEvaluation, wrongDn = false, maintenanceCalls = 0, evaluationError;
 const services = {
@@ -45,6 +46,27 @@ function setup(rows) {
   enabled = true; writes = []; evaluations = []; hold = false; pauseEvaluation = null; wrongDn = false; maintenanceCalls = 0; evaluationError = null;
   return memorySaveDb({ dispatch_lines: rows, dispatch_documents: rows.map(row => ({ companyKey: row.companyKey, voucherGuid: row.voucherGuid, voucherNumber: row.voucherNumber, voucherDate: row.voucherDate, voucherTypeName: row.voucherTypeName, documentState: 'RECEIVED' })) });
 }
+
+test('a saved tolerance wakes a recently held voucher in the running automatic queue once', async () => {
+  const held = line('held', { processingState: 'REVIEW_REQUIRED', evaluatedAt: new Date() });
+  const pending = line('pending');
+  const db = setup([held, pending]);
+  const actor = { type: 'mcp', userId: 'owner' };
+  // Start without a cooldown, then simulate the first voucher being held.
+  delete held.evaluatedAt;
+  await startReceivedPush(db, actor, { automatic: true });
+  const run = db.state.dispatch_push_runs[0];
+  run.cursor = 1;
+  held.evaluatedAt = new Date();
+  await setPostingRule(db, { companyKey: 'paras', partyName: 'School', tolerancePercent: 5,
+    active: true, version: 0, note: 'Owner tolerance' }, actor);
+  await startReceivedPush(db, actor, { automatic: true });
+  assert.equal(run.queue.filter(item => item.voucherGuid === 'held').length, 2);
+  assert.deepEqual(run.queue.findLast(item => item.voucherGuid === 'held').policyRecheckTokens, [held.policyRecheckToken]);
+  await startReceivedPush(db, actor, { automatic: true });
+  assert.equal(run.queue.filter(item => item.voucherGuid === 'held').length, 2);
+  assert.equal(writes.length, 0);
+});
 
 function authorizeHosted(t, db) {
   const previous = process.env.TALLY_COMPANY_NAME;
