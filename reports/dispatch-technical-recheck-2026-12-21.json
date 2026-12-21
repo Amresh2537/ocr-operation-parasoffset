@@ -1,0 +1,324 @@
+{
+  "startedAt": "2026-12-21T11:35:53.880Z",
+  "erpWrites": 0,
+  "statusRefresh": true,
+  "results": [
+    {
+      "id": "6aed7d5c9a877935991757e7",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_invoice_qty_mismatch",
+          "severity": "block",
+          "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+        }
+      ]
+    },
+    {
+      "id": "6aed7d5a9a877935991757e6",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_invoice_qty_mismatch",
+          "severity": "block",
+          "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+        }
+      ]
+    },
+    {
+      "id": "6aed7d5d9a877935991757e8",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_invoice_qty_mismatch",
+          "severity": "block",
+          "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+        }
+      ]
+    },
+    {
+      "id": "6aed7d619a877935991757ed",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_invoice_qty_mismatch",
+          "severity": "block",
+          "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+        }
+      ]
+    },
+    {
+      "id": "6aed7d639a877935991757ee",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_invoice_qty_mismatch",
+          "severity": "block",
+          "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+        }
+      ]
+    },
+    {
+      "id": "6aed7d649a877935991757ef",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_invoice_qty_mismatch",
+          "severity": "block",
+          "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+        }
+      ]
+    },
+    {
+      "id": "6aed7d659a877935991757f0",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        },
+        {
+          "code": "dn_invoice_qty_mismatch",
+          "severity": "block",
+          "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+        }
+      ]
+    },
+    {
+      "id": "6af58ec5ea05174a633eb6cd",
+      "voucher": "989/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "missing_dispatch_order",
+          "severity": "block",
+          "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850925",
+      "voucher": "1871/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "technical": [],
+      "blockers": [
+        {
+          "code": "sno_discrepancy_doc_vs_erp",
+          "severity": "block",
+          "reason": "Financial year / JC 1017 / S.No 2126 must identify exactly one ERP FMS item; found 0."
+        }
+      ]
+    }
+  ],
+  "before": [
+    {
+      "id": "6aed7d5a9a877935991757e6",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP lookup timed out. Try again shortly."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Timed out while checking out a connection from connection pool"
+        }
+      ]
+    },
+    {
+      "id": "6aed7d5c9a877935991757e7",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP lookup timed out. Try again shortly."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Timed out while checking out a connection from connection pool"
+        }
+      ]
+    },
+    {
+      "id": "6aed7d5d9a877935991757e8",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP lookup timed out. Try again shortly."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Timed out while checking out a connection from connection pool"
+        }
+      ]
+    },
+    {
+      "id": "6aed7d619a877935991757ed",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP lookup timed out. Try again shortly."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Timed out while checking out a connection from connection pool"
+        }
+      ]
+    },
+    {
+      "id": "6aed7d639a877935991757ee",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP lookup timed out. Try again shortly."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Timed out while checking out a connection from connection pool"
+        }
+      ]
+    },
+    {
+      "id": "6aed7d649a877935991757ef",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP lookup timed out. Try again shortly."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Timed out while checking out a connection from connection pool"
+        }
+      ]
+    },
+    {
+      "id": "6aed7d659a877935991757f0",
+      "voucher": "544/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP lookup timed out. Try again shortly."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Timed out while checking out a connection from connection pool"
+        }
+      ]
+    },
+    {
+      "id": "6af58ec5ea05174a633eb6cd",
+      "voucher": "989/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP lookup timed out. Try again shortly."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Delivery note POPL/3/26-27 needs ERP verification before this invoice."
+        }
+      ]
+    },
+    {
+      "id": "6af865173482432ca4850925",
+      "voucher": "1871/2026-27",
+      "state": "REVIEW_REQUIRED",
+      "flags": [
+        {
+          "code": "integration_not_configured",
+          "severity": "technical",
+          "reason": "Dispatch ERP could not be reached."
+        },
+        {
+          "code": "received_push_review",
+          "severity": "block",
+          "reason": "Delivery note POPL/1020/26-27 has no verified invoice allocation."
+        }
+      ]
+    }
+  ],
+  "remainingTechnical": [],
+  "errorCount": 0,
+  "worker": {
+    "_id": "automatic-worker",
+    "heartbeatAt": "2026-12-21T11:36:16.667Z",
+    "lastError": null,
+    "pid": 29176,
+    "status": "PROCESSING"
+  },
+  "finishedAt": "2026-12-21T11:36:35.414Z"
+}

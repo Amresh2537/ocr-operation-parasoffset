@@ -1,0 +1,137 @@
+{
+  "at": "2026-12-21T11:30:02.492Z",
+  "counts": {
+    "POSTED": 5,
+    "VERIFICATION_REQUIRED": 11,
+    "REVIEW_REQUIRED": 5
+  },
+  "worker": {
+    "_id": "automatic-worker",
+    "heartbeatAt": "2026-12-21T11:29:42.217Z",
+    "lastError": null,
+    "pid": 29176,
+    "status": "PROCESSING",
+    "lastCompletedAt": "2026-12-21T11:29:37.487Z"
+  },
+  "rows": [
+    {
+      "_id": "6aec298f9a87793599173e06",
+      "processingState": "POSTED",
+      "voucherNumber": "87/2026-27",
+      "erpTransactionId": 4524
+    },
+    {
+      "_id": "6aed76939a87793599175445",
+      "processingState": "POSTED",
+      "voucherNumber": "370/2026-27",
+      "erpTransactionId": 4544
+    },
+    {
+      "_id": "6aed794b9a877935991755b3",
+      "processingState": "POSTED",
+      "voucherNumber": "436/2026-27",
+      "erpTransactionId": 4546
+    },
+    {
+      "_id": "6aed797e9a877935991755d6",
+      "processingState": "POSTED",
+      "voucherNumber": "441/2026-27",
+      "erpTransactionId": 4545
+    },
+    {
+      "_id": "6aed7e619a87793599175876",
+      "processingState": "VERIFICATION_REQUIRED",
+      "voucherNumber": "572/2026-27",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6af588fbea05174a633eb345",
+      "processingState": "VERIFICATION_REQUIRED",
+      "voucherNumber": "831/2026-27",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6af588feea05174a633eb347",
+      "processingState": "POSTED",
+      "voucherNumber": "832/2026-27",
+      "erpTransactionId": 4453
+    },
+    {
+      "_id": "6af865173482432ca48507e5",
+      "voucherNumber": "1711/2026-27",
+      "processingState": "REVIEW_REQUIRED"
+    },
+    {
+      "_id": "6af865173482432ca485082b",
+      "voucherNumber": "1746/2026-27",
+      "processingState": "REVIEW_REQUIRED"
+    },
+    {
+      "_id": "6af865173482432ca4850937",
+      "voucherNumber": "1881/2026-27",
+      "processingState": "REVIEW_REQUIRED"
+    },
+    {
+      "_id": "6afd65b295b94d8504e7aa52",
+      "voucherNumber": "2179/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6afd65b295b94d8504e7aacd",
+      "voucherNumber": "2216/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6afd65b295b94d8504e7ab72",
+      "voucherNumber": "2294/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6afe812914d4709681f85338",
+      "voucherNumber": "2452/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6afe81a414d4709681f857e9",
+      "voucherNumber": "1532/2026-27",
+      "processingState": "REVIEW_REQUIRED"
+    },
+    {
+      "_id": "6b016acf585217aa37371995",
+      "voucherNumber": "2565/2026-27",
+      "processingState": "VERIFICATION_REQUIRED"
+    },
+    {
+      "_id": "6b1104fe07e246040b63ed0f",
+      "voucherNumber": "2681/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6b110546d31485fbbf5d4096",
+      "voucherNumber": "2740/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6b1bdf6ce8cc39b2f63245fc",
+      "voucherNumber": "2830/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "erpTransactionId": null
+    },
+    {
+      "_id": "6b1f9b6801f7c2c5028f7119",
+      "voucherNumber": "2842/2026-27",
+      "processingState": "REVIEW_REQUIRED"
+    },
+    {
+      "_id": "6b2391bd3589171c45e64148",
+      "voucherNumber": "2887/2026-27",
+      "processingState": "VERIFICATION_REQUIRED"
+    }
+  ]
+}

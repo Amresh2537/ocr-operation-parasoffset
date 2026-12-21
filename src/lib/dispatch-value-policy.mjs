@@ -17,5 +17,14 @@ export function applyDispatchValuePolicy(payload) {
 export function equalDispatchSnapshotNumber(field, left, right) {
   const blank = value => value == null || String(value).trim() === '';
   if (dispatchValueFields.includes(field) && blank(left) && blank(right)) return true;
+  if (field === 'rate') {
+    // Older confirmed writes preserve Tally's unit suffix in both snapshots.
+    // Compare only two explicit, identical rate bases; never strip a unit from
+    // one side or equate per-piece and per-hundred rates.
+    const rate = value => String(value ?? '').trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*\/\s*([a-z0-9][a-z0-9 ._-]*)$/i);
+    const a = rate(left), b = rate(right);
+    if (a && b) return Number.isFinite(Number(a[1])) && Number(a[1]) === Number(b[1])
+      && a[2].trim().toLowerCase() === b[2].trim().toLowerCase();
+  }
   return !blank(left) && !blank(right) && Number.isFinite(Number(left)) && Number(left) === Number(right);
 }

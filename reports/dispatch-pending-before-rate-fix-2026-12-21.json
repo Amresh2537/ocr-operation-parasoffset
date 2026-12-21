@@ -1,0 +1,755 @@
+{
+  "startedAt": "2026-12-21T11:22:46.035Z",
+  "erpWrites": 0,
+  "statusRefresh": true,
+  "results": [
+    {
+      "id": "6af865173482432ca48507e5",
+      "voucher": "1711/2026-27",
+      "before": "ERROR",
+      "after": "REVIEW_REQUIRED",
+      "reason": "Challan 993 is also used on ERP invoice 1712/2026-27, 1708/2026-27. Verify the challan against the original document. The selected item has not been verified as already saved. Reconcile the existing records before submitting it."
+    },
+    {
+      "id": "6af865173482432ca485082b",
+      "voucher": "1746/2026-27",
+      "before": "ERROR",
+      "after": "REVIEW_REQUIRED",
+      "reason": "No verified ERP item could be resolved for this source line. Check the JC, S.No, buyer and product; a dispatch order is not required."
+    },
+    {
+      "id": "6af865173482432ca4850937",
+      "voucher": "1881/2026-27",
+      "before": "ERROR",
+      "after": "REVIEW_REQUIRED",
+      "reason": "Financial year / JC 1072 / S.No 2224 must identify exactly one ERP FMS item; found 0."
+    },
+    {
+      "id": "6afe81a414d4709681f857e9",
+      "voucher": "1532/2026-27",
+      "before": "ERROR",
+      "after": "REVIEW_REQUIRED",
+      "reason": "The same challan appears with a materially different dispatch date."
+    },
+    {
+      "id": "6aed794b9a877935991755b3",
+      "voucher": "436/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:23:42.955Z",
+      "reason": "ERP has not confirmed this manual submission.",
+      "invoiceCandidates": [
+        {
+          "id": 4546,
+          "invoiceNo": "436/2026-27",
+          "dnNo": "",
+          "challanNo": "11500",
+          "dispatchType": "Invoice",
+          "jobCardNo": 687,
+          "itemName": "2 COLOUR BOX CHECK 282MM (PATTERN DESIGN 282MM)",
+          "dispatchQty": "6000",
+          "effectiveQty": "6000",
+          "dispatchDate": "2026-05-18",
+          "isBillable": true
+        },
+        {
+          "id": 859,
+          "invoiceNo": "436/2026-27",
+          "dnNo": "",
+          "challanNo": "11500",
+          "dispatchType": "Invoice",
+          "jobCardNo": 73,
+          "itemName": "2 COLOUR  BOX CHECK 282MM (PATTERN DESIGN 282MM)",
+          "dispatchQty": "6000",
+          "effectiveQty": "6000",
+          "dispatchDate": "2026-05-18",
+          "isBillable": true
+        }
+      ],
+      "expected": [
+        {
+          "invoiceNo": "436/2026-27",
+          "challanNo": "11500",
+          "jobCardNo": 687,
+          "itemName": "2 COLOUR BOX CHECK 282MM (PATTERN DESIGN 282MM)",
+          "dispatchQty": "6000",
+          "effectiveQty": "6000",
+          "dispatchDate": "2026-05-18"
+        }
+      ]
+    },
+    {
+      "id": "6b1f9b6801f7c2c5028f7119",
+      "voucher": "2842/2026-27",
+      "before": "ERROR",
+      "after": "REVIEW_REQUIRED",
+      "reason": "FMS JC 1552 / S.No 2965: ordered 10400, dispatched 0, requested 10477, projected 10477; allowed 10400."
+    },
+    {
+      "id": "6aed797e9a877935991755d6",
+      "voucher": "441/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:24:10.288Z",
+      "reason": "ERP has not confirmed this manual submission.",
+      "invoiceCandidates": [
+        {
+          "id": 4545,
+          "invoiceNo": "441/2026-27",
+          "dnNo": "",
+          "challanNo": "441/2026-27",
+          "dispatchType": "Invoice",
+          "jobCardNo": 527,
+          "itemName": "DIBBI DESIGN 282MM (6UPS)",
+          "dispatchQty": "3800",
+          "effectiveQty": "3800",
+          "dispatchDate": "2026-05-18",
+          "isBillable": true
+        },
+        {
+          "id": 839,
+          "invoiceNo": "441/2026-27",
+          "dnNo": "",
+          "challanNo": "11555",
+          "dispatchType": "Invoice",
+          "jobCardNo": 117,
+          "itemName": "FLOWERS DESIGN 282MM (6UPS)",
+          "dispatchQty": "3800",
+          "effectiveQty": "3800",
+          "dispatchDate": "2026-05-18",
+          "isBillable": true
+        },
+        {
+          "id": 838,
+          "invoiceNo": "441/2026-27",
+          "dnNo": "",
+          "challanNo": "11555",
+          "dispatchType": "Invoice",
+          "jobCardNo": 73,
+          "itemName": "2 COLOUR  BOX CHECK 282MM (PATTERN DESIGN 282MM)",
+          "dispatchQty": "6200",
+          "effectiveQty": "6200",
+          "dispatchDate": "2026-05-18",
+          "isBillable": true
+        }
+      ],
+      "expected": [
+        {
+          "invoiceNo": "441/2026-27",
+          "challanNo": "441/2026-27",
+          "jobCardNo": 527,
+          "itemName": "DIBBI DESIGN 282MM (6UPS)",
+          "dispatchQty": "3800",
+          "effectiveQty": "3800",
+          "dispatchDate": "2026-05-18"
+        }
+      ]
+    },
+    {
+      "id": "6aed76939a87793599175445",
+      "voucher": "370/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:24:10.469Z",
+      "reason": "ERP has not confirmed this manual submission.",
+      "invoiceCandidates": [
+        {
+          "id": 4544,
+          "invoiceNo": "370/2026-27",
+          "dnNo": "",
+          "challanNo": "11415",
+          "dispatchType": "Invoice",
+          "jobCardNo": 73,
+          "itemName": "2 COLOUR  BOX CHECK 282MM (PATTERN DESIGN 282MM)",
+          "dispatchQty": "44300",
+          "effectiveQty": "44300",
+          "dispatchDate": "2026-05-07",
+          "isBillable": true
+        },
+        {
+          "id": 573,
+          "invoiceNo": "370/2026-27",
+          "dnNo": "POPL/231/26-27",
+          "challanNo": "11439",
+          "dispatchType": "Invoice",
+          "jobCardNo": 73,
+          "itemName": "2 COLOUR  BOX CHECK 282MM (PATTERN DESIGN 282MM)",
+          "dispatchQty": "7500",
+          "effectiveQty": "7500",
+          "dispatchDate": "2026-05-07",
+          "isBillable": true
+        },
+        {
+          "id": 547,
+          "invoiceNo": "370/2026-27",
+          "dnNo": "POPL/222/26-27",
+          "challanNo": "11427",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 117,
+          "itemName": "DIBBI DESIGN 282MM (6UPS)",
+          "dispatchQty": "3600",
+          "effectiveQty": "3600",
+          "dispatchDate": "2026-05-06",
+          "isBillable": true
+        },
+        {
+          "id": 546,
+          "invoiceNo": "370/2026-27",
+          "dnNo": "POPL/222/26-27",
+          "challanNo": "11427",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 117,
+          "itemName": "FLOWERS DESIGN 282MM (6UPS)",
+          "dispatchQty": "6400",
+          "effectiveQty": "6400",
+          "dispatchDate": "2026-05-06",
+          "isBillable": true
+        },
+        {
+          "id": 478,
+          "invoiceNo": "370/2026-27",
+          "dnNo": "POPL/202/26-27",
+          "challanNo": "11348",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 117,
+          "itemName": "DIBBI DESIGN 282MM (6UPS)",
+          "dispatchQty": "7000",
+          "effectiveQty": "7000",
+          "dispatchDate": "2026-05-02",
+          "isBillable": true
+        },
+        {
+          "id": 469,
+          "invoiceNo": "370/2026-27",
+          "dnNo": "POPL/209/26-27",
+          "challanNo": "11415",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 117,
+          "itemName": "DIBBI DESIGN 282MM (6UPS)",
+          "dispatchQty": "7000",
+          "effectiveQty": "7000",
+          "dispatchDate": "2026-05-04",
+          "isBillable": true
+        },
+        {
+          "id": 468,
+          "invoiceNo": "370/2026-27",
+          "dnNo": "POPL/214/26-27",
+          "challanNo": "11421",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 117,
+          "itemName": "DIBBI DESIGN 282MM (6UPS)",
+          "dispatchQty": "10000",
+          "effectiveQty": "10000",
+          "dispatchDate": "2026-05-05",
+          "isBillable": true
+        },
+        {
+          "id": 448,
+          "invoiceNo": "370/2026-27",
+          "dnNo": "POPL/190/26-27",
+          "challanNo": "11340",
+          "dispatchType": "Delivery Note",
+          "jobCardNo": 73,
+          "itemName": "2 COLOUR  BOX CHECK 282MM (PATTERN DESIGN 282MM)",
+          "dispatchQty": "9200",
+          "effectiveQty": "9200",
+          "dispatchDate": "2026-05-01",
+          "isBillable": true
+        }
+      ],
+      "expected": [
+        {
+          "invoiceNo": "370/2026-27",
+          "challanNo": "11415",
+          "jobCardNo": 73,
+          "itemName": "2 COLOUR  BOX CHECK 282MM (PATTERN DESIGN 282MM)",
+          "dispatchQty": "44300",
+          "effectiveQty": "44300",
+          "dispatchDate": "2026-05-07"
+        }
+      ]
+    },
+    {
+      "id": "6aec298f9a87793599173e06",
+      "voucher": "87/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:24:12.309Z",
+      "reason": "ERP has not confirmed this manual submission.",
+      "invoiceCandidates": [
+        {
+          "id": 4524,
+          "invoiceNo": "87/2026-27",
+          "dnNo": "",
+          "challanNo": "11178",
+          "dispatchType": "Invoice",
+          "jobCardNo": 32,
+          "itemName": "AAPKI KHOJ AAPKE ISWAR",
+          "dispatchQty": "547",
+          "effectiveQty": "547",
+          "dispatchDate": "2026-04-11",
+          "isBillable": true
+        }
+      ],
+      "expected": [
+        {
+          "invoiceNo": "87/2026-27",
+          "challanNo": "11178",
+          "jobCardNo": 32,
+          "itemName": "AAPKI KHOJ AAPKE ISWAR",
+          "dispatchQty": "547",
+          "effectiveQty": "547",
+          "dispatchDate": "2026-04-11"
+        }
+      ]
+    },
+    {
+      "id": "6b2391bd3589171c45e64148",
+      "voucher": "2887/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "reason": "ERP transaction 4538 remains nonbillable, so its invoice billing cannot be verified. Use the audited billing correction workflow to update this existing transaction, then verify again. No replacement dispatch or resend is allowed.",
+      "pairedReadback": [
+        {
+          "id": 4538,
+          "invoiceNo": "",
+          "dnNo": "POPL/1577/26-27",
+          "dispatchType": "Delivery Note",
+          "dispatchQty": "2400",
+          "effectiveQty": "2400",
+          "isBillable": false,
+          "rate": "0",
+          "jobValue": "0"
+        }
+      ]
+    },
+    {
+      "id": "6b110546d31485fbbf5d4096",
+      "voucher": "2740/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:24:15.012Z",
+      "reason": "\n<html><head>\n<meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\">\n<title>500 Server Error</title>\n</head>\n<body text=#000000 bgcolor=#ffffff>\n<h1>Error: Server Error</h1>\n<h2>The server encountered an error and could not complete your request.<p>Please try again in 30 seconds.</h2>\n<h2></h2>\n</body></html>\n",
+      "invoiceCandidates": [
+        {
+          "id": 4088,
+          "invoiceNo": "2740/2026-27",
+          "dnNo": "",
+          "challanNo": "2171",
+          "dispatchType": "Invoice",
+          "jobCardNo": 1539,
+          "itemName": "14X14 STOLEN SHEETS",
+          "dispatchQty": "1000",
+          "effectiveQty": "1000",
+          "dispatchDate": "2026-12-03",
+          "isBillable": true
+        },
+        {
+          "id": 4063,
+          "invoiceNo": "2740/2026-27",
+          "dnNo": "",
+          "challanNo": "2171",
+          "dispatchType": "Invoice",
+          "jobCardNo": 379,
+          "itemName": "11X11 STOLEN SHEETS",
+          "dispatchQty": "1000",
+          "effectiveQty": "1000",
+          "dispatchDate": "2026-12-03",
+          "isBillable": true
+        }
+      ],
+      "expected": [
+        {
+          "invoiceNo": "2740/2026-27",
+          "challanNo": "2171",
+          "itemName": "SINGHAL SWEETS 11X14 BHAJI BOX",
+          "dispatchQty": "660",
+          "effectiveQty": "660",
+          "dispatchDate": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "6afe812914d4709681f85338",
+      "voucher": "2452/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:24:16.023Z",
+      "reason": "Dispatch ERP lookup timed out. Try again shortly.",
+      "invoiceCandidates": [],
+      "expected": [
+        {
+          "invoiceNo": "2452/2026-27",
+          "challanNo": "2452/2026-27",
+          "jobCardNo": 1520,
+          "itemName": "9. VPKO5542 , VPKO5542 , VPKO5542 , VPKO5542 , VPKO5542 , VPKO5542, VPKO5542 , VPKO5542  CARD",
+          "dispatchQty": "6000",
+          "effectiveQty": "0",
+          "dispatchDate": "2026-11-05"
+        }
+      ]
+    },
+    {
+      "id": "6afd65b295b94d8504e7aa52",
+      "voucher": "2179/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "error": "The selected ERP item balance is missing or ambiguous."
+    },
+    {
+      "id": "6afd65b295b94d8504e7aacd",
+      "voucher": "2216/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "error": "The selected ERP item balance is missing or ambiguous."
+    },
+    {
+      "id": "6b1bdf6ce8cc39b2f63245fc",
+      "voucher": "2830/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "error": "The selected ERP item balance is missing or ambiguous."
+    },
+    {
+      "id": "6afd65b295b94d8504e7ab72",
+      "voucher": "2294/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "error": "The selected ERP item balance is missing or ambiguous."
+    },
+    {
+      "id": "6af588feea05174a633eb347",
+      "voucher": "832/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:24:22.181Z",
+      "reason": "ERP has not confirmed this manual submission.",
+      "invoiceCandidates": [
+        {
+          "id": 4453,
+          "invoiceNo": "832/2026-27",
+          "dnNo": "",
+          "challanNo": "134",
+          "dispatchType": "Invoice",
+          "jobCardNo": 685,
+          "itemName": "DIBBI DESIGN 244MM (6UPS)",
+          "dispatchQty": "10000",
+          "effectiveQty": "10000",
+          "dispatchDate": "2026-06-29",
+          "isBillable": true
+        },
+        {
+          "id": 1821,
+          "invoiceNo": "832/2026-27",
+          "dnNo": "",
+          "challanNo": "134",
+          "dispatchType": "Invoice",
+          "jobCardNo": 345,
+          "itemName": "DIBBI DESIGN 244MM (6UPS)",
+          "dispatchQty": "10000",
+          "effectiveQty": "10000",
+          "dispatchDate": "2026-06-29",
+          "isBillable": true
+        }
+      ],
+      "expected": [
+        {
+          "invoiceNo": "832/2026-27",
+          "challanNo": "134",
+          "jobCardNo": 685,
+          "itemName": "DIBBI DESIGN 244MM (6UPS)",
+          "dispatchQty": "10000",
+          "effectiveQty": "10000",
+          "dispatchDate": "2026-06-29"
+        }
+      ]
+    },
+    {
+      "id": "6aed7e619a87793599175876",
+      "voucher": "572/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:24:22.121Z",
+      "reason": "ERP has not confirmed this manual submission.",
+      "invoiceCandidates": [
+        {
+          "id": 4454,
+          "invoiceNo": "572/2026-27",
+          "dnNo": "",
+          "challanNo": "11673",
+          "dispatchType": "Invoice",
+          "jobCardNo": 527,
+          "itemName": "DIBBI DESIGN 282MM (6UPS)",
+          "dispatchQty": "1800",
+          "effectiveQty": "1800",
+          "dispatchDate": "2026-05-28",
+          "isBillable": true
+        },
+        {
+          "id": 1035,
+          "invoiceNo": "572/2026-27",
+          "dnNo": "",
+          "challanNo": "11673",
+          "dispatchType": "Invoice",
+          "jobCardNo": 117,
+          "itemName": "FLOWERS DESIGN 282MM (6UPS)",
+          "dispatchQty": "4900",
+          "effectiveQty": "4900",
+          "dispatchDate": "2026-05-28",
+          "isBillable": true
+        },
+        {
+          "id": 1034,
+          "invoiceNo": "572/2026-27",
+          "dnNo": "",
+          "challanNo": "11673",
+          "dispatchType": "Invoice",
+          "jobCardNo": 212,
+          "itemName": "DIBBI DESIGN 244MM (6UPS)",
+          "dispatchQty": "1800",
+          "effectiveQty": "1800",
+          "dispatchDate": "2026-05-28",
+          "isBillable": true
+        }
+      ],
+      "expected": [
+        {
+          "invoiceNo": "572/2026-27",
+          "challanNo": "11673",
+          "jobCardNo": 527,
+          "itemName": "DIBBI DESIGN 282MM (6UPS)",
+          "dispatchQty": "1800",
+          "effectiveQty": "1800",
+          "dispatchDate": "2026-05-28"
+        }
+      ]
+    },
+    {
+      "id": "6b1104fe07e246040b63ed0f",
+      "voucher": "2681/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "error": "The selected ERP item balance is missing or ambiguous."
+    },
+    {
+      "id": "6af588fbea05174a633eb345",
+      "voucher": "831/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "transactionId": null,
+      "lastVerificationAt": "2026-12-21T11:24:24.115Z",
+      "reason": "ERP has not confirmed this manual submission.",
+      "invoiceCandidates": [
+        {
+          "id": 4452,
+          "invoiceNo": "831/2026-27",
+          "dnNo": "",
+          "challanNo": "130",
+          "dispatchType": "Invoice",
+          "jobCardNo": 685,
+          "itemName": "DIBBI DESIGN 244MM (6UPS)",
+          "dispatchQty": "11000",
+          "effectiveQty": "11000",
+          "dispatchDate": "2026-06-29",
+          "isBillable": true
+        },
+        {
+          "id": 1823,
+          "invoiceNo": "831/2026-27",
+          "dnNo": "",
+          "challanNo": "130",
+          "dispatchType": "Invoice",
+          "jobCardNo": 345,
+          "itemName": "DIBBI DESIGN 244MM (6UPS)",
+          "dispatchQty": "11000",
+          "effectiveQty": "11000",
+          "dispatchDate": "2026-06-29",
+          "isBillable": true
+        },
+        {
+          "id": 1822,
+          "invoiceNo": "831/2026-27",
+          "dnNo": "",
+          "challanNo": "130",
+          "dispatchType": "Invoice",
+          "jobCardNo": 345,
+          "itemName": "FLOWERS DESIGN 244MM (6UPS)",
+          "dispatchQty": "5000",
+          "effectiveQty": "5000",
+          "dispatchDate": "2026-06-29",
+          "isBillable": true
+        }
+      ],
+      "expected": [
+        {
+          "invoiceNo": "831/2026-27",
+          "challanNo": "130",
+          "jobCardNo": 685,
+          "itemName": "DIBBI DESIGN 244MM (6UPS)",
+          "dispatchQty": "11000",
+          "effectiveQty": "11000",
+          "dispatchDate": "2026-06-29"
+        }
+      ]
+    },
+    {
+      "id": "6b016acf585217aa37371995",
+      "voucher": "2565/2026-27",
+      "before": "VERIFICATION_REQUIRED",
+      "after": "VERIFICATION_REQUIRED",
+      "reason": "ERP transaction 3660 remains nonbillable, so its invoice billing cannot be verified. Use the audited billing correction workflow to update this existing transaction, then verify again. No replacement dispatch or resend is allowed.",
+      "pairedReadback": [
+        {
+          "id": 3660,
+          "invoiceNo": "2565/2026-27",
+          "dnNo": "POPL/1402/26-27",
+          "dispatchType": "Invoice",
+          "dispatchQty": "3005",
+          "effectiveQty": "3005",
+          "isBillable": false,
+          "rate": "28.31",
+          "jobValue": "85071.55"
+        }
+      ]
+    }
+  ],
+  "before": [
+    {
+      "id": "6af865173482432ca485082b",
+      "voucher": "1746/2026-27",
+      "state": "ERROR",
+      "version": 71
+    },
+    {
+      "id": "6af865173482432ca48507e5",
+      "voucher": "1711/2026-27",
+      "state": "ERROR",
+      "version": 74
+    },
+    {
+      "id": "6afe81a414d4709681f857e9",
+      "voucher": "1532/2026-27",
+      "state": "ERROR",
+      "version": 72
+    },
+    {
+      "id": "6af865173482432ca4850937",
+      "voucher": "1881/2026-27",
+      "state": "ERROR",
+      "version": 73
+    },
+    {
+      "id": "6b1f9b6801f7c2c5028f7119",
+      "voucher": "2842/2026-27",
+      "state": "ERROR",
+      "version": 122
+    },
+    {
+      "id": "6aed794b9a877935991755b3",
+      "voucher": "436/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 13
+    },
+    {
+      "id": "6aed797e9a877935991755d6",
+      "voucher": "441/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 15
+    },
+    {
+      "id": "6aed76939a87793599175445",
+      "voucher": "370/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 16
+    },
+    {
+      "id": "6b2391bd3589171c45e64148",
+      "voucher": "2887/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 7
+    },
+    {
+      "id": "6aec298f9a87793599173e06",
+      "voucher": "87/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 12
+    },
+    {
+      "id": "6b110546d31485fbbf5d4096",
+      "voucher": "2740/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 1066
+    },
+    {
+      "id": "6afe812914d4709681f85338",
+      "voucher": "2452/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 1187
+    },
+    {
+      "id": "6afd65b295b94d8504e7aa52",
+      "voucher": "2179/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 74
+    },
+    {
+      "id": "6afd65b295b94d8504e7aacd",
+      "voucher": "2216/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 68
+    },
+    {
+      "id": "6b1bdf6ce8cc39b2f63245fc",
+      "voucher": "2830/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 23
+    },
+    {
+      "id": "6afd65b295b94d8504e7ab72",
+      "voucher": "2294/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 62
+    },
+    {
+      "id": "6aed7e619a87793599175876",
+      "voucher": "572/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 13
+    },
+    {
+      "id": "6af588feea05174a633eb347",
+      "voucher": "832/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 11
+    },
+    {
+      "id": "6af588fbea05174a633eb345",
+      "voucher": "831/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 11
+    },
+    {
+      "id": "6b1104fe07e246040b63ed0f",
+      "voucher": "2681/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 38
+    },
+    {
+      "id": "6b016acf585217aa37371995",
+      "voucher": "2565/2026-27",
+      "state": "VERIFICATION_REQUIRED",
+      "version": 16
+    }
+  ],
+  "finalStates": [
+    {
+      "_id": "VERIFICATION_REQUIRED",
+      "count": 16
+    }
+  ],
+  "finishedAt": "2026-12-21T11:24:27.867Z"
+}
