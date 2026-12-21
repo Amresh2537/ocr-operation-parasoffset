@@ -6,6 +6,7 @@ import { dispatchPostingProvenance, signedDispatchPayload } from './dispatch-pay
 import { receivedAutomationAllowed } from './dispatch-automation-policy.mjs';
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
 import { randomUUID } from 'node:crypto';
+import { validateSingleItemInvoiceCharges } from './dispatch-invoice-billing.mjs';
 
 const fail = (message, status = 409) => Object.assign(Error(message), { status });
 const done = line => ['POSTED','ALREADY_RECORDED'].includes(line.processingState);
@@ -16,10 +17,15 @@ export async function nonJobContext(db, line, io, corrections = {}) {
   const rules = await listStandingInstructions(db, { companyKey: source.companyKey });
   if (!nonJobPolicy(source, rules)) return null;
   const identity = dispatchDocumentIdentity(source);
-  const requests = [identity.invoiceNo ? io.list({ invoiceNo: identity.invoiceNo }) : [], identity.transactionKey ? io.list({ challanNo: identity.transactionKey }) : []];
+  const requests = [io.list({ partyName: source.partyName }), identity.invoiceNo ? io.list({ invoiceNo: identity.invoiceNo }) : [], identity.transactionKey ? io.list({ challanNo: identity.transactionKey }) : []];
   const ledger = (await Promise.all(requests)).flat();
   const transactions = [...new Map(ledger.map((tx,index) => [tx.id == null ? `missing:${index}` : String(tx.id),tx])).values()];
   const plan = planNonJobDispatch(source, rules, transactions);
+  if (!identity.delivery) {
+    const siblings = await db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid, sourcePresent: true }).toArray();
+    try { source.invoiceChargeEvidence = validateSingleItemInvoiceCharges(source, siblings); }
+    catch (error) { plan.flags.push({ code: 'non_job_invoice_charges', severity: 'block', reason: error.message }); plan.outcome = 'REVIEW_REQUIRED'; }
+  }
   const sourceIssue = io.sourceBlock(line);
   if (sourceIssue || line.sourcePresent !== true || line.voucherDate < dispatchProgressFrom
     || ['charge_only', 'accounting_only'].includes(line.quantityRole)) {
@@ -79,7 +85,7 @@ export async function postNonJob(db, original, actor, options, io) {
       $or:[{writeLock:{$exists:false}},{'writeLock.expiresAt':{$lt:new Date()}}]},{$set:{writeLock:{attemptId,expiresAt:new Date(Date.now()+300000)}}},{returnDocument:'after'});
     if(!document)throw fail('This source invoice is being synced or posted. Wait for its current request.');
     try{
-      if(document.isCancelled || document.isOptional || document.sourcePresent === false)
+      if(document.isCancelled || document.isOptional && !dispatchDocumentIdentity(source).delivery || document.sourcePresent === false)
         throw fail('The source invoice is cancelled, optional or removed. Refresh before posting.');
       const provenance=dispatchPostingProvenance(line,actor,attemptId);
       const payloads=plan.payloads.map(payload=>({...signedDispatchPayload(payload,provenance),_nonJobPolicy:plan.policy}));

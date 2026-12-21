@@ -6,9 +6,9 @@ An instruction saved as `mode: guidance` with no actions records behavior that s
 
 The action requires an exact company, client and stock-item name. It applies only when the original document has no production JOB/S.No. Old override-only JC/S.No/order mappings are ignored for this path; original evidence remains saved. Production quantity splits are blocked. Positive source quantity, document identity/date, source issues, existing invoice/challan checks, authenticated posting permission, voucher/item locks, audit and strict ERP readback still apply.
 
-Supported documents are standalone, single-physical-item sales invoices. Linked D/Ns, returns and multiple physical lines require explicit allocation and remain under review. This policy does not implement a blanket bypass for arbitrary document types or clients.
+Single-physical-item delivery notes and sales invoices are supported. An invoice against one uniquely verified ERP delivery updates that transaction by primary key: quantity, effective quantity, DN identity, dispatch date and production allocation remain unchanged, while source invoice number/value/rate are attached. A later DN can attach its missing reference to an already-recorded invoice without another physical entry. Multiple references/items still use the established allocation workflow or remain under review; returns are not enabled by this policy.
 
-New invoices use `isAdhoc: true`, `jobCardNo: 0`, no production master/order IDs, and equal physical/effective quantities from the source. Financial values are taken only from source billing evidence. An existing matching invoice adds no quantity and causes no POST. Conflicting identity/quantity is blocked. Unknown write outcomes are verified without resending the request.
+New physical documents use `isAdhoc: true`, `jobCardNo: 0`, no production master/order IDs, and equal physical/effective quantities from the source. Financial values are taken only from source billing evidence; an uninvoiced DN sends none. Existing deliveries/invoices are matched by buyer, item, business DN/challan and quantity, across different transaction keys. They are never merged by quantity/rate alone. A matching billed invoice adds no quantity/value and causes no ERP write. A conflicting invoice owner, rate, quantity or duplicate physical history is blocked. Unknown write outcomes retain a claim on the delivery and are verified without resending.
 
 Manual submission requires a fresh quantity summary. The summary is scoped to this invoice, with no invented production order limit. Its confirmation token is invalidated by changed source data, ERP history or policy version. Saving a rule does not itself post an entry or change report-only import flags.
 
@@ -28,7 +28,7 @@ Deploy this application version first and refresh the MCP connector's tools. Do 
   "version": 1,
   "active": true,
   "mode": "enforced",
-  "instruction": "Treat this client's Waste Paper standalone sales invoices as non-job sales. No production JC, S.No or order-quantity limit is required. Preserve positive source quantity, source billing values, document identity and duplicate checks. Linked delivery documents still need verified allocation.",
+  "instruction": "Treat this client's Waste Paper delivery notes and sales invoices as non-job dispatch documents. No production JC, S.No or order-quantity limit is required. Preserve positive source quantity, source billing values, document identity and duplicate checks. Reuse an existing uniquely verified delivery and add only invoice billing; never add physical quantity twice.",
   "match": "all",
   "conditions": [
     { "target": "source", "field": "partyName", "operator": "equals", "value": "JAI SANTOSHI MATA WASTE PAPERS" },

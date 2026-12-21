@@ -39,6 +39,7 @@ async function harness({ linked = false, ambiguous = false, verifiedDn = false }
     database: async () => db, canAccessDispatch: async () => true,
     erpSession: async () => ({ user: { userId: 'reviewer' } }),
     errorResponse: error => Response.json({ error: error.message }, { status: error.status || 400 }),
+    getDispatchTransactionById: async id => structuredClone(transactions.find(tx => Number(tx.id) === Number(id))),
     appendDispatchAudit: async () => {},
     dispatchWritesEnabled: () => true, dispatchWriteMode: () => 'legacy-batch',
     lookupCandidatesForLine: async () => ({ orders: [order], jobCards: [], jobEntries: [entry] }),

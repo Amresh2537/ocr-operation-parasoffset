@@ -21,6 +21,7 @@ async function harness({ quantity = 1000, voucherTypeName = 'GST SALE', voucherN
   let orderQty = 7700;
   const control = { beforeWrite: null };
   const services = {
+    dispatchWritesEnabled: () => true,
     findFmsEntries: async () => [{ id: 18957, jobNo: 1668, jobCardId: 1769, serialNumber: 3169, partyName: common.partyName, itemName, qty: orderQty, date: '01/12/2026' }],
     listDispatchOrders: async () => [{ id: 2225, jobCardNo: 1668, jobCardId: 1769, partyName: common.partyName, itemName, orderQty, pendingQty: Math.max(0, orderQty-balance()) }],
     listDispatchTransactions: async () => structuredClone(ledger),
@@ -71,8 +72,9 @@ test('a saved DN automatically supplies invoice-only billing without adding phys
   assert.equal(summary.mode,'INVOICE_ONLY'); assert.equal(summary.additionalPhysicalQuantity,0);
   const result=await h.confirm(summary);
   assert.equal(result.processingState,'POSTED',result.lastTechnicalError);
-  assert.equal(h.balance(),6300); assert.equal(h.sent[0][0].effectiveQty,'0');
-  assert.equal(h.sent[0][0].dispatchType,'Only for Invoice'); assert.equal(h.ledger.find(tx=>tx.id===3).invoiceNo,'2901/2026-27');
+  assert.equal(h.balance(),6300); assert.equal(h.sent.length,0); assert.equal(h.patches.length,1);
+  assert.equal(h.ledger.length,3);assert.equal(h.ledger.find(tx=>tx.id===3).dispatchType,'Invoice');
+  assert.equal(h.ledger.find(tx=>tx.id===3).invoiceNo,'2901/2026-27');
 });
 
 test('a saved invoice can receive the missing DN link with one PATCH and no new transaction', async () => {
@@ -97,9 +99,9 @@ test('stale draft, new transaction, changed order capacity and changed client ru
 test('a successful billing response without verified DN ownership remains pending, and verification never resends', async () => {
   const h=await harness({quantity:2400,voucherNumber:'2901/2026-27',challanNo:'2450',mapped:false,mappingError:true});
   const result=await h.confirm(await h.preview());
-  assert.equal(result.processingState,'VERIFICATION_REQUIRED'); assert.match(result.lastTechnicalError,/ownership link/);
+  assert.equal(result.processingState,'VERIFICATION_REQUIRED'); assert.match(result.lastTechnicalError,/mapping is unavailable/);
   const verified=await h.app.verifyDispatchLine(h.db,h.row._id,{actor});
-  assert.equal(verified.processingState,'VERIFICATION_REQUIRED'); assert.equal(h.sent.length,1); assert.equal(h.balance(),6300);
+  assert.equal(verified.processingState,'VERIFICATION_REQUIRED'); assert.equal(h.sent.length,0);assert.equal(h.patches.length,1); assert.equal(h.balance(),6300);
 });
 
 test('concurrent vouchers for the same allocation cannot both pass their quantity check and write', async () => {
@@ -132,14 +134,14 @@ test('an existing source DN must be verified first; an unlinked bill cannot crea
   assert.equal(h.sent.length,0);
 });
 
-test('DN ownership is linked explicitly when ERP ignores linkedDnIds, with no physical or financial changes',async()=>{
+test('existing DN accepts the invoice billing by primary key without another physical entry',async()=>{
   const h=await harness({quantity:2400,voucherNumber:'2901/2026-27',challanNo:'2450',mapped:false});
   const before=structuredClone(h.ledger[2]);
   const saved=await h.confirm(await h.preview());
   assert.equal(saved.processingState,'POSTED');assert.equal(h.balance(),6300);
-  assert.deepEqual(h.patches,[{id:3,patch:{invoiceNo:'2901/2026-27'}}]);
-  assert.deepEqual(h.ledger[2],{...before,invoiceNo:'2901/2026-27'});
-  assert.equal(saved.manualDeliveryLinkAttempts[3].status,'VERIFIED');
+  assert.deepEqual(h.patches,[{id:3,patch:{dispatchType:'Invoice',invoiceNo:'2901/2026-27',isBillable:true,jobValue:'202560'}}]);
+  assert.deepEqual(h.ledger[2],{...before,invoiceNo:'2901/2026-27',dispatchType:'Invoice',isBillable:true,jobValue:'202560'});
+  assert.equal(h.sent.length,0);assert.equal(saved.deliveryWrite.physicalId,3);
 });
 
 test('charge and accounting rows cannot create physical deliveries through a direct manual call',async()=>{

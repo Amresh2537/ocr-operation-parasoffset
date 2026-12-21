@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { matchingPostingRule, postingCapacity } from './dispatch-posting-rules.mjs';
+import { planDeliveryReconciliation } from './dispatch-delivery-reconciliation.mjs';
 
 const text = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toUpperCase();
 const number = value => value == null || String(value).trim() === '' ? NaN : Number(String(value).replaceAll(',', ''));
@@ -15,6 +16,9 @@ const fail = reason => ({ code: 'manual_quantity_validation', reason });
 export function planManualDispatch({ source, target, payloads, transactions, balance, rules = [] }) {
   const identity = dispatchDocumentIdentity(source), quantity = number(source.quantity);
   const issues = [], history = transactions.filter(tx => sameItem(tx, target));
+  const deliveryMatch = planDeliveryReconciliation({ ...source, itemName: target.itemName, partyName: target.partyName,
+    jobReference: String(target.jobNo) }, history);
+  if (deliveryMatch) issues.push(...deliveryMatch.issues);
   const ids = history.map(tx => String(tx.id));
   if (history.some(tx => tx.id == null) || new Set(ids).size !== ids.length) issues.push(fail('ERP history has missing or repeated transaction IDs. Verify it before saving.'));
   if (!(quantity > 0) || payloads.some(payload => !(number(payload.dispatchQty) > 0))

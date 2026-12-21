@@ -36,12 +36,13 @@ export function dispatchReviewSummary(row) {
     reasons.push({category,reason:flag.reason});
   }
   const completed = ['POSTED','ALREADY_RECORDED'].includes(row.processingState);
-  if (!completed && !row.automaticMatch && !row.proposedPayloads?.length)
+  const deliveryMatched = row.ruleResult === 'same_physical_delivery' && row.deliveryReconciliation;
+  if (!completed && !row.automaticMatch && !row.proposedPayloads?.length && !deliveryMatched)
     reasons.push({category:'ERP match pending',reason:charge ? 'Charge context is preserved; do not add this quantity to physical dispatch.' : 'Fresh ERP Job Card, product/order, duplicate and remaining-quantity checks are pending.'});
   return { source, reasons: [...new Map(reasons.map(r=>[r.reason,r])).values()], charge, completed,
     sourceQuantityVerified: context.quantityVerification === 'source_dn_quantity_match',
     optionalMissing:source.filter(f=>!f.required&&!f.available).map(f=>f.label),
-    erpMatched:Boolean(row.automaticMatch || row.proposedPayloads?.length),
+    erpMatched:Boolean(row.automaticMatch || row.proposedPayloads?.length || deliveryMatched),
   };
 }
 

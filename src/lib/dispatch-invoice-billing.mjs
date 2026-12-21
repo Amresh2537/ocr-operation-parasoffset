@@ -64,6 +64,18 @@ export function allocatePairedInvoiceValues(rows, { charges = [] } = {}) {
   return values;
 }
 
+// Reusing a delivery must retain the same source-value checks as the normal
+// invoice allocation workflow; otherwise packing could be lost or counted twice.
+export function validateSingleItemInvoiceCharges(source, rows) {
+  if (/delivery|^dn$|return/i.test(source.voucherTypeName || '')) return [];
+  const charges = rows.filter(isInvoiceCharge);
+  if (charges.some(row => Number(row.amount) !== 0)) {
+    if (source.invoiceBilling?.jobValue == null) throw hold('Invoice charges need verified billing allocation before linking or posting.');
+    allocatePairedInvoiceValues([{ ...source, proposedPayloads: [{ dispatchQty: String(source.quantity) }] }], { charges });
+  }
+  return charges.map(row => JSON.stringify([String(row._id), invoiceBillingSourceKey(row)])).sort();
+}
+
 // Deterministic source mapping only. Fresh ERP/DN verification still controls
 // every write; this plan never supplies a JOB, DN or physical allocation.
 export function planInvoiceBilling(rows) {

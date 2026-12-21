@@ -218,7 +218,8 @@ test('an ERP zero-value invoice response stays unverified and is never reposted 
   assert.equal(selected.writePayloads[0].createdBy, 'OCR manual | Reviewer A');
   assert.match(selected.writePayloads[0].remarks, /OCR attempt=/);
   assert.equal(selected.postingProvenance.actorId, 'reviewer');
-  await assert.rejects(post(db, 'paras', '772'), /verif|progress/i);
+  const retry = await post(db, 'paras', '772');
+  assert.equal(retry[0].processingState, 'VERIFICATION_REQUIRED');
   assert.equal(writes, 1);
 });
 

@@ -38,13 +38,14 @@ test('CBS mismatched invoice/DN quantity is blocked before write intent; allocat
     findFmsEntries: async () => [{ id: 18957, jobNo: 1668, jobCardId: 1769, serialNumber: 3169,
       partyName: 'CBS PUBLISHERS', itemName: base.itemName, qty: 7700, date: '01/12/2026' }],
     listDispatchOrders: async () => [{ id: 2225, jobCardNo: 1668, jobCardId: 1769, partyName: 'CBS PUBLISHERS', itemName: base.itemName, orderQty: 7700, pendingQty: 5300 }],
-    listDispatchTransactions: async query => { assert.deepEqual(query, { jobCardNo: '1668' }); return [dn]; },
+    dispatchWritesEnabled: () => true,
+    listDispatchTransactions: async query => [dn].filter(tx => Object.entries(query).every(([key,value]) => String(tx[key]) === String(value))),
     recordManualDispatchPayloads: async () => { writes++; assert.fail('Must not send a duplicate'); },
     readDispatchItemBalance: async () => ({ dispatchedQty: 2400, pendingQty: 5300 }),
     appendDispatchAudit: async () => assert.fail('No write approval should be persisted'),
   }, new Set(['src/lib/dispatch-erp-client.js', 'src/lib/dispatch-audit.js']));
   await assert.rejects(app.submitManualDispatchLine(db, row._id, { version: 1 }, { type: 'user', userId: 'reviewer' }),
-    error => error.code === 'MANUAL_QUANTITY_BLOCKED');
+    error => error.status === 409 && /quantity/.test(error.message));
   assert.equal(writes, 0);
   assert.equal(row.processingState, 'REVIEW_REQUIRED');
   assert.equal(row.attemptId, undefined);

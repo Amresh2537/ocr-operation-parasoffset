@@ -160,7 +160,8 @@ async function processVoucher(db, run, item) {
     }
   }
   if (!delivery(item.voucherTypeName)) {
-    const linked = evaluated.filter(row => !DONE.includes(row.processingState) && dispatchSourceReferences(row).linkedDnNos);
+    const linked = evaluated.filter(row => !DONE.includes(row.processingState) && dispatchSourceReferences(row).linkedDnNos
+      && !(row.ruleResult === 'same_physical_delivery' && row.deliveryReconciliation));
     if (linked.length) {
       verifiedLinkedDnPayloads = await verifyLinkedNotes(db, linked);
       for (const [index, row] of evaluated.entries()) {

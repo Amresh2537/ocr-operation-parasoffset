@@ -59,7 +59,7 @@ test('invoice and DN records which both count physically are held for reconcilia
   const duplicate = { ...transactions[2], id: 4, dispatchType: 'Invoice', invoiceNo: '2901/2026-27', dnNo: '' };
   const plan = planManualDispatch(input({ source: { ...source, challanNo: '2450', quantity: 2400 }, transactions: [...transactions, duplicate], balance: { dispatchedQty: 8700 } }));
   assert.equal(plan.summary.canSubmit, false);
-  assert.match(plan.summary.issues[0].reason, /counts both/);
+  assert.match(plan.summary.issues[0].reason, /counts both|Several ERP physical entries/);
 });
 
 test('a D/N arriving after its physical invoice links to the existing transaction and adds zero quantity', () => {

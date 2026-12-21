@@ -265,6 +265,15 @@ test('server write switch remains required; starting a run does not write and ex
   assert.equal(empty.totalVouchers, 0);
 });
 
+test('a fresh same-delivery reconciliation uses the primary-key writer without requiring a local DN allocation document', async () => {
+  const row=line('INV/linked',{voucherTypeName:'GST SALE',linkedDnNos:'POPL/2/26-27',ruleResult:'same_physical_delivery',
+    deliveryReconciliation:{mode:'INVOICE_ONLY',evidence:[{id:101}]},proposedPayloads:[]});
+  const db=setup([row]);
+  const run=await startReceivedPush(db,{userId:'admin'});
+  const result=await stepReceivedPush(db,run.runId);
+  assert.equal(result.totals.posted,1,result.lastResult.message);assert.deepEqual(writes,['INV/linked']);
+});
+
 test('run processes all snapshot delivery notes before invoices and resumes the existing run', async () => {
   const db = setup([line('invoice', { voucherTypeName: 'Sales' }), line('dn')]);
   const run = await startReceivedPush(db, { userId: 'admin' });
@@ -413,6 +422,7 @@ test('the real evaluator and writer attach a later invoice to a verified DN rath
     dispatchWriteMode: () => 'legacy-batch',
     appendDispatchAudit: async () => {},
     listDispatchTransactions: async () => transactions,
+    getDispatchTransactionById: async id => structuredClone(transactions.find(tx => Number(tx.id) === Number(id))),
     getDispatchTransaction: async () => null,
     lookupCandidatesForLine: async () => ({ orders: [{ id: 1, jobCardNo: 100, itemName: 'Science 8', partyName: 'School', pendingQty: 0, orderQty: 100 }], jobCards: [], jobEntries: [] }),
     checkDispatchDuplicate: async () => ({ challanExists: true, invoiceExists: false }),

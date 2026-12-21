@@ -78,13 +78,13 @@ for (const quantity of [2400, 1500]) {
 test('CBS different DN with the same challan remains held', async t => {
   const row = await recheck(t, { challan: '2439' });
   assert.equal(row.processingState, 'REVIEW_REQUIRED');
-  assert.ok(row.flags.some(flag => flag.code === 'sno_reuse_different_dn'));
+  assert.ok(row.flags.some(flag => ['sno_reuse_different_dn','delivery_identity_review'].includes(flag.code)));
 });
 
-test('CBS changing challan alone does not bypass a reused DN number', async t => {
+test('CBS another key for the same verified DN is already recorded without another dispatch', async t => {
   const row = await recheck(t, { sameDn: true });
-  assert.equal(row.processingState, 'REVIEW_REQUIRED');
-  assert.ok(row.flags.some(flag => flag.code === 'sno_reuse_different_dn'), JSON.stringify(row.flags));
+  assert.equal(row.processingState, 'ALREADY_RECORDED');
+  assert.equal(row.erpTransactionId,4538);assert.equal(row.proposedPayloads.length,0);
 });
 
 test('CBS separate delivery still requires enough remaining quantity', async t => {

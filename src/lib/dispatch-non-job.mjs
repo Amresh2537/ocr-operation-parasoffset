@@ -3,6 +3,7 @@ import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { applyStandingInstructions, standingInstructionMatches } from './dispatch-standing-instructions.mjs';
 import { dispatchWirePayload } from './dispatch-payload-contract.mjs';
+import { planDeliveryReconciliation } from './dispatch-delivery-reconciliation.mjs';
 
 export const nonJobText = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toUpperCase();
 const number = value => value == null || String(value).trim() === '' ? NaN : Number(String(value).replaceAll(',', ''));
@@ -27,14 +28,14 @@ export function planNonJobDispatch(source, rules, transactions) {
   const identity = dispatchDocumentIdentity(source), flags = [];
   const block = (code, reason) => flags.push({ code, severity: 'block', reason });
   const quantity = number(source.quantity), date = String(source.voucherDate || '');
-  if (identity.delivery || source.linkedDnNos || /return/i.test(source.voucherTypeName || ''))
-    block('non_job_linked_document_review', 'This non-job policy supports standalone sales invoices. Linked D/Ns and returns require an explicit verified document allocation.');
+  if ((!identity.delivery && source.linkedDnNos) || /return/i.test(source.voucherTypeName || ''))
+    block('non_job_linked_document_review', 'The referenced delivery must be verified and linked before billing; it cannot create another physical entry.');
   if (!(quantity > 0) || !Number.isFinite(quantity)) block('non_job_quantity_missing', 'A positive source quantity is still required; there is no production-order quantity limit.');
-  if (!identity.invoiceNo || !identity.transactionKey || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+  if (!identity.documentNumber || !identity.transactionKey || !/^\d{4}-\d{2}-\d{2}$/.test(date)
     || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date)
     block('non_job_document_missing', 'Invoice number, document identity and a valid date are required.');
   if (source.overrides?.quantitySplits?.length) block('non_job_split_review', 'Production order splits do not apply to a non-job sale.');
-  const invoiceRows = transactions.filter(tx => nonJobText(tx.invoiceNo) === nonJobText(identity.invoiceNo));
+  const invoiceRows = identity.invoiceNo ? transactions.filter(tx => nonJobText(tx.invoiceNo) === nonJobText(identity.invoiceNo)) : [];
   const same = tx => Number.isSafeInteger(Number(tx.id)) && Number(tx.id) > 0 && tx.isAdhoc === true && number(tx.jobCardNo) === 0 && tx.jobCardId == null && tx.dispatchOrderId == null
     && tx.dispatchType === 'Invoice' && tx.isBillable === true && !nonJobText(tx.dnNo) && !nonJobText(tx.linkedDnNos)
     && nonJobText(tx.partyName) === nonJobText(source.partyName)
@@ -42,20 +43,22 @@ export function planNonJobDispatch(source, rules, transactions) {
     && String(tx.dispatchDate || '').slice(0,10) === date
     && (source.invoiceBilling?.jobValue == null && source.amount == null || number(tx.jobValue) === number(source.invoiceBilling?.jobValue ?? source.amount));
   const exact = invoiceRows.length === 1 && same(invoiceRows[0]) ? invoiceRows[0] : null;
+  if (!exact && planDeliveryReconciliation(source, transactions, { nonJob: true }))
+    block('non_job_existing_delivery', 'This physical delivery already exists. Recheck to link or verify that entry instead of dispatching again.');
   if (invoiceRows.length && !exact) block('non_job_existing_invoice_conflict', 'This invoice number already exists with different, incomplete or ambiguous ERP identity/quantity. Reconcile it instead of creating another entry.');
   if (!exact && transactions.some(tx => nonJobText(tx.challanNo) === nonJobText(identity.transactionKey)))
     block('non_job_existing_challan', 'This challan already exists in ERP. Verify that document before posting a non-job sale.');
   const amount = source.invoiceBilling?.jobValue ?? source.amount;
-  if (amount != null && (!Number.isFinite(number(amount)) || number(amount) < 0)) block('non_job_invoice_value_invalid', 'Invoice amount must come from valid source billing evidence.');
+  if (!identity.delivery && amount != null && (!Number.isFinite(number(amount)) || number(amount) < 0)) block('non_job_invoice_value_invalid', 'Invoice amount must come from valid source billing evidence.');
   const rate = source.rate == null ? null : String(source.rate).split('/')[0].trim();
-  if (rate != null && (!Number.isFinite(number(rate)) || number(rate) < 0)) block('non_job_invoice_rate_invalid', 'Invoice rate must come from valid source billing evidence.');
+  if (!identity.delivery && rate != null && (!Number.isFinite(number(rate)) || number(rate) < 0)) block('non_job_invoice_rate_invalid', 'Invoice rate must come from valid source billing evidence.');
   let payloads = [];
   if (!flags.length && !exact) {
     const payload = dispatchWirePayload({ challanNo: identity.transactionKey, dispatchDate: date, dispatchQty: String(quantity), effectiveQty: String(quantity),
-      itemName: source.itemName, partyName: source.partyName, dispatchType: 'Invoice', jobCardNo: 0, isAdhoc: true, isBillable: true,
-      invoiceNo: identity.invoiceNo, dnNo: '', linkedDnNos: '', unit: source.unit || '', poNo: source.poNumber || '',
-      ...(rate != null ? { rate } : {}), ...(amount != null ? { jobValue: String(amount) } : {}),
-      remarks: `Non-job sale; source invoice ${identity.invoiceNo}.`,
+      itemName: source.itemName, partyName: source.partyName, dispatchType: identity.delivery ? 'Delivery Note' : 'Invoice', jobCardNo: 0, isAdhoc: true, isBillable: !identity.delivery,
+      invoiceNo: identity.invoiceNo, dnNo: identity.dnNo, linkedDnNos: '', unit: source.unit || '', poNo: source.poNumber || '',
+      ...(!identity.delivery && rate != null ? { rate: String(rate).replaceAll(',', '') } : {}), ...(!identity.delivery && amount != null ? { jobValue: String(amount).replaceAll(',', '') } : {}),
+      remarks: `Non-job source document ${identity.documentNumber}.`,
     });
     const instructions = applyStandingInstructions(source, [payload], rules);
     flags.push(...instructions.flags);
@@ -67,7 +70,8 @@ export function planNonJobDispatch(source, rules, transactions) {
 }
 export function verifyNonJobTransaction(payload, tx) {
   return Number.isSafeInteger(Number(tx?.id)) && Number(tx?.id) > 0 && tx.isAdhoc === true && number(tx.jobCardNo) === 0 && tx.jobCardId == null && tx.dispatchOrderId == null
-    && tx.dispatchType === 'Invoice' && tx.isBillable === true && !nonJobText(tx.dnNo) && !nonJobText(tx.linkedDnNos)
+    && tx.dispatchType === payload.dispatchType && tx.isBillable === payload.isBillable
+    && nonJobText(tx.dnNo) === nonJobText(payload.dnNo) && !nonJobText(tx.linkedDnNos)
     && nonJobText(tx.invoiceNo) === nonJobText(payload.invoiceNo)
     && nonJobText(tx.challanNo) === nonJobText(payload.challanNo) && nonJobText(tx.partyName) === nonJobText(payload.partyName)
     && nonJobText(tx.itemName) === nonJobText(payload.itemName) && number(tx.dispatchQty) === number(payload.dispatchQty)
@@ -78,16 +82,16 @@ export function verifyNonJobTransaction(payload, tx) {
 export function nonJobSummary(line, source, plan, transactions, actor) {
   const quantity = number(source.quantity), existing = plan.existingTransaction;
   const additional = existing ? 0 : quantity;
-  const summary = { mode: existing ? 'ALREADY_RECORDED' : 'NON_JOB_INVOICE', nonJob: true,
+  const summary = { mode: existing ? 'ALREADY_RECORDED' : dispatchDocumentIdentity(source).delivery ? 'NEW_DELIVERY' : 'NON_JOB_INVOICE', nonJob: true,
     canSubmit: plan.outcome !== 'REVIEW_REQUIRED', documentNumber: source.voucherNumber, challanNo: dispatchDocumentIdentity(source).transactionKey,
     itemName: source.itemName, sourceBuyer: source.partyName, erpBuyer: source.partyName, job: null, serial: null,
     documentQuantity: quantity, orderedQuantity: null, alreadyDispatched: existing ? quantity : 0,
     additionalPhysicalQuantity: additional, resultingDispatched: existing ? quantity : additional,
     remainingQuantity: null, tolerancePercent: null, allowedQuantity: null,
-    invoiceAmount: source.invoiceBilling?.jobValue ?? source.amount ?? null, linkedDocuments: existing ? [{ id: existing.id, invoiceNo: existing.invoiceNo, challanNo: existing.challanNo, quantity, physicalQuantity: quantity }] : [],
+    invoiceAmount: dispatchDocumentIdentity(source).delivery ? null : source.invoiceBilling?.jobValue ?? source.amount ?? null, linkedDocuments: existing ? [{ id: existing.id, invoiceNo: existing.invoiceNo, challanNo: existing.challanNo, quantity, physicalQuantity: quantity }] : [],
     issues: plan.flags, policyRules: plan.policy.rules, version: Number(line.version || 0) };
   const token = createHash('sha256').update(JSON.stringify({ id: String(line._id), actor: actor?.userId, version: line.version,
-    source: [source.voucherNumber,source.voucherDate,source.partyName,source.itemName,source.quantity,source.rate,source.amount,source.invoiceBilling,source.challanNo],
+    source: [source.voucherNumber,source.voucherDate,source.partyName,source.itemName,source.quantity,source.rate,source.amount,source.invoiceBilling,source.challanNo,source.invoiceChargeEvidence],
     summary, transactions: [...transactions].sort((a,b)=>Number(a.id)-Number(b.id)), policy: plan.policy })).digest('hex');
   return { ...summary, token };
 }

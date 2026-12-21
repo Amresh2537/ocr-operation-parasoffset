@@ -20,14 +20,14 @@ export default function DispatchManualSummary({ summary, busy, onConfirm, onClos
       <p>Source buyer: {summary.sourceBuyer}<br />ERP buyer: {summary.erpBuyer}</p>
       <p><strong>{modes[summary.mode]}</strong></p>
       <table className="dispatch-manual-summary-table"><tbody>{[
-        ...(!summary.nonJob ? [['Order quantity', summary.orderedQuantity]] : []), ['Document quantity', summary.documentQuantity],
-        [summary.nonJob ? 'Already recorded for this invoice' : 'Already dispatched in ERP', summary.alreadyDispatched], ['Additional physical quantity from this action', summary.additionalPhysicalQuantity],
-        [summary.nonJob ? 'Physical quantity for this invoice after saving' : 'Dispatched after this action', summary.resultingDispatched],
-        ...(!summary.nonJob ? [['Remaining order quantity', summary.remainingQuantity]] : []),
+        ...(!summary.nonJob && !summary.deliveryReconciliation ? [['Order quantity', summary.orderedQuantity]] : []), ['Document quantity', summary.documentQuantity],
+        [summary.nonJob || summary.deliveryReconciliation ? 'Already recorded for this delivery/document' : 'Already dispatched in ERP', summary.alreadyDispatched], ['Additional physical quantity from this action', summary.additionalPhysicalQuantity],
+        [summary.nonJob || summary.deliveryReconciliation ? 'Physical quantity for this delivery/document after saving' : 'Dispatched after this action', summary.resultingDispatched],
+        ...(!summary.nonJob && !summary.deliveryReconciliation ? [['Remaining order quantity', summary.remainingQuantity]] : []),
       ].map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{number(value)}</td></tr>)}</tbody></table>
       {summary.invoiceAmount != null && <p>Invoice amount: {number(summary.invoiceAmount)}. D/Ns carry no invoice value.</p>}
       {summary.excessQuantity > 0 && <p>Quantity above the original order: <strong>{number(summary.excessQuantity)}</strong>. It must be covered by the saved client tolerance.</p>}
-      {!summary.nonJob && <p>Saved client tolerance: {number(summary.tolerancePercent)}% · Maximum allowed cumulative quantity: {number(summary.allowedQuantity)}</p>}
+      {!summary.nonJob && !summary.deliveryReconciliation && <p>Saved client tolerance: {number(summary.tolerancePercent)}% · Maximum allowed cumulative quantity: {number(summary.allowedQuantity)}</p>}
       {summary.linkedDocuments?.length > 0 && <section><h3>Existing ERP documents</h3><ul>{summary.linkedDocuments.map(tx => <li key={tx.id}>#{tx.id} · {tx.dnNo || tx.invoiceNo} · Challan {tx.challanNo} · {number(tx.quantity)} units; physical quantity counted: {number(tx.physicalQuantity)}</li>)}</ul></section>}
       {summary.issues?.length > 0 && <section role="alert"><h3>Saving is blocked</h3><ul>{summary.issues.map((issue, index) => <li key={index}>{issue.reason}</li>)}</ul></section>}
       <p>{summary.nonJob ? 'ERP invoice identity, source quantity and invoice amount are checked again when you confirm.' : 'ERP history and balances are checked again when you confirm. Linked invoices add billing without counting a delivery again.'}</p>

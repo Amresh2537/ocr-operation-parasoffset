@@ -86,7 +86,7 @@ test('positive source quantity is used without a production order or quantity ca
 test('invalid quantity/date, linked documents and production splits remain blocked', async () => {
   const h=await harness(),rules=await listStandingInstructions(h.db);
   for(const patch of [{quantity:0},{quantity:-1},{voucherDate:'2026-02-30'},{voucherNumber:'',challanNo:''},
-    {linkedDnNos:'POPL/1/26-27'},{voucherTypeName:'Delivery Note'}, {amount:-10}, {overrides:{quantitySplits:[{quantity:1}]}}]) {
+    {linkedDnNos:'POPL/1/26-27'}, {amount:-10}, {overrides:{quantitySplits:[{quantity:1}]}}]) {
     assert.equal(planNonJobDispatch({...source,...patch},rules,[]).outcome,'REVIEW_REQUIRED',JSON.stringify(patch));
   }
 });

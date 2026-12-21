@@ -1,6 +1,7 @@
 import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
 import { dispatchPartyKey } from './dispatch-party-name.mjs';
 import { fmsEntriesForVoucherYear } from './dispatch-fiscal-year.mjs';
+import { fiscalStart } from './dispatch-fiscal-year.mjs';
 
 export const linkedFamilyReferences = row => [...new Set(String(dispatchSourceReferences(row).linkedDnNos || '').split(/[\s,]+/).filter(Boolean))];
 const text = value => String(value || '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -20,9 +21,9 @@ export function sameChallanInvoiceDelivery(invoice, note) {
     && Boolean(invoice.jobReference) && String(invoice.jobReference) === String(note.jobReference)
     && Boolean(invoice.serialReference) && String(invoice.serialReference) === String(note.serialReference)
     && Number(invoice.quantity) > 0 && Number(invoice.quantity) === Number(note.quantity)
-    && Boolean(invoice.description) && text(invoice.description) === text(note.description)
+    && Boolean(invoice.description || invoice.itemName) && text(invoice.description || invoice.itemName) === text(note.description || note.itemName)
     && Boolean(invoice.unit) && text(invoice.unit) === text(note.unit)
-    && days >= 0 && days <= 7;
+    && days >= 0 && fiscalStart(invoice.voucherDate) === fiscalStart(note.voucherDate);
 }
 export function linkedFamilyMemberSnapshot(row) {
   const current = dispatchSourceReferences({ ...row, linkedInvoiceMatch: undefined });

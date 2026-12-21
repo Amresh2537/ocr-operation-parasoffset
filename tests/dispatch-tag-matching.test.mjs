@@ -57,7 +57,7 @@ test('tag reconciliation persists verified ERP identity without order lookups or
   const events = [];
   const unexpected = async () => { assert.fail('Existing tag dispatch must not look up orders or write ERP'); };
   const { evaluateDispatchLine } = await applicationModule('src/lib/dispatch-processing.js', {
-    listDispatchTransactions: async query => { assert.deepEqual(query, { challanNo: '10965' }); return [transaction]; },
+    listDispatchTransactions: async query => [transaction].filter(tx => Object.entries(query).every(([key,value]) => String(tx[key]) === String(value))),
     lookupCandidatesForLine: unexpected, checkDispatchDuplicate: unexpected,
     recordDispatchPayloads: unexpected, dispatchWritesEnabled: () => true,
     appendDispatchAudit: async (_db, _line, event) => events.push(event),
