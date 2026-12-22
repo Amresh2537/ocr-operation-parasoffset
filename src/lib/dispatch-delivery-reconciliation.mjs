@@ -127,6 +127,7 @@ export function planDeliveryReconciliation(source, transactions, { nonJob = fals
 }
 
 function planMultipleDeliveries(source, transactions, nonJob) {
+  const { invoiceNo } = dispatchDocumentIdentity(source);
   const refs = deliveryReferences(source.linkedDnNos), scoped = scopedTransactions(source, transactions, nonJob);
   const issues = [], block = reason => issues.push({ code: 'delivery_identity_review', severity: 'block', reason });
   const groups = refs.map(ref => scoped.filter(tx => ['Delivery Note', 'Invoice'].includes(tx.dispatchType)
@@ -138,11 +139,11 @@ function planMultipleDeliveries(source, transactions, nonJob) {
   const totalQuantity = physicals.reduce((sum, tx) => sum + numeric(tx.dispatchQty), 0);
   if (!equal(totalQuantity, source.quantity)) block('The sum of the referenced D/N item quantities must equal the invoice item quantity.');
   const amount = source.invoiceBilling?.jobValue ?? source.amount;
-  const legacy = scoped.filter(tx => tx.dispatchType === 'Only for Invoice' && deliveryText(tx.invoiceNo) === deliveryText(source.voucherNumber));
+  const legacy = scoped.filter(tx => tx.dispatchType === 'Only for Invoice' && deliveryText(tx.invoiceNo) === deliveryText(invoiceNo));
   if (legacy.length > 1) block('This invoice has ambiguous existing billing. Reconcile it instead of billing the deliveries again.');
   const billing = legacy.length === 1 ? legacy[0] : null;
   const alreadyBilled = !billing && physicals.every(tx => tx.dispatchType === 'Invoice'
-    && deliveryText(tx.invoiceNo) === deliveryText(source.voucherNumber));
+    && deliveryText(tx.invoiceNo) === deliveryText(invoiceNo));
   if (alreadyBilled && !equal(physicals.reduce((sum, tx) => sum + numeric(tx.jobValue), 0), amount))
     block('The existing invoice total differs from the source invoice value. Review its billing without adding another invoice.');
   if (billing) {
@@ -151,7 +152,7 @@ function planMultipleDeliveries(source, transactions, nonJob) {
     if (!validId(billing.id) || !equal(billing.effectiveQty, 0) || !equal(billing.dispatchQty, source.quantity) || !equal(billing.jobValue, amount)
       || physicals.some(tx => ![tx.dnNo, tx.challanNo].some(key => key && links.includes(deliveryText(key))))
       || links.some(ref => !physicals.some(tx => [tx.dnNo, tx.challanNo].some(key => key && deliveryText(key) === ref)))
-      || owners.some(owner => owner && owner !== deliveryText(source.voucherNumber)))
+      || owners.some(owner => owner && owner !== deliveryText(invoiceNo)))
       block('The existing invoice billing does not uniquely cover these D/Ns, quantities and value. Do not add another bill.');
   }
   const allocationPayloads = physicals.map(tx => ({ dispatchQty: String(tx.dispatchQty) }));
@@ -174,7 +175,7 @@ function planMultipleDeliveries(source, transactions, nonJob) {
     // Only ownership is missing on its physical DNs; never allocate value twice.
     if (billing) {
       issues.push(...per.issues);
-      if (!tx.invoiceNo) plans.push({ id: tx.id, patch: { invoiceNo: source.voucherNumber }, expected: { ...deliverySnapshot(tx), invoiceNo: source.voucherNumber } });
+      if (!tx.invoiceNo) plans.push({ id: tx.id, patch: { invoiceNo }, expected: { ...deliverySnapshot(tx), invoiceNo } });
     } else {
       issues.push(...per.issues);
       if (per.patch) plans.push({ id: tx.id, patch: per.patch, expected: per.expected });

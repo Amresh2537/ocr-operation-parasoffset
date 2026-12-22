@@ -279,6 +279,21 @@ test('multiple DNs match by their summed quantity, item and job; rates may diffe
   }
 });
 
+test('multiple DNs retain the explicit invoice number when it differs from the voucher number', () => {
+  const ledger = multiLedger(), invoiceNo = 'PRINTED-INVOICE-42';
+  const incoming = { ...source, invoiceNo, linkedDnNos: ledger.map(tx => tx.dnNo).join(', ') };
+  const plan = planDeliveryReconciliation(incoming, ledger);
+  assert.equal(plan.outcome, 'READY_TO_POST');
+  assert.ok(plan.patches.every(entry => entry.patch.invoiceNo === invoiceNo));
+  const posted = ledger.map(tx => ({ ...tx, ...plan.patches.find(entry => entry.id === tx.id).patch }));
+  assert.equal(planDeliveryReconciliation(incoming, posted).outcome, 'ALREADY_RECORDED');
+  const legacy = { ...dn, id: 900, dnNo: '', linkedDnNos: incoming.linkedDnNos,
+    dispatchType: 'Only for Invoice', invoiceNo, effectiveQty: '0', jobValue: '61700', rate: '20', isBillable: true };
+  const repair = planDeliveryReconciliation(incoming, [...ledger, legacy]);
+  assert.equal(repair.outcome, 'READY_TO_POST');
+  assert.ok(repair.patches.every(entry => Object.keys(entry.patch).join(',') === 'invoiceNo' && entry.patch.invoiceNo === invoiceNo));
+});
+
 test('missing DNs, wrong sum, overlapping identities and wrong item/job cannot pass aggregate matching',async()=>{
   for(const alter of [rows=>{rows[1].dispatchQty='2000';rows[1].effectiveQty='2000';},rows=>{rows.pop();},
     rows=>{rows[1].itemName='Other item';},rows=>{rows[1].jobCardNo=928;},rows=>{rows[1].serialNumber=1971;},

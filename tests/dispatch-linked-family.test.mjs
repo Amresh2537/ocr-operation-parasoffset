@@ -28,7 +28,16 @@ const services = {
     for (const payload of payloads) for (const id of payload.linkedDnIds || []) ledger.find(tx => tx.id === id).invoiceNo = payload.invoiceNo;
     return result;
   },
-  getDispatchTransactionById: async id => structuredClone(ledger.find(tx => tx.id === id)),
+  patchDispatchTransaction: async (id, patch) => {
+    writes.push([{ id, ...structuredClone(patch) }]);
+    Object.assign(ledger.find(tx => tx.id === id), patch);
+    if (uncertainInvoice && ledger.every(tx => tx.invoiceNo)) throw Object.assign(Error('timeout after billing update'), { unknownOutcome: true });
+    return { status: 200 };
+  },
+  getDispatchTransactionById: async id => {
+    const tx = structuredClone(ledger.find(tx => tx.id === id));
+    return uncertainInvoice && tx?.invoiceNo ? { ...tx, jobValue: '0' } : tx;
+  },
   verifyDispatchPayloads: async (payloads, options) => {
     if (uncertainInvoice && payloads.some(payload => payload.dispatchType === 'Only for Invoice')) return { complete: false, verified: [], missing: payloads };
     const verified = payloads.map(payload => ledger.find(tx => transactionMatchesPayload(tx, payload, options))).filter(Boolean);
@@ -98,15 +107,16 @@ test('received queue recovers both physical DNs and automatically counts 25070 o
   assert.equal(db.state.dispatch_push_runs[0].queue.filter(row => /delivery/i.test(row.voucherTypeName)).length, 2);
   for (let i = 0; i < 3 && run.status === 'RUNNING'; i++) run = await queue.stepReceivedPush(db, run.runId);
   assert.ok(db.state.dispatch_lines.every(row => row.processingState === 'POSTED'), JSON.stringify(db.state.dispatch_lines.map(row => ({ voucher: row.voucherNumber, state: row.processingState, flags: row.flags, error: row.lastTechnicalError }))));
-  assert.equal(writes.length, 3);
-  assert.deepEqual(ledger.filter(tx => tx.dispatchType === 'Delivery Note').map(tx => Number(tx.effectiveQty)), [29, 25041]);
+  assert.equal(writes.length, 4);
+  assert.deepEqual(ledger.map(tx => Number(tx.effectiveQty)), [29, 25041]);
   const bill = ledger.find(tx => tx.invoiceNo === '2561/2026-27');
-  assert.equal(bill.dispatchType, 'Only for Invoice'); assert.equal(bill.effectiveQty, '0'); assert.equal(bill.jobValue, '131617.50');
+  assert.equal(bill.dispatchType, 'Invoice'); assert.equal(ledger.length, 2);
+  assert.ok(ledger.every(tx => tx.invoiceNo === '2561/2026-27'));
   assert.equal(ledger.reduce((sum, tx) => sum + Number(tx.effectiveQty), 0), 25070);
   assert.equal(ledger.reduce((sum, tx) => sum + Number(tx.jobValue || 0), 0), 131617.5);
   const invoice = db.state.dispatch_lines[0];
   await processing.postDispatchLine(db, invoice._id, { actor, expectedVersion: invoice.version, manualPost: true });
-  assert.equal(writes.length, 3, 'a repeated approval must not resend any member');
+  assert.equal(writes.length, 4, 'a repeated approval must not resend any member');
 });
 test('manual bill approval cannot bypass unposted delivery notes or count the invoice as another physical dispatch', async () => {
   const { db, invoice } = fixture();
@@ -120,11 +130,13 @@ test('manual approvals of both DNs followed by the bill retain 25070 physical qu
       corrections: { values: { jobCardNo: '1587', serialReference: '3036' } } }, actor);
     assert.equal(saved.processingState, 'POSTED', saved.lastTechnicalError);
   }
-  const result = await processing.approveAndSubmitDispatchLine(db, invoice._id, { version: invoice.version }, actor);
+  const corrections = { values: { jobCardNo: '1587', serialReference: '3036' } };
+  const summary = await processing.previewManualDispatchLine(db, invoice._id, { version: invoice.version, corrections }, actor);
+  const result = await processing.submitManualDispatchLine(db, invoice._id, { version: invoice.version, corrections, summaryToken: summary.token }, actor);
   assert.equal(result.processingState, 'POSTED', JSON.stringify(result.flags));
   assert.equal(ledger.reduce((sum, tx) => sum + Number(tx.effectiveQty), 0), 25070);
   assert.equal(ledger.reduce((sum, tx) => sum + Number(tx.jobValue || 0), 0), 131617.5);
-  assert.equal(writes.length, 3);
+  assert.equal(writes.length, 4);
 });
 test('manual approval cannot erase printed DN references and create a second physical invoice dispatch', async () => {
   const { db, invoice } = fixture();
@@ -159,8 +171,9 @@ test('a manually added multi-DN link accepts form string quantities through the 
     corrections: { values: { jobCardNo: '1587', serialReference: '3036' } } }, actor);
   const references = invoice.linkedDnNos;
   invoice.linkedDnNos = ''; delete invoice.invoiceBilling;
-  const saved = await processing.submitManualDispatchLine(db, invoice._id, { version: invoice.version,
-    corrections: { values: { quantity: '25070', jobCardNo: '1587', serialReference: '3036', linkedDnNos: references } } }, actor);
+  const corrections = { values: { quantity: '25070', jobCardNo: '1587', serialReference: '3036', linkedDnNos: references } };
+  const summary = await processing.previewManualDispatchLine(db, invoice._id, { version: invoice.version, corrections }, actor);
+  const saved = await processing.submitManualDispatchLine(db, invoice._id, { version: invoice.version, corrections, summaryToken: summary.token }, actor);
   assert.equal(saved.processingState, 'POSTED');
   assert.equal(ledger.reduce((sum, tx) => sum + Number(tx.effectiveQty), 0), 25070);
 });
@@ -174,11 +187,11 @@ test('an uncertain bill write is verified without resending the bill or its phys
   let invoice = db.state.dispatch_lines[0];
   assert.equal(invoice.processingState, 'VERIFICATION_REQUIRED');
   await processing.submitManualDispatchLine(db, invoice._id, { version: invoice.version }, actor);
-  assert.equal(writes.length, 3);
+  assert.equal(writes.length, 4);
   uncertainInvoice = false;
   invoice = await processing.verifyDispatchLine(db, invoice._id, { actor });
   assert.equal(invoice.processingState, 'POSTED');
-  assert.equal(writes.length, 3);
+  assert.equal(writes.length, 4);
   assert.equal(ledger.reduce((sum, tx) => sum + Number(tx.effectiveQty), 0), 25070);
 });
 test('a zero-quantity ERP placeholder created after the first DN cannot hide the verified family FMS capacity', async () => {
@@ -199,15 +212,18 @@ test('family evidence cannot bypass positive/conflicting or unavailable ERP orde
   for (const orderQty of ['1000', null, '', '-1']) assert.equal(fmsDispatchAllocation(source, [fms], [{ ...order, orderQty }]), null);
 });
 
-test('the final invoice writer sends exact DN transaction IDs without adding physical quantity or status', async () => {
+test('the final invoice writer patches exact DN transaction IDs without adding physical quantity or status', async () => {
   const { db } = fixture();
   let run = await queue.startReceivedPush(db, actor);
   for (let i = 0; i < 3 && run.status === 'RUNNING'; i++) run = await queue.stepReceivedPush(db, run.runId);
-  const bill = writes.flat().find(payload => payload.dispatchType === 'Only for Invoice');
-  assert.ok(bill, JSON.stringify(db.state.dispatch_lines.map(row => row.flags)));
-  assert.deepEqual(bill.linkedDnIds, ledger.filter(tx => tx.dispatchType === 'Delivery Note').map(tx => tx.id));
-  assert.equal(bill.effectiveQty, '0');
-  assert.equal(bill.challanStatus, undefined);
+  const patches = writes.flat().filter(payload => payload.invoiceNo === '2561/2026-27');
+  assert.equal(patches.length, 2);
+  assert.deepEqual(patches.map(patch => patch.id), ledger.map(tx => tx.id));
+  for (const patch of patches) {
+    assert.equal(patch.dispatchQty, undefined);
+    assert.equal(patch.effectiveQty, undefined);
+    assert.equal(patch.challanStatus, undefined);
+  }
 });
 test('even with a zero-order placeholder, earlier physical quantity prevents an excess family dispatch', async () => {
   const { db } = fixture(); placeholderOrders = true;
