@@ -4,8 +4,8 @@ import { dispatchWirePayload, validateLinkedDnIds } from './dispatch-payload-con
 
 import { randomUUID } from "node:crypto";
 import { transactionMatchesPayload, matchingDispatchOrdersForFmsEntry, normalizeDispatchText } from "./dispatch-rules.mjs";
-import { dispatchPartyKey } from './dispatch-party-name.mjs';
-import { withClientAliases, clientAliasEvidence } from './dispatch-client-aliases.mjs';
+import { dispatchPartyKey, approvedDispatchPartyLookupName, staticDispatchPartyKey } from './dispatch-party-name.mjs';
+import { withClientAliases, clientAliasEvidence, parseClientAliases } from './dispatch-client-aliases.mjs';
 import { uniqueJobCards } from "./job-card-match.mjs";
 import { dispatchSourceReferences } from "../../bridge/dispatch-references.mjs";
 import { fmsEntriesForVoucherYear, fmsEntriesForDispatchSource } from './dispatch-fiscal-year.mjs';
@@ -188,7 +188,18 @@ export async function getClientAliases(name) {
   if (!key) throw new DispatchApiError('Configure ERP_DISPATCH_API_KEY for client aliases lookup.', {
     status: 503, code: 'ERP_CLIENT_ALIASES_KEY_MISSING',
   });
-  return (await apiRequest(`/api/client-service/clients/aliases${queryString({ name })}`, { auth: 'dispatch-bearer' })).body;
+  try {
+    return (await apiRequest(`/api/client-service/clients/aliases${queryString({ name })}`, { auth: 'dispatch-bearer' })).body;
+  } catch (error) {
+    // A Tally label already explicitly mapped by this project may not be an
+    // ERP alias record. Retry only that approved canonical name after a 404.
+    const canonical = approvedDispatchPartyLookupName(name);
+    if (error.status !== 404 || !canonical) throw error;
+    const body = (await apiRequest(`/api/client-service/clients/aliases${queryString({ name: canonical })}`, { auth: 'dispatch-bearer' })).body;
+    if (!parseClientAliases(body).some(alias => staticDispatchPartyKey(alias) === staticDispatchPartyKey(canonical)))
+      throw new DispatchApiError('ERP did not confirm the approved canonical client.', { code: 'ERP_CLIENT_ALIASES_INVALID' });
+    return body;
+  }
 }
 
 export async function getDispatchOrder(id) {

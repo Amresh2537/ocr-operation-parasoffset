@@ -1,0 +1,338 @@
+{
+  "checkedAt": "2026-12-22T06:17:18.617Z",
+  "readOnly": true,
+  "databaseWrites": 0,
+  "erpWrites": 0,
+  "results": [
+    {
+      "invoice": "2918/2026-27",
+      "references": [
+        "POPL/1588/26-27"
+      ],
+      "lines": [
+        {
+          "id": "6b26411e43ca46e3e5d3e27c",
+          "job": "927",
+          "serial": "1970",
+          "item": "PRINTING CHARGES FOR :- JOB WORK",
+          "quantity": 3085,
+          "state": "POSTED",
+          "erpTransactionId": 4615,
+          "verifiedAt": "2026-12-21T11:09:38.383Z",
+          "flags": [
+            {
+              "code": "erp_party_name_mapped",
+              "severity": "visibility",
+              "reason": "Buyer name mapped to ERP: Om Book International -> OM BOOKS INTERNATIONAL. Original Tally buyer retained."
+            },
+            {
+              "code": "client_alias_lookup_unavailable",
+              "severity": "visibility",
+              "reason": "ERP client aliases could not be verified. Exact buyer matching remains required; check the aliases API connection."
+            }
+          ]
+        },
+        {
+          "id": "6b26411e43ca46e3e5d3e27f",
+          "job": "927",
+          "serial": "1972",
+          "item": "PRINTING CHARGES FOR :- JOB WORK",
+          "quantity": 3048,
+          "state": "POSTED",
+          "erpTransactionId": 4616,
+          "verifiedAt": "2026-12-21T11:09:38.445Z",
+          "flags": [
+            {
+              "code": "erp_party_name_mapped",
+              "severity": "visibility",
+              "reason": "Buyer name mapped to ERP: Om Book International -> OM BOOKS INTERNATIONAL. Original Tally buyer retained."
+            },
+            {
+              "code": "client_alias_lookup_unavailable",
+              "severity": "visibility",
+              "reason": "ERP client aliases could not be verified. Exact buyer matching remains required; check the aliases API connection."
+            }
+          ]
+        }
+      ],
+      "deliveryVerification": {
+        "status": "VERIFIED",
+        "payloads": [
+          {
+            "job": 927,
+            "item": "CUT OUT BOARD BOOK: GODS AND GODDNESSES GANESHA",
+            "quantity": "3048",
+            "challan": "1870"
+          },
+          {
+            "job": 927,
+            "item": "CUT OUT BOARD BOOK: GODS AND GODDESSES LAKSHMI",
+            "quantity": "3085",
+            "challan": "1870"
+          },
+          {
+            "job": 1365,
+            "item": "THE CLASSIC RIDER WAITE SMITH TAROT: INCLUDE 78 CARD AND 128 PAGE BOOK",
+            "quantity": "117",
+            "challan": "1870"
+          }
+        ]
+      },
+      "erpReadback": [
+        {
+          "id": 4616,
+          "job": 927,
+          "item": "CUT OUT BOARD BOOK: GODS AND GODDNESSES GANESHA",
+          "type": "Only for Invoice",
+          "invoice": "2918/2026-27",
+          "dn": "",
+          "linkedDnNos": "POPL/1588/26-27",
+          "quantity": "3048",
+          "effectiveQty": "0",
+          "jobValue": "36697.92"
+        },
+        {
+          "id": 4615,
+          "job": 927,
+          "item": "CUT OUT BOARD BOOK: GODS AND GODDESSES LAKSHMI",
+          "type": "Only for Invoice",
+          "invoice": "2918/2026-27",
+          "dn": "",
+          "linkedDnNos": "POPL/1588/26-27",
+          "quantity": "3085",
+          "effectiveQty": "0",
+          "jobValue": "37143.40"
+        },
+        {
+          "id": 4587,
+          "job": 927,
+          "item": "CUT OUT BOARD BOOK: GODS AND GODDNESSES GANESHA",
+          "type": "Delivery Note",
+          "invoice": "2918/2026-27",
+          "dn": "POPL/1588/26-27",
+          "linkedDnNos": "",
+          "quantity": "3048",
+          "effectiveQty": "3048",
+          "jobValue": "0"
+        },
+        {
+          "id": 4586,
+          "job": 927,
+          "item": "CUT OUT BOARD BOOK: GODS AND GODDESSES LAKSHMI",
+          "type": "Delivery Note",
+          "invoice": "2918/2026-27",
+          "dn": "POPL/1588/26-27",
+          "linkedDnNos": "",
+          "quantity": "3085",
+          "effectiveQty": "3085",
+          "jobValue": "0"
+        }
+      ],
+      "postedInvoiceReadback": [
+        {
+          "sourceId": "6b26411e43ca46e3e5d3e27c",
+          "erpTransactionId": 4615,
+          "verifiedInvoiceOnly": true
+        },
+        {
+          "sourceId": "6b26411e43ca46e3e5d3e27f",
+          "erpTransactionId": 4616,
+          "verifiedInvoiceOnly": true
+        }
+      ],
+      "status": "VERIFIED_LINKED_AND_INVOICE_ONLY"
+    },
+    {
+      "invoice": "1596/2026-27",
+      "references": [
+        "POPL/863/26-27"
+      ],
+      "lines": [
+        {
+          "id": "6afe81b814d4709681f858c1",
+          "job": "737",
+          "serial": "1665",
+          "item": "PRINTING CHARGES FOR :- JOB WORK",
+          "quantity": 3100,
+          "state": "REVIEW_REQUIRED",
+          "flags": [
+            {
+              "code": "received_push_review",
+              "severity": "block",
+              "reason": "Delivery note POPL/863/26-27 needs exact ERP product/quantity verification before this invoice."
+            },
+            {
+              "code": "qty_exceeds_order",
+              "severity": "block",
+              "reason": "FMS JC 737 / S.No 1665: ordered 3050, dispatched 0, requested 3100, projected 3100; allowed 3050."
+            },
+            {
+              "code": "dn_invoice_qty_mismatch",
+              "severity": "block",
+              "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+            }
+          ]
+        }
+      ],
+      "deliveryVerification": {
+        "status": "HELD",
+        "code": "DISPATCH_REVIEW_HOLD",
+        "reason": "Delivery note POPL/863/26-27 needs exact ERP product/quantity verification before this invoice."
+      },
+      "erpReadback": [],
+      "postedInvoiceReadback": [],
+      "status": "LINK_PRESENT_VERIFICATION_HELD"
+    },
+    {
+      "invoice": "2941/2026-27",
+      "references": [
+        "POPL/1564/26-27"
+      ],
+      "lines": [
+        {
+          "id": "6b290f621dde5a39fab5dac4",
+          "job": "1731",
+          "serial": "3289",
+          "item": "PRINTING CHARGES FOR :- JOB WORK",
+          "quantity": 600,
+          "state": "REVIEW_REQUIRED",
+          "flags": [
+            {
+              "code": "received_push_review",
+              "severity": "block",
+              "reason": "Delivery note POPL/1564/26-27 needs exact ERP product/quantity verification before this invoice."
+            },
+            {
+              "code": "qty_exceeds_order",
+              "severity": "block",
+              "reason": "FMS JC 1731 / S.No 3289: ordered 500, dispatched 0, requested 600, projected 600; allowed 500."
+            },
+            {
+              "code": "dn_invoice_qty_mismatch",
+              "severity": "block",
+              "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+            },
+            {
+              "code": "erp_party_name_mapped",
+              "severity": "visibility",
+              "reason": "Buyer name mapped to ERP: Brijbasi Art Press LTD. -> BRIJBASI ART PRESS LTD.. Original Tally buyer retained."
+            }
+          ]
+        },
+        {
+          "id": "6b290f621dde5a39fab5dac5",
+          "job": "1731",
+          "serial": "3287",
+          "item": "PRINTING CHARGES FOR :- JOB WORK",
+          "quantity": 1120,
+          "state": "REVIEW_REQUIRED",
+          "flags": [
+            {
+              "code": "received_push_review",
+              "severity": "block",
+              "reason": "Delivery note POPL/1564/26-27 needs exact ERP product/quantity verification before this invoice."
+            },
+            {
+              "code": "qty_exceeds_order",
+              "severity": "block",
+              "reason": "FMS JC 1731 / S.No 3287: ordered 1100, dispatched 0, requested 1120, projected 1120; allowed 1100."
+            },
+            {
+              "code": "dn_invoice_qty_mismatch",
+              "severity": "block",
+              "reason": "The referenced DN exists in ERP, but its product/quantity cannot be reconciled to this invoice item. Review the allocation before billing."
+            },
+            {
+              "code": "erp_party_name_mapped",
+              "severity": "visibility",
+              "reason": "Buyer name mapped to ERP: Brijbasi Art Press LTD. -> BRIJBASI ART PRESS LTD.. Original Tally buyer retained."
+            }
+          ]
+        },
+        {
+          "id": "6b290f621dde5a39fab5dac6",
+          "job": "1731",
+          "serial": "3288",
+          "item": "PRINTING CHARGES FOR :- JOB WORK",
+          "quantity": 1065,
+          "state": "REVIEW_REQUIRED",
+          "flags": [
+            {
+              "code": "received_push_review",
+              "severity": "block",
+              "reason": "Delivery note POPL/1564/26-27 needs exact ERP product/quantity verification before this invoice."
+            },
+            {
+              "code": "qty_exceeds_pending",
+              "severity": "block",
+              "reason": "Dispatch quantity 1065 exceeds pending quantity 35 on ERP order 2224."
+            },
+            {
+              "code": "erp_party_name_mapped",
+              "severity": "visibility",
+              "reason": "Buyer name mapped to ERP: Brijbasi Art Press LTD. -> BRIJBASI ART PRESS LTD.. Original Tally buyer retained."
+            }
+          ]
+        }
+      ],
+      "deliveryVerification": {
+        "status": "HELD",
+        "code": "DISPATCH_REVIEW_HOLD",
+        "reason": "Delivery note POPL/1564/26-27 needs exact ERP product/quantity verification before this invoice."
+      },
+      "erpReadback": [
+        {
+          "id": 4533,
+          "job": 1731,
+          "item": "1UPS CALENDAR RAM DARBAR (SET-3)",
+          "type": "Delivery Note",
+          "invoice": "",
+          "dn": "POPL/1564/26-27",
+          "linkedDnNos": "",
+          "quantity": "1065",
+          "effectiveQty": "1065",
+          "jobValue": "0"
+        }
+      ],
+      "postedInvoiceReadback": [],
+      "status": "LINK_PRESENT_VERIFICATION_HELD"
+    },
+    {
+      "invoice": "1348/2026-27",
+      "references": [
+        "POPL/741/26-27"
+      ],
+      "lines": [
+        {
+          "id": "6afe816514d4709681f8559d",
+          "job": "578",
+          "serial": "139",
+          "item": "PRINTING CHARGES FOR :- JOB WORK",
+          "quantity": 4050,
+          "state": "REVIEW_REQUIRED",
+          "flags": [
+            {
+              "code": "received_push_review",
+              "severity": "block",
+              "reason": "Delivery note POPL/741/26-27 has no verified invoice allocation."
+            },
+            {
+              "code": "sno_discrepancy_doc_vs_erp",
+              "severity": "block",
+              "reason": "Financial year / JC 578 / S.No 139 must identify exactly one ERP FMS item; found 0."
+            }
+          ]
+        }
+      ],
+      "deliveryVerification": {
+        "status": "HELD",
+        "code": "DISPATCH_REVIEW_HOLD",
+        "reason": "Delivery note POPL/741/26-27 has no verified invoice allocation."
+      },
+      "erpReadback": [],
+      "postedInvoiceReadback": [],
+      "status": "LINK_PRESENT_VERIFICATION_HELD"
+    }
+  ],
+  "finishedAt": "2026-12-22T06:17:22.762Z"
+}

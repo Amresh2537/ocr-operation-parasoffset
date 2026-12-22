@@ -50,3 +50,11 @@ test('recorded overview preserves every selected buyer', () => {
   const filter = dispatchRecordedFilter(params);
   assert.deepEqual(filter.$and.find(clause => clause.partyName), { partyName: { $in: ['VEE PEE CREATIONS PVT LTD', 'Other buyer'] } });
 });
+
+test('hiding successful register rows does not hide the recorded overview counts', () => {
+  const scope = { client: 'Buyer', from: '2026-10-01', to: '2026-10-31' };
+  const expected = dispatchRecordedFilter(new URLSearchParams(scope));
+  for (const showSuccessful of ['0', '1']) {
+    assert.deepEqual(dispatchRecordedFilter(new URLSearchParams({ ...scope, showSuccessful })), expected);
+  }
+});

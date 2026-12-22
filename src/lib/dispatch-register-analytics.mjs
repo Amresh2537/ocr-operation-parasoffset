@@ -6,6 +6,7 @@ export function dispatchRecordedFilter(params) {
   scope.set('view', 'entries');
   scope.set('state', 'COMPLETED');
   scope.delete('hold');
+  scope.delete('showSuccessful');
   return dispatchListQuery(scope).filter;
 }
 

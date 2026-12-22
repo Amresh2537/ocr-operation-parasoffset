@@ -96,6 +96,46 @@ test('a rejected bearer credential never returns alias grants', async t => {
   await assert.rejects(getClientAliases(buyer), error => error.status === 401 && error.code === 'DISPATCH_HTTP_401');
 });
 
+test('an approved Tally label retries its exact canonical ERP name only after client-not-found', async t => {
+  const before = process.env.ERP_DISPATCH_API_KEY;
+  process.env.ERP_DISPATCH_API_KEY = 'test-alias-key';
+  t.after(() => { if (before === undefined) delete process.env.ERP_DISPATCH_API_KEY; else process.env.ERP_DISPATCH_API_KEY = before; });
+  const { getClientAliases } = await applicationModule('src/lib/dispatch-erp-client.js', {}, new Set());
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.method, 'GET');
+    const name = new URL(url).searchParams.get('name'); calls.push(name);
+    return name === 'OM BOOKS INTERNATIONAL'
+      ? Response.json({ canonicalClientName: name, aliasNames: [] })
+      : Response.json({ message: 'Client not found.' }, { status: 404 });
+  });
+  assert.equal((await getClientAliases('Om Book International')).canonicalClientName, 'OM BOOKS INTERNATIONAL');
+  assert.deepEqual(calls, ['Om Book International', 'OM BOOKS INTERNATIONAL']);
+  calls.length = 0;
+  await assert.rejects(getClientAliases('Other Buyer'), error => error.status === 404);
+  assert.deepEqual(calls, ['Other Buyer']);
+});
+
+test('canonical alias fallback rejects auth failures and an unrelated client response', async t => {
+  const before = process.env.ERP_DISPATCH_API_KEY;
+  process.env.ERP_DISPATCH_API_KEY = 'test-alias-key';
+  t.after(() => { if (before === undefined) delete process.env.ERP_DISPATCH_API_KEY; else process.env.ERP_DISPATCH_API_KEY = before; });
+  const { getClientAliases } = await applicationModule('src/lib/dispatch-erp-client.js', {}, new Set());
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls++;
+    return new URL(url).searchParams.get('name') === 'OM BOOKS INTERNATIONAL'
+      ? Response.json({ canonicalClientName: 'OTHER BUYER', aliasNames: [] })
+      : Response.json({ message: 'Client not found.' }, { status: 404 });
+  });
+  await assert.rejects(getClientAliases('Om Book International'), error => error.code === 'ERP_CLIENT_ALIASES_INVALID');
+  assert.equal(calls, 2);
+  calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return Response.json({ message: 'Forbidden' }, { status: 403 }); });
+  await assert.rejects(getClientAliases('Om Book International'), error => error.status === 403);
+  assert.equal(calls, 1);
+});
+
 test('current ERP alias response includes the canonical name and only the declared alias names', async () => {
   const response = { id: 59, canonicalClientId: 59, canonicalClientName: erpBuyer,
     aliasNames: [buyer], aliases: [{ id: 60, name: buyer }], contactPerson: 'Unrelated Person' };

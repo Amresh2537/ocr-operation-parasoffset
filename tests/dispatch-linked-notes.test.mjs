@@ -51,6 +51,21 @@ test('bill 812 verifies 4 + 1015 ERP deliveries despite unresolved local DN rows
   assert.equal(result.payloads[0].rate, '167.15');
   assert.ok(evaluateDispatchRules({ source, orders: [order] }).flags.some(f => f.code === 'qty_exceeds_order'));
 });
+
+test('a bulk audit can verify against one transaction snapshot without falling back to another ledger', async () => {
+  const { db, line } = setup();
+  const snapshot = transactions();
+  ledger = [];
+  const filters = [];
+  const verified = await verifyLinkedNotes(db, [line], { readTransactions: async filter => {
+    filters.push(filter);
+    return snapshot.filter(tx => Object.entries(filter).every(([key, value]) => String(tx[key]) === String(value)));
+  } });
+  assert.equal(verified.length, 2);
+  assert.ok(filters.some(filter => filter.jobCardNo));
+  assert.ok(filters.some(filter => filter.challanNo));
+  await assert.rejects(verifyLinkedNotes(db, [line], { readTransactions: async () => [] }), /verification/);
+});
 test('ERP fallback retains exact party, product, dates, counted quantity and invoice ownership checks', async () => {
   for (const change of [{ partyName: 'OTHER BUYER' }, { itemName: 'OTHER BOOK' }, { dispatchDate: '2026-06-28' }, { effectiveQty: '0' }, { invoiceNo: 'OTHER/26-27' }, { dispatchQty: '3', effectiveQty: '3' }]) {
     const { db, line } = setup(); ledger[0] = { ...ledger[0], ...change };

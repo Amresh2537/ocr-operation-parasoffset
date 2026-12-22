@@ -1,18 +1,27 @@
 // Expand only the parenthesized legal abbreviation; an ordinary P initial
 // remains part of the buyer's identity. Keep brand and location words.
-import { DISPATCH_PARTY_ALIASES } from '../config/dispatch-party-aliases.mjs';
+import { DISPATCH_PARTY_ALIASES, DISPATCH_PARTY_ALIAS_LOOKUP_NAMES } from '../config/dispatch-party-aliases.mjs';
 
 // Server code supplies an AsyncLocalStorage lookup. Browser consumers retain
 // the deterministic spelling normalization and never load Node-only modules.
 let runtimeAliasLookup;
 export function configureDispatchPartyAliasLookup(lookup) { runtimeAliasLookup = lookup; }
 
-export function staticDispatchPartyKey(value) {
-  const normalized = String(value || '').toLowerCase()
+function normalizedPartyLabel(value) {
+  return String(value || '').toLowerCase()
     .replace(/\(\s*p\s*\)(?=\s*(?:ltd\b|limited\b))/g, ' private ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .replace(/\b(private|pvt|limited|ltd)\b/g, '')
     .replace(/\s+/g, ' ').trim();
+}
+
+export function approvedDispatchPartyLookupName(value) {
+  const normalized = normalizedPartyLabel(value);
+  return Object.hasOwn(DISPATCH_PARTY_ALIAS_LOOKUP_NAMES, normalized) ? DISPATCH_PARTY_ALIAS_LOOKUP_NAMES[normalized] : null;
+}
+
+export function staticDispatchPartyKey(value) {
+  const normalized = normalizedPartyLabel(value);
   return Object.hasOwn(DISPATCH_PARTY_ALIASES, normalized) ? DISPATCH_PARTY_ALIASES[normalized] : normalized;
 }
 

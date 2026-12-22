@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import { dispatchSourceReferences } from '../../bridge/dispatch-references.mjs';
 import { normalizeStoredDispatchLine } from './dispatch-source-refresh.mjs';
 import { expandDispatchSources } from './dispatch-source-compression.mjs';
+import { requestDispatchPolicyRecheck } from './dispatch-policy-recheck.mjs';
 
 const collection = 'dispatch_learning_rules';
 const normalize = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -95,17 +96,21 @@ export async function teachDispatchLearningRule(db, input, actor, listOrders) {
       for (const key of ['_id', 'createdBy', 'createdAt']) delete replacement[key];
       const changed = await db.collection(collection).updateOne({ _id, version: input.ruleVersion }, { $set: { ...replacement, version: input.ruleVersion + 1, updatedBy: actor } });
       if (!changed.modifiedCount) throw fail('Rule changed concurrently. Read its latest version.', 409);
+      await requestDispatchPolicyRecheck(db, { companyKey: scoped.companyKey, partyName: row.partyName });
       return dispatchLearningRuleView(await db.collection(collection).findOne({ _id }));
     }
     return dispatchLearningRuleView(existing);
   }
+  await requestDispatchPolicyRecheck(db, { companyKey: scoped.companyKey, partyName: row.partyName });
   return dispatchLearningRuleView(rule);
 }
 
 export async function setDispatchLearningRule(db, { ruleId, version, active, mode }, actor) {
   const result = await db.collection(collection).updateOne({ _id: ruleId, version }, { $set: { active, ...(mode ? { mode } : {}), updatedBy: actor, updatedAt: new Date(), version: version + 1 } });
   if (!result.modifiedCount) throw fail('Rule not found or changed. Read its latest version before updating.', 409);
-  return dispatchLearningRuleView(await db.collection(collection).findOne({ _id: ruleId }));
+  const saved = await db.collection(collection).findOne({ _id: ruleId });
+  await requestDispatchPolicyRecheck(db, { companyKey: saved.companyKey, partyName: saved.buyer });
+  return dispatchLearningRuleView(saved);
 }
 
 export async function assertDispatchLearningCurrent(db, lines) {

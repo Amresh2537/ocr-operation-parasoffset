@@ -8,7 +8,7 @@ const reviewHold = message => Object.assign(new Error(message), { status: 409, c
 
 // Require exact DN identity and verified quantity evidence before an invoice
 // can use a previously received note. Invoice and DN dates can differ.
-export async function verifyLinkedNotes(db, lines, { attachTransactionIds = false } = {}) {
+export async function verifyLinkedNotes(db, lines, { attachTransactionIds = false, readTransactions = listDispatchTransactions } = {}) {
   const verified = new Map();
   const transactionForPayload = new Map();
   const notesByIdentity = new Map(), ledgerByChallan = new Map();
@@ -49,7 +49,7 @@ export async function verifyLinkedNotes(db, lines, { attachTransactionIds = fals
             .flatMap(other => other.proposedPayloads || []).map(target => [JSON.stringify([target.jobCardNo, normalizeDispatchText(target.itemName)]), target])).values()];
           for (const target of targets) {
             const job = String(target.jobCardNo);
-            if (!ledgerByJob.has(job)) ledgerByJob.set(job, await listDispatchTransactions({ jobCardNo: job }));
+            if (!ledgerByJob.has(job)) ledgerByJob.set(job, await readTransactions({ jobCardNo: job }));
             const matches = ledgerByJob.get(job).filter(tx => tx.id != null && ['Delivery Note', 'Invoice'].includes(tx.dispatchType)
               && String(tx.dnNo).trim() === reference && String(tx.jobCardNo) === job
               && normalizeDispatchText(tx.itemName) === normalizeDispatchText(target.itemName)
@@ -66,7 +66,7 @@ export async function verifyLinkedNotes(db, lines, { attachTransactionIds = fals
         }
         const used = new Set();
         for (const payload of evidencePayloads || payloads) {
-          if (!ledgerByChallan.has(payload.challanNo)) ledgerByChallan.set(payload.challanNo, await listDispatchTransactions({ challanNo: payload.challanNo }));
+          if (!ledgerByChallan.has(payload.challanNo)) ledgerByChallan.set(payload.challanNo, await readTransactions({ challanNo: payload.challanNo }));
           const matches = ledgerByChallan.get(payload.challanNo).filter(tx => transactionMatchesPayload(tx, payload, { strictDocument: true }));
           if (matches.length !== 1 || matches[0].id == null || used.has(String(matches[0].id))) throw reviewHold(`Delivery note ${reference} has missing, ambiguous or repeated ERP identity.`);
           if (!Number.isSafeInteger(Number(matches[0].id)) || Number(matches[0].id) <= 0

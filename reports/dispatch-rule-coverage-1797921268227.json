@@ -1,0 +1,1768 @@
+{
+  "startedAt": "2026-12-22T06:34:28.226Z",
+  "readOnly": true,
+  "databaseWrites": 0,
+  "erpWrites": 0,
+  "scope": {
+    "activeLines": 9382,
+    "pendingLines": 6148,
+    "completedStates": {
+      "ALREADY_RECORDED": 1308,
+      "FORCE_CLOSED": 144,
+      "POSTED": 841
+    }
+  },
+  "rules": {
+    "standing": [
+      {
+        "_id": "d912d2d638106e99d741fb496a5ce05426e0a10a72796957a73bd7bcf9c0bf6e",
+        "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+        "ruleId": "jai-santoshi-waste-paper-non-job",
+        "version": 2,
+        "instruction": "Treat Waste Paper standalone sales invoices for this client as non-job sales without production JC/S.No or order quota. Preserve source quantity, billing, identity, duplicate and linked-document checks.",
+        "mode": "enforced",
+        "active": true,
+        "match": "all",
+        "conditions": [
+          {
+            "target": "source",
+            "field": "partyName",
+            "operator": "equals",
+            "value": "JAI SANTOSHI MATA WASTE PAPERS"
+          },
+          {
+            "target": "source",
+            "field": "itemName",
+            "operator": "equals",
+            "value": "Waste Paper"
+          }
+        ],
+        "actions": [
+          {
+            "kind": "non_job_dispatch",
+            "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+            "itemName": "Waste Paper"
+          }
+        ],
+        "updatedAt": "2026-12-21T10:49:30.573Z",
+        "updatedBy": {
+          "type": "mcp",
+          "userId": "codex-explicit-user-request-2026-12-21",
+          "displayName": "Codex executing explicit user repair request"
+        },
+        "history": [
+          {
+            "version": 1,
+            "at": "2026-12-20T14:49:55.994Z",
+            "actor": {
+              "type": "mcp",
+              "userId": "f22b62bd-41d3-4b4e-a7a2-f199f04273a5",
+              "connectionId": "78fa4ee4-6fd5-4f97-b65c-a00716f482bd",
+              "clientName": "Claude"
+            },
+            "note": "User instruction 2026-12-20: Jai Santoshi waste paper has no job card / S.No; it should be postable without them and should not surface as an exception.",
+            "before": null,
+            "after": {
+              "ruleId": "jai-santoshi-waste-paper-non-job",
+              "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+              "version": 1,
+              "instruction": "JAI SANTOSHI MATA WASTE PAPERS (waste paper sales) is a non-job-card item. A missing JOB/JC number and missing S.No on these invoices is expected and must not be treated as an exception or ask for a JC/S.No correction. Duplicate, linked-DN and wrong-party checks still apply. Note: the backend still needs a resolvable ERP item to post, so report any remaining blocker as a system limitation, not a data error.",
+              "active": true,
+              "mode": "guidance",
+              "match": "all",
+              "conditions": [
+                {
+                  "target": "source",
+                  "field": "partyName",
+                  "operator": "equals",
+                  "value": "JAI SANTOSHI MATA WASTE PAPERS"
+                }
+              ],
+              "actions": [],
+              "execution": "assistant_guidance_only"
+            }
+          },
+          {
+            "version": 2,
+            "at": "2026-12-21T10:49:30.573Z",
+            "actor": {
+              "type": "mcp",
+              "userId": "codex-explicit-user-request-2026-12-21",
+              "displayName": "Codex executing explicit user repair request"
+            },
+            "note": "Explicit user request to fix the live saved-rule issue; replace guidance with the implemented non-job action. No source, quantity or ERP writes.",
+            "before": {
+              "ruleId": "jai-santoshi-waste-paper-non-job",
+              "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+              "version": 1,
+              "instruction": "JAI SANTOSHI MATA WASTE PAPERS (waste paper sales) is a non-job-card item. A missing JOB/JC number and missing S.No on these invoices is expected and must not be treated as an exception or ask for a JC/S.No correction. Duplicate, linked-DN and wrong-party checks still apply. Note: the backend still needs a resolvable ERP item to post, so report any remaining blocker as a system limitation, not a data error.",
+              "active": true,
+              "mode": "guidance",
+              "match": "all",
+              "conditions": [
+                {
+                  "target": "source",
+                  "field": "partyName",
+                  "operator": "equals",
+                  "value": "JAI SANTOSHI MATA WASTE PAPERS"
+                }
+              ],
+              "actions": [],
+              "execution": "assistant_guidance_only"
+            },
+            "after": {
+              "ruleId": "jai-santoshi-waste-paper-non-job",
+              "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+              "version": 2,
+              "instruction": "Treat Waste Paper standalone sales invoices for this client as non-job sales without production JC/S.No or order quota. Preserve source quantity, billing, identity, duplicate and linked-document checks.",
+              "active": true,
+              "mode": "enforced",
+              "match": "all",
+              "conditions": [
+                {
+                  "target": "source",
+                  "field": "partyName",
+                  "operator": "equals",
+                  "value": "JAI SANTOSHI MATA WASTE PAPERS"
+                },
+                {
+                  "target": "source",
+                  "field": "itemName",
+                  "operator": "equals",
+                  "value": "Waste Paper"
+                }
+              ],
+              "actions": [
+                {
+                  "kind": "non_job_dispatch",
+                  "partyName": "JAI SANTOSHI MATA WASTE PAPERS",
+                  "itemName": "Waste Paper"
+                }
+              ],
+              "execution": "backend_enforced"
+            }
+          }
+        ]
+      }
+    ],
+    "posting": [
+      {
+        "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+        "partyName": "Penguin Random House India Pvt. Ltd.",
+        "tolerancePercent": 5,
+        "active": true,
+        "version": 1,
+        "origin": "business-instruction-2026-11-22",
+        "_id": "2f5cbbf22144c2c1c7505c5c03240640f4344eb56bfd23b444a9e81dbc7f22d6"
+      },
+      {
+        "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+        "partyName": "Surbhi Agencies",
+        "tolerancePercent": 10,
+        "active": true,
+        "version": 1,
+        "origin": "business-instruction-2026-11-22",
+        "_id": "19327501ec2e488c40ababc7a4e35b67c7760592df2576773cc8c13e90e1fbf8"
+      },
+      {
+        "_id": "3bce1b7dac6f7ace89d40fa3a33b31a0b9d59e885d6d4c8cb689629bf8650d21",
+        "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+        "partyName": "Keebo Edutainment Private Limited",
+        "itemName": "",
+        "jobCardNo": null,
+        "tolerancePercent": 5,
+        "active": true,
+        "version": 1,
+        "updatedAt": "2026-11-30T16:58:24.268Z",
+        "updatedBy": {
+          "type": "mcp",
+          "userId": "f22b62bd-41d3-4b4e-a7a2-f199f04273a5",
+          "connectionId": "427edc00-547d-46a9-9f04-3b813946203a",
+          "clientName": "Claude"
+        },
+        "history": [
+          {
+            "before": null,
+            "version": 1,
+            "tolerancePercent": 5,
+            "active": true,
+            "actor": {
+              "type": "mcp",
+              "userId": "f22b62bd-41d3-4b4e-a7a2-f199f04273a5",
+              "connectionId": "427edc00-547d-46a9-9f04-3b813946203a",
+              "clientName": "Claude"
+            },
+            "at": "2026-11-30T16:58:24.268Z",
+            "note": "Business instruction 2026-11-30: for Keebo Edutainment, a PO of 3,000 copies for an item may be dispatched up to 3,150 copies (5% over PO, cumulative per order/item)."
+          }
+        ]
+      },
+      {
+        "_id": "2382c904da2d50891e8085a524d93fa0f930e91baaa97630932462e512653f65",
+        "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+        "partyName": "Om Book International",
+        "itemName": "",
+        "jobCardNo": null,
+        "tolerancePercent": 5,
+        "active": true,
+        "version": 1,
+        "updatedAt": "2026-12-20T14:29:56.307Z",
+        "updatedBy": {
+          "type": "mcp",
+          "userId": "f22b62bd-41d3-4b4e-a7a2-f199f04273a5",
+          "connectionId": "78fa4ee4-6fd5-4f97-b65c-a00716f482bd",
+          "clientName": "Claude"
+        },
+        "history": [
+          {
+            "before": null,
+            "version": 1,
+            "tolerancePercent": 5,
+            "active": true,
+            "actor": {
+              "type": "mcp",
+              "userId": "f22b62bd-41d3-4b4e-a7a2-f199f04273a5",
+              "connectionId": "78fa4ee4-6fd5-4f97-b65c-a00716f482bd",
+              "clientName": "Claude"
+            },
+            "at": "2026-12-20T14:29:56.307Z",
+            "note": "Business instruction 2026-12-20: for Om Book International, up to 5% over the order quantity may be dispatched (cumulative per order/item), e.g. a PO of 3,000 may dispatch up to 3,150."
+          }
+        ]
+      },
+      {
+        "_id": "a8f613ebec2d9546be028818e3a778127444e36027aa0f967f0f10d623dbbbae",
+        "companyKey": "paras offset (p) ltd (kundli unit) - (from 1-apr-2019) - (from 1-apr-22)",
+        "partyName": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+        "itemName": "",
+        "jobCardNo": null,
+        "tolerancePercent": 5,
+        "active": true,
+        "version": 1,
+        "updatedAt": "2026-12-20T14:45:54.885Z",
+        "updatedBy": {
+          "type": "mcp",
+          "userId": "f22b62bd-41d3-4b4e-a7a2-f199f04273a5",
+          "connectionId": "78fa4ee4-6fd5-4f97-b65c-a00716f482bd",
+          "clientName": "Claude"
+        },
+        "history": [
+          {
+            "before": null,
+            "version": 1,
+            "tolerancePercent": 5,
+            "active": true,
+            "actor": {
+              "type": "mcp",
+              "userId": "f22b62bd-41d3-4b4e-a7a2-f199f04273a5",
+              "connectionId": "78fa4ee4-6fd5-4f97-b65c-a00716f482bd",
+              "clientName": "Claude"
+            },
+            "at": "2026-12-20T14:45:54.885Z",
+            "note": "Business instruction 2026-12-20: for Dreamland Publications, up to 5% over the order quantity may be dispatched (cumulative per order/item), e.g. a PO of 3,000 may dispatch up to 3,150."
+          }
+        ]
+      }
+    ],
+    "learning": []
+  },
+  "workers": [
+    {
+      "_id": "approved-period-posting",
+      "enabled": true,
+      "updatedAt": "2026-11-19T04:35:39.310Z",
+      "lastResult": {
+        "released": {
+          "released": 0,
+          "blocked": 1
+        },
+        "run": {
+          "runId": "c8a3a7e4-d170-4eb1-89a6-259dea4cce70",
+          "status": "RUNNING",
+          "processedVouchers": 1065,
+          "totalVouchers": 1814,
+          "totals": {
+            "posted": 5,
+            "alreadyRecorded": 17,
+            "held": 1889,
+            "errors": 12
+          },
+          "startedAt": "2026-12-21T08:53:38.462Z",
+          "updatedAt": "2026-12-22T06:31:58.060Z",
+          "startedBy": "customer-approved-august-onward-20261119",
+          "nextType": "GST SALE",
+          "lastResult": {
+            "voucherNumber": "1448/2026-27",
+            "voucherTypeName": "GST SALE",
+            "posted": 0,
+            "alreadyRecorded": 0,
+            "held": 1,
+            "errors": 0,
+            "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+          },
+          "canEnd": true
+        }
+      }
+    },
+    {
+      "_id": "automatic-worker",
+      "heartbeatAt": "2026-12-22T06:34:01.244Z",
+      "lastError": null,
+      "status": "PROCESSING",
+      "lastCompletedAt": "2026-12-22T06:32:01.048Z",
+      "lastResult": {
+        "AI_REVIEW": {
+          "status": "LIMIT",
+          "reviewed": 0,
+          "posted": 0,
+          "held": 0,
+          "results": []
+        },
+        "AMENDMENTS": {
+          "updated": 0,
+          "held": 20,
+          "verifying": 0
+        },
+        "APPROVED": {
+          "released": {
+            "released": 0,
+            "blocked": 1
+          },
+          "run": {
+            "runId": "c8a3a7e4-d170-4eb1-89a6-259dea4cce70",
+            "status": "RUNNING",
+            "processedVouchers": 1065,
+            "totalVouchers": 1814,
+            "totals": {
+              "posted": 5,
+              "alreadyRecorded": 17,
+              "held": 1889,
+              "errors": 12
+            },
+            "startedAt": "2026-12-21T08:53:38.462Z",
+            "updatedAt": "2026-12-22T06:31:58.060Z",
+            "startedBy": "customer-approved-august-onward-20261119",
+            "nextType": "GST SALE",
+            "lastResult": {
+              "voucherNumber": "1448/2026-27",
+              "voucherTypeName": "GST SALE",
+              "posted": 0,
+              "alreadyRecorded": 0,
+              "held": 1,
+              "errors": 0,
+              "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+            },
+            "canEnd": true
+          }
+        },
+        "CURRENT": {
+          "run": {
+            "runId": "ae2624e6-3ee1-4bd6-9906-b9e82f0e030a",
+            "status": "COMPLETED",
+            "processedVouchers": 4,
+            "totalVouchers": 4,
+            "totals": {
+              "posted": 0,
+              "alreadyRecorded": 0,
+              "held": 9,
+              "errors": 1
+            },
+            "startedAt": "2026-12-21T12:31:15.800Z",
+            "updatedAt": "2026-12-21T12:33:08.695Z",
+            "startedBy": "explicit-user-automation-enable-2026-12-01",
+            "nextType": null,
+            "lastResult": {
+              "voucherNumber": "2941/2026-27",
+              "voucherTypeName": "GST SALE",
+              "posted": 0,
+              "alreadyRecorded": 0,
+              "held": 3,
+              "errors": 0,
+              "message": "Delivery note POPL/1564/26-27 needs exact ERP product/quantity verification before this invoice."
+            },
+            "canEnd": false
+          }
+        },
+        "HISTORY": {
+          "busy": true,
+          "run": {
+            "runId": "379fb40b-43e5-41a0-bb7b-b18b8be50b67",
+            "status": "BUSY",
+            "processedVouchers": 1717,
+            "totalVouchers": 2419,
+            "totals": {
+              "posted": 23,
+              "alreadyRecorded": 22,
+              "held": 2937,
+              "errors": 7
+            },
+            "startedAt": "2026-12-21T06:00:51.493Z",
+            "updatedAt": "2026-12-22T06:31:57.735Z",
+            "startedBy": "explicit-user-automation-enable-2026-12-01",
+            "nextType": "GST SALE",
+            "lastResult": {
+              "voucherNumber": "1807/2026-27",
+              "voucherTypeName": "GST SALE",
+              "posted": 0,
+              "alreadyRecorded": 0,
+              "held": 2,
+              "errors": 0,
+              "message": "Voucher held: resolve its review flags. No new ERP write was sent."
+            },
+            "canEnd": false
+          }
+        }
+      }
+    },
+    {
+      "_id": "received-automation",
+      "enabled": true,
+      "updatedAt": "2026-12-01T09:33:43.088Z"
+    }
+  ],
+  "runs": [],
+  "pending": {
+    "states": {
+      "REVIEW_REQUIRED": 5974,
+      "SOURCE_CANCELLED": 47,
+      "SOURCE_CHANGED_AFTER_POST": 90,
+      "UNPROCESSED": 26,
+      "VERIFICATION_REQUIRED": 11
+    },
+    "holdCategories": {
+      "NONE": 10,
+      "ERP_HELD": 3241,
+      "TALLY_MISSING": 2868,
+      "SOURCE_REVIEW": 29
+    },
+    "blockingFlags": {
+      "missing_dispatch_order": 4266,
+      "chalan_date_mismatch": 438,
+      "missing_chalan": 606,
+      "multi_chalan_dedup_gap": 992,
+      "qty_exceeds_order": 335,
+      "qty_exceeds_pending": 652,
+      "dn_referenced_never_written": 353,
+      "received_push_review": 1462,
+      "sno_discrepancy_doc_vs_erp": 478,
+      "dn_invoice_qty_mismatch": 181,
+      "party_name_mismatch": 80,
+      "invoice_delivery_link_required": 55,
+      "missing_job_reference_on_invoice": 72,
+      "ambiguous_split": 26,
+      "sno_reuse_different_dn": 501,
+      "item_written_under_different_dn": 152,
+      "posting_rule_blocked": 10,
+      "source_export_conflict": 17,
+      "tally_sheet_identity_review": 27,
+      "tally_sheet_review": 164,
+      "detailed_source_0": 14,
+      "detailed_source_1": 14,
+      "existing_dispatch_billing_review": 3,
+      "existing_invoice_identity_conflict": 25,
+      "detailed_source_2": 1,
+      "tally_reco_review": 9,
+      "source_details_unresolved": 1,
+      "source_changed_after_post": 75,
+      "tally_sheet_changed_after_post": 15,
+      "existing_erp_job_mismatch": 1
+    },
+    "savedAliasEvidence": {
+      "NOT_SAVED": 3786,
+      "verified": 1100,
+      "unavailable": 1262
+    },
+    "savedAliasErrors": {
+      "ERP_CLIENT_ALIASES_KEY_MISSING": 97,
+      "DISPATCH_HTTP_404": 1163,
+      "DISPATCH_HTTP_409": 2
+    },
+    "missingEvaluation": 4716,
+    "recheckTokenPresent": 5990,
+    "hasStandingApplication": 0,
+    "hasLearningApplication": 0,
+    "hasPostingRuleAudit": 185
+  },
+  "standingCoverage": [
+    {
+      "ruleId": "jai-santoshi-waste-paper-non-job",
+      "mode": "enforced",
+      "version": 2,
+      "matchingPending": 0,
+      "currentVersionRecorded": 0,
+      "matchingWithoutSavedPayload": 0,
+      "matchingWithoutCurrentApplication": []
+    }
+  ],
+  "learningCoverage": {
+    "matchingWithoutCurrentSavedApplication": 0,
+    "examples": []
+  },
+  "aliasProbes": [
+    {
+      "buyer": "FRIENDS PUBLICATIONS (INDIA)",
+      "pendingLines": 17,
+      "status": "VERIFIED",
+      "aliases": [
+        "FRIENDS PUBLICATIONS (INDIA)"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Alyna International Private Limited",
+      "pendingLines": 21,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Rachna Sagar (P) Ltd.",
+      "pendingLines": 125,
+      "status": "VERIFIED",
+      "aliases": [
+        "RACHNA SAGAR (P) LTD."
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "S.K. EDUCATIONS PVT.LTD., DELHI",
+      "pendingLines": 104,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "IQRA ENTERPRISES",
+      "pendingLines": 110,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "BRAJINDRA BOOK COMPANY",
+      "pendingLines": 137,
+      "status": "VERIFIED",
+      "aliases": [
+        "BRAJINDRA BOOK COMPANY"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "VANDANA TRADE LINKS PVT. LTD.",
+      "pendingLines": 5,
+      "status": "VERIFIED",
+      "aliases": [
+        "VANDANA TRADE LINKS PVT. LTD."
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Om Book International",
+      "pendingLines": 642,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SONAFINE CORPORATION PVT LTD",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "PINWHEEL PUBLICATIONS",
+      "pendingLines": 196,
+      "status": "VERIFIED",
+      "aliases": [
+        "PINWHEEL PUBLICATIONS"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "INNOVATIVE PRE-PRESS & PRINT PVT. LTD., DELHI",
+      "pendingLines": 233,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Oswaal Books and Learning Private Limited",
+      "pendingLines": 160,
+      "status": "VERIFIED",
+      "aliases": [
+        "OSWAAL BOOKS AND LEARNING PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "SWASTIK GALLARY",
+      "pendingLines": 69,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "MERLIN BRANDS PRIVATE LIMITED",
+      "pendingLines": 8,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Chehak Papers Private Limited",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Aditya Impex",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "VARDHMAN PACKAGING INDUSTRIES",
+      "pendingLines": 100,
+      "status": "VERIFIED",
+      "aliases": [
+        "VARDHMAN PACKAGING INDUSTRIES"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "SANTAN OVERSEAS PRIVATE LIMITED",
+      "pendingLines": 27,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "VEE PEE CREATIONS PVT LTD",
+      "pendingLines": 1764,
+      "status": "VERIFIED",
+      "aliases": [
+        "VEE PEE CREATIONS PVT LTD"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "PRACHI (INDIA) PRIVATE LIMITED(DELHI)",
+      "pendingLines": 52,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "ATUL PAPER PVT LTD",
+      "pendingLines": 162,
+      "status": "VERIFIED",
+      "aliases": [
+        "ATUL PAPER PVT LTD"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "SINGHAL SWEETS (NEW)",
+      "pendingLines": 42,
+      "status": "VERIFIED",
+      "aliases": [
+        "SINGHAL SWEETS (NEW)"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Knit India Apparel Pvt. LTD.",
+      "pendingLines": 39,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Ratna Sagar Private Limited",
+      "pendingLines": 3,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "ARYAA PRINTPACK LLP (HARYANA)",
+      "pendingLines": 82,
+      "status": "VERIFIED",
+      "aliases": [
+        "ARYAA PRINTPACK LLP (HARYANA)"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "MARGDARSHAN PRODUCTIONS",
+      "pendingLines": 69,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "LAST 3 FEET MARKETING SOLUTIONS PVT. LTD. (Haryana)",
+      "pendingLines": 25,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Polylab Industries Pvt. Ltd.",
+      "pendingLines": 11,
+      "status": "VERIFIED",
+      "aliases": [
+        "POLYLAB INDUSTRIES PVT. LTD."
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Hari Darshan Sev Ashram Pvt. Ltd",
+      "pendingLines": 14,
+      "status": "VERIFIED",
+      "aliases": [
+        "HARI DARSHAN SEV ASHRAM PVT. LTD"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "NSG CREATIONS",
+      "pendingLines": 3,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "ALLIED PRINTERS, DEHRADOON",
+      "pendingLines": 9,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "ALL INDIA S S JAIN CONFERENCE",
+      "pendingLines": 47,
+      "status": "VERIFIED",
+      "aliases": [
+        "ALL INDIA S S JAIN CONFERENCE"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "ANAND AND COMPANY",
+      "pendingLines": 2,
+      "status": "VERIFIED",
+      "aliases": [
+        "ANAND AND COMPANY"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "SG RELIANCE FZ-LLC",
+      "pendingLines": 11,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "NATRAJ STATIONERY PRODUCTS PVT. LTD.",
+      "pendingLines": 24,
+      "status": "VERIFIED",
+      "aliases": [
+        "NATRAJ STATIONERY PRODUCTS PVT. LTD."
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Idam Natural Wellness Pvt Ltd",
+      "pendingLines": 35,
+      "status": "VERIFIED",
+      "aliases": [
+        "IDAM NATURAL WELLNESS PVT LTD"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Ganpati Paper Inc",
+      "pendingLines": 6,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Penguin Random House India Pvt. Ltd.",
+      "pendingLines": 48,
+      "status": "VERIFIED",
+      "aliases": [
+        "PENGUIN RANDOM HOUSE INDIA PVT. LTD."
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "R. K. BOOK BINDING",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "KG BEARING INDIA LLP",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Last 3 Feet Marketing Solutions Pvt Ltd",
+      "pendingLines": 52,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "ARHAM ESCON PRIVATE LIMITED",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "ARIHANT URBAN SPACE PVT. LTD",
+      "pendingLines": 12,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "JITO Administrative Training Foundation",
+      "pendingLines": 9,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "JAIN CALENDER",
+      "pendingLines": 4,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "MANOHAR FILAMENTS PVT LTD",
+      "pendingLines": 9,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "DREAMLAND PUBLICATIONS, DELHI Board BooK",
+      "pendingLines": 106,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "KRIGLER FRAGRANCE PRIVATE LTD",
+      "pendingLines": 50,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Style Craft",
+      "pendingLines": 3,
+      "status": "VERIFIED",
+      "aliases": [
+        "STYLE CRAFT"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "ALLSPHERES ENTERTAINMENT PRIVATE LIMITED",
+      "pendingLines": 15,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Dada Lakhmi Chand State University of Performing and Visual Arts",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "ISKCON PADAYATRA PRESS",
+      "pendingLines": 4,
+      "status": "VERIFIED",
+      "aliases": [
+        "ISKCON PADAYATRA PRESS"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "TRIANGLE ENGINEERING",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "BHARATI BHAWAN (PUBLISHERS & DISTRIBUTORS)(UP)",
+      "pendingLines": 19,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "PACXGEN INTERNATIONAL",
+      "pendingLines": 21,
+      "status": "VERIFIED",
+      "aliases": [
+        "PACXGEN INTERNATIONAL"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Shreya Cards",
+      "pendingLines": 14,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "BR INC",
+      "pendingLines": 56,
+      "status": "VERIFIED",
+      "aliases": [
+        "BR INC"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "LUXOR INTERNATIONAL PVT LTD",
+      "pendingLines": 5,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "GURUMAA VANI",
+      "pendingLines": 4,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "I-NEXT C/O JAGRAN PRAKASHAN LTD",
+      "pendingLines": 5,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "MAG INFRA & LOGISTICS",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "S.L. INDUSTRIES",
+      "pendingLines": 20,
+      "status": "VERIFIED",
+      "aliases": [
+        "S.L. INDUSTRIES"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "VGA DRYFRUITS PRIVATE LIMITED",
+      "pendingLines": 3,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "ACADEMIC (INDIA) PUBLISHERS",
+      "pendingLines": 10,
+      "status": "VERIFIED",
+      "aliases": [
+        "ACADEMIC (INDIA) PUBLISHERS"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Guru Sewak Parivaar Foundation",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SURBHI AGENCIES",
+      "pendingLines": 129,
+      "status": "VERIFIED",
+      "aliases": [
+        "SURBHI AGENCIES"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "STELLAPACK",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SNACKSTIME PRIVATE LIMITED",
+      "pendingLines": 11,
+      "status": "VERIFIED",
+      "aliases": [
+        "SNACKSTIME PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "MIDAS TOUCH METALLOYS PVT LTD",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "LEESHA CORPORATE SOLUTIONS",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "AVIATARA MEDIA PRIVATE LIMITED",
+      "pendingLines": 10,
+      "status": "VERIFIED",
+      "aliases": [
+        "AVIATARA MEDIA PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "SHREE SHYAM ENTERPRISES",
+      "pendingLines": 2,
+      "status": "VERIFIED",
+      "aliases": [
+        "SHREE SHYAM ENTERPRISES"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "J.N. ARORA & CO. PVT. LTD.",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "M/S SHIV ENTERPRISES (KANPUR)",
+      "pendingLines": 5,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "GALWALIA ISPAT UDYOG PRIVATE LIMITED",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Adinath Book Sales",
+      "pendingLines": 83,
+      "status": "VERIFIED",
+      "aliases": [
+        "ADINATH BOOK SALES"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "YellowBridge Retail LLP",
+      "pendingLines": 6,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Bimal Papers Pvt Ltd",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Saleem",
+      "pendingLines": 18,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "EVANGEL PUBLISHING PVT.LTD",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "MLM (INDIA) LIMITED",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "BRNP ENTERPRISES LLP",
+      "pendingLines": 26,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "KASH MEDICARE PVT. LTD",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Roli Books Private Limited",
+      "pendingLines": 6,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "M/s Coact Imprints Private Limited",
+      "pendingLines": 30,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SUMAT PERSHAD & SONS (H.R)",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Raisina Platforms and Ideas Forum",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Hbnt Packaging & Manufacturing Pvt. Ltd.",
+      "pendingLines": 33,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Vyrudhya",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "HEM HOSIERY WORKS",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "COACT IMPRINTS",
+      "pendingLines": 11,
+      "status": "VERIFIED",
+      "aliases": [
+        "COACT IMPRINTS"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Kkg Toyz Private Limited",
+      "pendingLines": 30,
+      "status": "VERIFIED",
+      "aliases": [
+        "KABY TOYS",
+        "KABY",
+        "KKG TOYZ PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Ganpati Herbal Care Private Limited",
+      "pendingLines": 23,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SHABDA INFORMATICS COM PVT LTD",
+      "pendingLines": 3,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "MANCARE HEALTH PVT. LTD.",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "COMNET PUBLISHERS PVT. LTD.",
+      "pendingLines": 3,
+      "status": "VERIFIED",
+      "aliases": [
+        "COMNET PUBLISHERS PVT. LTD."
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "JOEY TOYS",
+      "pendingLines": 43,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SHIV ENTERPRISES (BASAI)",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Mahasati Mohan Devi Jain Shikshan Samiti(Regd.)",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Kansal Bros",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Maple Press Private Limited",
+      "pendingLines": 7,
+      "status": "VERIFIED",
+      "aliases": [
+        "MAPLE PRESS PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Brijbasi Art Press LTD.",
+      "pendingLines": 170,
+      "status": "VERIFIED",
+      "aliases": [
+        "BRIJBASI ART PRESS LTD."
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Rising Sun Aromas & Spirituals Pvt. Ltd.",
+      "pendingLines": 10,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Knit World Apparels Private Limited",
+      "pendingLines": 4,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Nest and Nestlings (Opc) Private Limited",
+      "pendingLines": 5,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Physicswallah Limited",
+      "pendingLines": 25,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Iris Global Services Limited",
+      "pendingLines": 289,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Infinity Publishing House",
+      "pendingLines": 6,
+      "status": "VERIFIED",
+      "aliases": [
+        "INFINITY PUBLISHING HOUSE"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "BABAJI SNACKS PRIVATE LTD",
+      "pendingLines": 11,
+      "status": "VERIFIED",
+      "aliases": [
+        "BABAJI SNACKS PRIVATE LTD"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Tradexel Solutions Llp",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "OSWAL ARTS AND CRAFTS",
+      "pendingLines": 19,
+      "status": "VERIFIED",
+      "aliases": [
+        "OSWAL ARTS AND CRAFTS"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Pacxgen International (U.P)",
+      "pendingLines": 18,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Placero International Private Limited",
+      "pendingLines": 19,
+      "status": "VERIFIED",
+      "aliases": [
+        "PLACERO INTERNATIONAL PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Sai Corporation",
+      "pendingLines": 3,
+      "status": "VERIFIED",
+      "aliases": [
+        "SAI CORPORATION"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "SANSON PROMO INNOVATIONS LLP(PL-23)",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Little Future Founders Private Limited",
+      "pendingLines": 1,
+      "status": "VERIFIED",
+      "aliases": [
+        "LITTLE FUTURE FOUNDERS PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "BENNETT COLEMAN & CO. LTD.",
+      "pendingLines": 3,
+      "status": "VERIFIED",
+      "aliases": [
+        "BENNETT COLEMAN & CO. LTD."
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "MAXNOVA HEALTHCARE",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "RAMSONS INDUSTRIES",
+      "pendingLines": 7,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Valeur Fabtex Private Limited",
+      "pendingLines": 4,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Guru Aashish Store",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "DS PUBLISHERS INDIA",
+      "pendingLines": 3,
+      "status": "VERIFIED",
+      "aliases": [
+        "DS PUBLISHERS INDIA"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "IDEACRAFT EVENTURES Pvt.Ltd -Gurgaon",
+      "pendingLines": 12,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "EION HEALTHCARE",
+      "pendingLines": 2,
+      "status": "VERIFIED",
+      "aliases": [
+        "EION HEALTHCARE"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Barbarmunch",
+      "pendingLines": 1,
+      "status": "VERIFIED",
+      "aliases": [
+        "BARBARMUNCH"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Indic Roots Private Limited",
+      "pendingLines": 8,
+      "status": "VERIFIED",
+      "aliases": [
+        "INDIC ROOTS PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "Universal Packaging",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SANSON PROMO INNOVATIONS LLP (PL-139)",
+      "pendingLines": 9,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Jain Competition Book Centre",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "J C B C Jhansi",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "UTTARAKHAND SAHKARI DAIRY FEDRATION LIMITED",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Chaturvedi Food Products",
+      "pendingLines": 6,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Vandana Infotech",
+      "pendingLines": 1,
+      "status": "VERIFIED",
+      "aliases": [
+        "VANDANA INFOTECH"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "NAVEEN JAIN METAL UDYOG, DELHI",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Supreme Shavers India Private Limited",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "BANSAL GRAPHICS",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Print Express Pvt. Ltd.",
+      "pendingLines": 10,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "G.D. and Company",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Dream seeds",
+      "pendingLines": 1,
+      "status": "VERIFIED",
+      "aliases": [
+        "DREAM SEEDS"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "THE TIN FACTORY (HR)",
+      "pendingLines": 3,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "N. Ranga Rao & Sons Private Limited",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Justin Cristianson",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Suprlife Ventures Private Limited",
+      "pendingLines": 1,
+      "status": "VERIFIED",
+      "aliases": [
+        "SUPRLIFE VENTURES PRIVATE LIMITED"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "CHANDIGARH EDUCATIONAL TRUST",
+      "pendingLines": 20,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Singhal Sweets Gzb",
+      "pendingLines": 6,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Singhal Sweets",
+      "pendingLines": 17,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Gaurav Enterprises",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_409",
+      "reason": "Client name matches multiple client records. Use the client ID to identify the correct record."
+    },
+    {
+      "buyer": "M/S VANDIT ENTERPRISES",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Arya Publishing Company",
+      "pendingLines": 5,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Keebo Edutainment Private Limited",
+      "pendingLines": 11,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SARASWATI PRESS",
+      "pendingLines": 2,
+      "status": "VERIFIED",
+      "aliases": [
+        "SARASWATI PRESS"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "KG BEARING",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "RAUNAQ YARNS",
+      "pendingLines": 1,
+      "status": "VERIFIED",
+      "aliases": [
+        "RAUNAQ YARNS"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "GRINDLAYS ENGINE PARTS PVT LTD(RJ)",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "PINNACLE BOOKS PVT LTD",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Seshaasai Technologies Limited",
+      "pendingLines": 4,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "SANJAY DRY FRUITS EXCLUSIVES",
+      "pendingLines": 2,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Vishal Print O Pack",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "KIA WELFARE FOUNDATION",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "(cancelled)",
+      "pendingLines": 6,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "Medicea Gen Biotech LLP",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "EMBOSS MARKETING LLP",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    },
+    {
+      "buyer": "KASHMIR GLASS HOUSE",
+      "pendingLines": 1,
+      "status": "VERIFIED",
+      "aliases": [
+        "KASHMIR GLASS HOUSE"
+      ],
+      "aliasAwareStandingCoverage": []
+    },
+    {
+      "buyer": "CBS PUBLISHERS & DISTRIBUTORS PVT. LTD., DELHI",
+      "pendingLines": 1,
+      "status": "UNAVAILABLE",
+      "code": "DISPATCH_HTTP_404",
+      "reason": "Client not found."
+    }
+  ],
+  "aliasSummary": {
+    "buyers": 164,
+    "statuses": {
+      "VERIFIED": 51,
+      "UNAVAILABLE": 113
+    },
+    "errors": {
+      "DISPATCH_HTTP_404": 112,
+      "DISPATCH_HTTP_409": 1
+    }
+  },
+  "complete": true,
+  "finishedAt": "2026-12-22T06:34:54.606Z"
+}

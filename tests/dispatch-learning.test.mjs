@@ -70,6 +70,34 @@ test('same teaching is idempotent; replacing a target or mode requires the curre
   assert.equal(updated.version, 2); assert.equal(updated.mode, 'review');
 });
 
+test('new and changed learning rules invalidate only matching unattempted pending work', async () => {
+  const { db, example, future } = setup();
+  future.evaluatedAt = new Date();
+  const excluded = [
+    { partyName: 'OTHER BUYER' }, { companyKey: 'other' }, { processingState: 'POSTED' },
+    { processingState: 'VERIFICATION_REQUIRED' }, { attemptId: 'prior-write' }, { erpTransactionId: 12 },
+    { sourcePresent: false },
+  ].map(changes => ({ ...future, _id: new ObjectId(), ...changes }));
+  db.state.dispatch_lines.push(...excluded);
+  const rule = await teach(db, example);
+  assert.equal(future.evaluatedAt, undefined);
+  assert.ok(future.policyRecheckToken);
+  excluded.forEach(row => { assert.ok(row.evaluatedAt); assert.equal(row.policyRecheckToken, undefined); });
+  const initial = future.policyRecheckToken;
+  future.evaluatedAt = new Date();
+  await teach(db, example);
+  assert.equal(future.policyRecheckToken, initial, 'idempotent teaching does not requeue unchanged work');
+  assert.ok(future.evaluatedAt);
+  await teach(db, example, { mode: 'review', ruleVersion: 1 });
+  assert.notEqual(future.policyRecheckToken, initial);
+  assert.equal(future.evaluatedAt, undefined);
+  const replacement = future.policyRecheckToken;
+  future.evaluatedAt = new Date();
+  await setDispatchLearningRule(db, { ruleId: rule.id, version: 2, active: false }, actor);
+  assert.notEqual(future.policyRecheckToken, replacement);
+  assert.equal(future.evaluatedAt, undefined);
+});
+
 test('a learned label extracts each future printed JC and holds multiple competing numbers', async () => {
   const { db, example, future } = setup();
   example.description = 'PBC BOX\nProduction Ref: 1118';
