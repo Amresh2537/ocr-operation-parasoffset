@@ -10,6 +10,7 @@ import { isCompletedWork } from './completed-work.mjs';
 import { saveBlock, saveFailure } from './save-eligibility.mjs';
 import { processingOutcome, processingSummary, logProcessing, temporaryFailure } from './processing-outcome.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { readPdfMachineCatalog } from './pdf-machine-catalog.mjs';
 
 export function automaticSourceBlock(row) {
   const issues = automaticSourceIssues(row);
@@ -28,7 +29,7 @@ export async function processAutomaticGroup({ db, queue, key, actor, read, disco
   }
   function readArray(path) {
     return cached(path, async () => {
-      const result = await read(path);
+      const result = path === '/api/schedule/machines' ? await readPdfMachineCatalog(read) : await read(path);
       if (result.code !== 200 || !Array.isArray(result.body)) throw Object.assign(new Error(`ERP lookup failed (HTTP ${result.code}).`), { reasonCode: 'erp_lookup_failed', httpCode: result.code });
       return result.body;
     });

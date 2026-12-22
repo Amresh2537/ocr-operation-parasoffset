@@ -167,7 +167,9 @@ test('stored-JSON context preserves PO/page/component hints and uses ERP GET onl
   assert.deepEqual(databaseReads[1].query._id.$in.map(String),[String(stored._id)]);
   assert.ok(!JSON.stringify(loaded.input).includes('UNRELATED PRIVATE HISTORY'));
   assert.equal(loaded.operations[0].status, 'Closed');
-  assert.ok(reads.every(path => /^\/api\/(job-cards|schedule\/)/.test(path)));
+  assert.ok(reads.every(path => path === '/api/machines' || /^\/api\/(job-cards|schedule\/)/.test(path)));
+  assert.ok(reads.includes('/api/machines'));
+  assert.ok(!reads.includes('/api/schedule/machines'));
   assert.ok(!JSON.stringify(loaded.input).includes('PRIVATE SQL ERROR'));
   assert.equal(stored.status, 'PENDING_REVIEW');
   assert.ok(loaded.input.source.includes('No extraction'));
@@ -181,7 +183,8 @@ test('group context searches the source number despite stale JC readiness and ke
   const reads=[];
   const loaded=await loadGroupAiContext({db:memorySaveDb({entries:[stored]}),key:erpGroupKey(stored),model:'mock',read:async path=>{
     reads.push(path);
-    if(path.includes('/machines') || path.includes('/operations')) return {code:200,body:[]};
+    if(path.includes('/machines')) return {code:200,body:[{id:7,name:'CD-6LX'}]};
+    if(path.includes('/operations')) return {code:200,body:[]};
     return {code:200,body:path==='/api/job-cards'?[...alternatives,exact]:alternatives};
   }});
   assert.ok(reads.includes('/api/job-cards?search=110'));

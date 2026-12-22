@@ -13,9 +13,10 @@ export async function GET(request, { params }) {
     const { jobCardNumber } = await params;
     if (!validId(jobCardNumber)) throw new Error("Select a valid ERP Job Card.");
     const jc = Number(jobCardNumber);
+    const includeMachines = new URL(request.url).searchParams.get('includeMachines') !== '0';
     const [operations, machines, cards] = await Promise.all([
       pdfErpMasterRequest(`/api/schedule/operations?status=all&jobCardNumber=${jc}`),
-      pdfErpMasterRequest("/api/schedule/machines"),
+      includeMachines ? pdfErpMasterRequest("/api/schedule/machines") : Promise.resolve({ code: 200, body: [] }),
       pdfErpMasterRequest(`/api/job-cards?search=${encodeURIComponent(String(jc))}`),
     ]);
     if (operations.code !== 200 || !Array.isArray(operations.body)) throw erpError(operations, "ERP operations read");
@@ -24,6 +25,6 @@ export async function GET(request, { params }) {
     const versions = uniqueJobCards(cards.body).filter(card => card.jobCardNumber === jc);
     const card = selectCardVersion(versions, { jobCardNumber: jc, jobCardKey: new URL(request.url).searchParams.get("cardKey") });
     const mapped = mapCandidates(scopeCardOperations(operations.body, card, versions), machines.body);
-    return Response.json({ ...mapped, machines: eligibleMachines(mapped.machines), operations: mapped.operations.filter(operation => !isManualLamination(operation.operationName) && !isManualLamination(operation.machineName)), card: publicJobCard(card) });
+    return Response.json({ ...mapped, machines: eligibleMachines(mapped.machines), operations: mapped.operations.filter(operation => !isManualLamination(operation.operationName) && !isManualLamination(operation.machineName)), card: publicJobCard(card), ...(!includeMachines ? { machinesIncluded: false } : {}) });
   } catch (error) { return errorResponse(error, 400); }
 }

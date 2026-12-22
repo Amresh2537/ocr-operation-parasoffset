@@ -1,0 +1,1413 @@
+{
+  "at": "2026-12-22T09:06:50.290Z",
+  "readOnly": true,
+  "collections": [
+    {
+      "name": "dispatch_audit",
+      "count": 304265,
+      "size": 623018388,
+      "storageSize": 120553472,
+      "totalIndexSize": 46358528,
+      "nindexes": 6,
+      "avgObjSize": 2047,
+      "indexSizes": {
+        "_id_": 5652480,
+        "timestamp_-1": 4534272,
+        "outcome_1_timestamp_-1_actor.type_1": 10678272,
+        "syncId_1_ruleResult_1_timestamp_-1": 5169152,
+        "ruleResult_1_timestamp_-1__id_-1": 10371072,
+        "ruleResult_1_date_-1_docNo_1_timestamp_-1__id_-1": 9953280
+      },
+      "totalSize": 166912000,
+      "reusableStorageBytes": 2314240
+    },
+    {
+      "name": "dispatch_lines",
+      "count": 9391,
+      "size": 394309493,
+      "storageSize": 185786368,
+      "totalIndexSize": 4276224,
+      "nindexes": 8,
+      "avgObjSize": 41988,
+      "indexSizes": {
+        "_id_": 212992,
+        "companyKey_1_voucherGuid_1_lineIdentity_1": 544768,
+        "processingState_1_updatedAt_-1": 479232,
+        "voucherDate_-1_sourcePresent_1": 184320,
+        "updatedAt_-1": 1003520,
+        "sourcePresent_1_processingState_1": 118784,
+        "dispatch_register_order": 1265664,
+        "dispatch_processing_document_order": 466944
+      },
+      "totalSize": 190062592,
+      "reusableStorageBytes": 82993152
+    },
+    {
+      "name": "dispatch_documents",
+      "count": 4423,
+      "size": 240901813,
+      "storageSize": 61960192,
+      "totalIndexSize": 520192,
+      "nindexes": 4,
+      "avgObjSize": 54465,
+      "indexSizes": {
+        "_id_": 118784,
+        "companyKey_1_voucherGuid_1": 229376,
+        "voucherDate_-1_voucherTypeName_1": 73728,
+        "sourceUpdatedAt_-1": 98304
+      },
+      "totalSize": 62480384,
+      "reusableStorageBytes": 4210688
+    },
+    {
+      "name": "entries",
+      "count": 5788,
+      "size": 88071390,
+      "storageSize": 21114880,
+      "totalIndexSize": 2265088,
+      "nindexes": 9,
+      "avgObjSize": 15216,
+      "indexSizes": {
+        "_id_": 147456,
+        "fileId_1_rowIndex_1": 118784,
+        "attemptId_1": 167936,
+        "semanticKey_1_status_1": 569344,
+        "sourceFingerprint_1": 778240,
+        "rowId_1": 122880,
+        "live_date_shift_submission_unique": 126976,
+        "fileName_1": 110592,
+        "status_1_jobCardNumber_1_selectedOperationId_1": 122880
+      },
+      "totalSize": 23379968,
+      "reusableStorageBytes": 901120
+    },
+    {
+      "name": "plate_sources.chunks",
+      "count": 124,
+      "size": 25685083,
+      "storageSize": 29077504,
+      "totalIndexSize": 73728,
+      "nindexes": 2,
+      "avgObjSize": 207137,
+      "indexSizes": {
+        "_id_": 36864,
+        "files_id_1_n_1": 36864
+      },
+      "totalSize": 29151232,
+      "reusableStorageBytes": 5120000
+    },
+    {
+      "name": "tally_sheet_projection_backups",
+      "count": 2721,
+      "size": 22204961,
+      "storageSize": 24285184,
+      "totalIndexSize": 802816,
+      "nindexes": 1,
+      "avgObjSize": 8160,
+      "indexSizes": {
+        "_id_": 802816
+      },
+      "totalSize": 25088000,
+      "reusableStorageBytes": 1544192
+    },
+    {
+      "name": "ai_usage",
+      "count": 2474,
+      "size": 16509907,
+      "storageSize": 4612096,
+      "totalIndexSize": 274432,
+      "nindexes": 3,
+      "avgObjSize": 6673,
+      "indexSizes": {
+        "_id_": 94208,
+        "startedAt_-1": 90112,
+        "provider_1_model_1_startedAt_-1": 90112
+      },
+      "totalSize": 4886528,
+      "reusableStorageBytes": 139264
+    },
+    {
+      "name": "production_save_queue",
+      "count": 5856,
+      "size": 13473220,
+      "storageSize": 4935680,
+      "totalIndexSize": 663552,
+      "nindexes": 3,
+      "avgObjSize": 2300,
+      "indexSizes": {
+        "_id_": 352256,
+        "actor_1_status_1_createdAt_1": 131072,
+        "entryId_1_createdAt_-1": 180224
+      },
+      "totalSize": 5599232,
+      "reusableStorageBytes": 139264
+    },
+    {
+      "name": "production_save_attempts",
+      "count": 5902,
+      "size": 9145771,
+      "storageSize": 2703360,
+      "totalIndexSize": 839680,
+      "nindexes": 4,
+      "avgObjSize": 1549,
+      "indexSizes": {
+        "_id_": 372736,
+        "sourceEntryId_1_createdAt_-1": 180224,
+        "attemptId_1": 217088,
+        "actor_1_actorDisplayName_1": 69632
+      },
+      "totalSize": 3543040,
+      "reusableStorageBytes": 258048
+    },
+    {
+      "name": "tally_sheet_sources",
+      "count": 2567,
+      "size": 5844340,
+      "storageSize": 8069120,
+      "totalIndexSize": 454656,
+      "nindexes": 1,
+      "avgObjSize": 2276,
+      "indexSizes": {
+        "_id_": 454656
+      },
+      "totalSize": 8523776,
+      "reusableStorageBytes": 3022848
+    },
+    {
+      "name": "pdf_extraction_pages",
+      "count": 1073,
+      "size": 5797199,
+      "storageSize": 2060288,
+      "totalIndexSize": 61440,
+      "nindexes": 1,
+      "avgObjSize": 5402,
+      "indexSizes": {
+        "_id_": 61440
+      },
+      "totalSize": 2121728,
+      "reusableStorageBytes": 188416
+    },
+    {
+      "name": "import_backups",
+      "count": 3,
+      "size": 5542339,
+      "storageSize": 1552384,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 1847446,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 1589248,
+      "reusableStorageBytes": 12288
+    },
+    {
+      "name": "workspace_operations",
+      "count": 5399,
+      "size": 3383407,
+      "storageSize": 2871296,
+      "totalIndexSize": 675840,
+      "nindexes": 2,
+      "avgObjSize": 626,
+      "indexSizes": {
+        "_id_": 565248,
+        "expiresAt_1": 110592
+      },
+      "totalSize": 3547136,
+      "reusableStorageBytes": 2146304
+    },
+    {
+      "name": "dispatch_push_runs",
+      "count": 19,
+      "size": 3304909,
+      "storageSize": 2273280,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 173942,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 2310144,
+      "reusableStorageBytes": 1081344
+    },
+    {
+      "name": "plate_imports",
+      "count": 49,
+      "size": 2280643,
+      "storageSize": 671744,
+      "totalIndexSize": 147456,
+      "nindexes": 4,
+      "avgObjSize": 46543,
+      "indexSizes": {
+        "_id_": 36864,
+        "contentHash_1": 36864,
+        "createdAt_-1": 36864,
+        "erpUpdatedAt_-1_createdAt_-1": 36864
+      },
+      "totalSize": 819200,
+      "reusableStorageBytes": 73728
+    },
+    {
+      "name": "tally_sheet_sync_audit",
+      "count": 3311,
+      "size": 2253671,
+      "storageSize": 929792,
+      "totalIndexSize": 245760,
+      "nindexes": 2,
+      "avgObjSize": 680,
+      "indexSizes": {
+        "_id_": 118784,
+        "spreadsheetId_1_at_-1__id_-1": 126976
+      },
+      "totalSize": 1175552,
+      "reusableStorageBytes": 217088
+    },
+    {
+      "name": "dispatch_reconciliation_imports",
+      "count": 4,
+      "size": 2054424,
+      "storageSize": 3645440,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 513606,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 3682304,
+      "reusableStorageBytes": 1634304
+    },
+    {
+      "name": "tally_sheet_sync_state",
+      "count": 2567,
+      "size": 1770781,
+      "storageSize": 1024000,
+      "totalIndexSize": 442368,
+      "nindexes": 1,
+      "avgObjSize": 689,
+      "indexSizes": {
+        "_id_": 442368
+      },
+      "totalSize": 1466368,
+      "reusableStorageBytes": 397312
+    },
+    {
+      "name": "dispatch_excel_records",
+      "count": 1475,
+      "size": 1619096,
+      "storageSize": 667648,
+      "totalIndexSize": 274432,
+      "nindexes": 1,
+      "avgObjSize": 1097,
+      "indexSizes": {
+        "_id_": 274432
+      },
+      "totalSize": 942080,
+      "reusableStorageBytes": 249856
+    },
+    {
+      "name": "tally_sheet_source_versions",
+      "count": 744,
+      "size": 1407544,
+      "storageSize": 1720320,
+      "totalIndexSize": 241664,
+      "nindexes": 1,
+      "avgObjSize": 1891,
+      "indexSizes": {
+        "_id_": 241664
+      },
+      "totalSize": 1961984,
+      "reusableStorageBytes": 335872
+    },
+    {
+      "name": "learned_rules",
+      "count": 2554,
+      "size": 1400591,
+      "storageSize": 626688,
+      "totalIndexSize": 233472,
+      "nindexes": 2,
+      "avgObjSize": 548,
+      "indexSizes": {
+        "_id_": 167936,
+        "group_1_party_1_active_1": 65536
+      },
+      "totalSize": 860160,
+      "reusableStorageBytes": 262144
+    },
+    {
+      "name": "plate_save_attempts",
+      "count": 849,
+      "size": 911476,
+      "storageSize": 253952,
+      "totalIndexSize": 90112,
+      "nindexes": 1,
+      "avgObjSize": 1073,
+      "indexSizes": {
+        "_id_": 90112
+      },
+      "totalSize": 344064,
+      "reusableStorageBytes": 40960
+    },
+    {
+      "name": "dispatch_ai_reviews",
+      "count": 380,
+      "size": 892224,
+      "storageSize": 413696,
+      "totalIndexSize": 147456,
+      "nindexes": 2,
+      "avgObjSize": 2347,
+      "indexSizes": {
+        "_id_": 94208,
+        "companyKey_1_lineId_1_startedAt_-1": 53248
+      },
+      "totalSize": 561152,
+      "reusableStorageBytes": 77824
+    },
+    {
+      "name": "plate_match_suggestions",
+      "count": 1781,
+      "size": 888591,
+      "storageSize": 598016,
+      "totalIndexSize": 270336,
+      "nindexes": 1,
+      "avgObjSize": 498,
+      "indexSizes": {
+        "_id_": 270336
+      },
+      "totalSize": 868352,
+      "reusableStorageBytes": 147456
+    },
+    {
+      "name": "dispatch_excel_imports",
+      "count": 1,
+      "size": 838501,
+      "storageSize": 1626112,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 838501,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 1662976,
+      "reusableStorageBytes": 811008
+    },
+    {
+      "name": "dispatch_manual_link_repairs",
+      "count": 5,
+      "size": 738976,
+      "storageSize": 339968,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 147795,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 376832,
+      "reusableStorageBytes": 122880
+    },
+    {
+      "name": "dispatch_json_imports",
+      "count": 1,
+      "size": 471605,
+      "storageSize": 888832,
+      "totalIndexSize": 20480,
+      "nindexes": 1,
+      "avgObjSize": 471605,
+      "indexSizes": {
+        "_id_": 20480
+      },
+      "totalSize": 909312,
+      "reusableStorageBytes": 442368
+    },
+    {
+      "name": "dispatch_sync_runs",
+      "count": 649,
+      "size": 347447,
+      "storageSize": 200704,
+      "totalIndexSize": 229376,
+      "nindexes": 4,
+      "avgObjSize": 535,
+      "indexSizes": {
+        "_id_": 61440,
+        "syncId_1": 77824,
+        "bridgeId_1_startedAt_-1": 45056,
+        "startedAt_-1": 45056
+      },
+      "totalSize": 430080,
+      "reusableStorageBytes": 102400
+    },
+    {
+      "name": "files",
+      "count": 184,
+      "size": 226586,
+      "storageSize": 217088,
+      "totalIndexSize": 278528,
+      "nindexes": 6,
+      "avgObjSize": 1231,
+      "indexSizes": {
+        "_id_": 36864,
+        "driveFileId_1_modifiedTime_1": 53248,
+        "status_1_updatedAt_-1": 36864,
+        "contentHash_1": 77824,
+        "sourceSignature_1": 36864,
+        "updatedAt_-1": 36864
+      },
+      "totalSize": 495616,
+      "reusableStorageBytes": 110592
+    },
+    {
+      "name": "dispatch_mcp_tokens",
+      "count": 825,
+      "size": 169046,
+      "storageSize": 225280,
+      "totalIndexSize": 208896,
+      "nindexes": 2,
+      "avgObjSize": 204,
+      "indexSizes": {
+        "_id_": 143360,
+        "expiresAt_1": 65536
+      },
+      "totalSize": 434176,
+      "reusableStorageBytes": 126976
+    },
+    {
+      "name": "dispatch_mcp_audit",
+      "count": 110,
+      "size": 44750,
+      "storageSize": 45056,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 406,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 81920,
+      "reusableStorageBytes": 20480
+    },
+    {
+      "name": "plate_drive_queue",
+      "count": 49,
+      "size": 25443,
+      "storageSize": 53248,
+      "totalIndexSize": 73728,
+      "nindexes": 2,
+      "avgObjSize": 519,
+      "indexSizes": {
+        "_id_": 36864,
+        "status_1_createdAt_1": 36864
+      },
+      "totalSize": 126976,
+      "reusableStorageBytes": 24576
+    },
+    {
+      "name": "Subscriber",
+      "count": 31,
+      "size": 20318,
+      "storageSize": 28672,
+      "totalIndexSize": 20480,
+      "nindexes": 1,
+      "avgObjSize": 655,
+      "indexSizes": {
+        "_id_": 20480
+      },
+      "totalSize": 49152,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "dispatch_reconciliation_repairs",
+      "count": 3,
+      "size": 20062,
+      "storageSize": 40960,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 6687,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 77824,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_bridge_heartbeats",
+      "count": 29,
+      "size": 13538,
+      "storageSize": 20480,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 466,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 57344,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "app_settings",
+      "count": 5,
+      "size": 11116,
+      "storageSize": 45056,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 2223,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 81920,
+      "reusableStorageBytes": 20480
+    },
+    {
+      "name": "dispatch_settings",
+      "count": 11,
+      "size": 10696,
+      "storageSize": 45056,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 972,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 81920,
+      "reusableStorageBytes": 12288
+    },
+    {
+      "name": "dispatch_mcp_grants",
+      "count": 16,
+      "size": 6415,
+      "storageSize": 36864,
+      "totalIndexSize": 73728,
+      "nindexes": 2,
+      "avgObjSize": 400,
+      "indexSizes": {
+        "_id_": 36864,
+        "createdAt_-1": 36864
+      },
+      "totalSize": 110592,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "plate_sources.files",
+      "count": 49,
+      "size": 5606,
+      "storageSize": 36864,
+      "totalIndexSize": 73728,
+      "nindexes": 2,
+      "avgObjSize": 114,
+      "indexSizes": {
+        "_id_": 36864,
+        "filename_1_uploadDate_1": 36864
+      },
+      "totalSize": 110592,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_sync_commands",
+      "count": 18,
+      "size": 5274,
+      "storageSize": 36864,
+      "totalIndexSize": 110592,
+      "nindexes": 3,
+      "avgObjSize": 293,
+      "indexSizes": {
+        "_id_": 36864,
+        "bridgeId_1_status_1_requestedAt_1": 36864,
+        "requestedAt_-1": 36864
+      },
+      "totalSize": 147456,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_ai_daily_usage",
+      "count": 19,
+      "size": 4484,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 236,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_standing_instructions",
+      "count": 1,
+      "size": 4106,
+      "storageSize": 36864,
+      "totalIndexSize": 57344,
+      "nindexes": 2,
+      "avgObjSize": 4106,
+      "indexSizes": {
+        "_id_": 20480,
+        "companyKey_1_active_1": 36864
+      },
+      "totalSize": 94208,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_posting_rules",
+      "count": 3,
+      "size": 2669,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 889,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "workspace_access",
+      "count": 3,
+      "size": 1877,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 625,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_mcp_clients",
+      "count": 11,
+      "size": 1728,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 157,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "trial_completions",
+      "count": 3,
+      "size": 1458,
+      "storageSize": 20480,
+      "totalIndexSize": 57344,
+      "nindexes": 2,
+      "avgObjSize": 486,
+      "indexSizes": {
+        "_id_": 36864,
+        "submissionKey_1": 20480
+      },
+      "totalSize": 77824,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "Campaign",
+      "count": 4,
+      "size": 1134,
+      "storageSize": 20480,
+      "totalIndexSize": 20480,
+      "nindexes": 1,
+      "avgObjSize": 283,
+      "indexSizes": {
+        "_id_": 20480
+      },
+      "totalSize": 40960,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "CampaignJob",
+      "count": 4,
+      "size": 752,
+      "storageSize": 36864,
+      "totalIndexSize": 20480,
+      "nindexes": 1,
+      "avgObjSize": 188,
+      "indexSizes": {
+        "_id_": 20480
+      },
+      "totalSize": 57344,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "CampaignStats",
+      "count": 4,
+      "size": 684,
+      "storageSize": 20480,
+      "totalIndexSize": 20480,
+      "nindexes": 1,
+      "avgObjSize": 171,
+      "indexSizes": {
+        "_id_": 20480
+      },
+      "totalSize": 40960,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "tally_sheet_sync_workers",
+      "count": 1,
+      "size": 678,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 678,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "erp_user_display_names",
+      "count": 6,
+      "size": 567,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 94,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "User",
+      "count": 2,
+      "size": 496,
+      "storageSize": 20480,
+      "totalIndexSize": 20480,
+      "nindexes": 1,
+      "avgObjSize": 248,
+      "indexSizes": {
+        "_id_": 20480
+      },
+      "totalSize": 40960,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "Website",
+      "count": 1,
+      "size": 430,
+      "storageSize": 20480,
+      "totalIndexSize": 20480,
+      "nindexes": 1,
+      "avgObjSize": 430,
+      "indexSizes": {
+        "_id_": 20480
+      },
+      "totalSize": 40960,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "VerificationToken",
+      "count": 2,
+      "size": 352,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 176,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "machine_alias_learning",
+      "count": 1,
+      "size": 235,
+      "storageSize": 36864,
+      "totalIndexSize": 57344,
+      "nindexes": 2,
+      "avgObjSize": 235,
+      "indexSizes": {
+        "_id_": 36864,
+        "sourceKey_1": 20480
+      },
+      "totalSize": 94208,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "operation_alias_learning",
+      "count": 1,
+      "size": 226,
+      "storageSize": 36864,
+      "totalIndexSize": 57344,
+      "nindexes": 2,
+      "avgObjSize": 226,
+      "indexSizes": {
+        "_id_": 36864,
+        "group_1_sourceKey_1": 20480
+      },
+      "totalSize": 94208,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "pdf_automation_sources",
+      "count": 1,
+      "size": 151,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 151,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "group_ai_daily_usage",
+      "count": 1,
+      "size": 54,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "avgObjSize": 54,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "plate_automation_locks",
+      "count": 0,
+      "size": 0,
+      "storageSize": 32768,
+      "totalIndexSize": 32768,
+      "nindexes": 1,
+      "indexSizes": {
+        "_id_": 32768
+      },
+      "totalSize": 65536,
+      "reusableStorageBytes": 24576
+    },
+    {
+      "name": "parasoffset",
+      "count": 0,
+      "size": 0,
+      "storageSize": 4096,
+      "totalIndexSize": 4096,
+      "nindexes": 1,
+      "indexSizes": {
+        "_id_": 4096
+      },
+      "totalSize": 8192,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "dispatch_ai_locks",
+      "count": 0,
+      "size": 0,
+      "storageSize": 36864,
+      "totalIndexSize": 73728,
+      "nindexes": 2,
+      "indexSizes": {
+        "_id_": 36864,
+        "expiresAt_1": 36864
+      },
+      "totalSize": 110592,
+      "reusableStorageBytes": 12288
+    },
+    {
+      "name": "pdf_extraction_locks",
+      "count": 0,
+      "size": 0,
+      "storageSize": 24576,
+      "totalIndexSize": 24576,
+      "nindexes": 1,
+      "indexSizes": {
+        "_id_": 24576
+      },
+      "totalSize": 49152,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_mcp_codes",
+      "count": 0,
+      "size": 0,
+      "storageSize": 24576,
+      "totalIndexSize": 49152,
+      "nindexes": 2,
+      "indexSizes": {
+        "_id_": 24576,
+        "expiresAt_1": 24576
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_mcp_authorizations",
+      "count": 0,
+      "size": 0,
+      "storageSize": 24576,
+      "totalIndexSize": 57344,
+      "nindexes": 2,
+      "indexSizes": {
+        "_id_": 24576,
+        "expiresAt_1": 32768
+      },
+      "totalSize": 81920,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "dispatch_mcp_limits",
+      "count": 0,
+      "size": 0,
+      "storageSize": 36864,
+      "totalIndexSize": 73728,
+      "nindexes": 2,
+      "indexSizes": {
+        "_id_": 36864,
+        "expiresAt_1": 36864
+      },
+      "totalSize": 110592,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "group_ai_locks",
+      "count": 0,
+      "size": 0,
+      "storageSize": 4096,
+      "totalIndexSize": 4096,
+      "nindexes": 1,
+      "indexSizes": {
+        "_id_": 4096
+      },
+      "totalSize": 8192,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "dispatch_order_locks",
+      "count": 0,
+      "size": 0,
+      "storageSize": 36864,
+      "totalIndexSize": 36864,
+      "nindexes": 1,
+      "indexSizes": {
+        "_id_": 36864
+      },
+      "totalSize": 73728,
+      "reusableStorageBytes": 16384
+    },
+    {
+      "name": "auth_challenges",
+      "count": 0,
+      "size": 0,
+      "storageSize": 32768,
+      "totalIndexSize": 90112,
+      "nindexes": 3,
+      "indexSizes": {
+        "_id_": 32768,
+        "phone_1_sentAt_-1": 32768,
+        "expiresAt_1": 24576
+      },
+      "totalSize": 122880,
+      "reusableStorageBytes": 24576
+    },
+    {
+      "name": "otp_send_limits",
+      "count": 0,
+      "size": 0,
+      "storageSize": 32768,
+      "totalIndexSize": 57344,
+      "nindexes": 2,
+      "indexSizes": {
+        "_id_": 32768,
+        "expiresAt_1": 24576
+      },
+      "totalSize": 90112,
+      "reusableStorageBytes": 24576
+    },
+    {
+      "name": "dispatch_learning_rules",
+      "count": 0,
+      "size": 0,
+      "storageSize": 4096,
+      "totalIndexSize": 8192,
+      "nindexes": 2,
+      "indexSizes": {
+        "_id_": 4096,
+        "companyKey_1_buyerKey_1_active_1": 4096
+      },
+      "totalSize": 12288,
+      "reusableStorageBytes": 0
+    },
+    {
+      "name": "production_save_locks",
+      "count": 0,
+      "size": 0,
+      "storageSize": 24576,
+      "totalIndexSize": 24576,
+      "nindexes": 1,
+      "indexSizes": {
+        "_id_": 24576
+      },
+      "totalSize": 49152,
+      "reusableStorageBytes": 16384
+    }
+  ],
+  "fields": [
+    {
+      "name": "dispatch_lines",
+      "scope": "entire collection",
+      "fields": [
+        {
+          "_id": "candidateOrders",
+          "bytes": 106545199
+        },
+        {
+          "_id": "events",
+          "bytes": 91864537
+        },
+        {
+          "_id": "sourceOriginal",
+          "bytes": 67077474
+        },
+        {
+          "_id": "source",
+          "bytes": 64985660
+        },
+        {
+          "_id": "fmsEntryLookup",
+          "bytes": 9334636
+        },
+        {
+          "_id": "postingStatus",
+          "bytes": 6123859
+        },
+        {
+          "_id": "tallyJsonEvidence",
+          "bytes": 4430916
+        },
+        {
+          "_id": "tallySheetEvidence",
+          "bytes": 3869302
+        },
+        {
+          "_id": "flags",
+          "bytes": 3442504
+        },
+        {
+          "_id": "erpOrderEvidence",
+          "bytes": 3027372
+        },
+        {
+          "_id": "invoiceContext",
+          "bytes": 1805294
+        },
+        {
+          "_id": "tallySheetSourceFields",
+          "bytes": 1798129
+        }
+      ]
+    },
+    {
+      "name": "dispatch_documents",
+      "scope": "entire collection",
+      "fields": [
+        {
+          "_id": "source",
+          "bytes": 159608013
+        },
+        {
+          "_id": "lines",
+          "bytes": 74920887
+        },
+        {
+          "_id": "tallyRecoEvidence",
+          "bytes": 969669
+        },
+        {
+          "_id": "tallySheet",
+          "bytes": 891924
+        },
+        {
+          "_id": "company",
+          "bytes": 395182
+        },
+        {
+          "_id": "companyKey",
+          "bytes": 393647
+        },
+        {
+          "_id": "voucherGuid",
+          "bytes": 304436
+        },
+        {
+          "_id": "invoiceContext",
+          "bytes": 208048
+        },
+        {
+          "_id": "partyName",
+          "bytes": 196350
+        },
+        {
+          "_id": "tallySheetVoucherGuid",
+          "bytes": 158906
+        },
+        {
+          "_id": "bridgeId",
+          "bytes": 151661
+        },
+        {
+          "_id": "tallyJsonImportId",
+          "bytes": 141740
+        }
+      ]
+    },
+    {
+      "name": "dispatch_audit",
+      "scope": "latest 3000 audit records only",
+      "fields": [
+        {
+          "_id": "extractedFields",
+          "bytes": 2611410
+        },
+        {
+          "_id": "flags",
+          "bytes": 1377543
+        },
+        {
+          "_id": "actor",
+          "bytes": 471919
+        },
+        {
+          "_id": "clientAliasEvidence",
+          "bytes": 361727
+        },
+        {
+          "_id": "companyKey",
+          "bytes": 267000
+        },
+        {
+          "_id": "message",
+          "bytes": 259526
+        },
+        {
+          "_id": "sourceDoc",
+          "bytes": 213346
+        },
+        {
+          "_id": "lineItemRef",
+          "bytes": 132408
+        },
+        {
+          "_id": "client",
+          "bytes": 127807
+        },
+        {
+          "_id": "bridgeId",
+          "bytes": 104842
+        },
+        {
+          "_id": "syncId",
+          "bytes": 103650
+        },
+        {
+          "_id": "outcome",
+          "bytes": 95893
+        }
+      ]
+    }
+  ],
+  "database": {
+    "collections": 71,
+    "objects": 365771,
+    "dataSize": 1475643748,
+    "storageSize": 487194624,
+    "indexSize": 62017536
+  },
+  "auditLastDay": [
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "system",
+        "message": "Deterministic dispatch evaluation completed with unmatched."
+      },
+      "count": 4000,
+      "bytes": 9757668
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "received-push",
+        "message": "Deterministic dispatch evaluation completed with unmatched."
+      },
+      "count": 2559,
+      "bytes": 5493486
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "received-push",
+        "message": "Packing/charge value belongs to multiple invoice products. Supply an explicit billing allocation before posting."
+      },
+      "count": 1391,
+      "bytes": 3052760
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "received-push",
+        "message": "Deterministic dispatch evaluation completed with exact_sno_and_job."
+      },
+      "count": 1188,
+      "bytes": 2927000
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "received-push",
+        "message": "Deterministic dispatch evaluation completed with fms_identity_unresolved."
+      },
+      "count": 844,
+      "bytes": 1681361
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "received-push",
+        "message": "Deterministic dispatch evaluation completed with verified_fms_without_dispatch_order."
+      },
+      "count": 613,
+      "bytes": 1577877
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "system",
+        "message": "Deterministic dispatch evaluation completed with exact_sno_and_job."
+      },
+      "count": 288,
+      "bytes": 699658
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "system",
+        "message": "Deterministic dispatch evaluation completed with job_alone."
+      },
+      "count": 275,
+      "bytes": 791060
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "system",
+        "message": "Deterministic dispatch evaluation completed with fms_identity_unresolved."
+      },
+      "count": 202,
+      "bytes": 405093
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "system",
+        "message": "Deterministic dispatch evaluation completed with job_with_item_disambiguation."
+      },
+      "count": 160,
+      "bytes": 484317
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "system",
+        "message": "Deterministic dispatch evaluation completed with verified_fms_without_dispatch_order."
+      },
+      "count": 122,
+      "bytes": 298202
+    },
+    {
+      "_id": {
+        "outcome": "REVIEW_REQUIRED",
+        "actor": "system",
+        "message": "Deterministic dispatch evaluation completed with description_itemcode_po."
+      },
+      "count": 120,
+      "bytes": 343471
+    }
+  ],
+  "auditLatestSample": [
+    {
+      "_id": "ALREADY_RECORDED",
+      "count": 24,
+      "earliest": "2026-12-22T08:15:52.010Z",
+      "latest": "2026-12-22T08:40:26.325Z"
+    },
+    {
+      "_id": "REVIEW_REQUIRED",
+      "count": 2933,
+      "earliest": "2026-12-22T08:13:17.839Z",
+      "latest": "2026-12-22T09:06:54.561Z"
+    },
+    {
+      "_id": "READY_TO_POST",
+      "count": 19,
+      "earliest": "2026-12-22T08:23:18.180Z",
+      "latest": "2026-12-22T09:06:14.313Z"
+    },
+    {
+      "_id": "FORCE_CLOSED",
+      "count": 20,
+      "earliest": "2026-12-22T08:22:48.544Z",
+      "latest": "2026-12-22T09:06:47.464Z"
+    },
+    {
+      "_id": "POSTING",
+      "count": 3,
+      "earliest": "2026-12-22T08:40:23.522Z",
+      "latest": "2026-12-22T09:05:04.311Z"
+    },
+    {
+      "_id": "POSTED",
+      "count": 1,
+      "earliest": "2026-12-22T08:40:29.220Z",
+      "latest": "2026-12-22T08:40:29.220Z"
+    }
+  ],
+  "largestLineHistories": [
+    {
+      "_id": "6afe812914d4709681f85338",
+      "voucherNumber": "2452/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "bytes": 320786,
+      "events": 1188,
+      "eventBytes": 310587
+    },
+    {
+      "_id": "6b110546d31485fbbf5d4096",
+      "voucherNumber": "2740/2026-27",
+      "processingState": "VERIFICATION_REQUIRED",
+      "bytes": 293443,
+      "events": 1068,
+      "eventBytes": 279183
+    },
+    {
+      "_id": "6af865173482432ca4850945",
+      "voucherNumber": "1888/2026-27",
+      "processingState": "REVIEW_REQUIRED",
+      "bytes": 137423,
+      "events": 259,
+      "eventBytes": 85893
+    },
+    {
+      "_id": "6af865173482432ca4850943",
+      "voucherNumber": "1887/2026-27",
+      "processingState": "REVIEW_REQUIRED",
+      "bytes": 137122,
+      "events": 257,
+      "eventBytes": 85690
+    },
+    {
+      "_id": "6afe812214d4709681f85319",
+      "voucherNumber": "2442/2026-27",
+      "processingState": "REVIEW_REQUIRED",
+      "bytes": 131307,
+      "events": 249,
+      "eventBytes": 81125
+    }
+  ],
+  "xmlCompressionSetting": "disabled"
+}

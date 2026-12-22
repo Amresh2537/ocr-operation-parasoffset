@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-22T09:55:51.703Z",
+  "readOnly": true,
+  "usedProductionCatalogReader": true,
+  "requests": [
+    "/api/machines"
+  ],
+  "status": 200,
+  "ms": 579,
+  "machines": 37,
+  "uniqueIds": 37,
+  "knownMachines": [
+    {
+      "id": 12,
+      "name": "AUTO LAMINATION"
+    },
+    {
+      "id": 11,
+      "name": "BOBST DIE CUTTING"
+    },
+    {
+      "id": 5,
+      "name": "CD-4C"
+    },
+    {
+      "id": 48,
+      "name": "MANUAL LAMINATION"
+    }
+  ],
+  "erpWrites": 0
+}

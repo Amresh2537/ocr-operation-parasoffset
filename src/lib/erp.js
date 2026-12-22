@@ -201,7 +201,7 @@ export async function clearErpSession() {
   cookieStore.delete(OTP_COOKIE);
 }
 
-export async function erpRequest(method, path, payload) {
+export async function erpRequest(method, path, payload, { readTimeoutMs = 30_000, readAttempts = 2 } = {}) {
   if (!(await hasErpSession())) throw new Error("Paras Offset WhatsApp OTP login required.");
   const schedule = path.startsWith("/api/schedule/");
   const key = requireEnv(schedule ? "ERP_SCHEDULE_API_KEY" : "ERP_AUTH_SERVICE_KEY");
@@ -220,7 +220,7 @@ export async function erpRequest(method, path, payload) {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(`${baseUrl()}${path}`, {
-        ...options, signal: AbortSignal.timeout(read ? 30_000 : 20_000),
+        ...options, signal: AbortSignal.timeout(read ? readTimeoutMs : 20_000),
       });
       return await parseResponse(response);
     } catch (error) {
@@ -230,9 +230,9 @@ export async function erpRequest(method, path, payload) {
       const transportFailure = timedOut || error instanceof TypeError;
       if (!transportFailure) throw error;
       console.warn(JSON.stringify({ event: "erp_transport_failed", method, path: path.split("?")[0], attempt, timedOut }));
-      if (read && attempt === 1) continue;
+      if (read && attempt < Math.min(2, Math.max(1, readAttempts))) continue;
       throw Object.assign(new Error(timedOut
-        ? (read ? "ERP read timed out after two attempts. Check the latest row status before retrying." : "ERP request timed out; a write may have completed. Verify before retrying.")
+        ? (read ? (attempt === 1 ? "ERP read timed out. Retry the lookup." : "ERP read timed out after two attempts. Check the latest row status before retrying.") : "ERP request timed out; a write may have completed. Verify before retrying.")
         : "Paras Offset ERP could not be reached. Check the latest row status before retrying."), {
         reasonCode: "erp_transport_failed", retryable: read,
         ...(read ? { status: timedOut ? 504 : 503 } : {}),

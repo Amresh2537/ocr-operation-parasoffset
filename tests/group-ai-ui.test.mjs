@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const require = createRequire(import.meta.url), root = new URL('../', import.meta.url);
 const { transform, loadBindings } = require('next/dist/build/swc'); await loadBindings();
 let active;
-globalThis.__groupAiUiHooks = { useState: initial => active.useState(initial), useEffect: () => {} };
+globalThis.__groupAiUiHooks = { useState: initial => active.useState(initial), useEffect: (callback, deps) => active.useEffect?.(callback, deps) };
 async function component(path) {
   const source = readFileSync(new URL(path, root), 'utf8').replace("import { useEffect, useState } from 'react';", 'const { useEffect, useState } = globalThis.__groupAiUiHooks;').replace("from 'react'", `from '${pathToFileURL(require.resolve('react')).href}'`).replace("import SectionTotal from './SectionTotal';", 'const SectionTotal = globalThis.__sectionTotalUi;').replace(/from '(@\/[^']+)'/g, (_, path) => `from '${new URL(`src/${path.slice(2)}`, root)}'`);
   const result = await transform(source, { filename: 'group-ai.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
@@ -20,10 +20,16 @@ const Review = await component('src/components/GroupReview.js');
 const originalFetch = globalThis.fetch; after(() => { globalThis.fetch = originalFetch; });
 const text = node => node == null ? '' : Array.isArray(node) ? node.map(text).join('') : typeof node !== 'object' ? String(node) : text(node.props?.children);
 const nodes = node => node == null || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)];
-function harness(Component, props) {
-  const state = []; let index = 0;
-  const context = { useState(initial) { const key = index++; if (!(key in state)) state[key] = typeof initial === 'function' ? initial() : initial; return [state[key], update => { state[key] = typeof update === 'function' ? update(state[key]) : update; }]; } };
-  return { state, props, render() { active = context; index = 0; return Component(props); } };
+function harness(Component, props, runEffects = false) {
+  const state = [], effects = []; let index = 0, effectIndex = 0, pending;
+  const context = { useState(initial) { const key = index++; if (!(key in state)) state[key] = typeof initial === 'function' ? initial() : initial; return [state[key], update => { state[key] = typeof update === 'function' ? update(state[key]) : update; }]; },
+    useEffect(callback, deps) { if (!runEffects) return; const key = effectIndex++, previous = effects[key];
+      if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i]))) pending.push(() => {
+        previous?.cleanup?.(); effects[key] = { deps, cleanup: callback() };
+      });
+    } };
+  return { state, props, render() { active = context; index = 0; effectIndex = 0; pending = []; const tree = Component(props); pending.forEach(run => run()); return tree; },
+    dispose() { effects.forEach(effect => effect?.cleanup?.()); } };
 }
 const config = { enabled: true, threshold: 95, dailyLimit: 20, cacheHours: 24 };
 test('AI off and an open editor prevent paid UI calls; unavailable AI leaves manual review usable', async () => {
@@ -58,6 +64,7 @@ test('auto-selected group fields are editable and never confirm themselves', asy
   let confirmation;
   const h = harness(Review, { rows: [{ id: 'row', jobNumber: 1182, jobName: 'Clinical Cases', quantity: 10, fileName: 'printing.pdf', reviewSnapshot: 'hash' }], initialSelection: { jobCardNumber: 1182, jobCardKey: 'jc1182', selectedOperationId: 10, actualMachineId: 7 }, suggestions: { jobCards: [{ autoSelected: true, jobCardNumber: 1182 }], operation: { autoSelected: true, operationId: 10 }, machine: { autoSelected: true, machineId: 7 } }, onConfirm: async body => { confirmation = body; return {}; } });
   h.render(); h.state[0] = true; h.state[3] = { card: { cardKey: 'jc1182', jobCardNumber: 1182, jobName: 'Clinical Cases' }, operations: [{ operationId: 10, operationName: 'PRINTING' }, { operationId: 11, operationName: 'PRINTING COVER' }], machines: [{ id: 7, name: 'CD-6LX' }] };
+  h.state[4] = [{ id: 7, name: 'CD-6LX' }];
   let button = nodes(h.render()).find(node => node.type === 'button' && text(node) === 'Confirm group');
   assert.equal(button.props.disabled, true); assert.equal(confirmation, undefined);
   assert.ok(renderToStaticMarkup(h.render()).includes('auto-selected'));
@@ -86,7 +93,8 @@ test('shared conflict note is optional and sent for every eligible group row', a
  const rows = [1,2,3].map(page => ({ id: `row${page}`, page, jobNumber: 276, jobName: '151 Unicorn Tales', clientName: 'Raja Pocket', quantity: 2065, fileName: 'printing.pdf', reviewSnapshot: `hash${page}` }));
  const h = harness(Review, { rows, initialSelection: { jobCardNumber: 276, jobCardKey: 'jc276', selectedOperationId: 5102, actualMachineId: 5 }, onConfirm: async body => { confirmation=body;return {}; } });
  h.render();h.state[0]=true;h.state[3]={card:{cardKey:'jc276',jobCardNumber:276,jobName:'151 UNICORN TALES',clientName:'PINWHEEL PUBLICATIONS'},operations:[{operationId:5102,operationName:'PRINTING'}],machines:[{id:5,name:'CD-4C'}]};
- h.state[7]='';h.state[8]=true;
+ h.state[4]=[{id:5,name:'CD-4C'}];
+ nodes(h.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}});
  assert.ok(renderToStaticMarkup(h.render()).includes('Resolve name/party conflict once for 3 rows'));
  let submit=nodes(h.render()).find(node=>node.type==='button'&&text(node)==='Confirm group');
  assert.equal(submit.props.disabled,false);
@@ -94,9 +102,36 @@ test('shared conflict note is optional and sent for every eligible group row', a
  const note=nodes(h.render()).find(node=>node.type==='textarea');
  assert.equal(note.props.required,undefined);
  note.props.onChange({target:{value:'ERP card verified; register party differs'}});
- h.state[8]=true;
+ nodes(h.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}});
  submit=nodes(h.render()).find(node=>node.type==='button'&&text(node)==='Confirm group');
  assert.equal(submit.props.disabled,false);await submit.props.onClick();
  assert.equal(confirmation.rows.length,3);
  assert.equal(confirmation.conflictResolutionNote,'ERP card verified; register party differs');
+});
+
+test('group operations stay usable during a failed machine read and machine retry preserves the selected operation', async () => {
+ const rows=[{id:'row',jobNumber:60,jobName:'Book',quantity:10,fileName:'printing.pdf',reviewSnapshot:'hash'}];
+ const h=harness(Review,{rows,initialSelection:{jobCardNumber:60,jobCardKey:'jc60',selectedOperationId:3183,actualMachineId:7},onConfirm:async()=>{}},true);
+ let machineReads=0,optionReads=0;
+ globalThis.fetch=async url=>{
+  if(url==='/api/erp/machines') return ++machineReads===1
+   ? Response.json({error:'Machine service timed out'},{status:504})
+   : Response.json({machines:[{id:7,name:'PRINTING'}]});
+  optionReads++;
+  assert.equal(new URL(url,'http://localhost').searchParams.get('includeMachines'),'0');
+  return Response.json({card:{cardKey:'jc60',jobCardNumber:60,jobName:'Book'},operations:[{operationId:3183,operationName:'PRINTING'}],machines:[],machinesIncluded:false});
+ };
+ try{
+  nodes(h.render()).find(node=>node.type==='button'&&text(node)==='Confirm group').props.onClick();h.render();
+  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(nodes(h.render()).some(node=>node.type==='option'&&node.props.value===3183));
+  assert.match(text(h.render()),/Machine service timed out/);
+  nodes(h.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}});
+  assert.equal(nodes(h.render()).find(node=>node.type==='button'&&text(node)==='Confirm group').props.disabled,true);
+  nodes(h.render()).find(node=>node.type==='button'&&text(node)==='Retry machines').props.onClick();h.render();
+  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(optionReads,1);assert.equal(machineReads,2);
+  assert.equal(nodes(h.render()).find(node=>node.type==='select'&&node.props.value==='3183').props.value,'3183');
+  assert.doesNotMatch(text(h.render()),/Machine service timed out/);
+ }finally{h.dispose();}
 });

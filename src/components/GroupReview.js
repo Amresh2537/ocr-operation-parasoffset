@@ -6,6 +6,7 @@ import { groupReviewBlock, groupReviewSnapshot, groupConfirmationValid } from '@
 import { eligibleMachines } from '@/lib/production-policy.mjs';
 import { jobIdentityConflict } from '@/lib/job-number-review.mjs';
 import SectionTotal from './SectionTotal';
+import { requestJson } from '@/lib/client-request.mjs';
 
 export default function GroupReview({ rows, disabled, onConfirm, onCombine, onReview, initialSelection = {}, suggestions = null, onEditingChange }) {
   const first = rows[0];
@@ -18,6 +19,10 @@ export default function GroupReview({ rows, disabled, onConfirm, onCombine, onRe
   const jcKey = selection.jobCardKey;
   const [party, setParty] = useState(initialSelection.clientName || first.clientName || '');
   const [options, setOptions] = useState(null);
+  const [machineOptions, setMachineOptions] = useState([]);
+  const [machineError, setMachineError] = useState('');
+  const [machineSettled, setMachineSettled] = useState(false);
+  const [machineRetry, setMachineRetry] = useState(0);
   const [operation, setOperation] = useState(String(initialSelection.selectedOperationId || first.autoReadiness?.suggestedOperationId || first.selectedOperationId || ''));
   const [machine, setMachine] = useState(String(initialSelection.actualMachineId || first.autoReadiness?.suggestedMachineId || first.actualMachineId || ''));
   const [conflictNote, setConflictNote] = useState('');
@@ -33,15 +38,24 @@ export default function GroupReview({ rows, disabled, onConfirm, onCombine, onRe
     if (!open || !Number(jc)) return;
     const controller = new AbortController();
     const key = jcKey || (Number(jc) === Number(first.jobCardNumber || first.autoReadiness?.suggestedJobCardNumber) ? first.jobCardKey || first.autoReadiness?.suggestedJobCardKey : '');
-    fetch(`/api/erp/job-cards/${Number(jc)}/options${key ? `?cardKey=${encodeURIComponent(key)}` : ''}`, { signal: controller.signal }).then(async response => {
-      const body = await response.json();
+    const params = new URLSearchParams({ includeMachines: '0', ...(key ? { cardKey: key } : {}) });
+    requestJson(`/api/erp/job-cards/${Number(jc)}/options?${params}`, { signal: controller.signal, timeoutMs: 90_000 }).then(body => {
       if (controller.signal.aborted) return;
-      if (!response.ok) throw new Error(body.error || 'ERP options unavailable.');
       setOptions(body); setError('');
-    }).catch(error => { if (error.name !== 'AbortError') setError(error.message); });
+    }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
   }, [open, jc, jcKey, first.jobCardNumber, first.jobCardKey, first.autoReadiness?.suggestedJobCardNumber, first.autoReadiness?.suggestedJobCardKey]);
-  const machines = options ? eligibleMachines(options.machines, first) : [];
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    requestJson('/api/erp/machines', { signal: controller.signal, timeoutMs: 20_000 }).then(body => {
+      if (controller.signal.aborted) return;
+      setMachineOptions(body.machines); setMachineError(''); setConfirmed(false);
+    }).catch(error => { if (!controller.signal.aborted) setMachineError(`ERP machine list is unavailable. ${error.message}`); })
+      .finally(() => { if (!controller.signal.aborted) setMachineSettled(true); });
+    return () => controller.abort();
+  }, [open, machineRetry]);
+  const machines = eligibleMachines(machineOptions, first);
   const conflictRows = options?.card ? eligibleRows.filter(row => jobIdentityConflict({ ...row, clientName: party.trim() || row.clientName, jobCardNumber: Number(jc) }, options.card)) : [];
   const conflictSources = [...new Set(conflictRows.map(row => `${row.jobName || 'Name missing'} · ${party.trim() || row.clientName || 'Party missing'}`))];
   const selectionIssue = reviewSelectionIssue({ ...selection, jobCardKey: options?.card?.cardKey || jcKey, selectedOperationId: operation, actualMachineId: machine,
@@ -63,7 +77,7 @@ export default function GroupReview({ rows, disabled, onConfirm, onCombine, onRe
       return result;
     } : null} />
     {first.sectionTotal ? <p className="group-review-row-note">{first.sectionTotal.label || first.sectionTotal.alphabet} · {first.sectionTotal.rowCount} source rows · Total {first.quantity} · one ERP entry</p> : null}
-    <div className="group-review-heading"><div><strong>JC {first.jobCardNumber || first.autoReadiness?.suggestedJobCardNumber || 'missing'} · {rows.length} pending rows</strong><small>{first.fileName} · {missingNumber ? first.jobName : `PDF Job ${first.jobNumber}`} · {rows.filter(row => row.groupMappingConfirmed ?? groupConfirmationValid(row)).length} mapping confirmed · qty, duplicate, pending and date checked per row</small></div><button type="button" className="btn secondary compact-btn" disabled={disabled || !eligibleRows.length || eligibleRows.length > 100} onClick={() => { setOpen(value => !value); onEditingChange?.(!open); setOptions(null); setConfirmed(false); }}>{open ? 'Close group review' : 'Confirm group'}</button></div>
+    <div className="group-review-heading"><div><strong>JC {first.jobCardNumber || first.autoReadiness?.suggestedJobCardNumber || 'missing'} · {rows.length} pending rows</strong><small>{first.fileName} · {missingNumber ? first.jobName : `PDF Job ${first.jobNumber}`} · {rows.filter(row => row.groupMappingConfirmed ?? groupConfirmationValid(row)).length} mapping confirmed · qty, duplicate, pending and date checked per row</small></div><button type="button" className="btn secondary compact-btn" disabled={disabled || !eligibleRows.length || eligibleRows.length > 100} onClick={() => { setOpen(value => !value); onEditingChange?.(!open); setOptions(null); setMachineOptions([]); setMachineError(''); setMachineSettled(false); setConfirmed(false); }}>{open ? 'Close group review' : 'Confirm group'}</button></div>
     {blockedRows.map(row => <p key={row.id} className="group-review-row-note">Page {row.page} · {row.sourceRow} · {groupReviewBlock(row)}</p>)}
     {open ? <div className="group-review-fields">
       {suggestions ? <p>Suggested fields are editable. Group confirmation is still required.{suggestions.jobCards?.some(item => item.autoSelected && Number(item.jobCardNumber) === Number(jc)) ? ' JC: auto-selected.' : ''}{suggestions.operation?.autoSelected && Number(suggestions.operation.operationId) === Number(operation) ? ' Operation: auto-selected.' : ''}{suggestions.machine?.autoSelected && Number(suggestions.machine.machineId) === Number(machine) ? ' Machine: auto-selected.' : ''}{suggestions.party?.autoSelected && suggestions.party.partyName === party ? ' Party: auto-selected.' : ''}</p> : null}
@@ -71,6 +85,8 @@ export default function GroupReview({ rows, disabled, onConfirm, onCombine, onRe
       {options ? <p>{options.card.jobName} · {options.card.clientName} · JC {options.card.jobCardNumber}</p> : null}
       <label>Operation<select className="input" value={operation} onChange={event => { setOperation(event.target.value); setConfirmed(false); setError(''); }}><option value="">Select operation</option>{options?.operations.map(item => <option key={item.operationId} value={item.operationId}>{item.operationName} · {item.component || 'Item not recorded'} · #{item.operationId}</option>)}</select></label>
       <label>Machine<select className="input" value={machine} onChange={event => { setMachine(event.target.value); setConfirmed(false); setError(''); }}><option value="">Select machine</option>{machines.map(item => <option key={item.id} value={item.id}>{item.name} · #{item.id}</option>)}</select></label>
+      {!machineSettled ? <p role="status">Loading ERP machines…</p> : null}
+      {machineError ? <div role="alert"><p>{machineError}</p><button type="button" className="btn secondary compact-btn" onClick={() => { setMachineError(''); setMachineSettled(false); setMachineRetry(value => value + 1); }}>Retry machines</button></div> : null}
       <label>Party / alias (check against PDF)<input className="input" value={party} maxLength={1000} onChange={event => { setParty(event.target.value); setConfirmed(false); }} /></label>
       <label>Review remark (optional)<input className="input" value={remark} maxLength={1000} onChange={event => setRemark(event.target.value)} /></label>
       {conflictRows.length ? <div className="group-review-row-note" role="status"><strong>Resolve name/party conflict once for {conflictRows.length} rows</strong><p>PDF: {conflictSources.join(' / ')}</p><p>ERP: {options.card.jobName} · {options.card.clientName}</p><p>Confirm that this ERP Job Card is correct despite the difference. An optional note will be recorded on each affected row; quantity, date, duplicate and pending checks still run separately.</p></div> : null}

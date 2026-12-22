@@ -37,6 +37,15 @@ test('repeated read timeouts stop after two attempts and return gateway timeout'
  await assert.rejects(erpRequest('GET','/api/schedule/machines'),error=>error.status===504&&error.retryable===true&&error.reasonCode==='erp_transport_failed'&&/two attempts/.test(error.message));
  assert.equal(calls.length,2);
 });
+
+test('interactive master reads can fail promptly without a second slow attempt; writes keep their fixed deadline',async()=>{
+ thrown=new DOMException('timed out','TimeoutError');
+ await assert.rejects(erpRequest('GET','/api/schedule/machines',undefined,{readTimeoutMs:12_000,readAttempts:1}),error=>error.status===504&&/Retry the lookup/.test(error.message));
+ assert.equal(calls.length,1);assert.deepEqual(deadlines,[12_000]);
+ calls=[];deadlines=[];
+ await assert.rejects(erpRequest('POST','/api/schedule/completions',{}, {readTimeoutMs:1,readAttempts:2}),/write may have completed/);
+ assert.equal(calls.length,1);assert.deepEqual(deadlines,[20_000]);
+});
 test('connection failure retries reads once but never replays writes',async()=>{
  thrown=new TypeError('fetch failed');
  await assert.rejects(erpRequest('GET','/api/schedule/machines'),error=>error.status===503);

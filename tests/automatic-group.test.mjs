@@ -45,6 +45,8 @@ test('automatic mixed group preserves Night, stamps validated alias/number evide
   assert.equal(result.queued, 2); assert.equal(result.summary.failed, 1);
   assert.equal(result.results.find(result => result.status === 'BLOCKED').fileName, 'register.pdf');
   assert.equal(x.reads.length, 2, 'Shared machines and operation lookups are cached within the group');
+  assert.ok(x.reads.includes('/api/machines'));
+  assert.ok(!x.reads.includes('/api/schedule/machines'));
   assert.equal(rows[0].shift, 'Night'); assert.equal(rows[0].sourceReviewApproval.method, 'deterministic_auto_match');
   await x.queue.drain(); assert.equal(x.calls.length, 2);
   const retry = await processAutomaticGroup(x.deps);

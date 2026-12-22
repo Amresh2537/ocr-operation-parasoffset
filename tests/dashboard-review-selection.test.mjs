@@ -470,3 +470,50 @@ test('operation lookup timeout explains which data failed and cannot submit an i
  await button(h,'Confirm ERP mapping').props.onClick();
  assert.deepEqual(writes,[]);
 });
+
+test('operations render while machines are pending and a later catalogue survives changing the selected card', async () => {
+ const h=harness(); h.render(); h.state[0]={...h.state[0],configured:{erpLoggedIn:true}};
+ let completeMachines;
+ const requests=[];
+ globalThis.fetch=async url=>{
+  requests.push(url);
+  if(url==='/api/erp/machines') return new Promise(resolve=>{completeMachines=resolve;});
+  if(url.startsWith('/api/erp/job-cards?')) return Response.json({cards,suggestedJobCardKey:'jc60',autoSelected:true});
+  assert.equal(new URL(url,'http://localhost').searchParams.get('includeMachines'),'0');
+  return Response.json({card:cards[0],operations:[{operationId:3183,operationName:'FOLDING'}],machines:[],machinesIncluded:false});
+ };
+ nodes(h.render()).find(node=>node.type==='ErpGroups').props.onReview(row); await flush(); await flush();
+ assert.ok(nodes(h.render()).some(node=>node.type==='option' && node.props.value===3183));
+ assert.match(text(h.render()),/Loading ERP machines/);
+ nodes(h.render()).find(node=>node.type==='ErpJobCardSelect').props.onChange({target:{value:'jc60'}}); await flush();
+ completeMachines(Response.json({machines:[{id:7,name:'FOLDING'}]})); await flush(); await flush();
+ assert.ok(nodes(h.render()).some(node=>node.type==='option' && node.props.value===7));
+ assert.doesNotMatch(text(h.render()),/Loading ERP machines/);
+ assert.equal(requests.filter(url=>url==='/api/erp/machines').length,1);
+});
+
+test('machine failure preserves operations and retry reloads only machines without submitting a mapping', async () => {
+ const h=harness(); h.render(); h.state[0]={...h.state[0],configured:{erpLoggedIn:true}};
+ let machineCalls=0, optionCalls=0; const writes=[];
+ globalThis.fetch=async (url,options)=>{
+  if(options?.method==='POST') writes.push(url);
+  if(url==='/api/erp/machines') {
+   if(++machineCalls===1) return Response.json({error:'ERP read timed out. Retry the lookup.'},{status:504});
+   return Response.json({machines:[{id:7,name:'FOLDING'}]});
+  }
+  if(url.startsWith('/api/erp/job-cards?')) return Response.json({cards,suggestedJobCardKey:'jc60',autoSelected:true});
+  optionCalls++;
+  return Response.json({card:cards[0],operations:[{operationId:3183,operationName:'FOLDING'}],machines:[],machinesIncluded:false});
+ };
+ nodes(h.render()).find(node=>node.type==='ErpGroups').props.onReview(row); await flush(); await flush();
+ assert.match(text(h.render()),/ERP machine list is unavailable/);
+ assert.ok(nodes(h.render()).some(node=>node.type==='option' && node.props.value===3183));
+ await button(h,'Confirm ERP mapping').props.onClick();
+ assert.deepEqual(writes,[]);
+ const before=optionCalls;
+ await button(h,'Retry machines').props.onClick(); await flush();
+ assert.equal(machineCalls,2); assert.equal(optionCalls,before);
+ assert.doesNotMatch(text(h.render()),/ERP machine list is unavailable/);
+ assert.ok(nodes(h.render()).some(node=>node.type==='option' && node.props.value===7));
+ assert.deepEqual(writes,[]);
+});

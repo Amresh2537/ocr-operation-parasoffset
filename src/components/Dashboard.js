@@ -179,6 +179,10 @@ export default function Dashboard({ session }) {
   const readinessRunning = useRef(false);
   const [cards, setCards] = useState([]);
   const [options, setOptions] = useState({ card: null, operations: [], machines: [] });
+  const machineCatalog = useRef([]);
+  const machineReadSequence = useRef(0);
+  const [machinesLoading, setMachinesLoading] = useState(false);
+  const [machinesError, setMachinesError] = useState('');
   const [skillsDraft, setSkillsDraft] = useState(null);
   const [workspaceRevision, setWorkspaceRevision] = useState(0);
   const extractionRequest = useRef(false);
@@ -691,6 +695,10 @@ export default function Dashboard({ session }) {
     setCardSearchMessage("");
     setManualCardSearch("");
     setCards([]);
+    machineReadSequence.current++;
+    machineCatalog.current = [];
+    setMachinesError('');
+    setMachinesLoading(false);
     setOptions({ card: null, operations: [], machines: [] });
     if (configured.erpLoggedIn) loadMachines(nextDraft);
     if (configured.erpLoggedIn && (nextDraft.jobNumber || nextDraft.jobNameSearch || nextDraft.jobName)) findCards(nextDraft, entry.fileName);
@@ -787,15 +795,23 @@ export default function Dashboard({ session }) {
   }
 
   async function loadMachines(source) {
-    const ticket = reviewSequence.current;
+    const ticket = ++machineReadSequence.current;
+    setMachinesLoading(true);
+    setMachinesError('');
     try {
-      const body = await jsonCall("/api/erp/machines", { cache: "no-store" });
-      if (ticket !== reviewSequence.current) return;
+      const body = await jsonCall("/api/erp/machines", { cache: "no-store", timeoutMs: 20_000 });
+      if (ticket !== machineReadSequence.current) return;
       const machines = uniqueErpOptions(body.machines, 'id');
-      const machine = machines.find(item => String(item.id) === String(source.learnedRuleSuggestions?.machineId)) || chooseMachine(machines, source.sourceMachineName, data.skills?.machineAliases, "", data.skills?.learnedMachineAliases);
+      machineCatalog.current = machines;
       setOptions(value => ({ ...value, machines }));
-      if (machine) setDraft(value => ({ ...value, actualMachineId: String(machine.id) }));
-    } catch (error) { if (ticket === reviewSequence.current) setReviewError(reviewLookupMessage(error, 'machines')); }
+      setDraft(value => {
+        if (machines.some(item => String(item.id) === String(value.actualMachineId))) return value;
+        const machine = machines.find(item => String(item.id) === String(source.learnedRuleSuggestions?.machineId)) || chooseMachine(machines, value.sourceMachineName, data.skills?.machineAliases, "", data.skills?.learnedMachineAliases);
+        return machine ? { ...value, actualMachineId: String(machine.id) } : value;
+      });
+    } catch (error) {
+      if (ticket === machineReadSequence.current) setMachinesError(`ERP machine list is unavailable. ${reviewLookupMessage(error, 'machines')}`);
+    } finally { if (ticket === machineReadSequence.current) setMachinesLoading(false); }
   }
 
   function chooseReviewCard(card) {
@@ -812,9 +828,10 @@ export default function Dashboard({ session }) {
     if (!jobCardNumber) return setOptions({ card: null, operations: [], machines: [] });
     setBusy(true);
     try {
-      const body = await jsonCall(`/api/erp/job-cards/${jobCardNumber}/options?${new URLSearchParams({ cardKey: source.jobCardKey || "" })}`, { cache: "no-store", timeoutMs: 90_000 });
+      const body = await jsonCall(`/api/erp/job-cards/${jobCardNumber}/options?${new URLSearchParams({ cardKey: source.jobCardKey || "", includeMachines: '0' })}`, { cache: "no-store", timeoutMs: 90_000 });
       if (source.reviewSequence != null && source.reviewSequence !== reviewSequence.current) return;
-      const uniqueBody = { ...body, operations: uniqueErpOptions(body.operations, 'operationId'), machines: uniqueErpOptions(eligibleMachines(body.machines, source), 'id') };
+      const machines = body.machinesIncluded === false ? machineCatalog.current : body.machines;
+      const uniqueBody = { ...body, operations: uniqueErpOptions(body.operations, 'operationId'), machines: uniqueErpOptions(eligibleMachines(machines, source), 'id') };
       setOptions(uniqueBody);
       setDraft((value) => {
         let machine = uniqueBody.machines.find(item => String(item.id) === String(source.learnedRuleSuggestions?.machineId)) || chooseMachine(uniqueBody.machines, source.sourceMachineName, data.skills?.machineAliases, "", data.skills?.learnedMachineAliases);
@@ -1193,6 +1210,8 @@ export default function Dashboard({ session }) {
             {availability?.state === "operation_not_in_erp" ? <p className="field-help error">{availability.message}</p> : null}
             {!draft.sourceOperationMissing && availability?.state !== "operation_not_in_erp" && operationMatch && operationMatch.suggestions.length && (operationMatch.confidence !== "high" || operationMatch.ambiguous) ? <div className="operation-suggestions"><strong>{operationMatch.confidence === "low" ? "Check PDF operation" : "Suggested ERP operations"}</strong><small>{operationMatch.pdfTerm ? `PDF term: ${operationMatch.pdfTerm}` : "PDF process missing"} · {operationMatch.ambiguous ? operationMatch.itemMatchReason || "Multiple close matches" : `${operationMatch.confidence} confidence`}</small><div>{operationMatch.suggestions.map((item) => <button key={item.operation.operationId} type="button" onClick={() => setDraft((value) => ({ ...value, selectedOperationId: String(item.operation.operationId), operationSelectionManual: true }))}>{item.operation.operationName} · #{item.operation.operationId} · {item.operation.component || item.operation.jobName || "item unverified"} <b>{Math.round(item.score * 100)}%</b></button>)}</div></div> : null}
             <label>Actual machine <span className="auto-note">From PDF header: {draft.sourceMachineName || "not read"}</span><select className="input" value={draft.actualMachineId || ""} onChange={(event) => { setReviewError(""); setDraft((value) => ({ ...value, actualMachineId: event.target.value })); }}><option value="">Select machine used</option>{reviewMachines.map((machine) => <option key={machine.id} value={machine.id}>{machine.name} (#{machine.id}){selected.status === "PENDING_REVIEW" && String(machine.id) === String(draft.actualMachineId) ? " · suggested — confirm" : ""}</option>)}</select>{!draft.sourceMachineName && selected.rawHeaderText ? <span className="field-help">HEADER_MACHINE_MISSING: top crop “{selected.rawHeaderText}”. ERP options: {reviewMachines.map((machine) => `${machine.name} (#${machine.id})`).join(", ") || "load a Job Card to view machines"}.</span> : null}{!draft.sourceMachineName && draft.actualMachineId ? <span className="field-help">Source: unique machine for operation — confirm</span> : null}{machineMatch ? <span className="field-help">{machineMatch.autoSelected && String(machineMatch.autoSelected.id) === String(draft.actualMachineId) ? `Auto: ${draft.sourceMachineName} → #${machineMatch.autoSelected.id} (${machineMatch.suggestions[0]?.reason === "Saved reviewer correction" ? "learned" : "header alias"})` : machineMatch.ambiguous ? "Several machine matches need review" : "Check the PDF machine against ERP"} · {machineMatch.confidence} confidence</span> : null}</label>
+            {machinesLoading ? <p role="status">Loading ERP machines… Operations can be reviewed while this loads.</p> : null}
+            {machinesError ? <div role="alert"><p>{machinesError}</p><button type="button" className="btn secondary compact-btn" disabled={machinesLoading} onClick={() => loadMachines(draft)}>Retry machines</button></div> : null}
             <div className="completion-grid"><label>Completed Qty ({reviewOperation?.unit || draft.unit || "sheets"})<input className="input" type="number" step="any" value={draft.quantity ?? ""} onChange={(event) => setDraft((value) => ({ ...value, quantity: event.target.value }))} /></label><label>Operator<input className="input" value={draft.operator ?? ""} onChange={(event) => setDraft((value) => ({ ...value, operator: event.target.value }))} /></label></div>
             {unitWarning ? <p className="field-help error" role="status">{unitWarning} Enter the completed quantity in ERP units above; saving will ask you to confirm this difference.</p> : null}
             <label>Remarks<textarea className="input textarea remarks" value={draft.remarks || ""} onChange={(event) => setDraft((value) => ({ ...value, remarks: event.target.value }))} /></label>
