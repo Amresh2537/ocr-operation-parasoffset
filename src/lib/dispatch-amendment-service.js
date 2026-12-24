@@ -2,7 +2,7 @@ import "server-only";
 import { ObjectId } from 'mongodb';
 import { randomUUID } from 'node:crypto';
 import { buildDispatchAmendment, amendmentVerified, amendmentSourceSnapshot, amendmentEqual } from './dispatch-amendment.mjs';
-import { evaluateDispatchRules } from './dispatch-rules.mjs';
+import { evaluateDispatchRules, transactionMatchesPayload } from './dispatch-rules.mjs';
 import { dispatchSourcePostingBlock } from './dispatch-review-summary.mjs';
 import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 import { planSourceInvoiceBilling } from './dispatch-invoice-billing.mjs';
@@ -181,7 +181,10 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
       throw fail('The current buyer and JOB must be known before clearing a source-change hold.');
     const transactions = await transactionsFor(line);
     const ids = [...new Set([line.erpTransactionId, ...(line.erpTransactions || []).map(row => row.id)].filter(id => id != null).map(String))];
-    if (ids.length !== 1 || transactions.length !== 1 || String(transactions[0].id) !== ids[0])
+    // Legacy recognition did not always persist its ERP ID. A fresh single
+    // candidate may supply it, but only after all source checks below pass.
+    if (ids.length > 1 || transactions.length !== 1 || !/^[1-9]\d*$/.test(String(transactions[0].id))
+      || (ids.length === 1 && String(transactions[0].id) !== ids[0]))
       throw fail('A single existing ERP transaction must be identified before rechecking.');
     const tx = transactions[0];
     const [lookup, siblings] = await Promise.all([
@@ -194,12 +197,18 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
     const evaluate = current => {
       const evaluation = evaluateDispatchRules({ source: current, transactions, orders: lookup.orders || [],
         jobEntries: lookup.jobEntries || [], strictDocument: true, siblingSources: siblings.map(effectiveDispatchSource) });
-      if (evaluation.outcome === 'ALREADY_RECORDED') return evaluation;
+      if (evaluation.outcome === 'ALREADY_RECORDED') {
+        // Order-based recognition returns matched payloads rather than an
+        // existingTransaction. Verify that allocation against this same ID.
+        const matched = evaluation.payloads?.length === 1
+          && transactionMatchesPayload(tx, evaluation.payloads[0], { strictDocument: true }) ? tx : null;
+        return { ...evaluation, existingTransaction: evaluation.existingTransaction || matched };
+      }
       const recorded = legacyInvoiceRecheck(current, transactions, lookup.jobEntries || []);
       return recorded ? { outcome: 'ALREADY_RECORDED', existingTransaction: recorded, flags: [] } : evaluation;
     };
     const result = evaluate(source);
-    if (result.outcome !== 'ALREADY_RECORDED' || String(result.existingTransaction?.id) !== ids[0]
+    if (result.outcome !== 'ALREADY_RECORDED' || String(result.existingTransaction?.id) !== String(tx.id)
       || siblings.some(row => row.quantityRole !== 'charge_only' && evaluate(effectiveDispatchSource(row)).outcome === 'ALREADY_RECORDED'))
       throw fail('The current source does not uniquely match the existing ERP entry. Review the source change; no ERP write was sent.');
     // Recognition rules tolerate historical metadata differences. Clearing a
@@ -209,7 +218,7 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
     const expected = { dispatchDate: source.voucherDate, dispatchQty: source.quantity,
       effectiveQty: expectedType === 'Only for Invoice' ? '0' : source.quantity, dispatchType: expectedType };
     if (!amendmentEqual('poNo', tx.poNo, source.poNumber))
-      throw fail('ERP PO number differs from the current source. No ERP write was sent.');
+      throw fail(`ERP PO number differs from the current source (Tally: ${source.poNumber || '(blank)'}; ERP: ${tx.poNo || '(blank)'}). No ERP write was sent.`);
     if (source.linkedDnNos) {
       const refs = value => [...new Set(String(value || '').split(/[,;\s]+/).filter(Boolean))].sort();
       if (JSON.stringify(refs(source.linkedDnNos)) !== JSON.stringify(refs(tx.linkedDnNos || tx.dnNo)))
@@ -217,6 +226,11 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
     }
     if (!delivery) {
       expected.rate = source.rate;
+      // A Tally per-unit suffix is comparable to ERP's numeric rate only
+      // when it names the source unit exactly; never infer a rate conversion.
+      const rate = String(source.rate ?? '').trim().match(/^(\d+(?:\.\d+)?)\s*\/\s*([a-z][a-z ._-]*)$/i);
+      const unit = String(source.unit || source.sourceOriginal?.unit || '').trim().toLowerCase();
+      if (rate && unit && rate[2].trim().toLowerCase() === unit) expected.rate = rate[1];
       expected.jobValue = source.invoiceBilling?.jobValue ?? source.amount;
     }
     if (Object.entries(expected).some(([field, value]) => value == null || value === '' || !amendmentEqual(field, tx[field], value)))

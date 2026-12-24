@@ -6,13 +6,13 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 import { memorySaveDb } from './helpers/memory-save-db.mjs';
 import { saveStandingInstruction } from '../src/lib/dispatch-standing-instructions.mjs';
 
-let transactions, patches, failPatch, failRead, enabled, audits, pendingQty;
+let transactions, patches, failPatch, failRead, enabled, audits, pendingQty, lookup;
 const services = {
   dispatchWritesEnabled: () => enabled,
   getDispatchTransactionById: async id => { if (failRead) throw Error('ERP unavailable'); return structuredClone(transactions.find(row => String(row.id) === String(id)) || null); },
   listDispatchTransactions: async () => { if (failRead) throw Error('ERP unavailable'); return structuredClone(transactions); },
   listDispatchOrders: async () => [{ id: 9, jobCardNo: 90, itemName: 'Book', partyName: 'Client', orderQty: '200', pendingQty }],
-  lookupCandidatesForLine: async () => ({ orders: [], jobEntries: [] }),
+  lookupCandidatesForLine: async () => lookup,
   checkDispatchDuplicate: async () => ({ invoiceExists: false, dnExists: false }),
   patchDispatchTransaction: async (id, patch) => { patches.push({ id, patch }); if (failPatch) throw Error('Timeout'); Object.assign(transactions.find(row => row.id === id), patch); },
   appendDispatchAudit: async (_db, _line, audit) => { audits.push(audit); },
@@ -22,6 +22,7 @@ const actor = { type: 'user', userId: 'reviewer-1' };
 function setup() {
   transactions = [{ id: 44, challanNo: 'CH1', invoiceNo: 'INV1', itemName: 'Book', jobCardNo: 90, dispatchDate: '2026-11-01', dispatchQty: '100', effectiveQty: '100', rate: '2', jobValue: '200', dispatchType: 'Invoice' }];
   patches = []; audits = []; failPatch = false; failRead = false; enabled = true; pendingQty = '100';
+  lookup = { orders: [], jobEntries: [] };
   const original = { voucherNumber: 'INV1', voucherTypeName: 'Sales', partyName: 'Client', itemName: 'Book', quantity: 100, rate: 2, voucherDate: '2026-11-01', challanNo: 'CH1', jobReference: '90' };
   const line = { ...original, _id: new ObjectId(), quantity: 120, sourcePresent: true, companyKey: 'paras', voucherGuid: 'guid1', version: 3, sourceFingerprint: 'fresh',
     processingState: 'SOURCE_CHANGED_AFTER_POST', reportOnly: false, syncMode: 'LIVE', erpTransactionId: 44, sourceBeforeChange: amendmentSourceSnapshot(original), erpTransactions: transactions };
@@ -50,6 +51,89 @@ test('a legacy changed-source entry becomes green only after a fresh exact ERP m
   assert.deepEqual(saved.proposedPayloads, transactions);
   assert.equal(patches.length, 0);
   assert.equal(audits.at(-1).resolved, true);
+});
+
+function missingLegacyLink() {
+  const db = matchedLegacy(), line = db.state.dispatch_lines[0];
+  delete line.erpTransactionId;
+  delete line.erpTransactions;
+  return db;
+}
+
+test('recheck restores a missing legacy ERP link only after a fresh exact match', async () => {
+  const db = missingLegacyLink(), line = db.state.dispatch_lines[0];
+  enabled = false;
+  const saved = await app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor);
+  assert.equal(saved.processingState, 'ALREADY_RECORDED');
+  assert.equal(saved.erpTransactionId, 44);
+  assert.deepEqual(saved.erpTransactions, transactions);
+  assert.equal(audits.at(-1).transactionId, 44);
+  assert.equal(patches.length, 0);
+});
+
+test('recheck verifies the single transaction recognized through a fresh ERP order mapping', async () => {
+  const db = missingLegacyLink(), line = db.state.dispatch_lines[0];
+  line.itemName = 'MONO BOX';
+  line.description = 'BOTANICA 3D SERUM 30 ML SALE\nCTN (3P23040158)';
+  transactions[0].itemName = 'BOTANICA 3D SERUM 30ML SALE CTN (3P23040158)';
+  lookup.orders = [{ id: 9, jobCardNo: 90, itemName: transactions[0].itemName,
+    partyName: 'Client', orderQty: '200', pendingQty: '100' }];
+  const saved = await app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor);
+  assert.equal(saved.processingState, 'ALREADY_RECORDED');
+  assert.equal(saved.erpTransactionId, 44);
+  assert.equal(patches.length, 0);
+});
+
+test('a missing ERP link cannot be inferred from ambiguous, invalid or mismatching transactions', async () => {
+  for (const mutate of [
+    () => { transactions.push({ ...transactions[0], id: 45 }); },
+    () => { transactions.length = 0; },
+    () => { transactions[0].id = null; },
+    () => { transactions[0].jobCardNo = 91; },
+    () => { transactions[0].partyName = 'Other buyer'; },
+    () => { transactions[0].dispatchQty = '99'; },
+    () => { transactions[0].dispatchDate = '2026-11-02'; },
+    () => { transactions[0].jobValue = '199'; },
+    () => { transactions[0].poNo = 'OTHER-PO'; },
+    db => { db.state.dispatch_lines.push({ ...db.state.dispatch_lines[0], _id: new ObjectId() }); },
+    () => { failRead = true; },
+  ]) {
+    const db = missingLegacyLink(), line = db.state.dispatch_lines[0]; mutate(db);
+    await assert.rejects(app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor));
+    assert.equal(db.state.dispatch_lines[0].processingState, 'SOURCE_CHANGED_AFTER_POST');
+    assert.equal(db.state.dispatch_lines[0].erpTransactionId, undefined);
+    assert.equal(audits.length, 0);
+    assert.equal(patches.length, 0);
+    assert.equal(db.state.dispatch_documents[0].writeLock, undefined);
+  }
+});
+
+test('recheck refuses conflicting saved ERP links instead of replacing them', async () => {
+  const db = matchedLegacy(), line = db.state.dispatch_lines[0];
+  line.erpTransactions = [{ id: 45 }];
+  await assert.rejects(app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor), /single existing ERP transaction/);
+  assert.equal(line.erpTransactionId, 44);
+  assert.equal(patches.length, 0);
+});
+
+test('recheck compares Tally per-unit rates only with the same explicit source unit', async () => {
+  for (const [rate, unit, accepted] of [['2.00/Nos', 'Nos', true], ['2.00/100 Nos', 'Nos', false], ['2.00/Box', 'Nos', false], ['2.00/Nos', '', false]]) {
+    const db = missingLegacyLink(), line = db.state.dispatch_lines[0];
+    Object.assign(line, { rate, unit });
+    const recheck = () => app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor);
+    if (accepted) assert.equal((await recheck()).erpTransactionId, 44);
+    else await assert.rejects(recheck());
+    assert.equal(patches.length, 0);
+  }
+});
+
+test('recheck reports the actual PO values without restoring a mismatching legacy link', async () => {
+  const db = missingLegacyLink(), line = db.state.dispatch_lines[0];
+  line.poNumber = 'JOB NO 2052'; transactions[0].poNo = '09/03/2026';
+  await assert.rejects(app.recheckDispatchAmendment(db, String(line._id), { version: line.version }, actor),
+    /Tally: JOB NO 2052; ERP: 09\/03\/2026/);
+  assert.equal(db.state.dispatch_lines[0].erpTransactionId, undefined);
+  assert.equal(patches.length, 0);
 });
 test('legacy ERP recheck retains holds for identity, quantity, date, billing or uncertain update differences', async () => {
   for (const mutate of [
