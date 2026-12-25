@@ -4,7 +4,8 @@ import { dispatchViewPaths, dispatchViewForPath } from '../src/lib/dispatch-navi
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 
 test('dispatch sections include automatic postings, missing-JC work and MCP management; legacy review links resolve to entries', () => {
-  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 10);
+  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 11);
+  assert.equal(dispatchViewForPath('/dispatch/missing-entries'), 'missing-entries');
   assert.equal(dispatchViewForPath('/dispatch/automatically-posted'), 'automatic-posted');
   assert.equal(dispatchViewForPath('/dispatch/review-queue'), 'entries');
   assert.equal(dispatchViewForPath('/dispatch/review-queue/'), 'entries');

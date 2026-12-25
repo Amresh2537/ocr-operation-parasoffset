@@ -527,8 +527,10 @@ export async function submitManualDispatchLine(db, id, { version, corrections = 
   if (['POSTED', 'ALREADY_RECORDED'].includes(line.processingState)) return line;
   if (line.deliveryWrite) return verifyDeliveryReconciliation(db, line, actorValue(actor), deliveryIo());
   if (line.attemptId && ['POSTING', 'VERIFICATION_REQUIRED'].includes(line.processingState)) return verifyDispatchLine(db, id, { actor });
-  if (await deliveryContext(db, line, actorValue(actor), deliveryIo(), corrections))
-    return postDeliveryReconciliation(db, line, actorValue(actor), { manualPost: true, summaryToken, corrections }, deliveryIo());
+  // The posting service detects applicability before taking locks or writing.
+  // Let it do that once; it still rebuilds the plan under the allocation lock.
+  const deliveryResult = await postDeliveryReconciliation(db, line, actorValue(actor), { manualPost: true, summaryToken, corrections }, deliveryIo());
+  if (deliveryResult) return deliveryResult;
   if (await nonJobContext(db, line, nonJobIo(), corrections)) {
     if (['POSTING', 'VERIFICATION_REQUIRED'].includes(line.processingState)) return verifyNonJob(db, line, actorValue(actor), nonJobIo());
     return postNonJob(db, line, actorValue(actor), { manualPost: true, summaryToken, corrections }, nonJobIo());
@@ -598,14 +600,30 @@ export async function submitManualDispatchLine(db, id, { version, corrections = 
       // A rejection is retained as a rejected manual submission, never a success.
       const rejected = error && !error.unknownOutcome && Number(error.status) >= 400 && Number(error.status) < 500
         || error?.code === 'DISPATCH_WRITES_DISABLED';
-      if (!rejected && !verification) {
-        try { verification = await verifyDispatchPayloads(payloads, { strictDocument: true, requireItemMapping: true }); }
-        catch (failure) { error ||= failure; }
+      let balanceReadback;
+      if (!rejected) {
+        // Both reads must start after the write settles, but neither depends
+        // on the other's result. Drain both before deciding whether to succeed.
+        const [transactions, itemBalance] = await Promise.allSettled([
+          verification ? Promise.resolve(verification) : verifyDispatchPayloads(payloads, { strictDocument: true, requireItemMapping: true }),
+          readDispatchItemBalance(itemVerification),
+        ]);
+        if (transactions.status === 'fulfilled') verification = transactions.value;
+        else error ||= transactions.reason;
+        if (itemBalance.status === 'fulfilled') balanceReadback = itemBalance.value;
+        else error ||= itemBalance.reason;
       }
       let itemVerified = false;
       if (verification?.complete) {
-        try { itemVerified = (await readDispatchItemBalance(itemVerification)).dispatchedQty === itemVerification.expected; }
-        catch (failure) { error ||= failure; }
+        // ERP aggregates can lag the transaction readback. If the parallel
+        // read returned a valid but old balance, take one fresh read now,
+        // matching the previous sequential ordering. Never replay the write
+        // or automatically retry a failed/timed-out balance request.
+        if (Number.isFinite(balanceReadback?.dispatchedQty) && balanceReadback.dispatchedQty !== itemVerification.expected) {
+          try { balanceReadback = await readDispatchItemBalance(itemVerification); }
+          catch (failure) { error ||= failure; balanceReadback = undefined; }
+        }
+        itemVerified = balanceReadback?.dispatchedQty === itemVerification.expected;
         if (!itemVerified) error ||= Error('ERP transaction exists, but the JOB item dispatched quantity has not been verified. Verify this request; do not submit it again.');
         if (itemVerified && linkedVerification) {
           try {
@@ -695,8 +713,8 @@ export async function postDispatchLine(db, id, { actor, expectedVersion, manualP
   if (["POSTED", "ALREADY_RECORDED"].includes(line.processingState)) return line;
   if (line.deliveryWrite) return verifyDeliveryReconciliation(db, line, actorValue(actor), deliveryIo());
   if (line.attemptId && ['POSTING', 'VERIFICATION_REQUIRED'].includes(line.processingState)) return verifyDispatchLine(db, id, { actor });
-  if (await deliveryContext(db, line, actorValue(actor), deliveryIo()))
-    return postDeliveryReconciliation(db, line, actorValue(actor), { manualPost, summaryToken: manualQuantitySummary?.token }, deliveryIo());
+  const deliveryResult = await postDeliveryReconciliation(db, line, actorValue(actor), { manualPost, summaryToken: manualQuantitySummary?.token }, deliveryIo());
+  if (deliveryResult) return deliveryResult;
   if (await nonJobContext(db, line, nonJobIo())) {
     if (['POSTING', 'VERIFICATION_REQUIRED'].includes(line.processingState)) return verifyNonJob(db, line, actorValue(actor), nonJobIo());
     return postNonJob(db, line, actorValue(actor), { manualPost }, nonJobIo());

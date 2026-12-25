@@ -17,26 +17,32 @@ async function harness({ quantity = 1000, voucherTypeName = 'GST SALE', voucherN
       dispatchDate: '2026-12-18', dispatchQty: String(qty), effectiveQty: String(qty), rate: '0', jobValue: '0', isBillable: false }));
   const balance = () => ledger.reduce((sum, tx) => sum + Number(tx.effectiveQty), 0);
   const db = memorySaveDb({ dispatch_lines: [row], dispatch_documents: [{ companyKey: row.companyKey, voucherGuid: row.voucherGuid }] });
-  const sent = [], patches = [], audits = [];
+  const sent = [], patches = [], audits = [], transactionReads = [];
   let orderQty = 7700;
-  const control = { beforeWrite: null };
+  const control = { beforeWrite: null, afterWrite: null, beforeVerification: null, afterWriteBalanceRead: null };
   const services = {
     dispatchWritesEnabled: () => true,
     findFmsEntries: async () => [{ id: 18957, jobNo: 1668, jobCardId: 1769, serialNumber: 3169, partyName: common.partyName, itemName, qty: orderQty, date: '01/12/2026' }],
     listDispatchOrders: async () => [{ id: 2225, jobCardNo: 1668, jobCardId: 1769, partyName: common.partyName, itemName, orderQty, pendingQty: Math.max(0, orderQty-balance()) }],
-    listDispatchTransactions: async () => structuredClone(ledger),
+    listDispatchTransactions: async filter => { transactionReads.push(filter); return structuredClone(ledger); },
     getDispatchTransactionById: async id => structuredClone(ledger.find(tx => Number(tx.id) === Number(id))),
-    readDispatchItemBalance: async () => ({ dispatchedQty: balance(), pendingQty: Math.max(0,7700-balance()) }),
+    readDispatchItemBalance: async () => {
+      const actual = { dispatchedQty: balance(), pendingQty: Math.max(0,7700-balance()) };
+      if (sent.length && control.afterWriteBalanceRead) return await control.afterWriteBalanceRead(actual) ?? actual;
+      return actual;
+    },
     dispatchWriteMode: () => 'legacy-batch',
     recordManualDispatchPayloads: async payloads => {
       if (control.beforeWrite) await control.beforeWrite();
       sent.push(structuredClone(payloads));
       ledger.push(...payloads.map((payload,index) => ({ ...payload, id: 100+ledger.length+index })));
       if (mapped) for (const payload of payloads) for (const id of payload.linkedDnIds || []) ledger.find(tx => tx.id === id).invoiceNo = payload.invoiceNo;
+      if (control.afterWrite) await control.afterWrite();
       return { status: 200 };
     },
     patchDispatchTransaction: async (id, patch) => { patches.push({ id, patch }); if (mappingError) throw Error('D/N ownership link mapping is unavailable'); Object.assign(ledger.find(tx => tx.id === id),patch); return {status:200}; },
     verifyDispatchPayloads: async (payloads, options) => {
+      if (control.beforeVerification) await control.beforeVerification();
       const verified = payloads.map(payload => ledger.find(tx => transactionMatchesPayload(tx,payload,options))).filter(Boolean);
       return { complete: verified.length === payloads.length, verified: structuredClone(verified), missing: payloads.filter(payload => !ledger.some(tx => transactionMatchesPayload(tx,payload,options))) };
     },
@@ -45,7 +51,7 @@ async function harness({ quantity = 1000, voucherTypeName = 'GST SALE', voucherN
   const app = await applicationModule('src/lib/dispatch-processing.js', services, new Set(['src/lib/dispatch-erp-client.js','src/lib/dispatch-audit.js']));
   const preview = () => app.previewManualDispatchLine(db,row._id,{version:row.version},actor);
   const confirm = summary => app.submitManualDispatchLine(db,row._id,{version:summary.version,summaryToken:summary.token},actor);
-  return { row, ledger, db, sent, patches, audits, balance, services, preview, confirm, app, control, setOrderQty: value => { orderQty = value; } };
+  return { row, ledger, db, sent, patches, audits, transactionReads, balance, services, preview, confirm, app, control, setOrderQty: value => { orderQty = value; } };
 }
 
 test('preview reads ERP quantities without writing; confirmation records the validated quantity and only then reports success', async () => {
@@ -58,6 +64,135 @@ test('preview reads ERP quantities without writing; confirmation records the val
   assert.equal(result.manualSaveSummary.resultingDispatched,7300);
   assert.ok(h.audits.some(event => event.outcome==='MANUAL_REVIEW_APPROVED'));
   assert.equal(h.sent.length,1);
+});
+
+test('final save starts transaction and item-balance readback together after the write', async () => {
+  const h = await harness(), summary = await h.preview();
+  let release, started, balanceStarted = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const verificationStarted = new Promise(resolve => { started = resolve; });
+  h.control.beforeVerification = async () => { started(); await gate; };
+  h.control.afterWriteBalanceRead = () => { balanceStarted = true; };
+  const saving = h.confirm(summary);
+  await verificationStarted;
+  try { assert.equal(balanceStarted, true, 'The independent balance read must not wait for transaction readback'); }
+  finally { release(); await saving; }
+  assert.equal(h.row.processingState, 'POSTED');
+  assert.equal(h.sent.length, 1);
+});
+
+test('a delivery-backed final save avoids a repeated pre-lock probe and still checks fresh evidence under lock', async () => {
+  const h = await harness({ quantity: 2400, voucherNumber: '2901/2026-27', challanNo: '2450' });
+  const summary = await h.preview();
+  h.transactionReads.length = 0;
+  const saved = await h.confirm(summary);
+  assert.equal(saved.processingState, 'POSTED');
+  assert.equal(h.transactionReads.length, 6, 'One job/invoice/challan probe before locking and one fresh probe under lock');
+  assert.equal(h.sent.length, 0);
+  assert.equal(h.patches.length, 1);
+});
+
+test('a failed concurrent balance read keeps the saved transaction unverified and retry never resends it', async () => {
+  const h = await harness(), summary = await h.preview();
+  h.control.afterWriteBalanceRead = () => { throw Error('Item balance unavailable'); };
+  const saved = await h.confirm(summary);
+  assert.equal(saved.processingState, 'VERIFICATION_REQUIRED');
+  assert.match(saved.lastTechnicalError, /balance unavailable/);
+  assert.equal(h.sent.length, 1);
+  h.control.afterWriteBalanceRead = null;
+  const verified = await h.app.verifyDispatchLine(h.db, h.row._id, { actor });
+  assert.equal(verified.processingState, 'POSTED');
+  assert.equal(h.sent.length, 1);
+});
+
+test('an ERP balance that lags the written transaction gets one fresh read without resending the save', async () => {
+  const h = await harness(), summary = await h.preview(), before = h.balance();
+  let reads = 0;
+  h.control.afterWriteBalanceRead = actual => ++reads === 1 ? { ...actual, dispatchedQty: before } : actual;
+  const saved = await h.confirm(summary);
+  assert.equal(saved.processingState, 'POSTED');
+  assert.equal(reads, 2);
+  assert.equal(h.sent.length, 1);
+});
+
+test('a persistently wrong item balance stays unverified after one fresh read', async () => {
+  const h = await harness(), summary = await h.preview(), before = h.balance();
+  let reads = 0;
+  h.control.afterWriteBalanceRead = actual => { reads++; return { ...actual, dispatchedQty: before }; };
+  const saved = await h.confirm(summary);
+  assert.equal(saved.processingState, 'VERIFICATION_REQUIRED');
+  assert.equal(reads, 2);
+  assert.equal(h.sent.length, 1);
+});
+
+test('a timed-out balance read is not retried automatically and remains safe to verify later', async () => {
+  const h = await harness(), summary = await h.preview();
+  let reads = 0;
+  h.control.afterWriteBalanceRead = () => { reads++; throw Object.assign(Error('Item balance timed out'), { code: 'DISPATCH_TIMEOUT' }); };
+  const saved = await h.confirm(summary);
+  assert.equal(saved.processingState, 'VERIFICATION_REQUIRED');
+  assert.equal(reads, 1);
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.db.state.dispatch_order_locks.length, 0);
+  assert.equal(h.db.state.dispatch_documents[0].writeLock, undefined);
+  h.control.afterWriteBalanceRead = null;
+  assert.equal((await h.app.verifyDispatchLine(h.db, h.row._id, { actor })).processingState, 'POSTED');
+  assert.equal(h.sent.length, 1);
+});
+
+test('a failed parallel balance read does not release locks while transaction verification is still pending', async () => {
+  const h = await harness(), summary = await h.preview();
+  let started, release;
+  const verificationStarted = new Promise(resolve => { started = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  h.control.beforeVerification = async () => { started(); await gate; };
+  h.control.afterWriteBalanceRead = () => { throw Error('Balance connection failed'); };
+  const saving = h.confirm(summary);
+  await verificationStarted;
+  try {
+    assert.equal(h.row.processingState, 'POSTING');
+    assert.ok(h.db.state.dispatch_order_locks.length > 0);
+    assert.ok(h.db.state.dispatch_documents[0].writeLock);
+  } finally { release(); await saving; }
+  assert.equal(h.row.processingState, 'VERIFICATION_REQUIRED');
+  assert.equal(h.db.state.dispatch_order_locks.length, 0);
+  assert.equal(h.db.state.dispatch_documents[0].writeLock, undefined);
+});
+
+test('a timeout after ERP committed the write is resolved by readback without another submission', async () => {
+  const h = await harness(), summary = await h.preview();
+  h.control.afterWrite = () => { throw Object.assign(Error('Save acknowledgement timed out'), { unknownOutcome: true, status: 502 }); };
+  const saved = await h.confirm(summary);
+  assert.equal(saved.processingState, 'POSTED');
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.balance(), summary.resultingDispatched);
+});
+
+test('a timeout before ERP records the write stays uncertain and a repeat save never reposts', async () => {
+  const h = await harness(), summary = await h.preview();
+  let attempts = 0;
+  h.control.beforeWrite = () => { attempts++; throw Object.assign(Error('Save timed out'), { unknownOutcome: true, status: 502 }); };
+  const saved = await h.confirm(summary);
+  assert.equal(saved.processingState, 'VERIFICATION_REQUIRED');
+  const checked = await h.app.submitManualDispatchLine(h.db, h.row._id, { version: h.row.version }, actor);
+  assert.equal(checked.processingState, 'VERIFICATION_REQUIRED');
+  assert.equal(attempts, 1);
+  assert.equal(h.sent.length, 0);
+});
+
+test('an explicit ERP rejection releases locks without post-write verification or a second request', async () => {
+  const h = await harness(), summary = await h.preview();
+  let attempts = 0, verifications = 0;
+  h.control.beforeWrite = () => { attempts++; throw Object.assign(Error('ERP rejected this item'), { status: 422, unknownOutcome: false }); };
+  h.control.beforeVerification = () => { verifications++; };
+  const saved = await h.confirm(summary);
+  assert.equal(saved.processingState, 'REVIEW_REQUIRED');
+  assert.equal(saved.manualSubmission.status, 'REJECTED');
+  assert.equal(attempts, 1);
+  assert.equal(verifications, 0);
+  assert.equal(h.sent.length, 0);
+  assert.equal(h.db.state.dispatch_order_locks.length, 0);
+  assert.equal(h.db.state.dispatch_documents[0].writeLock, undefined);
 });
 
 test('over-entry remains blocked at submission even if the caller ignores the disabled confirm button', async () => {

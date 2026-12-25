@@ -3,17 +3,18 @@
 import { useRef, useState } from 'react';
 import { requestJson } from '@/lib/client-request.mjs';
 
-export default function DispatchPartyFilter({ selected, onChange }) {
+export default function DispatchPartyFilter({ selected, onChange, includeHistory = false }) {
   const [parties, setParties] = useState(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const list = useRef(null);
+  const dropdown = useRef(null);
   const load = async () => {
     if (loading || parties) return;
     setLoading(true); setError('');
-    try { setParties((await requestJson('/api/dispatch/parties')).parties); }
+    try { setParties((await requestJson(`/api/dispatch/parties${includeHistory ? '?history=1' : ''}`)).parties); }
     catch (error) { setError(error.message); }
     finally { setLoading(false); }
   };
@@ -24,7 +25,12 @@ export default function DispatchPartyFilter({ selected, onChange }) {
   const currentPage = Math.min(page, pages);
   const change = values => onChange(values, { all: Boolean(parties?.length && parties.every(name => values.includes(name))) });
   const changePage = value => { setPage(value); if (list.current) list.current.scrollTop = 0; };
-  return <details className="dispatch-party-filter" onToggle={event => { if (event.currentTarget.open) load(); }}>
+  const close = () => {
+    if (!dropdown.current) return;
+    dropdown.current.open = false;
+    dropdown.current.querySelector('summary')?.focus();
+  };
+  return <details ref={dropdown} className="dispatch-party-filter" onToggle={event => { if (event.currentTarget.open) load(); }}>
     <summary>Buyer / Party · {selected.length ? `${selected.length} selected` : 'All buyers'}</summary>
     <div className="dispatch-party-options">
       <input aria-label="Find buyer or party" placeholder="Find buyer / party" value={search} onChange={event => { setSearch(event.target.value); changePage(1); }} />
@@ -38,11 +44,14 @@ export default function DispatchPartyFilter({ selected, onChange }) {
         {options.slice((currentPage - 1) * 20, currentPage * 20).map(name => <label key={name}><input type="checkbox" checked={selected.includes(name)} onChange={event => change(event.target.checked ? [...selected, name] : selected.filter(value => value !== name))} /><span>{name}</span></label>)}
         {parties && !options.length && <p>No buyers match.</p>}
       </div>
-      {parties && <div className="dispatch-party-pagination">
+      <div className="dispatch-party-pagination">
+        {parties && <>
         <span role="status">{options.length} buyers · Page {currentPage} of {pages} · {selected.length} selected</span>
         <button type="button" aria-label="Previous buyer page" disabled={currentPage <= 1} onClick={() => changePage(currentPage - 1)}>Previous</button>
         <button type="button" aria-label="Next buyer page" disabled={currentPage >= pages} onClick={() => changePage(currentPage + 1)}>Next</button>
-      </div>}
+        </>}
+        <button type="button" className="dispatch-party-done" onClick={close}>Done</button>
+      </div>
     </div>
   </details>;
 }

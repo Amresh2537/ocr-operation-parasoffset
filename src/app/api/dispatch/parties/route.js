@@ -12,8 +12,9 @@ export async function GET(request) {
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
     const db = await database({ ensureIndexes: false, interactive: true });
+    const includeHistory = new URL(request.url).searchParams.get('history') === '1';
     const names = await scheduleMongoRead(() => db.collection('dispatch_lines').distinct('partyName',
-      { voucherDate: { $gte: dispatchProgressFrom }, partyName: { $type: 'string', $ne: '' } },
+      { ...(!includeHistory ? { voucherDate: { $gte: dispatchProgressFrom } } : {}), partyName: { $type: 'string', $ne: '' } },
       { maxTimeMS: 8000, signal }), { priority: 'interactive', signal });
     return Response.json({ parties: names.sort((a, b) => a.localeCompare(b)) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error); }

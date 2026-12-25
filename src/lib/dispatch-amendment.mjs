@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { uninvoicedDelivery } from './dispatch-value-policy.mjs';
+import { uninvoicedDelivery, equalDispatchSnapshotNumber } from './dispatch-value-policy.mjs';
 
 export const amendmentFields = {
   voucherDate: ['dispatchDate', 'Dispatch date'], quantity: ['dispatchQty', 'Quantity'],
@@ -45,7 +45,7 @@ export function buildDispatchAmendment(line, transactions, { orders, allocationR
       }
     }
     for (const [sourceField, [field, label]] of Object.entries(amendmentFields)) {
-      if (sourceField === 'rate' && uninvoicedDelivery(transaction || {})) continue;
+      if (sourceField === 'rate' && (uninvoicedDelivery(transaction || {}) || equalDispatchSnapshotNumber('rate', original.rate, line.rate))) continue;
       if (amendmentEqual(field, original[sourceField], line[sourceField])) continue;
       const after = text(line[sourceField]);
       if (field === 'dispatchQty' && (!(Number(after) > 0) || !Number.isFinite(Number(after)))) reasons.push('Quantity must be a positive number.');

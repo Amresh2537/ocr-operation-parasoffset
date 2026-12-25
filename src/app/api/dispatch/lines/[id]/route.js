@@ -53,18 +53,26 @@ const schema = z.union([manualSubmitSchema, z.discriminatedUnion("action", [
 ])]);
 
 export async function POST(request, { params }) {
+  const started = performance.now(), timings = [];
+  const timed = async (name, work) => {
+    const start = performance.now();
+    try { return await work(); }
+    finally { timings.push(`${name};dur=${(performance.now() - start).toFixed(1)}`); }
+  };
+  const responseHeaders = () => ({ 'Cache-Control': 'no-store',
+    'Server-Timing': [...timings, `total;dur=${(performance.now() - started).toFixed(1)}`].join(', ') });
   if (!(await canAccessDispatch())) return Response.json({ error: "Dispatch administrator access required." }, { status: 403 });
   try {
     const { id } = await params;
     if (!/^[a-f\d]{24}$/i.test(id)) return Response.json({ error: "Invalid dispatch line." }, { status: 400 });
     const input = schema.parse(await request.json());
-    const session = await erpSession();
+    const session = await timed('session', () => erpSession());
     if (!session?.user?.userId) return Response.json({ error: "ERP login required." }, { status: 401 });
     const actor = { type: "user", userId: session?.user?.userId, phone: session?.user?.phone, ...(session?.user?.displayName ? { displayName: session.user.displayName } : {}) };
-    const db = await database();
+    const db = await timed('db_setup', () => database());
     let reviewed;
     if (['evaluate', 'override', 'post', 'save_to_erp', 'preview_manual'].includes(input.action)) {
-      reviewed = await prepareReviewedInvoiceBilling(db, new ObjectId(id), actor, input.version);
+      reviewed = await timed('billing', () => prepareReviewedInvoiceBilling(db, new ObjectId(id), actor, input.version));
       if (input.version !== undefined) input.version = Number(reviewed.version || 0);
       if (input.action !== 'evaluate' && reviewed.quantityRole === 'charge_only')
         throw Object.assign(new Error('This is a charge line. Review and submit the physical item that includes its value.'), { status: 409 });
@@ -73,13 +81,13 @@ export async function POST(request, { params }) {
     if (input.action === "override") line = await saveDispatchOverride(db, id, input, actor);
     if (input.action === "post") line = await postDispatchLine(db, id, { actor, expectedVersion: input.version });
     if (input.action === 'preview_manual') {
-      const summary = await previewManualDispatchLine(db, id, input, actor);
-      return Response.json({ summary }, { headers: { 'Cache-Control': 'no-store' } });
+      const summary = await timed('preflight', () => previewManualDispatchLine(db, id, input, actor));
+      return Response.json({ summary }, { headers: responseHeaders() });
     }
     if (input.action === "save_to_erp" && ['POSTED', 'ALREADY_RECORDED'].includes(reviewed?.processingState)) line = reviewed;
     else if (input.action === "save_to_erp") {
       if (!input.summaryToken) throw Object.assign(Error('Review the manual-entry quantity summary before confirming this save.'), { status: 409 });
-      const summary = await previewManualDispatchLine(db, id, input, actor);
+      const summary = await timed('preflight', () => previewManualDispatchLine(db, id, input, actor));
       if (summary.token !== input.summaryToken) throw Object.assign(Error('The entry, ERP balance or rules changed. Review a fresh quantity summary.'), { status: 409 });
       if (!summary.canSubmit) throw Object.assign(Error(summary.issues.map(issue => issue.reason).join(' ')), { status: 409 });
       input.manualQuantitySummary = summary;
@@ -88,24 +96,26 @@ export async function POST(request, { params }) {
         input.corrections = { ...(input.corrections || {}), values: { ...input.corrections?.values, linkedDnNos } };
       }
 
-      if (summary.nonJob || summary.deliveryReconciliation || ['LINK_DELIVERY', 'ALREADY_RECORDED', 'NON_JOB_INVOICE'].includes(summary.mode)) {
-        line = await submitManualDispatchLine(db, id, input, actor);
-      } else if (input.manualApproval) {
-        if (reviewed?.invoiceBilling) {
-          const values = { ...input.corrections.values };
-          if (values.quantity != null) values.quantity = Number(values.quantity);
-          if (values.orderId != null) values.orderId = Number(values.orderId);
-          const corrections = reviewedOverrideSchema.omit({ action: true, version: true, processWithUpload: true }).parse({
-            values, quantitySplits: input.corrections.quantitySplits.map(split => ({ orderId: Number(split.orderId), quantity: Number(split.quantity) })),
-            previousYearEntryId: input.corrections.previousYearEntryId,
-          });
-          line = await approveAndSubmitDispatchLine(db, id, { ...input, corrections }, actor);
-        } else line = await submitManualDispatchLine(db, id, input, actor);
-      }
-      else {
+      line = await timed('submit', async () => {
+        if (summary.nonJob || summary.deliveryReconciliation || ['LINK_DELIVERY', 'ALREADY_RECORDED', 'NON_JOB_INVOICE'].includes(summary.mode)) {
+          return submitManualDispatchLine(db, id, input, actor);
+        }
+        if (input.manualApproval) {
+          if (reviewed?.invoiceBilling) {
+            const values = { ...input.corrections.values };
+            if (values.quantity != null) values.quantity = Number(values.quantity);
+            if (values.orderId != null) values.orderId = Number(values.orderId);
+            const corrections = reviewedOverrideSchema.omit({ action: true, version: true, processWithUpload: true }).parse({
+              values, quantitySplits: input.corrections.quantitySplits.map(split => ({ orderId: Number(split.orderId), quantity: Number(split.quantity) })),
+              previousYearEntryId: input.corrections.previousYearEntryId,
+            });
+            return approveAndSubmitDispatchLine(db, id, { ...input, corrections }, actor);
+          }
+          return submitManualDispatchLine(db, id, input, actor);
+        }
         const corrected = input.corrections && await saveDispatchOverride(db, id, { ...input.corrections, version: input.version, processWithUpload: false }, actor);
-        line = await postDispatchLine(db, id, { actor, expectedVersion: corrected ? corrected.version : input.version, manualPost: true, manualQuantitySummary: summary });
-      }
+        return postDispatchLine(db, id, { actor, expectedVersion: corrected ? corrected.version : input.version, manualPost: true, manualQuantitySummary: summary });
+      });
     }
     if (input.action === "verify") line = await verifyDispatchLine(db, id, { actor });
     if (input.action === "evaluate") line = await evaluateDispatchLine(db, id, { actor, autoPost: false });
@@ -114,6 +124,10 @@ export async function POST(request, { params }) {
     return Response.json({ id: String(line._id), state: line.processingState, version: line.version, flags: line.flags || [], erpTransactionId: line.erpTransactionId || null,
       ...(line.manualSaveSummary ? { quantitySummary: line.manualSaveSummary } : {}),
       ...(line.forceClosure ? { forceClosure: line.forceClosure, postingStatus: line.postingStatus } : {}),
-      ...(line.manualSubmission ? { manualSubmission: { status: line.manualSubmission.status, error: line.manualSubmission.error || '' } } : {}) });
-  } catch (error) { return errorResponse(error, 400); }
+      ...(line.manualSubmission ? { manualSubmission: { status: line.manualSubmission.status, error: line.manualSubmission.error || '' } } : {}) }, { headers: responseHeaders() });
+  } catch (error) {
+    const response = errorResponse(error, 400);
+    for (const [key, value] of Object.entries(responseHeaders())) response.headers.set(key, value);
+    return response;
+  }
 }

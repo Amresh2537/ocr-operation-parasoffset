@@ -391,14 +391,14 @@ test('adding delivery references cannot silently change a physical invoice into 
   assert.match(preview.reasons.join(' '), /dispatch type/);
 });
 
-test('saved company authorization reconciles a supported source revision on the existing ERP primary key', async () => {
+test('automatic reconciliation holds quantity changes for review without writing', async () => {
   const db = setup();
   db.state.dispatch_settings = [{ _id: 'received-automation', enabled: true, companyKey: 'paras', generation: 'g1' }];
   const totals = await app.reconcileAutomaticDispatchAmendments(db, { enabled: true, companyKey: 'paras', enabledBy: 'admin', generation: 'g1' });
-  assert.deepEqual(totals, { updated: 1, held: 0, verifying: 0 });
-  assert.equal(patches.length, 1);
-  assert.equal(patches[0].id, 44);
-  assert.equal(db.state.dispatch_lines[0].processingState, 'POSTED');
+  assert.deepEqual(totals, { updated: 0, held: 1, verifying: 0 });
+  assert.equal(patches.length, 0);
+  assert.equal(db.state.dispatch_lines[0].processingState, 'SOURCE_CHANGED_AFTER_POST');
+  assert.match(db.state.dispatch_lines[0].amendmentBlockers.join(' '), /require review/);
 });
 
 test('challan identity edits cannot be mixed with quantity changes or create a replacement dispatch', async () => {
@@ -428,4 +428,91 @@ test('an existing isAdhoc flag cannot bypass cumulative order limits during a so
   await assert.rejects(app.approveDispatchAmendment(db, String(db.state.dispatch_lines[0]._id), input, actor), /ordered 200, dispatched 100, requested 250.*allowed 200/);
   assert.equal(patches.length, 0);
   assert.equal(db.state.dispatch_order_locks.length, 0);
+});
+
+function poCorrection({ snapshot = false, link = true } = {}) {
+  const db = matchedLegacy(), line = db.state.dispatch_lines[0];
+  transactions[0].poNo = '09/03/2026';
+  line.poNumber = 'JOB NO 2052';
+  if (snapshot) line.sourceBeforeChange = amendmentSourceSnapshot({ ...line, poNumber: '09/03/2026' });
+  if (!link) { delete line.erpTransactionId; delete line.erpTransactions; }
+  db.state.dispatch_settings = [{ _id: 'received-automation', enabled: true, companyKey: 'paras', generation: 'g1' }];
+  return db;
+}
+const poPolicy = { enabled: true, companyKey: 'paras', enabledBy: 'admin', generation: 'g1' };
+
+test('PO-only corrections preserve quantity and billing on the same primary key, including legacy records', async () => {
+  for (const options of [{ snapshot: true }, {}, { link: false }]) {
+    const db = poCorrection(options), before = structuredClone(transactions[0]);
+    const totals = await app.reconcileAutomaticDispatchAmendments(db, poPolicy);
+    assert.deepEqual(totals, { updated: 1, held: 0, verifying: 0 }, db.state.dispatch_lines[0].amendmentBlockers?.join(' '));
+    assert.deepEqual(patches, [{ id: 44, patch: { poNo: 'JOB NO 2052' } }]);
+    assert.deepEqual(transactions, [{ ...before, poNo: 'JOB NO 2052' }]);
+    assert.equal(db.state.dispatch_lines[0].processingState, 'POSTED');
+    assert.equal(db.state.dispatch_lines[0].erpTransactionId, 44);
+    assert.equal(db.state.dispatch_lines[0].amendment.baseline.poNo, '09/03/2026');
+    assert.equal(db.state.dispatch_lines[0].amendment.status, 'VERIFIED');
+    assert.deepEqual(await app.reconcileAutomaticDispatchAmendments(db, poPolicy), { updated: 0, held: 0, verifying: 0 });
+    assert.equal(patches.length, 1);
+  }
+});
+
+test('a PO correction cannot hide quantity, billing, identity, date or allocation changes', async () => {
+  for (const mutate of [
+    db => { db.state.dispatch_lines[0].quantity = 101; },
+    db => { db.state.dispatch_lines[0].amount = 201; },
+    db => { db.state.dispatch_lines[0].rate = 3; },
+    db => { db.state.dispatch_lines[0].voucherDate = '2026-11-02'; },
+    db => { db.state.dispatch_lines[0].partyName = 'Other buyer'; },
+    db => { db.state.dispatch_lines[0].jobReference = '91'; },
+    db => { db.state.dispatch_lines[0].linkedDnNos = 'DN2'; },
+    db => { db.state.dispatch_lines[0].poNumber = ''; },
+    db => { db.state.dispatch_lines[0].poNumber = 'x'.repeat(301); },
+    () => { transactions[0].effectiveQty = '80'; },
+    () => { transactions[0].jobValue = '199'; },
+    db => { const line = db.state.dispatch_lines[0]; db.state.dispatch_lines.push({ ...line, _id: new ObjectId(), quantityRole: 'charge_only', amount: 5, quantity: 1 }); },
+    db => { db.state.dispatch_lines[0].erpTransactions = [{ id: 45 }]; },
+    db => { db.state.dispatch_documents[0].isCancelled = true; },
+  ]) {
+    const db = poCorrection(); mutate(db);
+    const totals = await app.reconcileAutomaticDispatchAmendments(db, poPolicy);
+    assert.ok(totals.held >= 1);
+    assert.equal(patches.length, 0);
+    assert.equal(db.state.dispatch_lines[0].processingState, 'SOURCE_CHANGED_AFTER_POST');
+  }
+});
+
+test('PO preview validates explicit per-unit rates and refreshes ERP before writing', async () => {
+  const db = poCorrection(), line = db.state.dispatch_lines[0];
+  Object.assign(line, { rate: '2.00/Nos', unit: 'Nos' });
+  const preview = await app.previewDispatchAmendment(db, String(line._id));
+  assert.equal(preview.canApprove, true, preview.reasons.join(' '));
+  transactions[0].jobValue = '199';
+  await assert.rejects(app.approveDispatchAmendment(db, String(line._id), { version: line.version, token: preview.token, approved: true, note: 'PO correction' }, actor), /changed since/);
+  assert.equal(patches.length, 0);
+});
+
+test('an uncertain PO PATCH is verified without resending or posting quantity again', async () => {
+  const db = poCorrection(); failPatch = true;
+  assert.deepEqual(await app.reconcileAutomaticDispatchAmendments(db, poPolicy), { updated: 0, held: 0, verifying: 1 });
+  assert.deepEqual(await app.reconcileAutomaticDispatchAmendments(db, poPolicy), { updated: 0, held: 0, verifying: 1 });
+  assert.equal(patches.length, 1);
+  transactions[0].poNo = 'JOB NO 2052';
+  assert.deepEqual(await app.reconcileAutomaticDispatchAmendments(db, poPolicy), { updated: 1, held: 0, verifying: 0 });
+  assert.equal(patches.length, 1);
+  assert.equal(transactions[0].dispatchQty, '100');
+  assert.equal(transactions[0].jobValue, '200');
+});
+
+
+test('a PO already corrected externally still requires quantity and billing validation', async () => {
+  const db = poCorrection({ snapshot: true }), line = db.state.dispatch_lines[0];
+  transactions[0].poNo = line.poNumber;
+  transactions[0].dispatchQty = '99';
+  const preview = await app.previewDispatchAmendment(db, String(line._id));
+  assert.equal(preview.canApprove, false);
+  assert.match(preview.reasons.join(' '), /match|quantity/);
+  const totals = await app.reconcileAutomaticDispatchAmendments(db, poPolicy);
+  assert.equal(totals.held, 1);
+  assert.equal(patches.length, 0);
 });

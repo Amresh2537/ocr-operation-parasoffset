@@ -38,6 +38,27 @@ export async function previewDispatchAmendment(db, id) {
 }
 async function freshPreview(db, line) {
   const transactions = await transactionsFor(line);
+  const source = effectiveDispatchSource(line);
+  const poChanged = transactions.length === 1 && (!amendmentEqual('poNo', transactions[0].poNo, source.poNumber)
+    || (line.sourceBeforeChange && !amendmentEqual('poNo', line.sourceBeforeChange.poNumber, source.poNumber)));
+  if (poChanged) {
+    const blockers = [];
+    try {
+      await verifyCurrentAmendmentSource(db, line, transactions, { allowPoChange: true });
+    } catch (error) {
+      blockers.push(String(error.message || error));
+    }
+    if (!String(source.poNumber || '').trim() || String(source.poNumber).length > 300)
+      blockers.push('The corrected PO number must be nonempty and at most 300 characters.');
+    // A legacy row can use the current ERP primary key as its PO baseline only
+    // after every other current source value has been freshly verified above.
+    const candidate = { ...line, poNumber: source.poNumber, sourceBeforeChange: line.sourceBeforeChange || amendmentSourceSnapshot({ ...line, poNumber: transactions[0].poNo }),
+      erpTransactionId: line.erpTransactionId ?? transactions[0].id };
+    const preview = buildDispatchAmendment(candidate, transactions, { allocationReasons: blockers });
+    if (Object.keys(preview.patch).some(field => field !== 'poNo'))
+      return buildDispatchAmendment(candidate, transactions, { allocationReasons: [...blockers, 'PO corrections cannot include quantity, billing or other field changes. Review those changes separately.'] });
+    return preview;
+  }
   const preview = buildDispatchAmendment(line, transactions);
   if (!preview.canApprove) return preview;
   const options = {};
@@ -128,6 +149,8 @@ export async function approveDispatchAmendment(db, id, input, actor, { automatic
     const preview = await freshPreview(db, line);
     if (preview.token !== input.token) throw fail('Source or ERP data changed since the comparison was displayed. Refresh and approve the latest values.');
     if (!preview.canApprove) throw fail(preview.reasons.join(' '));
+    if (automaticPolicy && (Object.keys(preview.patch).length !== 1 || !Object.hasOwn(preview.patch, 'poNo')))
+      throw fail('Only a PO number correction may be applied automatically. Quantity, billing and other changes require review.');
     return withAmendmentCapacity(db, line, preview, async postingRuleAudit => {
     const duplicate = await checkDispatchDuplicate({ challanNo: preview.patch.challanNo || undefined, invoiceNo: preview.baseline.invoiceNo || undefined, dnNo: preview.baseline.dnNo || undefined, excludeId: preview.transactionId });
     if (duplicate?.challanExists || duplicate?.invoiceExists || duplicate?.dnExists) throw fail('Another ERP entry uses this document number; reconcile it first.');
@@ -167,6 +190,73 @@ export async function verifyDispatchAmendment(db, id, input, actor) {
   }, { verification: true });
 }
 
+// PO corrections use the same fresh identity, allocation and billing checks as
+// read-only reconciliation. Only the PO comparison is relaxed; ERP is untouched.
+async function verifyCurrentAmendmentSource(db, line, transactions, { allowPoChange = false } = {}) {
+  let source = { ...effectiveDispatchSource(line), invoiceBilling: undefined };
+  const sourceBlock = dispatchSourcePostingBlock(source);
+  if (sourceBlock) throw fail(sourceBlock);
+  if (!source.partyName || !(Number(source.jobReference || source.jobCardNo) > 0))
+    throw fail('The current buyer and JOB must be known before clearing a source-change hold.');
+  const ids = [...new Set([line.erpTransactionId, ...(line.erpTransactions || []).map(row => row.id)].filter(id => id != null).map(String))];
+  // Legacy recognition did not always persist its ERP ID. A fresh single
+  // candidate may supply it, but only after all source checks below pass.
+  if (ids.length > 1 || transactions.length !== 1 || !/^[1-9]\d*$/.test(String(transactions[0].id))
+    || (ids.length === 1 && String(transactions[0].id) !== ids[0]))
+    throw fail('A single existing ERP transaction must be identified before rechecking.');
+  const tx = transactions[0];
+  const [lookup, siblings] = await Promise.all([
+    lookupCandidatesForLine(source),
+    db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
+      sourcePresent: true, _id: { $ne: line._id } }).toArray(),
+  ]);
+  const billingPlan = planSourceInvoiceBilling([source, ...siblings.map(row => ({ ...effectiveDispatchSource(row), invoiceBilling: undefined }))]);
+  source = { ...source, invoiceBilling: billingPlan?.items.find(item => String(item.row._id) === String(line._id))?.billing };
+  const candidates = allowPoChange ? transactions.map(row => ({ ...row, poNo: source.poNumber || '' })) : transactions;
+  const evaluate = current => {
+    const evaluation = evaluateDispatchRules({ source: current, transactions: candidates, orders: lookup.orders || [],
+      jobEntries: lookup.jobEntries || [], strictDocument: true, siblingSources: siblings.map(effectiveDispatchSource) });
+    if (evaluation.outcome === 'ALREADY_RECORDED') {
+      // Order-based recognition returns matched payloads rather than an
+      // existingTransaction. Verify that allocation against this same ID.
+      const matched = evaluation.payloads?.length === 1
+        && transactionMatchesPayload(candidates[0], evaluation.payloads[0], { strictDocument: true }) ? tx : null;
+      return { ...evaluation, existingTransaction: evaluation.existingTransaction || matched };
+    }
+    const recorded = legacyInvoiceRecheck(current, candidates, lookup.jobEntries || []);
+    return recorded ? { outcome: 'ALREADY_RECORDED', existingTransaction: recorded, flags: [] } : evaluation;
+  };
+  const result = evaluate(source);
+  if (result.outcome !== 'ALREADY_RECORDED' || String(result.existingTransaction?.id) !== String(tx.id)
+    || siblings.some(row => row.quantityRole !== 'charge_only' && evaluate(effectiveDispatchSource(row)).outcome === 'ALREADY_RECORDED'))
+    throw fail('The current source does not uniquely match the existing ERP entry. Review the source change; no ERP write was sent.');
+  // Recognition rules tolerate historical metadata differences. Clearing a
+  // source-change hold additionally requires current date, quantity and value.
+  const delivery = /delivery|^dn$/i.test(source.voucherTypeName || '');
+  const expectedType = delivery ? 'Delivery Note' : source.linkedDnNos ? 'Only for Invoice' : 'Invoice';
+  const expected = { dispatchDate: source.voucherDate, dispatchQty: source.quantity,
+    effectiveQty: expectedType === 'Only for Invoice' ? '0' : source.quantity, dispatchType: expectedType };
+  if (!allowPoChange && !amendmentEqual('poNo', tx.poNo, source.poNumber))
+    throw fail(`ERP PO number differs from the current source (Tally: ${source.poNumber || '(blank)'}; ERP: ${tx.poNo || '(blank)'}). No ERP write was sent.`);
+  if (source.linkedDnNos) {
+    const refs = value => [...new Set(String(value || '').split(/[,;\s]+/).filter(Boolean))].sort();
+    if (JSON.stringify(refs(source.linkedDnNos)) !== JSON.stringify(refs(tx.linkedDnNos || tx.dnNo)))
+      throw fail('Linked delivery notes differ from the existing ERP entry. No ERP write was sent.');
+  }
+  if (!delivery) {
+    expected.rate = source.rate;
+    // A Tally per-unit suffix is comparable to ERP's numeric rate only
+    // when it names the source unit exactly; never infer a rate conversion.
+    const rate = String(source.rate ?? '').trim().match(/^(\d+(?:\.\d+)?)\s*\/\s*([a-z][a-z ._-]*)$/i);
+    const unit = String(source.unit || source.sourceOriginal?.unit || '').trim().toLowerCase();
+    if (rate && unit && rate[2].trim().toLowerCase() === unit) expected.rate = rate[1];
+    expected.jobValue = source.invoiceBilling?.jobValue ?? source.amount;
+  }
+  if (Object.entries(expected).some(([field, value]) => value == null || value === '' || !amendmentEqual(field, tx[field], value)))
+    throw fail('ERP date, quantity, dispatch type or billing differs from the current source. Review the existing entry; no ERP write was sent.');
+  return { source, tx, result };
+}
+
 // Missing historical snapshots must not prevent recognizing an exact current
 // ERP match. This path only reads ERP and never authorizes a create or PATCH.
 export async function recheckDispatchAmendment(db, id, input, actor) {
@@ -174,67 +264,7 @@ export async function recheckDispatchAmendment(db, id, input, actor) {
   return withLease(db, id, input, async line => {
     if (line.amendment?.status === 'VERIFICATION_REQUIRED' || line.entryEdit?.status === 'VERIFICATION_REQUIRED')
       throw fail('Verify the previous update before rechecking this entry.');
-    let source = { ...effectiveDispatchSource(line), invoiceBilling: undefined };
-    const sourceBlock = dispatchSourcePostingBlock(source);
-    if (sourceBlock) throw fail(sourceBlock);
-    if (!source.partyName || !(Number(source.jobReference || source.jobCardNo) > 0))
-      throw fail('The current buyer and JOB must be known before clearing a source-change hold.');
-    const transactions = await transactionsFor(line);
-    const ids = [...new Set([line.erpTransactionId, ...(line.erpTransactions || []).map(row => row.id)].filter(id => id != null).map(String))];
-    // Legacy recognition did not always persist its ERP ID. A fresh single
-    // candidate may supply it, but only after all source checks below pass.
-    if (ids.length > 1 || transactions.length !== 1 || !/^[1-9]\d*$/.test(String(transactions[0].id))
-      || (ids.length === 1 && String(transactions[0].id) !== ids[0]))
-      throw fail('A single existing ERP transaction must be identified before rechecking.');
-    const tx = transactions[0];
-    const [lookup, siblings] = await Promise.all([
-      lookupCandidatesForLine(source),
-      db.collection('dispatch_lines').find({ companyKey: line.companyKey, voucherGuid: line.voucherGuid,
-        sourcePresent: true, _id: { $ne: line._id } }).toArray(),
-    ]);
-    const billingPlan = planSourceInvoiceBilling([source, ...siblings.map(row => ({ ...effectiveDispatchSource(row), invoiceBilling: undefined }))]);
-    source = { ...source, invoiceBilling: billingPlan?.items.find(item => String(item.row._id) === String(line._id))?.billing };
-    const evaluate = current => {
-      const evaluation = evaluateDispatchRules({ source: current, transactions, orders: lookup.orders || [],
-        jobEntries: lookup.jobEntries || [], strictDocument: true, siblingSources: siblings.map(effectiveDispatchSource) });
-      if (evaluation.outcome === 'ALREADY_RECORDED') {
-        // Order-based recognition returns matched payloads rather than an
-        // existingTransaction. Verify that allocation against this same ID.
-        const matched = evaluation.payloads?.length === 1
-          && transactionMatchesPayload(tx, evaluation.payloads[0], { strictDocument: true }) ? tx : null;
-        return { ...evaluation, existingTransaction: evaluation.existingTransaction || matched };
-      }
-      const recorded = legacyInvoiceRecheck(current, transactions, lookup.jobEntries || []);
-      return recorded ? { outcome: 'ALREADY_RECORDED', existingTransaction: recorded, flags: [] } : evaluation;
-    };
-    const result = evaluate(source);
-    if (result.outcome !== 'ALREADY_RECORDED' || String(result.existingTransaction?.id) !== String(tx.id)
-      || siblings.some(row => row.quantityRole !== 'charge_only' && evaluate(effectiveDispatchSource(row)).outcome === 'ALREADY_RECORDED'))
-      throw fail('The current source does not uniquely match the existing ERP entry. Review the source change; no ERP write was sent.');
-    // Recognition rules tolerate historical metadata differences. Clearing a
-    // source-change hold additionally requires current date, quantity and value.
-    const delivery = /delivery|^dn$/i.test(source.voucherTypeName || '');
-    const expectedType = delivery ? 'Delivery Note' : source.linkedDnNos ? 'Only for Invoice' : 'Invoice';
-    const expected = { dispatchDate: source.voucherDate, dispatchQty: source.quantity,
-      effectiveQty: expectedType === 'Only for Invoice' ? '0' : source.quantity, dispatchType: expectedType };
-    if (!amendmentEqual('poNo', tx.poNo, source.poNumber))
-      throw fail(`ERP PO number differs from the current source (Tally: ${source.poNumber || '(blank)'}; ERP: ${tx.poNo || '(blank)'}). No ERP write was sent.`);
-    if (source.linkedDnNos) {
-      const refs = value => [...new Set(String(value || '').split(/[,;\s]+/).filter(Boolean))].sort();
-      if (JSON.stringify(refs(source.linkedDnNos)) !== JSON.stringify(refs(tx.linkedDnNos || tx.dnNo)))
-        throw fail('Linked delivery notes differ from the existing ERP entry. No ERP write was sent.');
-    }
-    if (!delivery) {
-      expected.rate = source.rate;
-      // A Tally per-unit suffix is comparable to ERP's numeric rate only
-      // when it names the source unit exactly; never infer a rate conversion.
-      const rate = String(source.rate ?? '').trim().match(/^(\d+(?:\.\d+)?)\s*\/\s*([a-z][a-z ._-]*)$/i);
-      const unit = String(source.unit || source.sourceOriginal?.unit || '').trim().toLowerCase();
-      if (rate && unit && rate[2].trim().toLowerCase() === unit) expected.rate = rate[1];
-      expected.jobValue = source.invoiceBilling?.jobValue ?? source.amount;
-    }
-    if (Object.entries(expected).some(([field, value]) => value == null || value === '' || !amendmentEqual(field, tx[field], value)))
-      throw fail('ERP date, quantity, dispatch type or billing differs from the current source. Review the existing entry; no ERP write was sent.');
+    const { source, tx, result } = await verifyCurrentAmendmentSource(db, line, await transactionsFor(line));
     const saved = await save(db, line, { processingState: 'ALREADY_RECORDED', sourceBeforeChange: null,
       postingStatus: dispatchPostingStatus({ ...line, processingState: 'ALREADY_RECORDED', verifiedAt: new Date() }),
       existingDispatch: tx, erpTransactions: [tx], erpTransactionId: tx.id, proposedPayloads: [tx], writePayloads: [tx],
@@ -281,7 +311,7 @@ export async function reconcileAutomaticDispatchAmendments(db, policy, { limit =
           continue;
         }
         result = await approveDispatchAmendment(db, row._id, { version: row.version, token: preview.token,
-          approved: true, note: 'Original-document revision reconciled under saved company posting authorization.' }, actor, { automaticPolicy: policy });
+          approved: true, note: 'PO number corrected after fresh quantity and billing verification under saved company posting authorization.' }, actor, { automaticPolicy: policy });
       }
       if (result.processingState === 'POSTED') totals.updated++;
       else totals.verifying++;

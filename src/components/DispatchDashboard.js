@@ -16,6 +16,7 @@ import DispatchRegisterAnalytics from "@/components/DispatchRegisterAnalytics";
 import DispatchSource from "@/components/DispatchSource";
 import DispatchMcpConnections from "@/components/DispatchMcpConnections";
 import DispatchPartyFilter from "@/components/DispatchPartyFilter";
+import DispatchMissingReport from "@/components/DispatchMissingReport";
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
 import DispatchReferenceUsage from "@/components/DispatchReferenceUsage";
@@ -71,6 +72,7 @@ const views = [
   { id: "entries", label: "Entries", icon: "document" },
   { id: "automatic-posted", label: "Automatically posted", icon: "activity" },
   { id: "missing-job", label: "Missing JOB / JC", icon: "review" },
+  { id: "missing-entries", label: "Missing entries report", icon: "document" },
   { id: "gaps", label: "Sequential gaps", icon: "document" },
   { id: "runs", label: "Run history", icon: "activity" },
   { id: "activity", label: "Entry log", icon: "activity" },
@@ -141,7 +143,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [auditPage, setAuditPage] = useState(1);
   const [auditSearch, setAuditSearch] = useState("");
   const statusUrl = dispatchStatusUrl(activeView, { page: auditPage, search: auditSearch });
-  const selfLoadingView = ['daily', 'gaps', 'entries', 'missing-job', 'automatic-posted', 'fetch-history', 'mcp-connectors'].includes(activeView);
+  const selfLoadingView = ['daily', 'gaps', 'entries', 'missing-job', 'missing-entries', 'automatic-posted', 'fetch-history', 'mcp-connectors'].includes(activeView);
   const [menuSearch, setMenuSearch] = useState("");
   const [data, setData] = useState(empty);
   const [loading, setLoading] = useState(true);
@@ -461,12 +463,15 @@ export default function DispatchDashboard({ user, admin = false }) {
     savedReviewDraft.current = JSON.stringify({ fix: nextFix, splits: nextSplits });
   };
 
-  const openReview = async (id, { keepView = false } = {}) => {
-    if (!keepView) { setActiveView("entries"); clearEntryFilters(); setStateFilter("PENDING"); }
+  const openReview = async (id, { keepView = false, includeCompleted = false } = {}) => {
+    if (!keepView) { setActiveView("entries"); clearEntryFilters(); setStateFilter(includeCompleted ? "ALL" : "PENDING"); }
     setSelectedLineId(""); setFocusedRow(null);
     if (!id) return;
     const known = [...filteredRows, ...data.reviewRows, ...data.entryRows].find(row => row.id === id);
-    if (known) { setFocusedRow(known); chooseRow(known); }
+    if (known) {
+      if (includeCompleted) setShowSuccessful(['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED'].includes(known.processingState));
+      setFocusedRow(known); chooseRow(known);
+    }
     // Request suggestions for an unprocessed/missing-reference row only when
     // it is opened. Evaluation checks duplicates and never posts to the ERP.
     const suggest = known && (!known.challanNo || (!known.suggestedMatch && (!known.jobReference || !known.serialReference)))
@@ -485,7 +490,8 @@ export default function DispatchDashboard({ user, admin = false }) {
         reviewRows: needsDispatchReview(body) ? [...current.reviewRows.filter(row => row.id !== body.id), body] : current.reviewRows.filter(row => row.id !== body.id),
         entryRows: current.entryRows.map(row => row.id === body.id ? body : row),
       }));
-      setFocusedRow(needsDispatchReview(body) ? body : null); chooseRow(body);
+      if (includeCompleted) setShowSuccessful(['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED'].includes(body.processingState));
+      setFocusedRow(includeCompleted || needsDispatchReview(body) ? body : null); chooseRow(body);
     } catch (error) { setError(error.message); }
     finally { setBusyAction(false); }
   };
@@ -692,6 +698,31 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (recheckOnly && uploadEnabled && body.state === "READY_TO_POST") {
         body = await requestJson(`/api/dispatch/lines/${selectedRow.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "post", version: body.version }) });
       }
+      if (action === 'save_to_erp' && verifiedSave) {
+        const savedRow = { ...selectedRow, processingState: body.state, version: body.version,
+          flags: body.flags || [], erpTransactionId: body.erpTransactionId };
+        setData(current => ({ ...current,
+          reviewRows: current.reviewRows.filter(row => row.id !== selectedRow.id),
+          entryRows: current.entryRows.map(row => row.id === selectedRow.id ? savedRow : row),
+        }));
+        // The paginated register takes precedence over the recent snapshot.
+        // Update it too, so the saved item cannot remain pending until refresh.
+        setEntryResult(current => current ? { ...current,
+          rows: current.rows.map(row => row.id === selectedRow.id ? savedRow : row),
+        } : current);
+        setFocusedRow(null);
+        if (fromDialog) {
+          setErpSaveResult(current => current ? { ...current, row: savedRow } : current);
+          setSelectedLineId('');
+        } else {
+          const nextRow = filteredRows.find(row => row.id !== selectedRow.id && needsDispatchReview(row));
+          if (nextRow) { setFocusedRow(nextRow); chooseRow(nextRow); } else setSelectedLineId('');
+        }
+        // ERP success is already verified. Refresh lists/counts independently
+        // so a slow dashboard request does not keep the final Save button busy.
+        void loadStatus({ quiet: true });
+        return;
+      }
       const next = await loadStatus({ quiet: true });
       let updatedRow = [...(next?.reviewRows || []), ...(next?.entryRows || [])].find(row => row.id === selectedRow.id);
       if ((fromDialog || action === 'evaluate' || !updatedRow) && !["POSTED", "ALREADY_RECORDED", "REJECTED"].includes(body.state)) {
@@ -805,6 +836,7 @@ export default function DispatchDashboard({ user, admin = false }) {
         {activeView === "mcp-connectors" && admin && <DispatchMcpConnections />}
         {activeView === "fetch-history" && admin && <DispatchFetchHistory onReview={openReview} onRefresh={() => loadStatus({ quiet: true })} />}
         {activeView === "automatic-posted" && <DispatchAutomaticPosted revision={reportRevision} />}
+        {activeView === "missing-entries" && <DispatchMissingReport revision={reportRevision} onReview={id => openReview(id, { includeCompleted: true })} />}
         {activeView === "runs" && <DispatchSyncHistory health={data.syncHealth} runs={data.runs} />}
         {activeView === "entries" && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Get the latest Tally entries, or search the list below.</span></div>}
         {missingJobView && <section className="dispatch-missing-hero" aria-label="JC assignment queue">
