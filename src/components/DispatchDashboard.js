@@ -4,7 +4,7 @@ import Image from "next/image";
 import DispatchForceClose from "@/components/DispatchForceClose";
 import DispatchPreviousYearJob from "@/components/DispatchPreviousYearJob";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { dispatchViewPaths, dispatchViewForPath, dispatchStatusUrl } from "@/lib/dispatch-navigation.mjs";
 import DispatchManualSummary from "@/components/DispatchManualSummary";
 import DispatchErpSaveDialog from "@/components/DispatchErpSaveDialog";
@@ -16,8 +16,7 @@ import DispatchRegisterAnalytics from "@/components/DispatchRegisterAnalytics";
 import DispatchSource from "@/components/DispatchSource";
 import DispatchMcpConnections from "@/components/DispatchMcpConnections";
 import DispatchPartyFilter from "@/components/DispatchPartyFilter";
-import DispatchMissingReport from "@/components/DispatchMissingReport";
-import DispatchMissingJobPdfButton from "@/components/DispatchMissingJobPdfButton";
+import DispatchEntryDownloads from "@/components/DispatchEntryDownloads";
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
 import DispatchReferenceUsage from "@/components/DispatchReferenceUsage";
@@ -72,8 +71,6 @@ const views = [
   { id: "daily", label: "Daily dashboard", icon: "home" },
   { id: "entries", label: "Entries", icon: "document" },
   { id: "automatic-posted", label: "Automatically posted", icon: "activity" },
-  { id: "missing-job", label: "Missing JOB / JC", icon: "review" },
-  { id: "missing-entries", label: "Missing entries report", icon: "document" },
   { id: "gaps", label: "Sequential gaps", icon: "document" },
   { id: "runs", label: "Run history", icon: "activity" },
   { id: "activity", label: "Entry log", icon: "activity" },
@@ -141,6 +138,8 @@ export default function DispatchDashboard({ user, admin = false }) {
   const router = useRouter();
   const activeView = dispatchViewForPath(usePathname());
   const missingJobView = activeView === 'missing-job';
+  const searchParams = useSearchParams();
+  const missingJobOnly = activeView === 'entries' && searchParams.get('missingJob') === '1';
   const [auditPage, setAuditPage] = useState(1);
   const [auditSearch, setAuditSearch] = useState("");
   const statusUrl = dispatchStatusUrl(activeView, { page: auditPage, search: auditSearch });
@@ -215,7 +214,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const setActiveView = view => { if (dispatchViewPaths[view]) { setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); window.history.pushState(null, '', dispatchViewPaths[view]); } };
   const entryParams = new URLSearchParams({ view: 'entries', search, client: clientSearch, job: jobSearch, from: fromDate, to: toDate, state: stateFilter, hold: holdFilter, direction: dateSort, page: String(entryPage) });
   if (!missingJobView) entryParams.set('showSuccessful', showSuccessful ? '1' : '0');
-  if (missingJobView) entryParams.set('missingJob', '1');
+  if (missingJobView || missingJobOnly) entryParams.set('missingJob', '1');
   if (!allPartiesSelected) selectedParties.forEach(party => entryParams.append("party", party));
   const entryQuery = entryParams.toString();
   const analyticsParams = new URLSearchParams(entryParams);
@@ -226,7 +225,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   // snapshot while the same query is being fetched again.
   const currentEntries = entryResult?.query === entryQuery ? entryResult : null;
   const changeEntryFilter = (setter, value) => { setter(value); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
-  const clearEntryFilters = () => { setSearch(''); setClientSearch(''); setSelectedParties([]); setAllPartiesSelected(false); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setShowSuccessful(false); setHoldFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
+  const clearEntryFilters = () => { if (missingJobOnly) window.history.replaceState(null, '', dispatchViewPaths.entries); setSearch(''); setClientSearch(''); setSelectedParties([]); setAllPartiesSelected(false); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setShowSuccessful(false); setHoldFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
 
   useEffect(() => {
     if (!['entries', 'missing-job'].includes(activeView)) return;
@@ -366,8 +365,8 @@ export default function DispatchDashboard({ user, admin = false }) {
     const candidates = focusedRow ? rows.some(row => row.id === focusedRow.id) ? rows.map(row => row.id === focusedRow.id ? focusedRow : row) : [focusedRow, ...rows] : rows;
     return candidates.filter((row) => {
       if (!missingJobView && showSuccessful !== ['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED'].includes(row.processingState)) return false;
-      if (missingJobView && (row.quantityRole === 'charge_only' || !dispatchMissingJob(row))) return false;
-      if (missingJobView && stateFilter === 'ALL' && !dispatchStateMatches(row, 'PENDING')) return false;
+      if ((missingJobView || missingJobOnly) && (row.quantityRole === 'charge_only' || !dispatchMissingJob(row))) return false;
+      if ((missingJobView || missingJobOnly) && stateFilter === 'ALL' && !dispatchStateMatches(row, 'PENDING')) return false;
       if (holdFilter !== 'ALL' && dispatchHoldReason(row).category !== holdFilter) return false;
       // A freshly evaluated selected row can have changed status since the
       // server page was loaded. Keep the active status filter authoritative.
@@ -381,7 +380,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (clientSearch.trim() && !String(row.partyName || "").toLowerCase().includes(clientSearch.trim().toLowerCase())) return false;
       return dispatchTextMatches(row, search);
     }).sort((left, right) => compareDispatchEntries(left, right, { direction: dateSort, group: groupBy }));
-  }, [data.entryRows, missingJobView, showSuccessful, search, clientSearch, selectedParties, allPartiesSelected, stateFilter, holdFilter, dateSort, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy]);
+  }, [data.entryRows, missingJobView, missingJobOnly, showSuccessful, search, clientSearch, selectedParties, allPartiesSelected, stateFilter, holdFilter, dateSort, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy]);
   const entryGroups = dispatchEntryGroups(filteredRows, groupBy);
   const changeEntryPage = page => {
     if (!currentEntries || entryLoading || busyAction) return;
@@ -734,7 +733,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (fromDialog && updatedRow) setErpSaveResult(current => current ? { ...current, row: updatedRow } : current);
       const finished = ["POSTED", "ALREADY_RECORDED", "REJECTED"].includes(body.state);
       if (action !== 'save_to_erp') setResultNotice(dispatchActionResult(body, selectedRow));
-      if (!fromDialog && (finished || (missingJobView && updatedRow && !dispatchMissingJob(updatedRow))) && ["entries", "missing-job"].includes(activeView)) {
+      if (!fromDialog && (finished || ((missingJobView || missingJobOnly) && updatedRow && !dispatchMissingJob(updatedRow))) && ["entries", "missing-job"].includes(activeView)) {
         const nextRow = filteredRows.map(row => next?.reviewRows.find(item => item.id === row.id) || row).find(row => row.id !== selectedRow.id && needsDispatchReview(row));
         if (nextRow) chooseRow(nextRow); else setSelectedLineId("");
       } else if (updatedRow) chooseRow(updatedRow);
@@ -837,7 +836,6 @@ export default function DispatchDashboard({ user, admin = false }) {
         {activeView === "mcp-connectors" && admin && <DispatchMcpConnections />}
         {activeView === "fetch-history" && admin && <DispatchFetchHistory onReview={openReview} onRefresh={() => loadStatus({ quiet: true })} />}
         {activeView === "automatic-posted" && <DispatchAutomaticPosted revision={reportRevision} />}
-        {activeView === "missing-entries" && <DispatchMissingReport revision={reportRevision} onReview={id => openReview(id, { includeCompleted: true })} />}
         {activeView === "runs" && <DispatchSyncHistory health={data.syncHealth} runs={data.runs} />}
         {activeView === "entries" && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Get the latest Tally entries, or search the list below.</span></div>}
         {missingJobView && <section className="dispatch-missing-hero" aria-label="JC assignment queue">
@@ -845,7 +843,7 @@ export default function DispatchDashboard({ user, admin = false }) {
           <div className="dispatch-missing-total" aria-live="polite"><span>{currentEntries ? currentEntries.total.toLocaleString('en-IN') : '—'}</span><strong>{['ALL', 'PENDING'].includes(stateFilter) ? 'items awaiting a JC' : 'items in selected status'}</strong><small>{entryError ? 'Queue count unavailable' : currentEntries ? 'Across all matching pages' : 'Loading queue…'}</small></div>
         </section>}
         {["entries", "missing-job"].includes(activeView) ? <section className={`dispatch-card dispatch-wide-card dispatch-entry-workspace${missingJobView ? ' dispatch-missing-desk' : ''}`}>
-          {missingJobView && <DispatchMissingJobPdfButton query={entryQuery} disabled={busyAction} />}
+          <DispatchEntryDownloads query={entryQuery} disabled={busyAction} />
           <p role="status" aria-live="polite" className={`dispatch-review-busy${busyAction ? '' : ' idle'}`}><span className="dispatch-loading-dot" aria-hidden="true" />{busyAction ? busyMessage || 'Processing entry…' : autoReview || 'Checking pending entries in the background.'}</p>
           <div className="dispatch-card-head"><div><p>{missingJobView ? 'YOUR REVIEW QUEUE' : 'DISPATCH ENTRIES'}</p><h2>{missingJobView ? "Find a match. Confirm. Move on." : "Dispatch entries"}</h2></div><span>{currentEntries ? missingJobView ? `Page ${currentEntries.page} of ${currentEntries.pages}` : `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : missingJobView ? 'Loading assignment queue…' : 'Loading full register — recent snapshot shown'}</span></div>
           {!missingJobView && <p className="dispatch-register-help">Search an invoice or item to review.</p>}
@@ -885,6 +883,10 @@ export default function DispatchDashboard({ user, admin = false }) {
             <label className="dispatch-date-filter">Needs attention<select value={holdFilter} onChange={event => changeEntryFilter(setHoldFilter, event.target.value)} aria-label="Filter by hold reason"><option value="ALL">All reasons</option><option value="TALLY_MISSING">Tally fields missing</option><option value="ERP_HELD">Held by ERP</option></select></label>
             </div></details>
             {!missingJobView ? <div className="dispatch-register-filter-actions">
+              <label className="dispatch-successful-filter"><input type="checkbox" checked={missingJobOnly} onChange={event => {
+                window.history.replaceState(null, '', `${dispatchViewPaths.entries}${event.target.checked ? '?missingJob=1' : ''}`);
+                setStateFilter('ALL'); setShowSuccessful(false); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null);
+              }} /> Missing JC only</label>
               <label className="dispatch-successful-filter"><input type="checkbox" checked={showSuccessful} onChange={event => { setStateFilter('ALL'); setHoldFilter('ALL'); changeEntryFilter(setShowSuccessful, event.target.checked); }} /> Show Successful Entries</label>
               <button type="button" onClick={clearEntryFilters}>Clear filters</button>
             </div> : <button type="button" onClick={clearEntryFilters}>Clear filters</button>}

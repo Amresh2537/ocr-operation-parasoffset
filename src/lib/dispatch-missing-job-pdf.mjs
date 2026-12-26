@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { dispatchItemTitle, dispatchPendingReason } from './dispatch-entry-list.mjs';
 import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
 import { dispatchProgressFrom } from './dispatch-progress.mjs';
+import { dispatchExportColumns, dispatchExportValues } from './dispatch-entry-export.mjs';
 
 export const missingJobPdfLimit = 5000;
-const widths = [32, 53, 108, 112, 144, 61, 104, 164];
-const headers = ['#', 'Date', 'Client', 'Invoice / DN', 'Item / description', 'Quantity', 'References / suggestion', 'Status / pending reason'];
+const missingWidths = [32, 53, 108, 112, 144, 61, 104, 164];
+const missingHeaders = ['#', 'Date', 'Client', 'Invoice / DN', 'Item / description', 'Quantity', 'References / suggestion', 'Status / pending reason'];
 const number = value => value == null || String(value).trim() === '' ? NaN : Number(String(value).replaceAll(',', ''));
 let fontAssets;
 async function loadFont() {
@@ -41,17 +42,21 @@ function filterLines(params) {
     ? parties.join(', ') : `${parties.length} selected clients`;
   return [
     `Clients: ${clients}${params.get('client') ? ` | Client search: ${params.get('client')}` : ''}`,
-    `Document dates: ${from && from > dispatchProgressFrom ? from : dispatchProgressFrom} to ${params.get('to') || 'latest available'} | Status: ${(params.get('state') || 'ALL').replaceAll('_', ' ')} | Order: ${params.get('direction') === 'asc' ? 'oldest first' : 'newest first'}`,
+    `Document dates: ${from && from > dispatchProgressFrom ? from : dispatchProgressFrom} to ${params.get('to') || 'latest available'} | Status: ${(params.get('state') || 'ALL').replaceAll('_', ' ')}${params.get('showSuccessful') === '0' ? ' / not completed' : params.get('showSuccessful') === '1' ? ' / completed' : ''}${params.get('missingJob') === '1' ? ' / missing JC only' : ''} | Order: ${params.get('direction') === 'asc' ? 'oldest first' : 'newest first'}`,
     [params.get('search') ? `Document/item search: ${params.get('search')}` : '', params.get('job') ? `Job search: ${params.get('job')}` : '',
       params.get('hold') && params.get('hold') !== 'ALL' ? `Attention: ${params.get('hold').replaceAll('_', ' ')}` : ''].filter(Boolean).join(' | '),
   ].filter(Boolean);
 }
 
-export async function createMissingJobPdf(rows, params, { generatedAt = new Date(), signal } = {}) {
+export async function createMissingJobPdf(rows, params, { generatedAt = new Date(), signal, entryRows } = {}) {
+  const entryExport = Array.isArray(entryRows);
+  const widths = entryExport ? [104, 52, 86, 65, 64, 112, 160, 65, 70] : missingWidths;
+  const headers = entryExport ? dispatchExportColumns : missingHeaders;
+  const title = entryExport ? 'Dispatch entries summary' : 'Missing JOB / JC summary';
   const { data, coverage } = await loadFont();
   const doc = new PDFDocument({ size: 'A4', layout: 'landscape', autoFirstPage: false, bufferPages: true,
     margins: { top: 30, left: 32, right: 32, bottom: 40 }, font: data,
-    info: { Title: 'Missing JOB / JC summary', Author: 'Paras Offset', CreationDate: generatedAt } });
+    info: { Title: title, Author: 'Paras Offset', CreationDate: generatedAt } });
   const chunks = [];
   const complete = new Promise((resolve, reject) => { doc.on('data', chunk => chunks.push(chunk)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject); });
   // A synchronous layout failure may destroy the stream before we await it.
@@ -91,16 +96,18 @@ export async function createMissingJobPdf(rows, params, { generatedAt = new Date
   const newPage = first => {
     doc.addPage();
     doc.fillColor('#216672').fontSize(9); write('PARAS OFFSET / DISPATCH', left, 24);
-    doc.fontSize(first ? 20 : 13).fillColor('#203c45'); write('Missing JOB / JC summary', left, first ? 42 : 41);
+    doc.fontSize(first ? 20 : 13).fillColor('#203c45'); write(title, left, first ? 42 : 41);
     doc.fontSize(8).fillColor('#637780'); write(`Generated: ${generated} IST`, 530, 25);
     y = first ? 81 : 65;
     if (first) {
-      doc.fontSize(8.3); write('All matching pages included. ERP suggestions are unconfirmed; this document does not post or change entries.', left, y); y += 24;
+      doc.fontSize(8.3); write(entryExport ? 'All matching pages included. Doc qty repeats per item; Qty and Value are item-level. Blank values are unavailable.'
+        : 'All matching pages included. ERP suggestions are unconfirmed; this document does not post or change entries.', left, y); y += 24;
       doc.roundedRect(left, y, width, 51, 5).fill('#eef6f7');
       const metrics = [['ENTRIES', summary.entries], ['DOCUMENTS', summary.documents], ['CLIENTS', summary.clients], ['WITH ERP SUGGESTIONS', summary.suggestions]];
+      if (entryExport) metrics.pop();
       metrics.forEach(([label, count], index) => {
-        doc.fontSize(7.8).fillColor('#5d747c'); write(label, left + 13 + index * width / 4, y + 8);
-        doc.fontSize(17).fillColor('#203c45'); write(count.toLocaleString('en-IN'), left + 13 + index * width / 4, y + 23);
+        doc.fontSize(7.8).fillColor('#5d747c'); write(label, left + 13 + index * width / metrics.length, y + 8);
+        doc.fontSize(17).fillColor('#203c45'); write(count.toLocaleString('en-IN'), left + 13 + index * width / metrics.length, y + 23);
       });
       y += 65; doc.fontSize(8.2).fillColor('#4d626c');
       const quantities = summary.quantities.slice(0, 7).map(([unit, quantity]) => `${quantity.toLocaleString('en-IN', { maximumFractionDigits: 3 })} ${unit}`).join(' | ');
@@ -113,12 +120,12 @@ export async function createMissingJobPdf(rows, params, { generatedAt = new Date
   };
   try {
     signal?.throwIfAborted(); newPage(true);
-    if (!rows.length) { doc.fontSize(10).fillColor('#4d626c'); write('No entries match the selected Missing JOB / JC filters.', left + 8, y + 18); }
+    if (!rows.length) { doc.fontSize(10).fillColor('#4d626c'); write(entryExport ? 'No entries match the selected filters.' : 'No entries match the selected Missing JOB / JC filters.', left + 8, y + 18); }
     for (let index = 0; index < rows.length; index++) {
       if (index % 25 === 0) { await new Promise(resolve => setImmediate(resolve)); signal?.throwIfAborted(); }
       const row = rows[index], effective = effectiveDispatchSource(row);
       const quantity = number(effective.quantity);
-      const cells = [String(index + 1), row.voucherDate || 'Not supplied', row.partyName || 'Not supplied',
+      const cells = entryExport ? entryRows[index] : [String(index + 1), row.voucherDate || 'Not supplied', row.partyName || 'Not supplied',
         `${row.voucherTypeName || 'Document'}\n${row.voucherNumber || 'Not supplied'}`,
         dispatchItemTitle(effective), `${Number.isFinite(quantity) ? quantity.toLocaleString('en-IN', { maximumFractionDigits: 3 }) : effective.quantityText || 'Not supplied'}\n${effective.unit || 'Unit not supplied'}`,
         `Challan: ${effective.challanNo || 'Not supplied'}\nS.No: ${effective.serialReference || 'Not supplied'}\nSuggested JC: ${row.suggestedMatch?.jobCardNo || 'Not available'}`,
@@ -136,7 +143,8 @@ export async function createMissingJobPdf(rows, params, { generatedAt = new Date
         doc.fillColor('#243c46').fontSize(fontSize);
         let x = left;
         for (let column = 0; column < wrapped.length; column++) {
-          const lines = column === 0 && offset > 0 ? [String(index + 1), 'cont.'] : wrapped[column].slice(offset, offset + count);
+          const lines = entryExport && column === 2 && offset > 0 && offset >= wrapped[column].length ? wrap(`${row.voucherNumber || ''} (continued)`, widths[column] - 10)
+            : !entryExport && column === 0 && offset > 0 ? [String(index + 1), 'cont.'] : wrapped[column].slice(offset, offset + count);
           lines.slice(0, count).forEach((line, lineIndex) => write(line, x + 5, y + 5 + lineIndex * lineHeight));
           x += widths[column];
         }
@@ -150,9 +158,14 @@ export async function createMissingJobPdf(rows, params, { generatedAt = new Date
       doc.switchToPage(page); doc.page.margins.bottom = 0;
       doc.moveTo(left, doc.page.height - 29).lineTo(left + width, doc.page.height - 29).strokeColor('#cddde2').stroke();
       doc.fillColor('#637780').fontSize(7.3);
-      write('Queue snapshot / suggestions require review / no ERP writes', left, doc.page.height - 23);
+      write(entryExport ? 'Source snapshot / Doc qty repeats per item / invoice and DN quantities may overlap'
+        : 'Queue snapshot / suggestions require review / no ERP writes', left, doc.page.height - 23);
       write(`Page ${page + 1} of ${range.count}`, left + width - 100, doc.page.height - 23);
     }
     doc.end(); return await complete;
   } catch (error) { doc.destroy(error); throw error; }
+}
+
+export function createDispatchEntriesPdf(rows, params, options) {
+  return createMissingJobPdf(rows, params, { ...options, entryRows: rows.map(dispatchExportValues) });
 }

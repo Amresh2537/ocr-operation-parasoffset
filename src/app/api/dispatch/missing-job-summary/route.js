@@ -20,9 +20,9 @@ const projection = Object.fromEntries(['companyKey', 'voucherGuid', 'voucherType
   'sourceFingerprint', 'sourceAlterId'].map(key => [key, 1]));
 
 export async function POST(request) {
-  if (!(await canAccessDispatch())) return Response.json({ error: 'Dispatch access required.' }, { status: 403 });
   let signal;
   try {
+    if (!(await canAccessDispatch())) return Response.json({ error: 'Dispatch access required.' }, { status: 403 });
     let body;
     try { body = await request.json(); } catch { return Response.json({ error: 'Enter valid PDF summary filters.' }, { status: 400 }); }
     const input = schema.parse(body), params = new URLSearchParams(input.filters);
@@ -34,14 +34,14 @@ export async function POST(request) {
     const db = await database({ ensureIndexes: false, interactive: true });
     const rows = await scheduleMongoRead(() => db.collection('dispatch_lines').aggregate(
       dispatchEntryPagePipeline({ filter, sort, page: 1, pageSize: missingJobPdfLimit + 1, projection }),
-      { maxTimeMS: 30000, signal, collation: { locale: 'en', numericOrdering: true } }).toArray(), { priority: 'interactive', signal });
+      { maxTimeMS: 8000, signal, collation: { locale: 'en', numericOrdering: true } }).toArray(), { priority: 'export', signal });
     if (rows.length > missingJobPdfLimit) return Response.json({ error: 'More than 5,000 entries match. Select fewer clients or a shorter period to download a complete PDF.' }, { status: 422 });
     const generatedAt = new Date();
     const bytes = await createMissingJobPdf(rows, params, { generatedAt, signal });
     return new Response(bytes, { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="missing-jc-summary-${generatedAt.toISOString().slice(0, 10)}.pdf"` } });
   } catch (error) {
-    if (signal?.aborted) return Response.json({ error: 'PDF summary took too long or was cancelled. Select fewer clients or a shorter period and retry.' }, { status: 504 });
-    return errorResponse(error, 400);
+    if (signal?.aborted || error.code === 50 || error.name === 'MongoOperationTimeoutError') return Response.json({ error: 'PDF summary took too long or was cancelled. Select fewer clients or a shorter period and retry.' }, { status: 504 });
+    return errorResponse(error, error.name === 'ZodError' ? 400 : 500);
   }
 }

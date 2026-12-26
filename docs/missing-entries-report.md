@@ -1,5 +1,11 @@
 # Missing invoices and delivery notes
 
+The separate report screen has been consolidated into Entries. Use
+**Dispatch → Entries → Download PDF / Download CSV** for the requested nine
+columns and offline review; see [Entries downloads](dispatch-entry-export.md).
+Old screen links redirect to Entries. The fresh ERP report API remains for
+compatibility; its original behavior is documented below.
+
 Open **Dispatch → Missing entries report** (`/dispatch/missing-entries`). Search
 and check one or more buyers, or leave the selection empty for all buyers.
 “Select all matches” selects every search match across buyer pages. Choose

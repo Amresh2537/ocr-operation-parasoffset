@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { transform, loadBindings } = require('next/dist/build/swc');
 await loadBindings();
-let state, index, effects, request, pathname;
+let state, index, effects, request, pathname, searchParams;
 globalThis.__dispatchRegisterHooks = {
   useState(initial) {
     const key = index++;
@@ -16,6 +16,7 @@ globalThis.__dispatchRegisterHooks = {
   useMemo: fn => fn(), useCallback: fn => fn, useRef: value => ({ current: value }),
   useEffect: fn => { effects.push(fn); },
   useRouter: () => ({}), usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(searchParams),
   request: (...args) => request(...args),
 };
 let source = await readFile(new URL('../src/components/DispatchDashboard.js', import.meta.url), 'utf8');
@@ -103,7 +104,7 @@ test('Save & check sends the previous-year job confirmation even when no text fi
   assert.deepEqual(payload.values, {});
 });
 const entryQuery = () => { render(); const fn = effects.find(fn => fn.toString().includes('/api/dispatch/entries?')); return fn; };
-function setup() { state = []; pathname = '/dispatch/entries'; request = async url => ({ rows: [], page: Number(new URL(url, 'http://local').searchParams.get('page')), pages: 3, total: 120, states: {} }); render(); }
+function setup() { state = []; pathname = '/dispatch/entries'; searchParams = ''; request = async url => ({ rows: [], page: Number(new URL(url, 'http://local').searchParams.get('page')), pages: 3, total: 120, states: {} }); render(); }
 test('automatic posting sidebar opens a separate read-only history screen without starting the review queue', () => {
   setup(); pathname = '/dispatch/automatically-posted';
   const tree = render();
@@ -380,10 +381,10 @@ test('review queue displays each explicit terminal status instead of hiding retu
   }
 });
 
-test('missing-JC desk uses a separate queue, labels unconfirmed suggestions and preserves server scope', async () => {
-  setup(); pathname = '/dispatch/missing-job';
-  assert.ok(button('Missing JOB / JC'));
-  assert.match(text(control('Filter by state')), /Pending JC assignments/);
+test('Entries filters missing JC assignments and exports the same scope without a second editor', async () => {
+  setup(); searchParams = 'missingJob=1';
+  assert.equal(button('Missing JOB / JC'), undefined);
+  assert.equal(button('Missing entries report'), undefined);
   request = async url => {
     const params = new URL(url, 'http://local').searchParams;
     assert.equal(params.get('missingJob'), '1');
@@ -402,38 +403,51 @@ test('missing-JC desk uses a separate queue, labels unconfirmed suggestions and 
   assert.match(items, /NEEDS JC/); assert.match(items, /UNCONFIRMED JC/);
   assert.doesNotMatch(items, /ALREADY ASSIGNED/);
   assert.doesNotMatch(items, /REJECTED SOURCE|FREIGHT CHARGE|COMPLETED SOURCE/);
-  assert.equal(nodes(render()).some(node => node.type === 'DispatchRegisterAnalytics'), false);
-  const queue = nodes(render()).find(node => node.props?.['aria-label'] === 'JC assignment queue');
-  assert.match(text(queue), /2items awaiting a JC/);
-  assert.match(items, /ERP suggestion available/);
-  assert.match(items, /Manual match needed/);
-  assert.match(items, /JC 1118/);
+  const downloads = nodes(render()).find(node => node.type === 'DispatchEntryDownloads');
+  assert.equal(new URLSearchParams(downloads.props.query).get('missingJob'), '1');
+  assert.equal(new URLSearchParams(downloads.props.query).get('showSuccessful'), '0');
   assert.ok(nodes(render()).some(node => node.type === 'details' && node.props.className === 'dispatch-more-filters' && node.props.open === false));
-  assert.match(text(render()), /Let’s find the right match/);
-  button('Clear filters').props.onClick();
-  await loadEntries();
 });
 
 test('missing-JC history remains available with an explicit completed filter', async () => {
-  setup(); pathname = '/dispatch/missing-job';
+  setup(); searchParams = 'missingJob=1';
   change('Filter by state', 'COMPLETED');
   request = async () => ({ rows: [{ id: 'completed', voucherGuid: 'p', itemName: 'COMPLETED SOURCE', processingState: 'POSTED' }], page: 1, pages: 1, total: 1, states: { POSTED: 1 } });
   await loadEntries();
   assert.match(text(nodes(render()).find(node => node.props?.['aria-label'] === 'Dispatch items')), /COMPLETED SOURCE/);
 });
 
-test('JC desk opens a focused assignment form with the suggestion, lookup and optional evidence', async () => {
-  setup(); pathname = '/dispatch/missing-job';
+test('Entries export retains selected clients and dates; Missing JC toggle and Clear filters reset scope and page', async () => {
+  setup(); await loadEntries();
+  nodes(render()).find(node => node.type === 'DispatchPartyFilter').props.onChange(['Buyer A', 'Buyer B']);
+  dateInput('From date').props.onChange({ target: { value: '2026-12-01' } });
+  dateInput('To date').props.onChange({ target: { value: '2026-12-25' } });
+  const originalWindow = globalThis.window;
+  globalThis.window = { history: { replaceState: (_state, _title, path) => { const url = new URL(path, 'http://local'); pathname = url.pathname; searchParams = url.search; } } };
+  try {
+    const checkbox = nodes(render()).find(node => node.type === 'label' && text(node).includes('Missing JC only'));
+    nodes(checkbox).find(node => node.type === 'input').props.onChange({ target: { checked: true } });
+    const downloads = () => nodes(render()).find(node => node.type === 'DispatchEntryDownloads');
+    let params = new URLSearchParams(downloads().props.query);
+    assert.deepEqual(params.getAll('party'), ['Buyer A', 'Buyer B']);
+    assert.equal(params.get('from'), '2026-12-01'); assert.equal(params.get('to'), '2026-12-25');
+    assert.equal(params.get('missingJob'), '1'); assert.equal(params.get('page'), '1');
+    button('Clear filters').props.onClick();
+    params = new URLSearchParams(downloads().props.query);
+    assert.equal(params.has('missingJob'), false); assert.deepEqual(params.getAll('party'), []);
+    assert.equal(params.get('from'), ''); assert.equal(params.get('to'), '');
+  } finally { globalThis.window = originalWindow; }
+});
+
+test('Entries remains the place to edit a missing-JC item and Save & check', async () => {
+  setup(); searchParams = 'missingJob=1';
   const row = { id: 'suggested', voucherGuid: 's', voucherNumber: 'INV/12', challanNo: '110', partyName: 'Buyer', description: 'PREMIUM BOTTLE BOX', itemName: 'PRINTED BOX', processingState: 'REVIEW_REQUIRED', suggestedMatch: { jobCardNo: 1118, orderId: 12 }, candidateOrders: [{ id: 12, jobCardNo: 1118, itemName: 'PREMIUM BOTTLE BOX', pendingQty: 100 }], flags: [] };
   request = async () => ({ rows: [row], page: 1, pages: 1, total: 1 });
   await loadEntries();
-  await button('Review first item →').props.onClick();
-  assert.match(text(render()), /ERP suggests JC 1118/);
-  assert.match(text(render()), /Which JC does this item belong to/);
+  await nodes(render()).find(node => node.type === 'button' && node.props['aria-pressed'] === false).props.onClick();
   assert.ok(nodes(render()).some(node => node.type === 'input' && node.props.placeholder === 'JOB number' && node.props.value === '1118'));
   assert.ok(button('Check ERP'));
   assert.ok(button('Save & check'));
-  assert.ok(nodes(render()).some(node => node.type === 'details' && node.props.className?.includes('dispatch-missing-evidence')));
   assert.equal(nodes(render()).filter(node => node.type === 'DispatchReviewSummary').length, 1);
 });
 

@@ -16,7 +16,7 @@ let source = (await readFile(new URL("../src/components/DispatchDashboard.js", i
   .replace('const [entryResult, setEntryResult] = useState(null);', 'const [entryResult, setEntryResult] = useState(globalThis.__dispatchHooks.initialEntryResult || null);')
   .replace('const [loading, setLoading] = useState(true);', 'const [loading, setLoading] = useState(globalThis.__dispatchHooks.initialLoading || false);')
   .replace('const [dataLoaded, setDataLoaded] = useState(false);', 'const [dataLoaded, setDataLoaded] = useState(!globalThis.__dispatchHooks.initialLoading);')
-  .replace('import { useRouter, usePathname } from "next/navigation";', 'const useRouter = () => ({}); const usePathname = () => globalThis.__dispatchHooks.pathname;')
+  .replace(/import \{ ([^}]+) \} from "next\/navigation";/, 'const useRouter = () => ({}); const usePathname = () => globalThis.__dispatchHooks.pathname; const useSearchParams = () => new URLSearchParams();')
   .replace('"@/lib/dispatch-navigation.mjs"', JSON.stringify(new URL('../src/lib/dispatch-navigation.mjs', import.meta.url).href))
   .replace(/import (\w+) from ["'](?:@\/components\/[^"']+|next\/image)["'];/g, (_, name) => `const ${name} = '${name}';`)
   .replace('"@/lib/dispatch-pipeline.mjs"', JSON.stringify(new URL("../src/lib/dispatch-pipeline.mjs", import.meta.url).href))

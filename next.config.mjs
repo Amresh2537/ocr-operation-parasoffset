@@ -6,6 +6,7 @@ const nextConfig = {
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist", "pdfkit", "fontkit"],
   outputFileTracingIncludes: {
     '/api/dispatch/missing-job-summary': ['./assets/fonts/*'],
+    '/api/dispatch/export': ['./assets/fonts/*'],
   },
   poweredByHeader: false,
   async headers() {

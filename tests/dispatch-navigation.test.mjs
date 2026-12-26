@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { dispatchViewPaths, dispatchViewForPath } from '../src/lib/dispatch-navigation.mjs';
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 
-test('dispatch sections include automatic postings, missing-JC work and MCP management; legacy review links resolve to entries', () => {
-  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 11);
-  assert.equal(dispatchViewForPath('/dispatch/missing-entries'), 'missing-entries');
+test('dispatch sections consolidate editing and exports in Entries; legacy report links resolve to Entries', () => {
+  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 9);
+  assert.equal(dispatchViewForPath('/dispatch/missing-entries'), 'entries');
+  assert.equal(dispatchViewForPath('/dispatch/missing-job'), 'entries');
   assert.equal(dispatchViewForPath('/dispatch/automatically-posted'), 'automatic-posted');
   assert.equal(dispatchViewForPath('/dispatch/review-queue'), 'entries');
   assert.equal(dispatchViewForPath('/dispatch/review-queue/'), 'entries');
@@ -31,6 +32,8 @@ test('dispatch deep links validate slugs and keep admin sections restricted', as
     else assert.equal(await render(), null);
   }
   admin = true;
+  await assert.rejects(page({ params: Promise.resolve({ view: 'missing-job' }) }), error => error.location === `${dispatchViewPaths.entries}?missingJob=1`);
+  await assert.rejects(page({ params: Promise.resolve({ view: 'missing-entries' }) }), error => error.location === dispatchViewPaths.entries);
   await assert.rejects(page({ params: Promise.resolve({ view: 'review-queue' }) }), error => error.location === dispatchViewPaths.entries);
   assert.equal(await page({ params: Promise.resolve({ view: 'connections' }) }), null);
   assert.equal(await page({ params: Promise.resolve({ view: 'fetch-history' }) }), null);

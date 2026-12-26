@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorkLimiter, runMongoSetup } from '../src/lib/mongo-work.mjs';
+import { createWorkLimiter, runMongoSetup, scheduleMongoRead } from '../src/lib/mongo-work.mjs';
 
 test('shared budget bounds overlapping requests and drops cancelled queued work', async () => {
   const run = createWorkLimiter(2);
@@ -42,4 +42,17 @@ test('failed index setup drains active checks before retry and starts no more ch
   assert.equal(settled, false);
   release();
   await rejected;
+});
+
+test('exports run one at a time and leave all three interactive read slots available', async () => {
+  let release, exportStarts = 0, interactiveStarts = 0;
+  const gate = new Promise(resolve => { release = resolve; });
+  const first = scheduleMongoRead(async () => { exportStarts++; await gate; }, { priority: 'export' });
+  const second = scheduleMongoRead(async () => { exportStarts++; }, { priority: 'export' });
+  const interactive = Array.from({ length: 3 }, () => scheduleMongoRead(async () => { interactiveStarts++; }, { priority: 'interactive' }));
+  try {
+    await Promise.all(interactive);
+    assert.equal(interactiveStarts, 3); assert.equal(exportStarts, 1);
+  } finally { release(); await Promise.all([first, second]); }
+  assert.equal(exportStarts, 2);
 });

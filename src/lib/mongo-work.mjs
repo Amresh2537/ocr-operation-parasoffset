@@ -24,6 +24,9 @@ export function createWorkLimiter(limit) {
 const budgets = globalThis.__parasMongoReadBudgets ||= {
   background: createWorkLimiter(2), interactive: createWorkLimiter(3),
 };
+// One export at a time leaves the interactive read slots and pool capacity
+// available for Entries, filters and save-status checks, including hot reloads.
+budgets.export ||= createWorkLimiter(1);
 export function scheduleMongoRead(work, { priority = 'background', signal } = {}) {
   return budgets[priority](work, signal);
 }
