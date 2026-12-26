@@ -86,6 +86,16 @@ test('missing or inconsistent balance and negative/zero or invalid split quantit
     assert.equal(planManualDispatch(input(patch)).summary.canSubmit, false);
 });
 
+test('conflicting ERP balances are shown as unverified instead of authoritative zero dispatched totals', () => {
+  const s = { ...source, voucherNumber: 'RECORDED/2026-27', challanNo: '2450', quantity: 2400 };
+  const invoice = { ...transactions[2], dispatchType: 'Invoice', invoiceNo: s.voucherNumber, dnNo: '' };
+  const plan = planManualDispatch(input({ source: s, transactions: [invoice], balance: { dispatchedQty: 0 } }));
+  assert.equal(plan.summary.mode, 'ALREADY_RECORDED'); assert.equal(plan.summary.canSubmit, false);
+  assert.equal(plan.summary.balanceVerified, false); assert.equal(plan.summary.balanceDispatchedQuantity, 0);
+  assert.equal(plan.summary.historyDispatchedQuantity, 2400);
+  assert.equal(plan.summary.alreadyDispatched, null); assert.equal(plan.summary.resultingDispatched, null); assert.equal(plan.summary.remainingQuantity, null);
+});
+
 test('confirmation snapshot is stable across new attempt metadata and changes when ledger, rule, draft, row or actor changes', () => {
   const x = input(), plan = planManualDispatch(x), line = { _id: 'line', version: 1 }, actor = { userId: 'reviewer' };
   const token = (l = line, s = x.source, p = plan, txs = x.transactions, balance = x.balance, rules = x.rules, who = actor) => manualSummaryToken(l, s, p, txs, balance, rules, who);

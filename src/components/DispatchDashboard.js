@@ -17,6 +17,7 @@ import DispatchSource from "@/components/DispatchSource";
 import DispatchMcpConnections from "@/components/DispatchMcpConnections";
 import DispatchPartyFilter from "@/components/DispatchPartyFilter";
 import DispatchEntryDownloads from "@/components/DispatchEntryDownloads";
+import { defaultDispatchFinancialYear, dispatchFinancialYears } from '@/lib/dispatch-financial-year.mjs';
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
 import DispatchReferenceUsage from "@/components/DispatchReferenceUsage";
@@ -205,6 +206,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [jobSearch, setJobSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [financialYear, setFinancialYear] = useState(defaultDispatchFinancialYear);
   const [groupBy, setGroupBy] = useState("voucher");
   const [entryPage, setEntryPage] = useState(1);
   const [entryResult, setEntryResult] = useState(null);
@@ -213,6 +215,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [busyMessage, setBusyMessage] = useState("");
   const setActiveView = view => { if (dispatchViewPaths[view]) { setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); window.history.pushState(null, '', dispatchViewPaths[view]); } };
   const entryParams = new URLSearchParams({ view: 'entries', search, client: clientSearch, job: jobSearch, from: fromDate, to: toDate, state: stateFilter, hold: holdFilter, direction: dateSort, page: String(entryPage) });
+  entryParams.set('fy', financialYear);
   if (!missingJobView) entryParams.set('showSuccessful', showSuccessful ? '1' : '0');
   if (missingJobView || missingJobOnly) entryParams.set('missingJob', '1');
   if (!allPartiesSelected) selectedParties.forEach(party => entryParams.append("party", party));
@@ -225,7 +228,11 @@ export default function DispatchDashboard({ user, admin = false }) {
   // snapshot while the same query is being fetched again.
   const currentEntries = entryResult?.query === entryQuery ? entryResult : null;
   const changeEntryFilter = (setter, value) => { setter(value); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
-  const clearEntryFilters = () => { if (missingJobOnly) window.history.replaceState(null, '', dispatchViewPaths.entries); setSearch(''); setClientSearch(''); setSelectedParties([]); setAllPartiesSelected(false); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setShowSuccessful(false); setHoldFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
+  const changeFinancialYear = value => {
+    setFinancialYear(value); setFromDate(''); setToDate(''); setStateFilter('PENDING'); setShowSuccessful(false);
+    setEntryPage(1); setSelectedLineId(''); setFocusedRow(null);
+  };
+  const clearEntryFilters = () => { if (missingJobOnly) window.history.replaceState(null, '', dispatchViewPaths.entries); setFinancialYear(defaultDispatchFinancialYear); setSearch(''); setClientSearch(''); setSelectedParties([]); setAllPartiesSelected(false); setJobSearch(''); setFromDate(''); setToDate(''); setStateFilter('ALL'); setShowSuccessful(false); setHoldFilter('ALL'); setDateSort('desc'); setGroupBy('voucher'); setEntryPage(1); setSelectedLineId(''); setFocusedRow(null); };
 
   useEffect(() => {
     if (!['entries', 'missing-job'].includes(activeView)) return;
@@ -364,6 +371,9 @@ export default function DispatchDashboard({ user, admin = false }) {
     const rows = currentEntries?.rows || data.entryRows;
     const candidates = focusedRow ? rows.some(row => row.id === focusedRow.id) ? rows.map(row => row.id === focusedRow.id ? focusedRow : row) : [focusedRow, ...rows] : rows;
     return candidates.filter((row) => {
+      const year = dispatchFinancialYears.find(year => year.value === financialYear);
+      if (row.voucherDate && (row.voucherDate < year.from || row.voucherDate > year.to)) return false;
+      if (financialYear === '2025-26' && !row.voucherDate) return false;
       if (!missingJobView && showSuccessful !== ['POSTED', 'ALREADY_RECORDED', 'FORCE_CLOSED'].includes(row.processingState)) return false;
       if ((missingJobView || missingJobOnly) && (row.quantityRole === 'charge_only' || !dispatchMissingJob(row))) return false;
       if ((missingJobView || missingJobOnly) && stateFilter === 'ALL' && !dispatchStateMatches(row, 'PENDING')) return false;
@@ -380,7 +390,7 @@ export default function DispatchDashboard({ user, admin = false }) {
       if (clientSearch.trim() && !String(row.partyName || "").toLowerCase().includes(clientSearch.trim().toLowerCase())) return false;
       return dispatchTextMatches(row, search);
     }).sort((left, right) => compareDispatchEntries(left, right, { direction: dateSort, group: groupBy }));
-  }, [data.entryRows, missingJobView, missingJobOnly, showSuccessful, search, clientSearch, selectedParties, allPartiesSelected, stateFilter, holdFilter, dateSort, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy]);
+  }, [data.entryRows, missingJobView, missingJobOnly, financialYear, showSuccessful, search, clientSearch, selectedParties, allPartiesSelected, stateFilter, holdFilter, dateSort, focusedRow, currentEntries, jobSearch, fromDate, toDate, groupBy]);
   const entryGroups = dispatchEntryGroups(filteredRows, groupBy);
   const changeEntryPage = page => {
     if (!currentEntries || entryLoading || busyAction) return;
@@ -843,7 +853,7 @@ export default function DispatchDashboard({ user, admin = false }) {
           <div className="dispatch-missing-total" aria-live="polite"><span>{currentEntries ? currentEntries.total.toLocaleString('en-IN') : '—'}</span><strong>{['ALL', 'PENDING'].includes(stateFilter) ? 'items awaiting a JC' : 'items in selected status'}</strong><small>{entryError ? 'Queue count unavailable' : currentEntries ? 'Across all matching pages' : 'Loading queue…'}</small></div>
         </section>}
         {["entries", "missing-job"].includes(activeView) ? <section className={`dispatch-card dispatch-wide-card dispatch-entry-workspace${missingJobView ? ' dispatch-missing-desk' : ''}`}>
-          <DispatchEntryDownloads query={entryQuery} disabled={busyAction} />
+          <DispatchEntryDownloads query={entryQuery} disabled={busyAction} financialYear={financialYear} onFinancialYearChange={changeFinancialYear} />
           <p role="status" aria-live="polite" className={`dispatch-review-busy${busyAction ? '' : ' idle'}`}><span className="dispatch-loading-dot" aria-hidden="true" />{busyAction ? busyMessage || 'Processing entry…' : autoReview || 'Checking pending entries in the background.'}</p>
           <div className="dispatch-card-head"><div><p>{missingJobView ? 'YOUR REVIEW QUEUE' : 'DISPATCH ENTRIES'}</p><h2>{missingJobView ? "Find a match. Confirm. Move on." : "Dispatch entries"}</h2></div><span>{currentEntries ? missingJobView ? `Page ${currentEntries.page} of ${currentEntries.pages}` : `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : missingJobView ? 'Loading assignment queue…' : 'Loading full register — recent snapshot shown'}</span></div>
           {!missingJobView && <p className="dispatch-register-help">Search an invoice or item to review.</p>}
@@ -851,7 +861,7 @@ export default function DispatchDashboard({ user, admin = false }) {
           <div className="dispatch-filterbar dispatch-register-filters">
             <div className="dispatch-search-filters">
             <label className="dispatch-date-filter">Invoice, delivery note or item<input value={search} onChange={(event) => changeEntryFilter(setSearch, event.target.value)} placeholder="Invoice / DN / challan / item" aria-label="Search document or item" maxLength={150} /></label>
-            <DispatchPartyFilter selected={selectedParties} onChange={(value, { all = false } = {}) => { setAllPartiesSelected(all); changeEntryFilter(setSelectedParties, value); }} />
+            <DispatchPartyFilter key={financialYear} financialYear={financialYear} selected={selectedParties} onChange={(value, { all = false } = {}) => { setAllPartiesSelected(all); changeEntryFilter(setSelectedParties, value); }} />
             <label className="dispatch-date-filter">Client<input value={clientSearch} onChange={(event) => changeEntryFilter(setClientSearch, event.target.value)} placeholder="Search client" aria-label="Search client" maxLength={150} /></label>
             </div>
             <details className="dispatch-more-filters" open={false}><summary>More filters <span>Date, status and sorting</span></summary><div className="dispatch-advanced-filters">

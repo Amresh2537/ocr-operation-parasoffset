@@ -227,6 +227,31 @@ export async function listDispatchTransactions(filters = {}, options = {}) {
 // dispatchQty field (which may not be the form's calculated balance).
 export async function readDispatchItemBalance(target) {
   const legacyPreviousYear = target.jobCardId == null;
+  if (legacyPreviousYear) {
+    // Historical FMS rows have no job-card database ID. /dispatch/pending
+    // exposes their raw FMS dispatchQty (often zero), whereas the dispatch form
+    // and transaction ledger use the order's calculated dispatch balance.
+    const key = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toUpperCase();
+    const numeric = value => value == null || String(value).trim() === '' ? NaN : Number(String(value).replaceAll(',', ''));
+    const party = dispatchPartyKey(target.partyName);
+    if (!Number.isSafeInteger(Number(target.jobNo)) || Number(target.jobNo) <= 0 || !party || !key(target.itemName))
+      throw new DispatchApiError('The selected historical ERP item identity is incomplete.', { code: 'ERP_BALANCE_INVALID' });
+    const itemOrders = (await listDispatchOrders({ jobCardNo: String(target.jobNo) })).filter(order => order.jobCardId == null
+      && Number(order.jobCardNo) === Number(target.jobNo) && dispatchPartyKey(order.partyName) === party
+      && key(order.itemName) === key(target.itemName));
+    const orders = itemOrders.filter(order => (!target.itemCode || !order.itemCode || key(order.itemCode) === key(target.itemCode))
+      && (!order.serialNumber || Number(order.serialNumber) === Number(target.serialNumber)));
+    if (itemOrders.length) {
+      if (orders.length !== 1 || !Number.isSafeInteger(Number(orders[0].id)) || Number(orders[0].id) <= 0)
+        throw new DispatchApiError('The selected historical ERP item order balance is missing or ambiguous.', { code: 'ERP_BALANCE_INVALID' });
+      const order = orders[0], ordered = numeric(order.orderQty), pending = numeric(order.pendingQty), dispatched = numeric(order.dispatchQty);
+      if (!(ordered > 0) || !Number.isFinite(pending) || !(dispatched >= 0) || Math.abs(ordered - pending - dispatched) > 0.000001)
+        throw new DispatchApiError('The historical ERP order quantities do not reconcile. Verify the existing order before saving.', { code: 'ERP_BALANCE_INVALID' });
+      return { dispatchedQty: dispatched, pendingQty: pending };
+    }
+    // Some historical items legitimately have no dispatch order. Preserve
+    // their native projection; the planner must still reconcile it to history.
+  }
   const resource = legacyPreviousYear ? '/api/dispatch/pending' : '/api/dispatch/all-items';
   const { body } = await apiRequest(`${resource}${queryString({ clientName: target.partyName })}`, { auth: 'service' });
   if (!Array.isArray(body)) throw new DispatchApiError('ERP item balances could not be read.', { code: 'ERP_BALANCE_INVALID' });

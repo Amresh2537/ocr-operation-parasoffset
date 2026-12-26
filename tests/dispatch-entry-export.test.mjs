@@ -143,6 +143,30 @@ test('CSV exports all rows with the same nine columns and explicit missing-JC/co
   assert.equal(app.renders.length, 0);
 });
 
+test('2025–26 exports retain historical date scope and identify the year in PDF/CSV filenames', async () => {
+  for (const format of ['pdf', 'csv']) {
+    const app = await route([{ ...row(1), voucherDate: '2025-12-24' }]);
+    const response = await app.POST(request('fy=2025-26&showSuccessful=0&state=PENDING', format));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('Content-Disposition'), /dispatch-entries-FY-2025-26-/);
+    assert.deepEqual(app.reads[0].pipeline[0].$match.$and.find(part => part.voucherDate).voucherDate, { $gte: '2025-04-01', $lte: '2026-03-31' });
+    if (format === 'csv') assert.match(await response.text(), /2025-12-24/);
+  }
+  const invalid = await route([]);
+  assert.equal((await invalid.POST(request('fy=invalid'))).status, 400);
+  assert.equal(invalid.reads.length, 0);
+  const bytes = await createDispatchEntriesPdf([{ ...row(1), voucherDate: '2025-12-24' }], new URLSearchParams('fy=2025-26&state=PENDING'));
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf = await getDocument({ data: new Uint8Array(bytes) }).promise;
+  try {
+    const text = (await (await pdf.getPage(1)).getTextContent()).items.map(item => item.str).join(' ');
+    assert.match(text, /FY 2025-26/);
+    assert.match(text, /2025-04-01 to 2026-03-31/);
+    assert.match(text, /2025-12-24/);
+    assert.doesNotMatch(text, /Document dates: 2026-04-01/);
+  } finally { await pdf.destroy(); }
+});
+
 test('invalid, unauthorized, over-limit, aborted and failed exports return errors without partial downloads', async () => {
   const denied = await route([], { allowed: false });
   assert.equal((await denied.POST(request(''))).status, 403);

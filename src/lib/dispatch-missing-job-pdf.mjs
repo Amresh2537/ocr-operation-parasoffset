@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { dispatchItemTitle, dispatchPendingReason } from './dispatch-entry-list.mjs';
 import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
-import { dispatchProgressFrom } from './dispatch-progress.mjs';
+import { dispatchEntryDateRange, dispatchFinancialYear } from './dispatch-financial-year.mjs';
 import { dispatchExportColumns, dispatchExportValues } from './dispatch-entry-export.mjs';
 
 export const missingJobPdfLimit = 5000;
@@ -37,12 +37,13 @@ export function missingJobPdfSummary(rows) {
 }
 
 function filterLines(params) {
-  const parties = params.getAll('party'), from = params.get('from');
+  const parties = params.getAll('party'), range = dispatchEntryDateRange(params), year = dispatchFinancialYear(params);
   const clients = !parties.length ? 'All clients' : parties.length <= 3 && parties.join(', ').length <= 150
     ? parties.join(', ') : `${parties.length} selected clients`;
   return [
+    ...(year ? [`Financial year: ${year.value} (${year.from} to ${year.to})`] : []),
     `Clients: ${clients}${params.get('client') ? ` | Client search: ${params.get('client')}` : ''}`,
-    `Document dates: ${from && from > dispatchProgressFrom ? from : dispatchProgressFrom} to ${params.get('to') || 'latest available'} | Status: ${(params.get('state') || 'ALL').replaceAll('_', ' ')}${params.get('showSuccessful') === '0' ? ' / not completed' : params.get('showSuccessful') === '1' ? ' / completed' : ''}${params.get('missingJob') === '1' ? ' / missing JC only' : ''} | Order: ${params.get('direction') === 'asc' ? 'oldest first' : 'newest first'}`,
+    `Document dates: ${range.$gte} to ${range.$lte || 'latest available'} | Status: ${(params.get('state') || 'ALL').replaceAll('_', ' ')}${params.get('showSuccessful') === '0' ? ' / not completed' : params.get('showSuccessful') === '1' ? ' / completed' : ''}${params.get('missingJob') === '1' ? ' / missing JC only' : ''} | Order: ${params.get('direction') === 'asc' ? 'oldest first' : 'newest first'}`,
     [params.get('search') ? `Document/item search: ${params.get('search')}` : '', params.get('job') ? `Job search: ${params.get('job')}` : '',
       params.get('hold') && params.get('hold') !== 'ALL' ? `Attention: ${params.get('hold').replaceAll('_', ' ')}` : ''].filter(Boolean).join(' | '),
   ].filter(Boolean);
@@ -52,7 +53,8 @@ export async function createMissingJobPdf(rows, params, { generatedAt = new Date
   const entryExport = Array.isArray(entryRows);
   const widths = entryExport ? [104, 52, 86, 65, 64, 112, 160, 65, 70] : missingWidths;
   const headers = entryExport ? dispatchExportColumns : missingHeaders;
-  const title = entryExport ? 'Dispatch entries summary' : 'Missing JOB / JC summary';
+  const year = dispatchFinancialYear(params);
+  const title = entryExport ? `Dispatch entries summary${year ? ` / FY ${year.value}` : ''}` : 'Missing JOB / JC summary';
   const { data, coverage } = await loadFont();
   const doc = new PDFDocument({ size: 'A4', layout: 'landscape', autoFirstPage: false, bufferPages: true,
     margins: { top: 30, left: 32, right: 32, bottom: 40 }, font: data,

@@ -80,11 +80,12 @@ test('old-year items with internal job-card IDs also resolve and retain their ID
   assert.equal(result.payloads[0].jobCardId, 123);
 });
 
-test('legacy previous-year balances use the native pending projection without assigning a reused card ID', async t => {
+test('legacy previous-year items without an order retain their native projection without assigning a reused card ID', async t => {
   const before = process.env.ERP_AUTH_SERVICE_KEY;
   process.env.ERP_AUTH_SERVICE_KEY = 'test';
   t.after(() => before === undefined ? delete process.env.ERP_AUTH_SERVICE_KEY : process.env.ERP_AUTH_SERVICE_KEY = before);
   t.mock.method(globalThis, 'fetch', async url => {
+    if (new URL(url).pathname === '/api/dispatch-service/orders') return Response.json({ data: [], total: 0 });
     assert.match(String(url), /\/api\/dispatch\/pending\?clientName=/);
     return Response.json([{ job_card_id: null, job_card_number: '1769', item_name: old.itemName, party_name: old.partyName,
       dispatched_qty: '0', pending_qty: '3000' }]);

@@ -8,6 +8,7 @@ import { dispatchEntryPagePipeline } from '@/lib/dispatch-entry-page.mjs';
 import { automaticDispatchHistoryStages } from '@/lib/dispatch-automatic-posting.mjs';
 import { dispatchExportLimit, dispatchEntriesCsv, withDocumentQuantities } from '@/lib/dispatch-entry-export.mjs';
 import { createDispatchEntriesPdf } from '@/lib/dispatch-missing-job-pdf.mjs';
+import { dispatchExportFilename } from '@/lib/dispatch-financial-year.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,7 +39,7 @@ export async function POST(request) {
     const generatedAt = new Date();
     const content = input.format === 'csv' ? dispatchEntriesCsv(rows) : await createDispatchEntriesPdf(rows, params, { generatedAt, signal });
     return new Response(content, { headers: { 'Content-Type': input.format === 'csv' ? 'text/csv; charset=utf-8' : 'application/pdf',
-      'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="dispatch-entries-${generatedAt.toISOString().slice(0, 10)}.${input.format}"` } });
+      'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${dispatchExportFilename(params, input.format, generatedAt)}"` } });
   } catch (error) {
     if (signal?.aborted || error.code === 50 || error.name === 'MongoOperationTimeoutError') return Response.json({ error: 'Export took too long or was cancelled. Select fewer clients or a shorter period and retry.' }, { status: 504 });
     return errorResponse(error, error.name === 'ZodError' ? 400 : 500);

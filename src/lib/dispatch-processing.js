@@ -565,7 +565,7 @@ export async function submitManualDispatchLine(db, id, { version, corrections = 
       const plan = await manualDispatchPlan(db, line, fresh, actor);
       assertManualSummary(plan, summaryToken);
       if (plan.summary.mode === 'ALREADY_RECORDED') return transition(db, line, {
-        processingState: 'ALREADY_RECORDED', erpTransactionId: plan.existing.id, erpTransactions: [plan.existing],
+        overrides: fresh.overrides, processingState: 'ALREADY_RECORDED', erpTransactionId: plan.existing.id, erpTransactions: [plan.existing],
         existingDispatch: plan.existing, verifiedAt: new Date(), manualSaveSummary: plan.summary, flags: [], lastTechnicalError: '',
       }, { actor: actorValue(actor), outcome: 'ALREADY_RECORDED', transactionId: plan.existing.id, message: 'Fresh manual-entry summary verified the existing document; no new ERP write.', resolved: true });
       const payloads = plan.payloads;
@@ -859,6 +859,7 @@ async function refreshPostingCapacity(db, companyKey, lines, attemptId, manualQu
   if (manualQuantitySummary && groups.size) {
     const payload = [...groups.values()][0].payload;
     const balance = await readDispatchItemBalance({ jobNo: manualQuantitySummary.job, jobCardId: payload.jobCardId,
+      serialNumber: manualQuantitySummary.serial, itemCode: payload.itemCode,
       partyName: manualQuantitySummary.erpBuyer, itemName: manualQuantitySummary.itemName });
     const requested = [...groups.values()].reduce((sum, group) => sum + group.quantity, 0);
     if (balance.dispatchedQty !== manualQuantitySummary.alreadyDispatched || requested !== manualQuantitySummary.additionalPhysicalQuantity)
