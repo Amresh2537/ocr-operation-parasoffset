@@ -1,4 +1,4 @@
-import { dispatchProgressFrom } from './dispatch-progress.mjs';
+import { dispatchEntryDateRange } from './dispatch-financial-year.mjs';
 import { needsDispatchReview } from './dispatch-pipeline.mjs';
 import { dispatchPostingStatus } from './dispatch-posting-status.mjs';
 import { dispatchHoldExpression } from './dispatch-hold-reason.mjs';
@@ -128,12 +128,7 @@ export function dispatchListQuery(params) {
   const states = state === 'POSTED' ? ['POSTED', 'FORCE_CLOSED'] : state === 'PENDING' ? dispatchPendingStates : state === 'COMPLETED' ? dispatchCompletedStates : state === 'NEEDS_VERIFICATION' ? ['POSTING', 'VERIFICATION_REQUIRED'] : null;
   if (states) and.push({ processingState: { $in: states } });
   else if (state !== 'ALL') and.push({ processingState: state });
-  const from = get('from'), to = get('to');
-  for (const date of [from, to].filter(Boolean)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw Object.assign(new Error('Enter a valid date range.'), { status: 400 });
-  }
-  if (from && to && from > to) throw Object.assign(new Error('From date must be on or before To date.'), { status: 400 });
-  and.push({ voucherDate: { $gte: from && from > dispatchProgressFrom ? from : dispatchProgressFrom, ...(to ? { $lte: to } : {}) } });
+  and.push({ voucherDate: dispatchEntryDateRange(params) });
   for (const key of ['search', 'client', 'job']) if (get(key).length > 150) throw Object.assign(new Error('Search must be 150 characters or fewer.'), { status: 400 });
   if (get('client')) and.push({ partyName: { $regex: escaped(get('client')), $options: 'i' } });
   const parties = [...new Set(params.getAll('party').map(value => value.trim()).filter(Boolean))];

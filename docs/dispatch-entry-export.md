@@ -3,9 +3,21 @@
 Open **Dispatch → Entries**, select clients and a document-date period, then
 choose **Download PDF** or **Download CSV**. Both formats include every matching
 page using the same client, date, search, status, attention and Missing JC only
-filters as Entries. The default unchecked **Show Successful Entries** excludes
-completed rows, as it does in the register. The existing April 2026 register
-boundary still applies. Editing, correction and Save & check remain in Entries.
+filters as Entries. The **Financial year** toggle beside the download buttons
+selects **2025–26** (1 April 2025–31 March 2026) or **2026–27** (1 April
+2026–31 March 2027). The default is 2026–27. Changing year resets dates,
+pagination and the selected item, and selects pending work while preserving
+client selections. Buyer options and register analytics use that same year.
+The PDF title/filter context and both attachment filenames identify the year;
+CSV retains the requested nine columns. Optional date filters narrow the
+selected year and cannot widen it. Clear filters restores 2026–27.
+
+The default unchecked **Show Successful Entries** excludes completed rows, as
+it does in the register. Historical exports include only data already imported
+into Entries; selecting a year does not fetch or import older ERP/Tally data.
+Existing API callers without `fy` retain the original April 2026 lower boundary.
+Daily progress and automation scopes are unchanged. Editing, correction and
+Save & check remain in Entries.
 
 Both exports use these columns in this exact order:
 

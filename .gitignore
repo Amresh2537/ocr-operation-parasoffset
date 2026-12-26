@@ -34,7 +34,6 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env*
 !.env.example
 
 # vercel
@@ -55,5 +54,5 @@ next-env.d.ts
 /outputs/tally-review-20261114/
 /output/dispatch-nov22-20261123/
 output/
-.env.local
 .vercel
+config.bat

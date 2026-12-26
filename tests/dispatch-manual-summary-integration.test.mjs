@@ -8,26 +8,27 @@ import { transactionMatchesPayload } from '../src/lib/dispatch-rules.mjs';
 const actor = { type: 'user', userId: 'reviewer' };
 const itemName = 'Clinical Methods in Pediatrics 6/E';
 const common = { jobCardNo: 1668, jobCardId: 1769, dispatchOrderId: 2225, partyName: 'CBS PUBLISHERS', itemName, isAdhoc: false };
-async function harness({ quantity = 1000, voucherTypeName = 'GST SALE', voucherNumber = '2914/2026-27', challanNo = '2511', mapped = true, mappingError = false } = {}) {
+async function harness({ quantity = 1000, voucherTypeName = 'GST SALE', voucherNumber = '2914/2026-27', challanNo = '2511', mapped = true, mappingError = false, scenario = {} } = {}) {
   const row = { _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'manual', sourcePresent: true, sourceFingerprint: 'source',
     version: 1, processingState: 'REVIEW_REQUIRED', jobReference: '1668', serialReference: '3169',
-    voucherTypeName, voucherNumber, voucherDate: '2026-12-19', challanNo, quantity, itemName, description: itemName, partyName: common.partyName, amount: quantity * 84.4 };
+    voucherTypeName, voucherNumber, voucherDate: '2026-12-19', challanNo, quantity, itemName, description: itemName, partyName: common.partyName, amount: quantity * 84.4, ...scenario.row };
   const ledger = [[1,1500,'2430','POPL/1573/26-27'],[2,2400,'2439','POPL/1577/26-27'],[3,2400,'2450','POPL/1581/26-27']]
     .map(([id, qty, challan, dn]) => ({ ...common, id, challanNo: challan, dnNo: dn, invoiceNo: '', dispatchType: 'Delivery Note',
       dispatchDate: '2026-12-18', dispatchQty: String(qty), effectiveQty: String(qty), rate: '0', jobValue: '0', isBillable: false }));
   const balance = () => ledger.reduce((sum, tx) => sum + Number(tx.effectiveQty), 0);
-  const db = memorySaveDb({ dispatch_lines: [row], dispatch_documents: [{ companyKey: row.companyKey, voucherGuid: row.voucherGuid }] });
+  if (scenario.transactions) ledger.splice(0, ledger.length, ...scenario.transactions);
+  const db = memorySaveDb({ dispatch_lines: [row, ...(scenario.siblings || [])], dispatch_documents: [{ companyKey: row.companyKey, voucherGuid: row.voucherGuid }] });
   const sent = [], patches = [], audits = [], transactionReads = [];
-  let orderQty = 7700;
+  let orderQty = scenario.orderQty || 7700;
   const control = { beforeWrite: null, afterWrite: null, beforeVerification: null, afterWriteBalanceRead: null };
   const services = {
     dispatchWritesEnabled: () => true,
-    findFmsEntries: async () => [{ id: 18957, jobNo: 1668, jobCardId: 1769, serialNumber: 3169, partyName: common.partyName, itemName, qty: orderQty, date: '01/12/2026' }],
-    listDispatchOrders: async () => [{ id: 2225, jobCardNo: 1668, jobCardId: 1769, partyName: common.partyName, itemName, orderQty, pendingQty: Math.max(0, orderQty-balance()) }],
+    findFmsEntries: async () => [{ id: 18957, jobNo: 1668, jobCardId: 1769, serialNumber: 3169, partyName: common.partyName, itemName, qty: orderQty, date: '01/12/2026', ...scenario.fms }],
+    listDispatchOrders: async () => scenario.orders || [{ id: 2225, jobCardNo: 1668, jobCardId: 1769, partyName: common.partyName, itemName, orderQty, pendingQty: Math.max(0, orderQty-balance()) }],
     listDispatchTransactions: async filter => { transactionReads.push(filter); return structuredClone(ledger); },
     getDispatchTransactionById: async id => structuredClone(ledger.find(tx => Number(tx.id) === Number(id))),
     readDispatchItemBalance: async () => {
-      const actual = { dispatchedQty: balance(), pendingQty: Math.max(0,7700-balance()) };
+      const actual = { dispatchedQty: balance(), pendingQty: Math.max(0,orderQty-balance()) };
       if (sent.length && control.afterWriteBalanceRead) return await control.afterWriteBalanceRead(actual) ?? actual;
       return actual;
     },
@@ -49,8 +50,8 @@ async function harness({ quantity = 1000, voucherTypeName = 'GST SALE', voucherN
     appendDispatchAudit: async (_db,_line,event) => audits.push(event),
   };
   const app = await applicationModule('src/lib/dispatch-processing.js', services, new Set(['src/lib/dispatch-erp-client.js','src/lib/dispatch-audit.js']));
-  const preview = () => app.previewManualDispatchLine(db,row._id,{version:row.version},actor);
-  const confirm = summary => app.submitManualDispatchLine(db,row._id,{version:summary.version,summaryToken:summary.token},actor);
+  const preview = (corrections = {}) => app.previewManualDispatchLine(db,row._id,{version:row.version,corrections},actor);
+  const confirm = (summary, corrections = {}) => app.submitManualDispatchLine(db,row._id,{version:summary.version,summaryToken:summary.token,corrections},actor);
   return { row, ledger, db, sent, patches, audits, transactionReads, balance, services, preview, confirm, app, control, setOrderQty: value => { orderQty = value; } };
 }
 
@@ -64,6 +65,30 @@ test('preview reads ERP quantities without writing; confirmation records the val
   assert.equal(result.manualSaveSummary.resultingDispatched,7300);
   assert.ok(h.audits.some(event => event.outcome==='MANUAL_REVIEW_APPROVED'));
   assert.equal(h.sent.length,1);
+});
+
+test('existing previous-year invoice confirms 48,000 once and saves corrected JC/S.No proof without an ERP write', async () => {
+  const item = 'TAG WILD MUSK', buyer = 'KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)';
+  const transaction = { id: 706, jobCardNo: 2185, jobCardId: null, dispatchOrderId: 452, itemName: item, partyName: buyer,
+    challanNo: '10989', invoiceNo: '56/2026-27', dnNo: '', dispatchDate: '2026-04-07', dispatchType: 'Invoice', dispatchQty: '48000', effectiveQty: '48000', rate: '0.8', jobValue: '38400', isBillable: true };
+  const h = await harness({ quantity: 48000, voucherNumber: transaction.invoiceNo, challanNo: transaction.challanNo, scenario: {
+    orderQty: 51000, row: { jobReference: '2187', serialReference: '', voucherDate: transaction.dispatchDate, itemName: 'PRINTED TAGS', description: 'WILD TAG MUSK', partyName: 'Knit India Apparel Pvt. LTD.', rate: 0.8, amount: 38400 },
+    fms: { id: 4405, jobNo: 2185, jobCardId: null, serialNumber: 4135, partyName: buyer, itemName: item, qty: '51,000', date: '20/03/2026' },
+    orders: [{ id: 452, jobCardNo: 2185, jobCardId: null, partyName: buyer, itemName: item, orderQty: 51000, pendingQty: 3000, dispatchQty: 48000 }], transactions: [transaction],
+    siblings: [{ _id: new ObjectId(), companyKey: 'paras', voucherGuid: 'manual', sourcePresent: true, itemName: 'TAG WILD MUSK BLUE', quantity: 38400, processingState: 'REVIEW_REQUIRED' }],
+  } });
+  const corrections = { values: { jobCardNo: 2185, serialReference: '4135', orderId: 452 }, previousYearEntryId: 4405 };
+  const summary = await h.preview(corrections);
+  assert.equal(summary.canSubmit, true, JSON.stringify(summary.issues)); assert.equal(summary.mode, 'ALREADY_RECORDED');
+  assert.equal(summary.alreadyDispatched, 48000); assert.equal(summary.remainingQuantity, 3000);
+  assert.equal(summary.additionalPhysicalQuantity, 0); assert.equal(summary.resultingDispatched, 48000);
+  assert.equal(h.row.processingState, 'REVIEW_REQUIRED', 'Preview does not silently alter the saved list');
+  const saved = await h.confirm(summary, corrections);
+  assert.equal(saved.processingState, 'ALREADY_RECORDED'); assert.equal(saved.erpTransactionId, 706);
+  assert.equal(saved.overrides.values.jobCardNo, 2185); assert.equal(saved.overrides.values.serialReference, '4135');
+  assert.equal(saved.overrides.previousYearJob.entryId, 4405);
+  assert.equal(saved.jobReference, '2187', 'Immutable source remains available alongside the saved correction');
+  assert.equal(h.sent.length, 0); assert.equal(h.patches.length, 0); assert.equal(h.balance(), 48000);
 });
 
 test('final save starts transaction and item-balance readback together after the write', async () => {

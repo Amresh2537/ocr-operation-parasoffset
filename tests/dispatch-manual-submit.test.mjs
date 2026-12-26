@@ -76,6 +76,29 @@ test('manual quantity verification reads the actual ERP form aggregate and rejec
     await assert.rejects(api.readDispatchItemBalance(target), /balance/);
 });
 
+test('historical item balance uses one exact order instead of the raw zero FMS pending aggregate', async t => {
+  const old = process.env.ERP_AUTH_SERVICE_KEY; process.env.ERP_AUTH_SERVICE_KEY = 'test';
+  t.after(() => old === undefined ? delete process.env.ERP_AUTH_SERVICE_KEY : process.env.ERP_AUTH_SERVICE_KEY = old);
+  const historical = { id: 4405, jobCardId: null, jobNo: 2185, serialNumber: 4135, itemName: 'TAG WILD MUSK', partyName: 'KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)' };
+  const order = { id: 452, jobCardId: null, jobCardNo: 2185, partyName: historical.partyName, itemName: historical.itemName,
+    orderQty: '51,000', pendingQty: '3,000', dispatchQty: '48,000' };
+  let orders = [order]; const paths = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    const parsed = new URL(url); paths.push(parsed.pathname);
+    assert.equal(parsed.pathname, '/api/dispatch-service/orders'); assert.equal(parsed.searchParams.get('jobCardNo'), '2185');
+    return Response.json({ data: orders, total: orders.length });
+  });
+  const api = await applicationModule('src/lib/dispatch-erp-client.js', {}, new Set());
+  assert.deepEqual(await api.readDispatchItemBalance(historical), { dispatchedQty: 48000, pendingQty: 3000 });
+  orders = [order, { ...order, id: 999, jobCardId: 888 }, { ...order, id: 998, itemName: 'TAG WILD MUSK BLUE' }, { ...order, id: 997, partyName: 'Another Buyer' }];
+  assert.deepEqual(await api.readDispatchItemBalance(historical), { dispatchedQty: 48000, pendingQty: 3000 });
+  for (orders of [[order, { ...order, id: 453 }], [{ ...order, dispatchQty: '0' }], [{ ...order, pendingQty: '' }],
+    [{ ...order, orderQty: 'unknown' }], [{ ...order, serialNumber: 999 }]]) {
+    await assert.rejects(api.readDispatchItemBalance(historical), error => error.code === 'ERP_BALANCE_INVALID');
+  }
+  assert.ok(paths.every(path => !path.endsWith('/pending')), 'Raw historical FMS zero is never used as the dispatched balance');
+});
+
 test('manual transport sends reviewed data without application payload validation and exposes ERP rejection', async t => {
   const saved = Object.fromEntries(['DISPATCH_WRITE_ENABLED', 'ERP_AUTH_SERVICE_KEY', 'ERP_DISPATCH_WRITE_MODE'].map(key => [key, process.env[key]]));
   t.after(() => { for (const [key, value] of Object.entries(saved)) value === undefined ? delete process.env[key] : process.env[key] = value; });

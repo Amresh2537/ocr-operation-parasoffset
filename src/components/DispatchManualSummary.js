@@ -18,7 +18,8 @@ export default function DispatchManualSummary({ summary, busy, onConfirm, onClos
       <p><strong>{summary.documentNumber}</strong> · Challan {summary.challanNo}</p>
       <p>{summary.nonJob ? 'Non-job sale — no production JC/S.No required' : `JOB ${summary.job} / S.No ${summary.serial}`} · {summary.itemName}</p>
       <p>Source buyer: {summary.sourceBuyer}<br />ERP buyer: {summary.erpBuyer}</p>
-      <p><strong>{modes[summary.mode]}</strong></p>
+      <p><strong>{summary.mode === 'ALREADY_RECORDED' && !summary.canSubmit ? 'Existing ERP record found — verification needs attention' : modes[summary.mode]}</strong></p>
+      {summary.balanceVerified === false && <p role="alert">ERP item balance reports {number(summary.balanceDispatchedQuantity)} dispatched; transaction history totals {number(summary.historyDispatchedQuantity)}. Cumulative quantities are not verified. Resolve the difference before confirming.</p>}
       <table className="dispatch-manual-summary-table"><tbody>{[
         ...(!summary.nonJob && !summary.deliveryReconciliation ? [['Order quantity', summary.orderedQuantity]] : []), ['Document quantity', summary.documentQuantity],
         [summary.nonJob || summary.deliveryReconciliation ? 'Already recorded for this delivery/document' : 'Already dispatched in ERP', summary.alreadyDispatched], ['Additional physical quantity from this action', summary.additionalPhysicalQuantity],

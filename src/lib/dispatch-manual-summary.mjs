@@ -71,7 +71,8 @@ export function planManualDispatch({ source, target, payloads, transactions, bal
   }
   const ledgerQty = history.reduce((sum, tx) => sum + number(tx.effectiveQty), 0);
   const dispatched = number(balance.dispatchedQty), ordered = number(target.qty);
-  if (!Number.isFinite(dispatched) || !Number.isFinite(ledgerQty) || Math.abs(dispatched - ledgerQty) > 0.000001)
+  const balanceVerified = Number.isFinite(dispatched) && Number.isFinite(ledgerQty) && Math.abs(dispatched - ledgerQty) <= 0.000001;
+  if (!balanceVerified)
     issues.push(fail('ERP item balance does not agree with its transaction history. Verify the previous entry before saving.'));
   if (!(ordered > 0)) issues.push(fail('ERP order quantity cannot be verified.'));
   const rule = matchingPostingRule(rules, { ...source, partyName: target.partyName }, { partyName: target.partyName, itemName: target.itemName, jobCardNo: target.jobNo });
@@ -92,8 +93,11 @@ export function planManualDispatch({ source, target, payloads, transactions, bal
     dnNo: linked.length === 1 ? linked[0].dnNo : '', linkedDnNos: linked.map(tx => tx.dnNo).join(', '), linkedDnIds: linked.map(tx => Number(tx.id)) })) : payloads;
   const summary = { mode, canSubmit: issues.length === 0, documentNumber: identity.documentNumber, challanNo: identity.transactionKey,
     job: target.jobNo, serial: target.serialNumber, itemName: target.itemName, sourceBuyer: source.partyName, erpBuyer: target.partyName,
-    documentQuantity: quantity, orderedQuantity: ordered, alreadyDispatched: dispatched, additionalPhysicalQuantity: additional,
-    resultingDispatched: projected, remainingQuantity: Math.max(0, ordered - projected), excessQuantity: Math.max(0, projected - ordered), tolerancePercent: tolerance, allowedQuantity: allowed,
+    documentQuantity: quantity, orderedQuantity: ordered, alreadyDispatched: balanceVerified ? dispatched : null, additionalPhysicalQuantity: additional,
+    resultingDispatched: balanceVerified ? projected : null, remainingQuantity: balanceVerified ? Math.max(0, ordered - projected) : null,
+    balanceVerified, balanceDispatchedQuantity: Number.isFinite(dispatched) ? dispatched : null,
+    historyDispatchedQuantity: Number.isFinite(ledgerQty) ? ledgerQty : null,
+    excessQuantity: Math.max(0, projected - ordered), tolerancePercent: tolerance, allowedQuantity: allowed,
     invoiceAmount: source.invoiceBilling?.jobValue ?? source.amount ?? null,
     linkedDocuments: [...linked, ...(existing ? [existing] : [])].map(tx => ({ id: tx.id, challanNo: tx.challanNo, dnNo: tx.dnNo, invoiceNo: tx.invoiceNo, quantity: number(tx.dispatchQty), physicalQuantity: number(tx.effectiveQty) })), issues };
   return { summary, payloads: planned, existing, linked };

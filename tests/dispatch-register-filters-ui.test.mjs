@@ -451,6 +451,31 @@ test('Entries remains the place to edit a missing-JC item and Save & check', asy
   assert.equal(nodes(render()).filter(node => node.type === 'DispatchReviewSummary').length, 1);
 });
 
+test('financial-year toggle scopes Entries, analytics, buyers and downloads; resets stale dates/page and selects pending work', async () => {
+  setup(); await loadEntries();
+  nodes(render()).find(node => node.type === 'DispatchPartyFilter').props.onChange(['Historical Buyer']);
+  dateInput('From date').props.onChange({ target: { value: '2026-12-01' } });
+  dateInput('To date').props.onChange({ target: { value: '2026-12-25' } });
+  const downloads = () => nodes(render()).find(node => node.type === 'DispatchEntryDownloads');
+  assert.equal(downloads().props.financialYear, '2026-27');
+  downloads().props.onFinancialYearChange('2025-26');
+  const params = new URLSearchParams(downloads().props.query);
+  assert.equal(params.get('fy'), '2025-26'); assert.equal(params.get('state'), 'PENDING');
+  assert.equal(params.get('from'), ''); assert.equal(params.get('to'), '');
+  assert.equal(params.get('showSuccessful'), '0'); assert.equal(params.get('page'), '1');
+  assert.deepEqual(params.getAll('party'), ['Historical Buyer']);
+  assert.equal(nodes(render()).find(node => node.type === 'DispatchPartyFilter').props.financialYear, '2025-26');
+  request = async url => {
+    assert.equal(new URL(url, 'http://local').searchParams.get('fy'), '2025-26');
+    if (url.includes('/analytics?')) return { analytics: { total: 1 } };
+    return { rows: [{ id: 'historical', voucherDate: '2025-12-24', itemName: 'HISTORICAL ITEM', processingState: 'REVIEW_REQUIRED', partyName: 'Historical Buyer' }], page: 1, pages: 1, total: 1 };
+  };
+  await loadEntries(); await loadAnalytics();
+  assert.match(text(render()), /HISTORICAL ITEM/);
+  button('Clear filters').props.onClick();
+  assert.equal(new URLSearchParams(downloads().props.query).get('fy'), '2026-27');
+});
+
 
 test('queue pagination shows page size and total pages, requests the next page and stops at the last page', async () => {
   setup();

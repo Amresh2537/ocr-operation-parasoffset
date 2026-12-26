@@ -12,7 +12,8 @@ globalThis.__exportHooks = {
   useRef(initial) { const key = index++; if (!(key in state)) state[key] = { current: initial }; return state[key]; },
 };
 const source = (await readFile(new URL('../src/components/DispatchEntryDownloads.js', import.meta.url), 'utf8'))
-  .replace(/import \{ useRef, useState \} from 'react';/, 'const { useRef, useState } = globalThis.__exportHooks;');
+  .replace(/import \{ useRef, useState \} from 'react';/, 'const { useRef, useState } = globalThis.__exportHooks;')
+  .replace(/['"]@\/lib\/([^'"\n]+\.mjs)['"]/g, (_match, name) => JSON.stringify(new URL(`../src/lib/${name}`, import.meta.url).href));
 const transformed = await transform(source, { filename: 'DispatchEntryDownloads.jsx', jsc: { target: 'es2022', parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'es6' } });
 const compiled = transformed.code.replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href));
 const Downloads = (await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)).default;
@@ -65,4 +66,13 @@ test('export failures and login HTML show readable errors and re-enable both but
       assert.ok(nodes(render()).filter(node => node.type === 'button').every(node => !node.props.disabled));
     }
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('year toggle identifies both years and changes the controlled selection beside download buttons', () => {
+  state = []; index = 0; let next;
+  const tree = Downloads({ query: 'fy=2025-26', financialYear: '2025-26', onFinancialYearChange: value => { next = value; } });
+  const radios = nodes(tree).filter(node => node.props?.type === 'radio');
+  assert.deepEqual(radios.map(node => [node.props.value, node.props.checked]), [['2025-26', true], ['2026-27', false]]);
+  assert.match(text(tree), /FY 2025-26/);
+  radios[1].props.onChange(); assert.equal(next, '2026-27');
 });

@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { requestJson } from '@/lib/client-request.mjs';
 
-export default function DispatchPartyFilter({ selected, onChange, includeHistory = false }) {
+export default function DispatchPartyFilter({ selected, onChange, includeHistory = false, financialYear = '' }) {
   const [parties, setParties] = useState(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -14,7 +14,7 @@ export default function DispatchPartyFilter({ selected, onChange, includeHistory
   const load = async () => {
     if (loading || parties) return;
     setLoading(true); setError('');
-    try { setParties((await requestJson(`/api/dispatch/parties${includeHistory ? '?history=1' : ''}`)).parties); }
+    try { setParties((await requestJson(`/api/dispatch/parties${financialYear ? `?fy=${encodeURIComponent(financialYear)}` : includeHistory ? '?history=1' : ''}`)).parties); }
     catch (error) { setError(error.message); }
     finally { setLoading(false); }
   };
