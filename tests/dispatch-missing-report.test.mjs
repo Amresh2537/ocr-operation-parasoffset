@@ -131,16 +131,18 @@ test('CSV quotes commas, multiline descriptions, double quotes and spreadsheet f
   assert.ok(csv.includes('"a,b\n""quoted"""'));
 });
 
-async function routeWith(rows, { allowed = true } = {}) {
+async function routeWith(rows, { allowed = true, erpFailure = false } = {}) {
   const reads = [];
   const route = await applicationModule('src/app/api/dispatch/missing-report/route.js', {
     canAccessDispatch: async () => allowed,
     scheduleMongoRead: async work => work(),
+    getClientAliases: async name => ({ canonicalClientName: name, aliasNames: [] }),
+    listDispatchTransactions: async () => { if (erpFailure) throw Object.assign(Error('ERP ledger incomplete'), { code: 'ERP_LIST_INCOMPLETE' }); return []; },
     database: async () => ({ collection: name => {
       assert.equal(name, 'dispatch_lines');
       return { find: (filter, options) => { reads.push({ filter, options }); return { limit: limit => { reads.at(-1).limit = limit; return { toArray: async () => rows }; } }; } };
     } }),
-  }, new Set(['src/lib/mode.js', 'src/lib/mongodb.js', 'src/lib/mongo-work.mjs']));
+  }, new Set(['src/lib/mode.js', 'src/lib/mongodb.js', 'src/lib/mongo-work.mjs', 'src/lib/dispatch-erp-client.js']));
   return { ...route, reads };
 }
 const request = body => new Request('http://local/api/dispatch/missing-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -151,6 +153,7 @@ test('read-only route paginates preview and downloads every document, not just t
   assert.equal(response.status, 200);
   const result = await response.json();
   assert.equal(result.total, 63);
+  assert.equal(result.comparison, 'fresh_erp');
   assert.equal(result.rows.length, 13);
   assert.equal(result.counts['Not entered'], 63);
   assert.equal(result.rows[0].lines, undefined);
@@ -171,6 +174,14 @@ test('unauthorized and invalid report requests never read the database; oversize
   assert.equal(invalid.reads.length, 0);
   const large = await routeWith(new Array(missingReportLimit + 1));
   assert.equal((await large.POST(request({ ...filters, download: true }))).status, 422);
+});
+
+test('an incomplete live ERP comparison returns an error instead of a partial CSV download', async () => {
+  const route = await routeWith([line()], { erpFailure: true });
+  const response = await route.POST(request({ ...filters, download: true, details: true }));
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('Content-Disposition'), null);
+  assert.match((await response.json()).error, /No partial missing-entry download/);
 });
 
 test('last-year invoice looks up last-year JC while reused current-year JC stays excluded', async () => {

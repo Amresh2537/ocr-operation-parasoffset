@@ -3,7 +3,10 @@ const nextConfig = {
   /* config options here */
   reactCompiler: true,
   // Keep PDF.js's Node runtime and worker at their original package paths.
-  serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
+  serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist", "pdfkit", "fontkit"],
+  outputFileTracingIncludes: {
+    '/api/dispatch/missing-job-summary': ['./assets/fonts/*'],
+  },
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: [

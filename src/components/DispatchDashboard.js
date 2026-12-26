@@ -17,6 +17,7 @@ import DispatchSource from "@/components/DispatchSource";
 import DispatchMcpConnections from "@/components/DispatchMcpConnections";
 import DispatchPartyFilter from "@/components/DispatchPartyFilter";
 import DispatchMissingReport from "@/components/DispatchMissingReport";
+import DispatchMissingJobPdfButton from "@/components/DispatchMissingJobPdfButton";
 import DispatchPipeline from "@/components/DispatchPipeline";
 import DispatchErpPreview from "@/components/DispatchErpPreview";
 import DispatchReferenceUsage from "@/components/DispatchReferenceUsage";
@@ -844,6 +845,7 @@ export default function DispatchDashboard({ user, admin = false }) {
           <div className="dispatch-missing-total" aria-live="polite"><span>{currentEntries ? currentEntries.total.toLocaleString('en-IN') : '—'}</span><strong>{['ALL', 'PENDING'].includes(stateFilter) ? 'items awaiting a JC' : 'items in selected status'}</strong><small>{entryError ? 'Queue count unavailable' : currentEntries ? 'Across all matching pages' : 'Loading queue…'}</small></div>
         </section>}
         {["entries", "missing-job"].includes(activeView) ? <section className={`dispatch-card dispatch-wide-card dispatch-entry-workspace${missingJobView ? ' dispatch-missing-desk' : ''}`}>
+          {missingJobView && <DispatchMissingJobPdfButton query={entryQuery} disabled={busyAction} />}
           <p role="status" aria-live="polite" className={`dispatch-review-busy${busyAction ? '' : ' idle'}`}><span className="dispatch-loading-dot" aria-hidden="true" />{busyAction ? busyMessage || 'Processing entry…' : autoReview || 'Checking pending entries in the background.'}</p>
           <div className="dispatch-card-head"><div><p>{missingJobView ? 'YOUR REVIEW QUEUE' : 'DISPATCH ENTRIES'}</p><h2>{missingJobView ? "Find a match. Confirm. Move on." : "Dispatch entries"}</h2></div><span>{currentEntries ? missingJobView ? `Page ${currentEntries.page} of ${currentEntries.pages}` : `${currentEntries.total} matching entries · Page ${currentEntries.page} of ${currentEntries.pages}` : missingJobView ? 'Loading assignment queue…' : 'Loading full register — recent snapshot shown'}</span></div>
           {!missingJobView && <p className="dispatch-register-help">Search an invoice or item to review.</p>}

@@ -41,7 +41,7 @@ export const missingReportProjection = Object.fromEntries([
   'overrides', 'linkedInvoiceMatch', 'automaticMatch', 'suggestedMatch', 'existingDispatch', 'erpTransactions',
   'erpTransactionId', 'existingDocumentCandidates', 'processingState', 'manualSubmission', 'attemptId', 'flags',
   'lastTechnicalError', 'evaluatedAt', 'verifiedAt', 'postingStatus', 'forceClosure', 'reviewHold', 'invoiceContext',
-  'detailedSalesImportId', 'detailedJsonMapping', 'tallySheetPendingReconciliation', 'tallySheetEvidence', 'tallyJsonEvidence',
+  'detailedSalesImportId', 'detailedJsonMapping', 'tallySheetPendingReconciliation', 'tallySheetEvidence', 'tallyJsonEvidence', 'invoiceBilling',
   'tallyRecoEvidence', 'detailedJsonEvidence', 'erpOrderEvidence', 'entryEdit', 'amendment',
 ].map(key => [key, 1]));
 
@@ -77,7 +77,7 @@ function reportJobMapping(row, effective) {
   return { job, serial, year: previous && sameJob(previous.jobNo) && Number(serial) === Number(previous.serialNumber) ? fy(previous.date) : '' };
 }
 
-export function buildMissingReport(rows, options) {
+export function buildMissingReport(rows, options, liveChecks) {
   const documents = new Map();
   for (const row of rows) {
     const effective = effectiveDispatchSource(row);
@@ -88,12 +88,14 @@ export function buildMissingReport(rows, options) {
       documentId: row.voucherGuid || text(row._id || row.id), client: row.partyName || '',
       type: identity.delivery ? 'Delivery note' : 'Invoice', number: identity.documentNumber,
       date: row.voucherDate, financialYear: fy(row.voucherDate), lines: [] });
-    const state = missingReportLineState(row);
+    const fresh = liveChecks?.get(text(row._id || row.id));
+    if (liveChecks && row.quantityRole !== 'charge_only' && !fresh) throw new Error('An item was not included in the fresh ERP comparison.');
+    const state = row.quantityRole === 'charge_only' ? 'Context only' : fresh?.state || missingReportLineState(row);
     const status = dispatchPostingStatus(row);
     const mapping = reportJobMapping(row, effective);
-    const checkedAt = [timestamp(row.verifiedAt), timestamp(row.evaluatedAt)].filter(Boolean).sort().at(-1) || '';
-    const reason = state === 'Verification pending' && status.state !== 'VERIFYING'
-      ? 'A previous ERP change is awaiting verification. Verify its saved result before another submission.' : status.reason || status.title;
+    const checkedAt = fresh?.checkedAt || [timestamp(row.verifiedAt), timestamp(row.evaluatedAt)].filter(Boolean).sort().at(-1) || '';
+    const reason = fresh?.reason || (state === 'Verification pending' && status.state !== 'VERIFYING'
+      ? 'A previous ERP change is awaiting verification. Verify its saved result before another submission.' : status.reason || status.title);
     documents.get(key).lines.push({ id: text(row._id || row.id), lineIdentity: row.lineIdentity || '',
       fingerprint: row.sourceFingerprint || '', version: row.version ?? '', sourceLineIndex: row.sourceLineIndex ?? '',
       role: row.quantityRole || '', state, reason,
@@ -106,10 +108,12 @@ export function buildMissingReport(rows, options) {
       buyerGstin: row.invoiceContext?.buyerGstin || '', consignee: row.invoiceContext?.consignee || '',
       invoicePhysicalQuantity: row.invoiceContext?.physicalQuantity ?? row.invoiceContext?.physicalQuantityCandidate ?? '',
       invoicePhysicalUnit: row.invoiceContext?.physicalUnit || '', linkedDnQuantity: row.invoiceContext?.linkedDnQuantity ?? '',
-      mappedJob: mapping.job, mappedSerial: mapping.serial, mappedJobYear: mapping.year,
-      suggestedJob: row.suggestedMatch?.jobCardNo || '',
-      erpIds: [...new Set([row.erpTransactionId, row.existingDispatch?.id, ...(row.erpTransactions || []).map(tx => tx.id)].filter(Boolean))].join(', '),
-      candidateIds: (row.existingDocumentCandidates || []).map(tx => tx.id).filter(Boolean).join(', '),
+      mappedJob: fresh?.mappedJob || mapping.job, mappedSerial: fresh?.mappedJob ? fresh.mappedSerial : mapping.serial,
+      mappedJobYear: fresh?.mappedJob && Number(fresh.mappedJob) !== Number(mapping.job) ? '' : mapping.year,
+      suggestedJob: fresh?.suggestedJob || row.suggestedMatch?.jobCardNo || '', suggestedSerial: fresh?.suggestedSerial || '',
+      erpIds: fresh ? fresh.matchedIds : [...new Set([row.erpTransactionId, row.existingDispatch?.id, ...(row.erpTransactions || []).map(tx => tx.id)].filter(Boolean))].join(', '),
+      savedErpIds: [...new Set([row.erpTransactionId, row.existingDispatch?.id, ...(row.erpTransactions || []).map(tx => tx.id)].filter(Boolean))].join(', '),
+      candidateIds: fresh?.candidateIds ?? (row.existingDocumentCandidates || []).map(tx => tx.id).filter(Boolean).join(', '),
       missingReferences: !effective.jobReference || !effective.serialReference,
     });
   }
@@ -142,7 +146,8 @@ export function missingReportCsv(documents, details = false) {
     'Item', 'Item code', 'Description', 'Quantity', 'Unit', 'Physical quantity', 'Rate', 'Invoice amount', 'Delivery note amount',
     'Challan', 'Linked delivery notes', 'PO number', 'Lot reference', 'Source JC', 'Source S.No', 'Mapped JC', 'Mapped S.No', 'Mapped JC financial year',
     'Suggested JC (unconfirmed)', 'ERP transaction IDs', 'Possible ERP transaction IDs', 'Line last checked',
-    'Invoice total (document value; repeated per item)', 'Buyer GSTIN', 'Consignee', 'Invoice physical quantity', 'Invoice physical unit', 'Linked DN quantity');
+    'Invoice total (document value; repeated per item)', 'Buyer GSTIN', 'Consignee', 'Invoice physical quantity', 'Invoice physical unit', 'Linked DN quantity',
+    'Suggested S.No (unconfirmed)', 'Previously saved ERP transaction IDs');
   const records = [headers];
   for (const document of documents) {
     const base = [document.company, document.client, document.type, document.number, document.date, document.financialYear,
@@ -153,7 +158,8 @@ export function missingReportCsv(documents, details = false) {
       document.type === 'Invoice' ? line.amount : '', document.type === 'Delivery note' ? line.amount : '',
       line.challan, line.linkedDnNos, line.poNumber, line.lotReference, line.sourceJob, line.sourceSerial,
       line.mappedJob, line.mappedSerial, line.mappedJobYear, line.suggestedJob, line.erpIds, line.candidateIds, line.checkedAt,
-      line.invoiceTotal, line.buyerGstin, line.consignee, line.invoicePhysicalQuantity, line.invoicePhysicalUnit, line.linkedDnQuantity]);
+      line.invoiceTotal, line.buyerGstin, line.consignee, line.invoicePhysicalQuantity, line.invoicePhysicalUnit, line.linkedDnQuantity,
+      line.suggestedSerial, line.savedErpIds]);
   }
   const cell = value => { const raw = text(value); const safe = /^[\s\uFEFF]*[=+@-]/u.test(raw) || /^[\t\r\n]/.test(raw) ? `'${raw}` : raw; return `"${safe.replaceAll('"', '""')}"`; };
   return '\uFEFF' + records.map(record => record.map(cell).join(',')).join('\r\n') + '\r\n';

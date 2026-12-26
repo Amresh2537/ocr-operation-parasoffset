@@ -1657,6 +1657,11 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .dispatch-party-pagination span { flex-basis:100%; font-size:12px; }
 .dispatch-party-pagination button:disabled,.dispatch-party-actions button:disabled { opacity:.5; cursor:default; }
 .dispatch-party-pagination .dispatch-party-done { margin-left:auto; background:#263b47; border-color:#263b47; color:#fff; font-weight:600; }
+.dispatch-missing-pdf-download { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 20px; border-bottom:1px solid #d6e3e9; }
+.dispatch-missing-pdf-download button { padding:10px 16px; border:1px solid #216672; border-radius:6px; background:#216672; color:#fff; cursor:pointer; }
+.dispatch-missing-pdf-download button:disabled { opacity:.5; cursor:default; }
+.dispatch-missing-pdf-download > span { color:#607785; font-size:12px; }
+.dispatch-missing-pdf-download > p { flex-basis:100%; margin:0; }
 .dispatch-mcp-body { padding:22px; font-size:14px; line-height:1.6; color:#263b47; }
 .dispatch-mcp-body label { display:block; margin:12px 0; }
 .dispatch-mcp-body input:not([type=checkbox]),.dispatch-mcp-body textarea { display:block; width:100%; padding:10px; border:1px solid #cbd7dd; border-radius:8px; font:inherit; }

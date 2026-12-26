@@ -183,19 +183,19 @@ export async function listDispatchOrders(filters = {}, options = {}) {
   return pagedDispatchList("/api/dispatch-service/orders", filters, options);
 }
 
-export async function getClientAliases(name) {
+export async function getClientAliases(name, options = {}) {
   const key = dispatchKey();
   if (!key) throw new DispatchApiError('Configure ERP_DISPATCH_API_KEY for client aliases lookup.', {
     status: 503, code: 'ERP_CLIENT_ALIASES_KEY_MISSING',
   });
   try {
-    return (await apiRequest(`/api/client-service/clients/aliases${queryString({ name })}`, { auth: 'dispatch-bearer' })).body;
+    return (await apiRequest(`/api/client-service/clients/aliases${queryString({ name })}`, { signal: options.signal, auth: 'dispatch-bearer' })).body;
   } catch (error) {
     // A Tally label already explicitly mapped by this project may not be an
     // ERP alias record. Retry only that approved canonical name after a 404.
     const canonical = approvedDispatchPartyLookupName(name);
     if (error.status !== 404 || !canonical) throw error;
-    const body = (await apiRequest(`/api/client-service/clients/aliases${queryString({ name: canonical })}`, { auth: 'dispatch-bearer' })).body;
+    const body = (await apiRequest(`/api/client-service/clients/aliases${queryString({ name: canonical })}`, { signal: options.signal, auth: 'dispatch-bearer' })).body;
     if (!parseClientAliases(body).some(alias => staticDispatchPartyKey(alias) === staticDispatchPartyKey(canonical)))
       throw new DispatchApiError('ERP did not confirm the approved canonical client.', { code: 'ERP_CLIENT_ALIASES_INVALID' });
     return body;

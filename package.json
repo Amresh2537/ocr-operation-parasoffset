@@ -20,11 +20,13 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@napi-rs/canvas": "^0.1.88",
+    "fontkit": "^3.1.1",
     "googleapis": "^181.0.0",
     "mongodb": "^7.6.0",
     "next": "^16.4.6",
     "openai": "^7.18.0",
     "pdfjs-dist": "^5.4.624",
+    "pdfkit": "^0.21.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zod": "^4.6.7"

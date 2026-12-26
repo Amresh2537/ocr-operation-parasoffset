@@ -22,7 +22,7 @@ export default function DispatchMissingReport({ onReview, revision = 0 }) {
     const request = ++sequence.current;
     setBusy(true); setError(''); setDownloaded('');
     try {
-      const result = await requestJson('/api/dispatch/missing-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...filters, page }) });
+      const result = await requestJson('/api/dispatch/missing-report', { method: 'POST', timeoutMs: 200000, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...filters, page }) });
       if (sequence.current === request) setReport(result);
     } catch (error) { if (sequence.current === request) { setReport(null); setError(error.message); } }
     finally { inFlight.current = false; setBusy(false); }
@@ -37,7 +37,7 @@ export default function DispatchMissingReport({ onReview, revision = 0 }) {
     inFlight.current = true;
     setBusy(true); setError(''); setDownloaded('');
     try {
-      const response = await fetch('/api/dispatch/missing-report', { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(45000), headers: { 'Content-Type': 'application/json' },
+      const response = await fetch('/api/dispatch/missing-report', { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(200000), headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...filters, details, download: true }) });
       if (!response.ok) { const result = await response.json(); throw new Error(result.error || 'Download failed.'); }
       const url = URL.createObjectURL(await response.blob());
@@ -45,7 +45,7 @@ export default function DispatchMissingReport({ onReview, revision = 0 }) {
       link.href = url; link.download = `missing-entries-${filters.from}-to-${filters.to}${details ? '-with-details' : ''}.csv`;
       document.body.appendChild(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setDownloaded('CSV downloaded. You can open it in Excel. It includes all matching pages, using the latest saved checks at download time.');
+      setDownloaded('CSV downloaded. You can open it in Excel. It includes all matching pages after a fresh ERP comparison at download time.');
     } catch (error) { setError(error.message); }
     finally { inFlight.current = false; setBusy(false); }
   };
@@ -58,7 +58,7 @@ export default function DispatchMissingReport({ onReview, revision = 0 }) {
         <label>From date<input type="date" required value={filters.from} max={filters.to || undefined} onChange={event => change('from', event.target.value)} /></label>
         <label>To date<input type="date" required value={filters.to} min={filters.from || undefined} onChange={event => change('to', event.target.value)} /></label>
         <label>Documents<select value={filters.type} onChange={event => change('type', event.target.value)}><option value="both">Invoices &amp; delivery notes</option><option value="invoice">Invoices only</option><option value="delivery">Delivery notes only</option></select></label>
-        <button type="submit">{busy ? 'Preparing…' : 'Show list'}</button>
+        <button type="submit">{busy ? 'Checking ERP…' : 'Check ERP & show list'}</button>
       </fieldset>
     </form>
     <p className="dispatch-missing-report-note">{filters.parties.length ? `${filters.parties.length} clients selected.` : 'All clients selected.'} Dates use the invoice or delivery note date. Previous financial years are supported when their source data has been imported.</p>
@@ -72,7 +72,7 @@ export default function DispatchMissingReport({ onReview, revision = 0 }) {
     {report ? <>
       <div className="dispatch-missing-report-counts" aria-label="Document counts">{Object.entries(report.counts).map(([status, count]) => <div key={status}><span>{status}</span><strong>{count.toLocaleString('en-IN')}</strong></div>)}</div>
       <p className="dispatch-missing-report-note">{report.note} {report.sourceRange ? `Imported documents in this selection: ${report.sourceRange.from} to ${report.sourceRange.to}.` : 'No imported documents found for this selection.'}</p>
-      <p className="dispatch-missing-report-note">Last checked is the oldest saved ERP check among pending items. Missing JC / S.No stays blank until a match is confirmed. Use Review to verify invoice, DN/challan and the exact job year.</p>
+      <p className="dispatch-missing-report-note">Last checked shows the fresh ERP comparison time. An invoice without JC / S.No is still included. A unique linked delivery can supply an unconfirmed JC / S.No suggestion in the detailed download. Use Review to confirm the exact job and year.</p>
       {report.total ? <div className="dispatch-missing-report-table"><table><thead><tr><th>Client</th><th>Document</th><th>Date / FY</th><th>Status</th><th>Items pending</th><th>Reason / last checked</th><th>Review items</th></tr></thead><tbody>
         {report.rows.map(row => <tr key={`${row.companyKey}:${row.documentId}`}><td>{row.client}<small>{row.company}</small></td><td>{row.type}<strong>{row.number}</strong></td><td>{row.date}<small>{row.financialYear}</small></td><td><span className="dispatch-missing-report-status">{row.status}</span>{row.missingReferences && <small>JC / S.No missing</small>}</td><td>{row.pendingItems} / {row.totalItems}</td><td>{row.reason}<small>{row.checkedAt ? new Date(row.checkedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'ERP check required'}</small></td><td><details><summary>Review {row.pendingItems} items</summary>{row.items.map(item => <button type="button" key={item.id} disabled={busy} onClick={() => onReview(item.id)}>{item.item || 'Open item'} · {item.state}</button>)}</details></td></tr>)}
       </tbody></table></div> : <p role="status">No pending documents found in the imported data for this selection.</p>}
