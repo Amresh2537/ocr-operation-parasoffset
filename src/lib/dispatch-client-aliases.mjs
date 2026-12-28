@@ -27,11 +27,20 @@ export async function withClientAliases(name, load, work, { fresh = false } = {}
   const key = staticDispatchPartyKey(query);
   if (!key) return work();
   const existing = context.getStore();
-  if (!fresh && existing?.keys.has(key)) return work();
+  // An unavailable lookup contains only the source name, not verified aliases.
+  // Let candidate lookup retry it instead of reusing that failed result.
+  if (!fresh && existing?.keys.has(key) && existing.evidence.status === 'verified') return work();
   let names = [], error;
   try { names = parseClientAliases(await load(query)); }
   catch (failure) { error = failure?.code || 'ERP_CLIENT_ALIASES_UNAVAILABLE'; }
   const keys = new Set([key, ...names.map(staticDispatchPartyKey).filter(Boolean)]);
   const evidence = { query, aliases: names, checkedAt: new Date(), status: error ? 'unavailable' : 'verified', ...(error ? { error } : {}) };
-  return context.run({ keys, canonical: [...keys].sort()[0], evidence }, work);
+  const state = { keys, canonical: [...keys].sort()[0], evidence };
+  // Evaluation resumes in the parent context after candidate lookup. Carry a
+  // successful recovery back to that same buyer's operation so readiness and
+  // its saved evidence use the aliases that the lookup just verified. Fresh
+  // write-time checks and unrelated buyers always retain their own context.
+  if (!fresh && !error && existing?.keys.has(key) && existing.evidence.status === 'unavailable')
+    Object.assign(existing, state);
+  return context.run(state, work);
 }
