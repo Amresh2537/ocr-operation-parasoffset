@@ -35,7 +35,7 @@ export default function DispatchEntryDownloads({ query, disabled = false, financ
     </fieldset>}
     <button type="button" disabled={disabled || Boolean(busy)} onClick={() => download('pdf')}>{busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF'}</button>
     <button type="button" disabled={disabled || Boolean(busy)} onClick={() => download('csv')}>{busy === 'csv' ? 'Preparing CSV…' : 'Download CSV'}</button>
-    <span>FY {financialYear} · All matching pages · current filters · 9 columns for offline review</span>
+    <span>FY {financialYear} · All matching pages · current filters · Includes job card and serial numbers; missing values are blank</span>
     {error && <p role="alert" className="dispatch-inline-error">{error}</p>}
   </div>;
 }

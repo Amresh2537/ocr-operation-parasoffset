@@ -51,7 +51,7 @@ function filterLines(params) {
 
 export async function createMissingJobPdf(rows, params, { generatedAt = new Date(), signal, entryRows } = {}) {
   const entryExport = Array.isArray(entryRows);
-  const widths = entryExport ? [104, 52, 86, 65, 64, 112, 160, 65, 70] : missingWidths;
+  const widths = entryExport ? [88, 58, 76, 48, 58, 88, 120, 54, 64, 64, 60] : missingWidths;
   const headers = entryExport ? dispatchExportColumns : missingHeaders;
   const year = dispatchFinancialYear(params);
   const title = entryExport ? `Dispatch entries summary${year ? ` / FY ${year.value}` : ''}` : 'Missing JOB / JC summary';
@@ -88,11 +88,17 @@ export async function createMissingJobPdf(rows, params, { generatedAt = new Date
   const generated = generatedAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
   let y, tableTop;
   const tableHeader = () => {
-    doc.rect(left, y, width, 26).fill('#244c54');
-    doc.fontSize(8.4).fillColor('#ffffff');
+    doc.fontSize(8.4);
+    const labels = headers.map((header, index) => wrap(header, widths[index] - 10));
+    const height = Math.max(26, Math.max(...labels.map(lines => lines.length)) * lineHeight + 10);
+    doc.rect(left, y, width, height).fill('#244c54');
+    doc.fillColor('#ffffff');
     let x = left;
-    for (let index = 0; index < headers.length; index++) { write(headers[index], x + 5, y + 7); x += widths[index]; }
-    y += 26; tableTop = y;
+    for (let index = 0; index < labels.length; index++) {
+      labels[index].forEach((line, lineIndex) => write(line, x + 5, y + 5 + lineIndex * lineHeight));
+      x += widths[index];
+    }
+    y += height; tableTop = y;
     doc.fontSize(fontSize).fillColor('#243c46');
   };
   const newPage = first => {

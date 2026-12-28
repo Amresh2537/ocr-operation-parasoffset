@@ -6,19 +6,34 @@ import { applicationModule } from './helpers/phase10-module-loader.mjs';
 
 const row = index => ({ _id: `line-${index}`, companyKey: 'sample', voucherGuid: `document-${index}`, voucherNumber: `DN-${index}-END`,
   voucherTypeName: 'Delivery Challan', voucherDate: '2026-12-24', partyName: 'Example Publisher', itemName: `History Reader ${index}`,
-  description: 'Printed, packed books', quantity: 10, unit: 'Nos', amount: 250,
+  description: 'Printed, packed books', quantity: 10, unit: 'Nos', amount: 250, jobReference: '1254', serialReference: '2483',
   exportDocumentQuantities: [{ _id: 'Nos', total: 100, invalid: 0, versionConflict: 0 }] });
 
-test('exports use the requested nine columns, full descriptions, saved corrections and actual zero values', () => {
-  assert.deepEqual(dispatchExportColumns, ['Client name', 'Doc date', 'Doc number', 'Doc qty', 'Doc type', 'Item name', 'Description', 'Qty', 'Value']);
+test('exports use the eleven columns, full descriptions, saved corrections and actual zero values', () => {
+  assert.deepEqual(dispatchExportColumns, ['Client name', 'Doc date', 'Doc number', 'Doc qty', 'Doc type', 'Item name', 'Description', 'Qty', 'Value', 'Job card number', 'Serial number']);
   const entry = { ...row(1), description: 'First line\nLast line', overrides: { values: { quantity: 0, amount: 0 } } };
-  assert.deepEqual(dispatchExportValues(entry), ['Example Publisher', '2026-12-24', 'DN-1-END', '100 Nos', 'Delivery Challan', 'History Reader 1', 'First line\nLast line', '0 Nos', '0']);
+  assert.deepEqual(dispatchExportValues(entry), ['Example Publisher', '2026-12-24', 'DN-1-END', '100 Nos', 'Delivery Challan', 'History Reader 1', 'First line\nLast line', '0 Nos', '0', '1254', '2483']);
   assert.equal(dispatchExportValues({ ...row(2), amount: undefined, rate: 25 })[8], '', 'Do not invent a value from rate times quantity');
   const csv = dispatchEntriesCsv([entry, { ...row(2), partyName: '=HYPERLINK("unsafe")', description: '+formula' }]);
-  assert.ok(csv.startsWith('\uFEFF"Client name","Doc date","Doc number","Doc qty","Doc type","Item name","Description","Qty","Value"\r\n'));
+  assert.ok(csv.startsWith('\uFEFF"Client name","Doc date","Doc number","Doc qty","Doc type","Item name","Description","Qty","Value","Job card number","Serial number"\r\n'));
   assert.ok(csv.includes('"First line\nLast line","0 Nos","0"'));
   assert.ok(csv.includes('"\'=HYPERLINK(""unsafe"")"'));
   assert.ok(csv.includes('"\'+formula"'));
+});
+
+
+test('job and serial columns keep missing values blank and use saved corrections without ERP suggestions', () => {
+  const missing = { ...row(1), jobReference: undefined, serialReference: undefined,
+    suggestedMatch: { jobCardNo: '9999', serialReference: '8888' } };
+  assert.deepEqual(dispatchExportValues(missing).slice(-2), ['', '']);
+  assert.deepEqual(dispatchExportValues({ ...missing, jobReference: '1254' }).slice(-2), ['1254', '']);
+  assert.deepEqual(dispatchExportValues({ ...missing, serialReference: '2483' }).slice(-2), ['', '2483']);
+  assert.deepEqual(dispatchExportValues({ ...missing, serialReference: '-' }).slice(-2), ['', '']);
+  const corrected = { ...row(1), overrides: { values: { jobCardNo: '01255', serialReference: '02489' } } };
+  assert.deepEqual(dispatchExportValues(corrected).slice(-2), ['01255', '02489']);
+  const csv = dispatchEntriesCsv([missing, corrected]);
+  assert.ok(csv.includes(',"250","",""\r\n'));
+  assert.ok(csv.includes(',"250","01255","02489"\r\n'));
 });
 
 test('Doc qty comes from the whole document, separates units and leaves unavailable or conflicting totals blank', () => {
@@ -59,7 +74,7 @@ test('quantity batches read each exact document once, preserve version checks an
   await assert.rejects(withDocumentQuantities([row(1)], async () => { throw Error('Totals unavailable'); }), /Totals unavailable/);
 });
 
-test('nine-column PDF prints every page and complete long descriptions with repeated headers and page numbers', async () => {
+test('eleven-column PDF prints every page and complete long descriptions with repeated headers and page numbers', async () => {
   const rows = Array.from({ length: 58 }, (_, index) => row(index));
   rows[1].description = 'Full description for offline review. '.repeat(150) + 'DESCRIPTION-END-SENTINEL';
   rows[2].partyName = 'हिंदी प्रकाशन'; rows[2].description = 'हिंदी पुस्तक';
@@ -72,7 +87,7 @@ test('nine-column PDF prints every page and complete long descriptions with repe
     const texts = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const content = await (await pdf.getPage(pageNumber)).getTextContent();
-      const pageText = content.items.map(item => item.str).join(' '); texts.push(pageText);
+      const pageText = content.items.map(item => item.str).join(' ').replace(/\s+/g, ' '); texts.push(pageText);
       for (const header of dispatchExportColumns) assert.ok(pageText.includes(header), `Missing column ${header}`);
       assert.ok(pageText.includes(`Page ${pageNumber} of ${pdf.numPages}`));
       for (const item of content.items) if (item.str.trim()) {
@@ -83,6 +98,7 @@ test('nine-column PDF prints every page and complete long descriptions with repe
     const text = texts.join(' ');
     for (const entry of rows) assert.ok(text.includes(entry.voucherNumber), `Missing document ${entry.voucherNumber}`);
     assert.ok(text.replace(/\s+/g, '').includes('DESCRIPTION-END-SENTINEL'));
+    assert.ok(text.includes('1254') && text.includes('2483'));
     assert.match(text, /[\u0900-\u097f]/);
     assert.doesNotMatch(text, /Status \/ pending reason|References \/ suggestion/);
   } finally { await pdf.destroy(); }
@@ -124,11 +140,14 @@ test('PDF endpoint exports all matching pages and preserves Entries filters with
   assert.equal(app.reads.length, 2);
   assert.deepEqual(app.reads[1].options.collation, { locale: 'simple' }, 'Totals use the existing binary company/GUID index');
   assert.equal(app.reads[1].pipeline[0].$match.$or.length, 62);
+  const projection = app.reads[0].pipeline.find(stage => stage.$lookup).$lookup.pipeline[0].$project;
+  assert.equal(projection.jobReference, 1);
+  assert.equal(projection.serialReference, 1);
   assert.equal(app.reads[0].options.maxTimeMS, 8000);
   assert.equal(app.reads[1].options.maxTimeMS, 8000);
 });
 
-test('CSV exports all rows with the same nine columns and explicit missing-JC/completed filters stay intact', async () => {
+test('CSV exports all rows with the same eleven columns and explicit missing-JC/completed filters stay intact', async () => {
   const app = await route(Array.from({ length: 62 }, (_, index) => row(index)));
   const response = await app.POST(request('page=9&missingJob=1&showSuccessful=1&state=COMPLETED', 'csv'));
   assert.equal(response.status, 200);

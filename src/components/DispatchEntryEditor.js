@@ -4,8 +4,11 @@ import { useState } from 'react';
 import { requestJson } from '@/lib/client-request.mjs';
 
 export default function DispatchEntryEditor({ row, onComplete }) {
+  const original = { jobCardNo: String(row.jobReference ?? ''), serialReference: String(row.serialReference ?? '') };
+  const saved = { jobCardNo: String(row.overrides?.values?.jobCardNo ?? original.jobCardNo), serialReference: String(row.overrides?.values?.serialReference ?? original.serialReference) };
+  const differentReferences = Object.keys(original).some(field => original[field] !== saved[field]);
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState({ jobCardNo: row.overrides?.values?.jobCardNo || row.jobReference || '', serialReference: row.overrides?.values?.serialReference || row.serialReference || '' });
+  const [values, setValues] = useState(saved);
   const [preview, setPreview] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,11 +33,20 @@ export default function DispatchEntryEditor({ row, onComplete }) {
     }
   }
   if (!open && !pending) return <>
-    <div className="dispatch-review-action-copy"><span>{row.voucherNumber}</span><strong>Edit this ERP entry</strong><p>Correct the job card and S.No references.</p>{message && <p role="status">{message}</p>}</div>
+    <div className="dispatch-review-action-copy"><span>{row.voucherNumber}</span><strong>Edit this ERP entry</strong><p>Saved references: Job {saved.jobCardNo || 'Missing'} / S.No {saved.serialReference || 'Missing'}.</p>{differentReferences && <p>These differ from the original Tally references shown above.</p>}{message && <p role="status">{message}</p>}</div>
     <div className="dispatch-review-action-buttons"><button type="button" className="dispatch-review-save" onClick={() => setOpen(true)}>Edit entry</button></div>
   </>;
   return <section className="dispatch-fix-form dispatch-entry-editor" aria-label="Edit existing entry">
-    <h3>Edit entry</h3><p>Correct the job card and S.No references for this entry.</p>
+    <h3>Edit entry · {row.voucherNumber}</h3>
+    <p>The fields below start with this entry’s saved references. Opening this editor does not change or save them.</p>
+    <div className="dispatch-source-table"><table aria-label="Original and saved references">
+      <thead><tr><th>References</th><th>Job card number</th><th>Serial / S.No</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Original Tally</th><td>{original.jobCardNo || 'Missing'}</td><td>{original.serialReference || 'Missing'}</td></tr>
+        <tr><th scope="row">Saved for this entry</th><td>{saved.jobCardNo || 'Missing'}</td><td>{saved.serialReference || 'Missing'}</td></tr>
+      </tbody>
+    </table></div>
+    {differentReferences && <p role="status">Saved references differ from the original Tally document. Check the ERP job and item before approving a correction.</p>}
     <fieldset disabled={busy || pending}>
       {Object.entries({ jobCardNo: 'Job card number', serialReference: 'Serial / S.No' }).map(([field, label]) => <label key={field}>{label}<input inputMode="numeric" value={values[field]} maxLength={10} onChange={event => { setValues(current => ({ ...current, [field]: event.target.value })); setPreview(null); }} /></label>)}
       <label>Review note<textarea value={note} maxLength={1000} onChange={event => setNote(event.target.value)} /></label>
