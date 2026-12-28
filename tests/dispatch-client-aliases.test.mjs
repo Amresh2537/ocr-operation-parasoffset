@@ -9,6 +9,57 @@ const buyer = 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD., DELHI';
 const erpBuyer = 'INNOVATIVE PRE-PRESS & PRINT PVT. LTD.';
 const aliases = async () => ({ aliases: [erpBuyer, buyer] });
 
+test('candidate lookup retries unavailable aliases and restores them for the surrounding evaluation', async () => {
+  const source = { partyName: 'IQRA ENTERPRISES', voucherTypeName: 'GST SALE', voucherNumber: '2951/2026-27',
+    voucherDate: '2026-12-22', jobReference: '1254', serialReference: '2489', quantity: 780,
+    itemName: 'JD IT (B/W)', linkedDnNos: 'POPL/1559/26-27', rate: 19.5, amount: 15210 };
+  const customer = 'KNIT INDIA APAREL PVT LTD (SHEIKH BROTHERS)';
+  const order = { id: 2314, jobCardNo: 1254, jobCardId: 1355, partyName: customer,
+    itemName: source.itemName, orderQty: 4000, pendingQty: 0 };
+  const entry = { id: 16161, jobNo: 1254, jobCardId: 1355, serialNumber: 2489,
+    partyName: customer, itemName: source.itemName, qty: 4000, date: '29/09/2026' };
+  let calls = 0;
+  const load = async () => {
+    if (++calls === 1) throw Object.assign(Error('Temporary alias outage'), { code: 'DISPATCH_TIMEOUT' });
+    return { canonicalClientName: source.partyName, aliasNames: [customer] };
+  };
+  await withClientAliases(source.partyName, load, async () => {
+    assert.equal(clientAliasEvidence().status, 'unavailable');
+    assert.equal(postingPartyMatches(source.partyName, customer), false);
+    await withClientAliases(source.partyName, load, () => {
+      assert.equal(postingPartyMatches(source.partyName, customer), true);
+    });
+    assert.equal(clientAliasEvidence().status, 'verified');
+    assert.equal(postingPartyMatches(source.partyName, customer), true);
+    const result = evaluateDispatchRules({ source, orders: [order], jobEntries: [entry], linkedDnQuantityVerified: true });
+    assert.equal(result.outcome, 'READY_TO_POST');
+    assert.equal(result.payloads[0].dispatchType, 'Only for Invoice');
+    assert.equal(result.payloads[0].effectiveQty, '0');
+    assert.equal(Number(result.payloads[0].jobValue), 15210);
+    assert.equal(source.partyName, 'IQRA ENTERPRISES');
+    const wrongSerial = evaluateDispatchRules({ source: { ...source, serialReference: '2483' },
+      orders: [order], jobEntries: [entry], linkedDnQuantityVerified: true });
+    assert.equal(wrongSerial.outcome, 'REVIEW_REQUIRED');
+    assert.ok(wrongSerial.flags.some(flag => flag.code === 'sno_discrepancy_doc_vs_erp'));
+  });
+  assert.equal(calls, 2);
+  assert.equal(postingPartyMatches(source.partyName, customer), false);
+});
+
+test('a failed alias retry or a different buyer cannot grant aliases to the parent operation', async () => {
+  const unavailable = async () => { throw Error('Unavailable'); };
+  await withClientAliases(buyer, unavailable, async () => {
+    await withClientAliases(buyer, unavailable, () => {
+      assert.equal(postingPartyMatches(buyer, erpBuyer), false);
+    });
+    await withClientAliases('Other Buyer', async () => [erpBuyer], () => {
+      assert.equal(postingPartyMatches('Other Buyer', erpBuyer), true);
+    });
+    assert.equal(clientAliasEvidence().status, 'unavailable');
+    assert.equal(postingPartyMatches(buyer, erpBuyer), false);
+  });
+});
+
 test('only API verified names match and original buyer, quantities and rule IDs remain intact', async () => {
   const source = { partyName: buyer, voucherTypeName: 'Delivery Note', voucherNumber: 'DN/1',
     voucherDate: '2026-12-01', jobReference: '840', serialReference: '1821', quantity: 10, itemName: 'Specific Book', challanNo: 'DN/1' };
