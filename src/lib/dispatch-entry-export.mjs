@@ -1,9 +1,10 @@
 import { effectiveDispatchSource } from './dispatch-effective-source.mjs';
 
-export const dispatchExportColumns = ['Client name', 'Doc date', 'Doc number', 'Doc qty', 'Doc type', 'Item name', 'Description', 'Qty', 'Value'];
+export const dispatchExportColumns = ['Client name', 'Doc date', 'Doc number', 'Doc qty', 'Doc type', 'Item name', 'Description', 'Qty', 'Value', 'Job card number', 'Serial number'];
 export const dispatchExportLimit = { pdf: 5000, csv: 50000 };
 const present = value => value !== undefined && value !== null && String(value).trim() !== '';
 const text = value => present(value) ? String(value) : '';
+const reference = value => text(value).trim() === '-' ? '' : text(value).trim();
 const quantity = (value, unit) => present(value) ? [text(value), text(unit)].filter(Boolean).join(' ') : '';
 
 export function documentQuantity(row) {
@@ -18,7 +19,7 @@ export function dispatchExportValues(row) {
   const effective = effectiveDispatchSource(row);
   return [text(row.partyName), text(row.voucherDate), text(row.voucherNumber), documentQuantity(row), text(row.voucherTypeName),
     text(effective.itemName), text(effective.description), present(effective.quantity) ? quantity(effective.quantity, effective.unit) : text(effective.quantityText),
-    text(effective.amount)];
+    text(effective.amount), reference(effective.jobReference), reference(effective.serialReference)];
 }
 
 export function dispatchEntriesCsv(rows) {

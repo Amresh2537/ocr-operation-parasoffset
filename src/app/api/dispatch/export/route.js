@@ -16,7 +16,7 @@ export const maxDuration = 120;
 const schema = z.object({ filters: z.string().max(2000000).default(''), format: z.enum(['pdf', 'csv']) }).strict();
 const projection = Object.fromEntries(['companyKey', 'voucherGuid', 'voucherTypeName', 'voucherNumber', 'voucherDate', 'partyName',
   'sourceLineIndex', 'lineIdentity', 'itemName', 'description', 'quantity', 'quantityText', 'unit', 'amount', 'sourcePresent',
-  'overrides', 'sourceAlterId', 'sourceFingerprint'].map(key => [key, 1]));
+  'overrides', 'sourceAlterId', 'sourceFingerprint', 'jobReference', 'serialReference'].map(key => [key, 1]));
 
 export async function POST(request) {
   let signal;
