@@ -11,6 +11,14 @@ const deny = (error, status) => Response.json({ error }, { status, headers: { 'C
 export function createWorkspaceProxy(getAccess) {
   return async function authorize(request) {
     const pathname = request.nextUrl.pathname;
+    // ERP pulls have a separate read-only key. Never allow that key to bypass
+    // the OTP/access checks on other ERP or dispatch endpoints.
+    if (pathname === '/api/erp/dispatch/missing-references') {
+      const key = process.env.DISPATCH_REPORT_API_KEY;
+      if (!key || key.length < 32) return deny('Report API is not configured.', 503);
+      return request.method === 'GET' && automationAuthorized(request, key)
+        ? NextResponse.next() : deny('Valid bearer API key required.', 401);
+    }
     // These endpoints authenticate with scoped MCP bearer tokens or PKCE OAuth,
     // rather than the browser OTP cookie. Management remains behind OTP/admin.
     if (pathname === '/api/dispatch/mcp' || /^\/api\/dispatch\/mcp\/oauth\/(authorize|register|token|revoke)$/.test(pathname)) return NextResponse.next();
