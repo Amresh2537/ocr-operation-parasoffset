@@ -4,7 +4,8 @@ import { dispatchViewPaths, dispatchViewForPath } from '../src/lib/dispatch-navi
 import { applicationModule } from './helpers/phase10-module-loader.mjs';
 
 test('dispatch sections consolidate editing and exports in Entries; legacy report links resolve to Entries', () => {
-  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 9);
+  assert.equal(new Set(Object.values(dispatchViewPaths)).size, 10);
+  assert.equal(dispatchViewForPath('/dispatch/monthly-summary'), 'monthly-summary');
   assert.equal(dispatchViewForPath('/dispatch/missing-entries'), 'entries');
   assert.equal(dispatchViewForPath('/dispatch/missing-job'), 'entries');
   assert.equal(dispatchViewForPath('/dispatch/automatically-posted'), 'automatic-posted');

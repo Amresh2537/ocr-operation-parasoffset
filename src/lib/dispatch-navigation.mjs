@@ -1,5 +1,6 @@
 export const dispatchViewPaths = {
   daily: '/dispatch/daily-dashboard', entries: '/dispatch/entries',
+  'monthly-summary': '/dispatch/monthly-summary',
   'automatic-posted': '/dispatch/automatically-posted',
   gaps: '/dispatch/sequential-gaps', runs: '/dispatch/run-history', activity: '/dispatch/entry-log',
   setup: '/dispatch/connections', 'fetch-history': '/dispatch/fetch-history', 'mcp-connectors': '/dispatch/mcp-connectors',

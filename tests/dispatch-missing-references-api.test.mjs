@@ -37,11 +37,12 @@ test('ERP report accepts date range, customer alone, and combined filters withou
   assert.equal(filter.partyName.$regex, '^A\\+B \\(P\\) Ltd\\.$');
   assert.equal(new RegExp(filter.partyName.$regex, 'i').test('a+b (p) ltd.'), true);
   assert.equal(new RegExp(filter.partyName.$regex, 'i').test('AAAB (P) LtdX'), false);
-  assert.ok(filter.$expr.$and);
+  assert.ok(filter.$expr.$and[0].$and, 'Main-item classification must run in the database before pagination');
+  assert.ok(filter.$expr.$and[1].$and);
   assert.ok(filter.$or);
   assert.equal(filter.sourcePresent.$ne, false);
   assert.ok(filter.processingState.$nin.includes('SOURCE_CANCELLED'));
-  assert.ok(missingReferencesFilter(input('customer=Buyer')).$expr.$or);
+  assert.ok(missingReferencesFilter(input('customer=Buyer')).$expr.$and[1].$or);
 });
 
 test('invalid and ambiguous filters fail before a database query', () => {

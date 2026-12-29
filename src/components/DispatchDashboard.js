@@ -24,6 +24,7 @@ import DispatchReferenceUsage from "@/components/DispatchReferenceUsage";
 import DispatchFetchHistory from "@/components/DispatchFetchHistory";
 import DispatchAutomaticPosted from "@/components/DispatchAutomaticPosted";
 import DispatchSyncHistory from "@/components/DispatchSyncHistory";
+import DispatchMonthlySummary from "@/components/DispatchMonthlySummary";
 import { needsDispatchReview } from "@/lib/dispatch-pipeline.mjs";
 import { compareDispatchEntries, dispatchEntryGroups, dispatchItemTitle, dispatchJobMatches, dispatchJobs, dispatchPendingReason, dispatchStateMatches, dispatchTextMatches } from "@/lib/dispatch-entry-list.mjs";
 import DispatchAmendment from "@/components/DispatchAmendment";
@@ -71,6 +72,7 @@ const empty = {
 const views = [
   { id: "daily", label: "Daily dashboard", icon: "home" },
   { id: "entries", label: "Entries", icon: "document" },
+  { id: "monthly-summary", label: "Monthly summary", icon: "document" },
   { id: "automatic-posted", label: "Automatically posted", icon: "activity" },
   { id: "gaps", label: "Sequential gaps", icon: "document" },
   { id: "runs", label: "Run history", icon: "activity" },
@@ -144,7 +146,7 @@ export default function DispatchDashboard({ user, admin = false }) {
   const [auditPage, setAuditPage] = useState(1);
   const [auditSearch, setAuditSearch] = useState("");
   const statusUrl = dispatchStatusUrl(activeView, { page: auditPage, search: auditSearch });
-  const selfLoadingView = ['daily', 'gaps', 'entries', 'missing-job', 'missing-entries', 'automatic-posted', 'fetch-history', 'mcp-connectors'].includes(activeView);
+  const selfLoadingView = ['daily', 'gaps', 'entries', 'monthly-summary', 'missing-job', 'missing-entries', 'automatic-posted', 'fetch-history', 'mcp-connectors'].includes(activeView);
   const [menuSearch, setMenuSearch] = useState("");
   const [data, setData] = useState(empty);
   const [loading, setLoading] = useState(true);
@@ -846,6 +848,7 @@ export default function DispatchDashboard({ user, admin = false }) {
         {activeView === "mcp-connectors" && admin && <DispatchMcpConnections />}
         {activeView === "fetch-history" && admin && <DispatchFetchHistory onReview={openReview} onRefresh={() => loadStatus({ quiet: true })} />}
         {activeView === "automatic-posted" && <DispatchAutomaticPosted revision={reportRevision} />}
+        {activeView === "monthly-summary" && <DispatchMonthlySummary revision={reportRevision} />}
         {activeView === "runs" && <DispatchSyncHistory health={data.syncHealth} runs={data.runs} />}
         {activeView === "entries" && <div className="dispatch-actions dispatch-entry-actions"><button type="button" onClick={() => requestSync("LIVE")} disabled={syncBusy || !connection}>{syncBusy ? "Requesting…" : "Sync now"}</button><span>Get the latest Tally entries, or search the list below.</span></div>}
         {missingJobView && <section className="dispatch-missing-hero" aria-label="JC assignment queue">

@@ -1,4 +1,5 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
+import { dispatchReportMainItemExpression } from './dispatch-report-item.mjs';
 
 const fail = message => { throw Object.assign(new Error(message), { status: 400 }); };
 const text = value => String(value ?? '').trim();
@@ -49,7 +50,8 @@ export function missingReferencesFilter(options, afterId) {
     ...(options.companyKey ? { companyKey: options.companyKey } : {}),
     ...(options.type === 'delivery' ? delivery : options.type === 'invoice' ? { $nor: [delivery] } : {}),
     ...(afterId ? { _id: { $gt: afterId } } : {}),
-    $expr: { [options.missing === 'both' ? '$and' : '$or']: [missingJob, missingSerial] },
+    $expr: { $and: [dispatchReportMainItemExpression(),
+      { [options.missing === 'both' ? '$and' : '$or']: [missingJob, missingSerial] }] },
   };
 }
 

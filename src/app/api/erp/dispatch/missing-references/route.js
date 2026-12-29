@@ -29,7 +29,7 @@ export async function GET(request) {
     const hasMore = rows.length > options.limit, page = rows.slice(0, options.limit);
     return json({ data: page.map(missingReferenceItem), count: page.length, has_more: hasMore,
       next_cursor: hasMore ? String(page.at(-1)._id) : null, generated_at: new Date().toISOString(),
-      source: 'imported_documents', reference_basis: 'source_document',
+      source: 'imported_documents', reference_basis: 'source_document', item_scope: 'main_items',
     });
   } catch (error) {
     const timeout = signal.aborted || error.code === 50 || error.name === 'MongoOperationTimeoutError';
