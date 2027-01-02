@@ -9,6 +9,9 @@ The overview lists every customer with invoices or delivery notes in the selecte
 3. Document number.
 4. Document description.
 5. Document type: Invoice or Delivery note.
+6. Customer email, read from ERP customer records. Multiple addresses are comma separated, with duplicates removed.
+
+Emails also appear in the customer overview, both CSV downloads and copied summaries. ERP lookups use the existing authenticated customer/alias endpoint, with up to four concurrent reads and a 20-second lookup budget. Missing emails, customers absent from ERP, and temporarily unavailable lookups are labelled separately on screen; CSV cells remain blank when no address was retrieved. Refresh the summary to retry unavailable lookups. Source document grouping and customer names are unchanged.
 
 There is one row per document, with distinct main-item descriptions combined. Printing/plate/binding cost rows do not create extra document entries. Service-only invoices are retained once, using their available service descriptions. An invoice and its delivery note remain separate documents. Documents with job cards/serials are included alongside those without them; ERP posting status does not restrict the report.
 

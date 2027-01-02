@@ -1,6 +1,8 @@
 import { database } from '@/lib/mongodb';
 import { canAccessDispatch } from '@/lib/mode';
 import { scheduleMongoRead } from '@/lib/mongo-work.mjs';
+import { getClientAliases } from '@/lib/dispatch-erp-client';
+import { addMonthlyCustomerEmails } from '@/lib/monthly-customer-emails.mjs';
 import { monthlySummaryInput, monthlySummaryFilter, monthlySummaryProjection, monthlySummaryLimit, buildMonthlySummary } from '@/lib/dispatch-monthly-summary.mjs';
 
 export const runtime = 'nodejs';
@@ -19,7 +21,9 @@ export async function GET(request) {
     const rows = await scheduleMongoRead(() => db.collection('dispatch_lines').find(monthlySummaryFilter(range),
       { projection: monthlySummaryProjection, maxTimeMS: 20000, signal }).limit(monthlySummaryLimit + 1).toArray(), { priority: 'export', signal });
     if (rows.length > monthlySummaryLimit) return json({ error: 'More than 50,000 item lines match. Choose a shorter period to generate a complete summary.' }, 422);
-    return json({ ...buildMonthlySummary(rows, range), generatedAt: new Date().toISOString(), source: 'imported_documents' });
+    const report = await addMonthlyCustomerEmails(buildMonthlySummary(rows, range), getClientAliases,
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
+    return json({ ...report, generatedAt: new Date().toISOString(), source: 'imported_documents' });
   } catch (error) {
     const timeout = signal.aborted || error.code === 50 || error.name === 'MongoOperationTimeoutError';
     console.error(JSON.stringify({ event: 'monthly_summary_error', name: error.name, code: error.code }));

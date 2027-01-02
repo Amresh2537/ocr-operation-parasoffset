@@ -80,13 +80,13 @@ export function monthlyCustomerMessage(client, report) {
 }
 
 export function monthlyCustomerText(client, report) {
-  return `Monthly invoice and delivery summary\nPeriod: ${report.from} to ${report.to}\n\n${monthlyCustomerMessage(client, report)}\n\n` +
+  return `Monthly invoice and delivery summary\nPeriod: ${report.from} to ${report.to}\nCustomer email: ${client.customerEmail || 'Not available'}\n\n${monthlyCustomerMessage(client, report)}\n\n` +
     client.documents.map((document, index) => `${index + 1}. ${document.date} | ${document.type} | ${document.number}\n${document.description}`).join('\n\n');
 }
 
 export function monthlySummaryCsv(clients) {
-  const rows = [['Company', 'Customer', 'S.No.', 'Document date', 'Document number', 'Document description', 'Document type']];
-  for (const client of clients) client.documents.forEach((document, index) => rows.push([client.company, client.customer, index + 1, document.date, document.number, document.description, document.type]));
+  const rows = [['Company', 'Customer', 'Customer email', 'S.No.', 'Document date', 'Document number', 'Document description', 'Document type']];
+  for (const client of clients) client.documents.forEach((document, index) => rows.push([client.company, client.customer, client.customerEmail, index + 1, document.date, document.number, document.description, document.type]));
   const cell = value => { const raw = String(value ?? ''); return `"${(/^[\s\uFEFF]*[=+@-]/.test(raw) || /^[\t\r\n]/.test(raw) ? "'" + raw : raw).replaceAll('"', '""')}"`; };
   return '\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }

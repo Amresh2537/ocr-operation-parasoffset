@@ -64,10 +64,11 @@ async function route(rows, allowed = true) {
   const calls = [];
   const handlers = await applicationModule('src/app/api/dispatch/monthly-summary/route.js', {
     canAccessDispatch: async () => allowed,
+    getClientAliases: async name => ({ name, email: 'accounts@example.com', emailAddresses: ['billing@example.com'] }),
     database: async options => { calls.push(options); return { collection: name => { assert.equal(name, 'dispatch_lines'); return {
       find: (filter, options) => { calls.push({ filter, options }); return { limit: limit => { calls.push({ limit }); return { toArray: async () => rows }; } }; },
     }; } }; },
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/dispatch-erp-client.js']));
   return { ...handlers, calls };
 }
 
@@ -83,6 +84,7 @@ test('monthly route is read-only, scoped to dispatch access and returns complete
   const body = await response.json();
   assert.equal(response.status, 200); assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.equal(body.documentCount, 1); assert.equal(body.clients[0].documents[0].description, 'Printed book');
+  assert.equal(body.clients[0].customerEmail, 'accounts@example.com, billing@example.com');
   assert.deepEqual(api.calls[0], { ensureIndexes: false, interactive: true });
   assert.equal(api.calls.find(call => call.limit).limit, monthlySummaryLimit + 1);
   const huge = await route(Array.from({ length: monthlySummaryLimit + 1 }, () => row()));

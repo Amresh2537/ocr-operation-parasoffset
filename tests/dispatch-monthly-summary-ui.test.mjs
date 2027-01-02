@@ -41,12 +41,15 @@ test('customer report displays only the selected customer with a document row in
   const base = { companyKey: 'A', company: 'Printer', voucherNumber: 'INV/1', voucherGuid: 'one', voucherTypeName: 'GST SALE', voucherDate: '2026-11-01', partyName: 'Customer A' };
   const report = { ...buildMonthlySummary([{ ...base, itemName: 'Printed book' }, { ...base, itemName: 'Binding charges' },
     { ...base, partyName: 'Customer B', voucherGuid: 'two', itemName: 'Other product' }], range), generatedAt: '2026-12-01T00:00:00Z' };
+  report.clients[0].customerEmail = 'accounts@example.com, billing@example.com';
   states = [{ month: '2026-11', ...range }, report, report.clients[0].id, false, '', '', 0];
   const tree = render();
   const article = nodes(tree).find(node => node.type === 'article');
   assert.match(text(article), /Customer A/); assert.doesNotMatch(text(article), /Customer B|Binding charges|Other product/);
   assert.equal(nodes(article).filter(node => node.type === 'tbody').flatMap(node => nodes(node)).filter(node => node.type === 'tr').length, 1);
   assert.match(text(article), /INV\/1/); assert.match(text(article), /Please check/);
+  assert.match(text(article), /Customer email/);
+  assert.match(text(article), /accounts@example.com, billing@example.com/);
   assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === 'Print / Save PDF'));
   assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === 'Copy customer summary'));
 });
