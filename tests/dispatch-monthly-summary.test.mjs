@@ -57,18 +57,17 @@ test('CSV exports the complete selected customer summary and neutralizes spreads
   assert.ok(csv.startsWith('\uFEFF'));
   assert.ok(csv.includes('"\'=Unsafe"'));
   assert.ok(csv.includes('"Title, ""one""\nSecond line"'));
-  assert.match(csv, /Document date.*Document number.*Document description.*Document type/);
+  assert.match(csv, /Document date.*Document number.*Total incl. GST.*Document description.*Document type/);
 });
 
-async function route(rows, allowed = true) {
+async function route(rows, allowed = true, headers = []) {
   const calls = [];
   const handlers = await applicationModule('src/app/api/dispatch/monthly-summary/route.js', {
     canAccessDispatch: async () => allowed,
-    getClientAliases: async name => ({ name, email: 'accounts@example.com', emailAddresses: ['billing@example.com'] }),
-    database: async options => { calls.push(options); return { collection: name => { assert.equal(name, 'dispatch_lines'); return {
-      find: (filter, options) => { calls.push({ filter, options }); return { limit: limit => { calls.push({ limit }); return { toArray: async () => rows }; } }; },
+    database: async options => { calls.push(options); return { collection: name => { assert.ok(['dispatch_lines', 'dispatch_documents'].includes(name)); return {
+      find: (filter, options) => { calls.push({ collection: name, filter, options }); return { limit: limit => { calls.push({ limit }); return { toArray: async () => name === 'dispatch_lines' ? rows : headers }; } }; },
     }; } }; },
-  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js', 'src/lib/dispatch-erp-client.js']));
+  }, new Set(['src/lib/mongodb.js', 'src/lib/mode.js']));
   return { ...handlers, calls };
 }
 
@@ -79,12 +78,16 @@ test('monthly route is read-only, scoped to dispatch access and returns complete
   const invalid = await route([]);
   assert.equal((await invalid.GET(new Request('http://test/api?month=bad'))).status, 400);
   assert.equal(invalid.calls.length, 0);
-  const api = await route([row(), row({ itemName: 'Plate rate' })]);
+  const api = await route([row(), row({ itemName: 'Plate rate' })], true,
+    [{ companyKey: 'A', voucherGuid: 'invoice', source: { invoice: { partyAmounts: ['-1180.00'] } } }]);
   const response = await api.GET(new Request('http://test/api?month=2026-11'));
   const body = await response.json();
   assert.equal(response.status, 200); assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.equal(body.documentCount, 1); assert.equal(body.clients[0].documents[0].description, 'Printed book');
-  assert.equal(body.clients[0].customerEmail, 'accounts@example.com, billing@example.com');
+  assert.equal(body.clients[0].documents[0].totalInclusiveGst, '1180.00');
+  assert.equal(body.clients[0].customerEmail, undefined);
+  assert.deepEqual(api.calls.find(call => call.collection === 'dispatch_documents').filter,
+    { $or: [{ companyKey: 'A', voucherGuid: { $in: ['invoice'] } }] });
   assert.deepEqual(api.calls[0], { ensureIndexes: false, interactive: true });
   assert.equal(api.calls.find(call => call.limit).limit, monthlySummaryLimit + 1);
   const huge = await route(Array.from({ length: monthlySummaryLimit + 1 }, () => row()));

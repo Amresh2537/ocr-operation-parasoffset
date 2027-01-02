@@ -2606,7 +2606,7 @@ td { padding:14px 16px; border-top:1px solid #edf1ed; vertical-align:top; }
 .monthly-share-actions { padding:0; }.monthly-print-surface { color:#203540; padding:28px; background:white; }
 .monthly-print-surface header h2 { margin:8px 0 16px; font-size:25px; }.monthly-print-surface header h3 { font-size:19px; margin:10px 0; }.monthly-print-surface header p { font-size:13px; }
 .monthly-customer-message { white-space:pre-line; font-size:14px; line-height:1.7; margin:25px 0; }
-.monthly-email { overflow-wrap:anywhere; }
+.monthly-value { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .monthly-table-wrap { overflow:auto; }.monthly-print-surface table { width:100%; border-collapse:collapse; font-size:13px; }
 .monthly-print-surface th,.monthly-print-surface td { border-bottom:1px solid #d5e0e5; padding:12px 10px; text-align:left; vertical-align:top; }
 .monthly-print-surface th { background:#f0f6f8; font-weight:700; }.monthly-description { min-width:220px; white-space:pre-line; overflow-wrap:anywhere; }

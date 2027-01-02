@@ -1,5 +1,6 @@
 import { dispatchDocumentIdentity } from './dispatch-document-identity.mjs';
 import { isDispatchReportMainItem } from './dispatch-report-item.mjs';
+import { monthlyInvoiceValues, monthlyDocumentKey, monthlyInvoiceValueLabel } from './monthly-invoice-value.mjs';
 
 const text = value => String(value ?? '').trim();
 const fail = message => { throw Object.assign(Error(message), { status: 400 }); };
@@ -43,9 +44,11 @@ export function monthlySummaryFilter({ from, to }) {
 
 export const monthlySummaryProjection = Object.fromEntries(['companyKey', 'company', 'voucherGuid', 'voucherNumber', 'voucherDate',
   'voucherTypeName', 'dispatchType', 'invoiceNo', 'deliveryNoteNo', 'dnNo', 'partyName', 'itemName', 'description',
-  'quantityRole', 'invoiceStandaloneGoods', 'sourcePresent', 'processingState'].map(key => [key, 1]));
+  'quantityRole', 'invoiceStandaloneGoods', 'sourcePresent', 'processingState', 'invoiceContext.invoiceTotal',
+  'invoiceTotal', 'source.invoiceTotal', 'source.invoice.invoiceTotal', 'source.invoice.partyAmounts'].map(key => [key, 1]));
 
-export function buildMonthlySummary(rows, range) {
+export function buildMonthlySummary(rows, range, headers = []) {
+  const headerValues = new Map(headers.map(header => [monthlyDocumentKey(header), monthlyInvoiceValues(header)]));
   const customers = new Map();
   for (const row of rows) {
     if (row.sourcePresent === false || ['SOURCE_CANCELLED', 'SOURCE_REMOVED', 'SOURCE_OPTIONAL'].includes(row.processingState)
@@ -59,13 +62,15 @@ export function buildMonthlySummary(rows, range) {
     const documentId = JSON.stringify([identity.delivery, row.voucherGuid || (identity.documentNumber
       ? [row.voucherDate, identity.documentNumber] : String(row._id))]);
     if (!owner.documents.has(documentId)) owner.documents.set(documentId, { id: documentId, number: identity.documentNumber || 'Number not supplied',
-      date: row.voucherDate, type: identity.delivery ? 'Delivery note' : 'Invoice', descriptions: new Set(), fallback: new Set() });
+      date: row.voucherDate, type: identity.delivery ? 'Delivery note' : 'Invoice', descriptions: new Set(), fallback: new Set(), totals: new Set() });
     const document = owner.documents.get(documentId);
+    if (!identity.delivery) for (const value of [...(headerValues.get(monthlyDocumentKey(row)) || []), ...monthlyInvoiceValues(row)]) document.totals.add(value);
     const description = text(row.description || row.itemName).replace(/_x000D_/gi, '\n');
     if (description) (isDispatchReportMainItem(row) ? document.descriptions : document.fallback).add(description);
   }
   const clients = [...customers.values()].map(client => {
-    const documents = [...client.documents.values()].map(({ descriptions, fallback, ...document }) => ({ ...document,
+    const documents = [...client.documents.values()].map(({ descriptions, fallback, totals, ...document }) => ({ ...document,
+      totalInclusiveGst: document.type === 'Invoice' && totals.size === 1 ? [...totals][0] : null,
       description: [...(descriptions.size ? descriptions : fallback)].join('; ') || 'Description not supplied',
     })).sort((a, b) => a.date.localeCompare(b.date) || a.type.localeCompare(b.type) || a.number.localeCompare(b.number, 'en', { numeric: true }) || a.id.localeCompare(b.id));
     return { ...client, documents, invoiceCount: documents.filter(document => document.type === 'Invoice').length,
@@ -80,13 +85,13 @@ export function monthlyCustomerMessage(client, report) {
 }
 
 export function monthlyCustomerText(client, report) {
-  return `Monthly invoice and delivery summary\nPeriod: ${report.from} to ${report.to}\nCustomer email: ${client.customerEmail || 'Not available'}\n\n${monthlyCustomerMessage(client, report)}\n\n` +
-    client.documents.map((document, index) => `${index + 1}. ${document.date} | ${document.type} | ${document.number}\n${document.description}`).join('\n\n');
+  return `Monthly invoice and delivery summary\nPeriod: ${report.from} to ${report.to}\n\n${monthlyCustomerMessage(client, report)}\n\n` +
+    client.documents.map((document, index) => `${index + 1}. ${document.date} | ${document.type} | ${document.number} | Total incl. GST (INR): ${monthlyInvoiceValueLabel(document)}\n${document.description}`).join('\n\n');
 }
 
 export function monthlySummaryCsv(clients) {
-  const rows = [['Company', 'Customer', 'Customer email', 'S.No.', 'Document date', 'Document number', 'Document description', 'Document type']];
-  for (const client of clients) client.documents.forEach((document, index) => rows.push([client.company, client.customer, client.customerEmail, index + 1, document.date, document.number, document.description, document.type]));
+  const rows = [['Company', 'Customer', 'S.No.', 'Document date', 'Document number', 'Total incl. GST (INR)', 'Document description', 'Document type']];
+  for (const client of clients) client.documents.forEach((document, index) => rows.push([client.company, client.customer, index + 1, document.date, document.number, document.totalInclusiveGst, document.description, document.type]));
   const cell = value => { const raw = String(value ?? ''); return `"${(/^[\s\uFEFF]*[=+@-]/.test(raw) || /^[\t\r\n]/.test(raw) ? "'" + raw : raw).replaceAll('"', '""')}"`; };
   return '\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }

@@ -4,8 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { requestJson } from '@/lib/client-request.mjs';
 import { previousSummaryMonth, summaryMonthRange, summaryMonthChoices, monthlyCustomerMessage, monthlyCustomerText, monthlySummaryCsv } from '@/lib/dispatch-monthly-summary.mjs';
 
-const customerEmailLabel = client => client.customerEmail || (client.emailStatus === 'unavailable'
-  ? 'ERP email lookup unavailable — refresh to retry' : client.emailStatus === 'not_found' ? 'Customer not found in ERP' : 'No email in ERP');
+import { monthlyInvoiceValueLabel } from '@/lib/monthly-invoice-value.mjs';
 
 export default function DispatchMonthlySummary({ revision: externalRevision = 0 }) {
   const [filters, setFilters] = useState(() => { const month = previousSummaryMonth(); return { month, ...summaryMonthRange(month) }; });
@@ -70,7 +69,7 @@ export default function DispatchMonthlySummary({ revision: externalRevision = 0 
           <button type="button" onClick={() => download(report.clients)}>Download all customers CSV</button>
         </div>
         {!client && <div className="monthly-customer-grid">{report.clients.map(client => <button type="button" key={client.id} onClick={() => { setCustomer(client.id); setNotice(''); }}>
-          <strong>{client.customer}</strong><small>{client.company}</small><span className="monthly-email">{customerEmailLabel(client)}</span><span>{client.invoiceCount} invoices · {client.deliveryCount} delivery notes</span><b>View customer summary →</b>
+          <strong>{client.customer}</strong><small>{client.company}</small><span>{client.invoiceCount} invoices · {client.deliveryCount} delivery notes</span><b>View customer summary →</b>
         </button>)}</div>}
         {client && <>
           <div className="monthly-share-actions"><button type="button" disabled={!canShare} onClick={copy}>Copy customer summary</button>
@@ -81,13 +80,13 @@ export default function DispatchMonthlySummary({ revision: externalRevision = 0 
           <article className="dispatch-card monthly-print-surface">
             <header><p>{client.company || 'Paras Offset'}</p><h2>Monthly invoice &amp; delivery summary</h2><h3>{client.customer}</h3><p>{report.from} to {report.to} · {client.invoiceCount} invoices · {client.deliveryCount} delivery notes</p></header>
             <p className="monthly-customer-message">{monthlyCustomerMessage(client, report)}</p>
-            <div className="monthly-table-wrap"><table><thead><tr><th scope="col">S.No.</th><th scope="col">Document date</th><th scope="col">Document number</th><th scope="col">Document description</th><th scope="col">Document type</th><th scope="col">Customer email</th></tr></thead>
-              <tbody>{client.documents.map((document, index) => <tr key={document.id}><td>{index + 1}</td><td>{document.date}</td><td>{document.number}</td><td className="monthly-description">{document.description}</td><td>{document.type}</td><td className="monthly-email">{customerEmailLabel(client)}</td></tr>)}</tbody>
+            <div className="monthly-table-wrap"><table><thead><tr><th scope="col">S.No.</th><th scope="col">Document date</th><th scope="col">Document number</th><th scope="col">Total incl. GST (INR)</th><th scope="col">Document description</th><th scope="col">Document type</th></tr></thead>
+              <tbody>{client.documents.map((document, index) => <tr key={document.id}><td>{index + 1}</td><td>{document.date}</td><td>{document.number}</td><td className="monthly-value">{monthlyInvoiceValueLabel(document)}</td><td className="monthly-description">{document.description}</td><td>{document.type}</td></tr>)}</tbody>
             </table></div>
           </article>
         </>}
       </>}
-      <p className="monthly-help">Generated {new Date(report.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}. Sync the selected month’s data before sending. A document appears once; item descriptions are combined and cost components do not create extra rows. Invoices and their delivery notes remain separate documents. Nothing is sent automatically.</p>
+      <p className="monthly-help">Generated {new Date(report.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}. Sync the selected month’s data before sending. A document appears once; item descriptions are combined and cost components do not create extra rows. Invoices and their delivery notes remain separate documents. Invoice totals include GST and are taken once from the source invoice; unavailable or conflicting totals show “Not available”. Delivery notes have no invoice value. Nothing is sent automatically.</p>
     </>}
   </section>;
 }
